@@ -250,6 +250,43 @@ struct tree_leaving {
 int tree_leaving_parse(const char *body, size_t len,
 		       struct tree_leaving *out);
 int tree_leaving_read(struct tree_leaving *out);
+int tree_leaving_write(const struct tree_leaving *l);
+
+/*
+ * The trees a node has left, the record of BPM_TREE_LEFT_PATH: each with
+ * the generation and cursor the node left it at, the latest when it left
+ * a tree more than once. A node that joins a tree again starts it from
+ * the first operation, without the state that refuses an older
+ * publication, so this record refuses one in its place.
+ *
+ * tree_left_read() gives an empty record without the file.
+ * tree_left_room() is 0 when the record can take a leave of tree_id and
+ * -ENOSPC when it holds TREE_LEFT_MAX other trees. tree_left_add() adds
+ * the leave l, or raises the mark of a tree left before. And
+ * tree_left_allows() is 0 for a publication the node may join, and
+ * -ERANGE for one of a tree it left at a later generation or past its
+ * head.
+ */
+#define TREE_LEFT_MAX 64
+
+struct tree_left_mark {
+	char tree_id[TREE_STRING_MAX];
+	__s64 generation;
+	__s64 last_seq;
+};
+
+struct tree_left {
+	struct tree_left_mark marks[TREE_LEFT_MAX];
+	int n;
+};
+
+int tree_left_parse(const char *body, size_t len, struct tree_left *out);
+int tree_left_read(struct tree_left *out);
+int tree_left_write(const struct tree_left *left);
+int tree_left_room(const struct tree_left *left, const char *tree_id);
+int tree_left_add(struct tree_left *left, const struct tree_leaving *l);
+int tree_left_allows(const struct tree_left *left,
+		     const struct tree_publication *pub);
 
 int tree_state_read(struct tree_state *out);
 int tree_state_write(const struct tree_state *state);

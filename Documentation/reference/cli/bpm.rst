@@ -192,10 +192,20 @@ tree sync
 and ``reference``). Without that file it exits with 0 at once, without
 reading its options.
 
+#. It finishes a leave that an earlier sync recorded in
+   ``/var/lib/shirudo/bpm/tree-leaving.json`` and did not finish, also
+   without a ``upatch-tree.conf``. When the file's ``tree_id`` names
+   another tree than the state does, it leaves the tree of the state:
+   it unloads what that tree loaded, measures the leave and drops the
+   tree's state, as "Leaving a tree" in
+   :doc:`/reference/formats/upatch-tree` has it. It leaves nothing when
+   it cannot join the tree named.
 #. It fetches the publication, refuses one of another tree than the
    file's ``tree_id`` names, when it names one, and checks the
    publication's tree ID, generation, parent and sequence numbers
    against the state in ``/var/lib/shirudo/bpm/upatch-tree/state.json``.
+   A node without a state is refused a publication from before it left
+   that tree.
 #. It drops from ``upatch-tree/outcomes`` what a sync that stopped left
    past the recorded ``last_seq`` and refuses a record that does not
    cover it.
@@ -227,7 +237,9 @@ With ``--dry-run``, it reports which operations would apply and applies
 none: it fetches and checks every segment of a walk, but neither
 records a segment nor writes a line for a new operation, and reports
 the recorded ``last_seq``. It still drops the leftovers in ``outcomes``
-and completes an operation left in progress. An ``add`` whose kprobe target
+and completes an operation left in progress. A leave it would make or
+finish it reports in a message, makes none of it and prints no report.
+An ``add`` whose kprobe target
 module is not loaded is skipped and recorded as ``skipped: module not
 loaded``.
 

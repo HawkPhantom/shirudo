@@ -190,6 +190,35 @@ static void specs_of_a_missing_archive_are_stale(void)
 	EXPECT_TRUE(!specs);
 }
 
+static void a_name_that_holds_nothing_is_not_loaded(void)
+{
+	__u8 payload[UPATCH_PAYLOAD_HASH_LEN] = {};
+
+	EXPECT_EQ(upatch_loaded_as("shirudo-unit-no-such-upatch",
+				   UPATCH_TYPE_BPF, payload), 0);
+	EXPECT_EQ(upatch_loaded_as("shirudo-unit-no-such-upatch",
+				   UPATCH_TYPE_JAVA, payload), 0);
+}
+
+static void a_name_without_an_archive_is_not_archived(void)
+{
+	__u8 payload[UPATCH_PAYLOAD_HASH_LEN] = {};
+
+	EXPECT_EQ(upatch_archived_as("shirudo-unit-no-such-upatch", payload),
+		  0);
+}
+
+static void pins_that_cannot_be_read_are_an_error(void)
+{
+	__u8 payload[UPATCH_PAYLOAD_HASH_LEN] = {};
+	char name[PATH_MAX];
+
+	memset(name, 'a', sizeof(name) - 1);
+	name[sizeof(name) - 1] = '\0';
+	EXPECT_EQ(upatch_loaded_as(name, UPATCH_TYPE_BPF, payload),
+		  -ENAMETOOLONG);
+}
+
 static int never(const char *name, void *ctx)
 {
 	return 1;
@@ -217,6 +246,9 @@ static const struct unit_case cases[] = {
 	UNIT_CASE(a_missing_archive_is_stale),
 	UNIT_CASE(links_of_a_missing_archive_are_stale),
 	UNIT_CASE(specs_of_a_missing_archive_are_stale),
+	UNIT_CASE(a_name_that_holds_nothing_is_not_loaded),
+	UNIT_CASE(a_name_without_an_archive_is_not_archived),
+	UNIT_CASE(pins_that_cannot_be_read_are_an_error),
 	UNIT_CASE(nothing_pinned_checks_clean),
 	{}
 };

@@ -312,12 +312,13 @@ A shell test is named ``t<F><K><NN>-<what>.sh``:
        keyrings and the TPM path
    * - 7
      - ``functional/bpm/``, ``functional/bpm-segments/``,
-       ``functional/bpm-pending/``
+       ``functional/bpm-pending/``, ``functional/bpm-migrate/``
      - Package commands, Beefile policy labels, publishing and the
        upatch tree; ``bpm-segments`` boots a VM of its own, whose node
        starts without a tree, for the walk through a tree's segments
-       and the keepalive window over them, and ``bpm-pending`` one for
-       a pending operation a later segment no longer holds
+       and the keepalive window over them, ``bpm-pending`` one for
+       a pending operation a later segment no longer holds, and
+       ``bpm-migrate`` one for a node that leaves its tree for another
    * - 8
      - ``functional/otel/``
      - Map export, the status keepalive, OTLP transport and TLS policy

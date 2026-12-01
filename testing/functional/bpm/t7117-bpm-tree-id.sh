@@ -2,10 +2,12 @@
 # SPDX-License-Identifier: BSD-2-Clause
 # Copyright (c) 2026 Authors of shirudo
 #
-# t7117 -- a subscription that names its tree with tree_id: tree sync
-# refuses a publication of another tree before it records anything, takes
-# the publication of the tree named, and refuses a file whose tree_id is
-# no tree ID. Runs after t7112, on the publication it left the node at.
+# t7117 -- a subscription that names its tree with tree_id, on a node that
+# follows a tree: tree sync does not leave that tree for a publication of
+# another tree than the one named, takes the publication of the tree
+# named, and refuses a file whose tree_id is no tree ID. Runs after t7112,
+# on the publication it left the node at. t7118 has the refusal on a node
+# without a tree.
 
 cd "$(dirname "$0")/../.."
 . ./integration-lib.sh
@@ -39,13 +41,16 @@ tree_sync_err() {
 	BPM_OCI_SCHEME=http "$SHIRUDO_BIN" bpm tree sync 2>"$1" >/dev/null
 }
 
-test_expect_success 'a publication of another tree than the one named is refused' '
+test_expect_success 'the node stays when the tree named is not the one published' '
 	tree_configure mispinned &&
 	! tree_sync_err "$WORK/other.err" &&
 	grep -q "the publication is of tree shirudo-test-tree, the subscription names shirudo-test-other" \
 		"$WORK/other.err" &&
-	grep -q "phase=tree_identity rc=-22 " "$WORK/other.err" &&
-	cmp -s "$TREE_STATE_FILE" "$WORK/state"
+	grep -q "the node follows tree shirudo-test-tree and cannot join tree shirudo-test-other; it stays" \
+		"$WORK/other.err" &&
+	grep -q "phase=leave_check rc=-22 " "$WORK/other.err" &&
+	cmp -s "$TREE_STATE_FILE" "$WORK/state" &&
+	[ ! -e /var/lib/shirudo/bpm/tree-leaving.json ]
 '
 
 test_expect_success 'the publication of the tree named is taken' '

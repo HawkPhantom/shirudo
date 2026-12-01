@@ -552,6 +552,62 @@ static int tree_op_line(const char *line, size_t len, bool is_init,
 	return 0;
 }
 
+struct tree_leave_ctx {
+	const char	*tree_id;
+	const char	*projection_root;
+	__s64		last_seq;
+	bool		last;
+};
+
+static int tree_leave_line(const char *line, size_t len, bool is_init,
+			   void *ctx)
+{
+	char type[32], tree_id[CHAIN_TREE_ID_MAX + 1], root[2 * 32 + 1];
+	struct tree_leave_ctx *t = ctx;
+	__s64 seq = -1;
+	struct json_field leave[] = {
+		{ "tree_id", JSON_T_STRING, tree_id, sizeof(tree_id), 0, NULL,
+		  0 },
+		{ "last_seq", JSON_T_INT, &seq, 0, 0, NULL, 0 },
+		{ "projection_root", JSON_T_STRING, root, sizeof(root), 0,
+		  NULL, 0 },
+	};
+	struct json_field f[] = {
+		{ "type", JSON_T_STRING, type, sizeof(type), 0, NULL, 0 },
+		{ "leave", JSON_T_OBJECT, NULL, 0, 0, leave,
+		  ARRAY_SIZE(leave) },
+	};
+
+	if (json_parse(line, len, f, ARRAY_SIZE(f)))
+		return -EINVAL;
+	if (!f[0].seen)
+		return 0;
+	if (!strcmp(type, "tree_op"))
+		t->last = false;
+	else if (!strcmp(type, "tree_leave"))
+		t->last = leave[0].seen && leave[1].seen && leave[2].seen &&
+			  seq == t->last_seq && !strcmp(tree_id, t->tree_id) &&
+			  !strcmp(root, t->projection_root);
+	return 0;
+}
+
+int eventlog_tree_leave_last(const char *tree_id, __s64 last_seq,
+			     const char *projection_root)
+{
+	struct tree_leave_ctx t = {
+		.tree_id = tree_id, .projection_root = projection_root,
+		.last_seq = last_seq,
+	};
+	int ret;
+
+	ret = walk_boot(tree_leave_line, &t);
+	if (ret == -ENOENT)
+		return 0;
+	if (ret)
+		return ret;
+	return t.last;
+}
+
 int eventlog_tree_op_measured(__s64 seq, const char *operation_digest)
 {
 	struct tree_op_ctx t = {

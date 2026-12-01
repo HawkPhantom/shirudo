@@ -5,7 +5,14 @@
 
 static char tree_dir[4200], state_path[4300], outcomes_path[4300];
 static char events_path[4300], pending_path[4300];
+static char top_dir[4096], leaving_path[4300], left_path[4300];
 
+#undef BPM_VAR_DIR
+#define BPM_VAR_DIR top_dir
+#undef BPM_TREE_LEAVING_PATH
+#define BPM_TREE_LEAVING_PATH leaving_path
+#undef BPM_TREE_LEFT_PATH
+#define BPM_TREE_LEFT_PATH left_path
 #undef BPM_TREE_VAR_DIR
 #define BPM_TREE_VAR_DIR tree_dir
 #undef BPM_TREE_STATE_PATH
@@ -235,6 +242,137 @@ static void leaving_is_a_leave_in_progress(void)
 	EXPECT_NE(leaving("", &l), 0);
 }
 
+static void use_tree(void);
+static void drop_tree(void);
+
+static void leaving_reads_back_as_written(void)
+{
+	struct tree_leaving l = { .generation = 5, .last_seq = 12 }, back;
+
+	use_tree();
+	EXPECT_EQ(tree_leaving_read(&back), -ENOENT);
+	strscpy_literal(l.tree_id, "fleet-base");
+	strscpy_literal(l.projection_root, LEAVING_ROOT);
+	strscpy_literal(l.to, "fleet-canary");
+	ASSERT_EQ(tree_leaving_write(&l), 0);
+	ASSERT_EQ(tree_leaving_read(&back), 0);
+	EXPECT_STREQ(back.tree_id, "fleet-base");
+	EXPECT_EQ(back.generation, 5);
+	EXPECT_EQ(back.last_seq, 12);
+	EXPECT_STREQ(back.projection_root, LEAVING_ROOT);
+	EXPECT_STREQ(back.to, "fleet-canary");
+	drop_tree();
+}
+
+static void publication_of(struct tree_publication *pub, const char *tree_id,
+			   __s64 generation, __s64 head_seq)
+{
+	*pub = (struct tree_publication){ .generation = generation,
+					  .head_seq = head_seq };
+	ASSERT_TRUE(strscpy(pub->tree_id, tree_id, sizeof(pub->tree_id)) >= 0);
+}
+
+/*
+ * A node that joins a tree again has no state to hold an older
+ * publication against: the mark of its leave refuses one.
+ */
+static void left_tree_refuses_an_older_rejoin(void)
+{
+	static struct tree_left left, back;
+	static struct tree_publication pub;
+	struct tree_leaving l = { .generation = 5, .last_seq = 12 };
+
+	use_tree();
+	ASSERT_EQ(tree_left_read(&left), 0);
+	EXPECT_EQ(left.n, 0);
+	publication_of(&pub, "fleet-base", 1, 0);
+	EXPECT_EQ(tree_left_allows(&left, &pub), 0);
+
+	strscpy_literal(l.tree_id, "fleet-base");
+	ASSERT_EQ(tree_left_add(&left, &l), 0);
+	ASSERT_EQ(tree_left_write(&left), 0);
+	ASSERT_EQ(tree_left_read(&back), 0);
+	ASSERT_EQ(back.n, 1);
+	EXPECT_STREQ(back.marks[0].tree_id, "fleet-base");
+	EXPECT_EQ(back.marks[0].generation, 5);
+	EXPECT_EQ(back.marks[0].last_seq, 12);
+
+	publication_of(&pub, "fleet-base", 5, 12);
+	EXPECT_EQ(tree_left_allows(&back, &pub), 0);
+	publication_of(&pub, "fleet-base", 9, 40);
+	EXPECT_EQ(tree_left_allows(&back, &pub), 0);
+	publication_of(&pub, "fleet-base", 4, 12);
+	EXPECT_EQ(tree_left_allows(&back, &pub), -ERANGE);
+	publication_of(&pub, "fleet-base", 5, 11);
+	EXPECT_EQ(tree_left_allows(&back, &pub), -ERANGE);
+	publication_of(&pub, "fleet-canary", 1, 0);
+	EXPECT_EQ(tree_left_allows(&back, &pub), 0);
+
+	/* A second leave of the tree raises its mark and never lowers it. */
+	l.generation = 3;
+	l.last_seq = 20;
+	ASSERT_EQ(tree_left_add(&back, &l), 0);
+	EXPECT_EQ(back.n, 1);
+	EXPECT_EQ(back.marks[0].generation, 5);
+	EXPECT_EQ(back.marks[0].last_seq, 20);
+	drop_tree();
+}
+
+static void left_trees_fill_up(void)
+{
+	static struct tree_left left;
+	struct tree_leaving l = {};
+	int i;
+
+	for (i = 0; i < TREE_LEFT_MAX; i++) {
+		ASSERT_TRUE(strsprintf(l.tree_id, sizeof(l.tree_id), "tree-%d",
+				       i) > 0);
+		EXPECT_EQ(tree_left_room(&left, l.tree_id), 0);
+		ASSERT_EQ(tree_left_add(&left, &l), 0);
+	}
+	EXPECT_EQ(tree_left_room(&left, "tree-0"), 0);
+	EXPECT_EQ(tree_left_room(&left, "one-more"), -ENOSPC);
+	strscpy_literal(l.tree_id, "one-more");
+	EXPECT_EQ(tree_left_add(&left, &l), -ENOSPC);
+	strscpy_literal(l.tree_id, "tree-0");
+	EXPECT_EQ(tree_left_add(&left, &l), 0);
+	EXPECT_EQ(left.n, TREE_LEFT_MAX);
+}
+
+static int left(const char *doc, struct tree_left *out)
+{
+	return tree_left_parse(doc, strlen(doc), out);
+}
+
+static void left_record_names_each_tree_once(void)
+{
+	static struct tree_left l;
+
+	ASSERT_EQ(left("{\"schema\":1,\"trees\":[]}", &l), 0);
+	EXPECT_EQ(l.n, 0);
+	ASSERT_EQ(left("{\"schema\":1,\"trees\":["
+		       "{\"tree_id\":\"a\",\"generation\":1,\"last_seq\":2},"
+		       "{\"tree_id\":\"b\",\"generation\":0,\"last_seq\":0}]}",
+		       &l), 0);
+	EXPECT_EQ(l.n, 2);
+	EXPECT_STREQ(l.marks[1].tree_id, "b");
+	EXPECT_EQ(left("{\"schema\":2,\"trees\":[]}", &l), -EINVAL);
+	EXPECT_EQ(left("{\"schema\":1}", &l), -EINVAL);
+	EXPECT_EQ(left("{\"schema\":1,\"trees\":["
+		       "{\"tree_id\":\"a\",\"generation\":1,\"last_seq\":2},"
+		       "{\"tree_id\":\"a\",\"generation\":3,\"last_seq\":4}]}",
+		       &l), -EINVAL);
+	EXPECT_EQ(l.n, 0);
+	EXPECT_EQ(left("{\"schema\":1,\"trees\":["
+		       "{\"tree_id\":\"../a\",\"generation\":1,\"last_seq\":2}]}",
+		       &l), -EINVAL);
+	EXPECT_EQ(left("{\"schema\":1,\"trees\":["
+		       "{\"tree_id\":\"a\",\"generation\":-1,\"last_seq\":2}]}",
+		       &l), -EINVAL);
+	EXPECT_EQ(left("{\"schema\":1,\"trees\":["
+		       "{\"tree_id\":\"a\",\"generation\":1}]}", &l), -EINVAL);
+}
+
 /* As the format has it: blanks go but for those between a key and its =. */
 static void labels_are_cut_at_the_first_equals(void)
 {
@@ -257,8 +395,6 @@ static void labels_are_cut_at_the_first_equals(void)
 	EXPECT_EQ(n, 0);
 }
 
-static char top_dir[4096];
-
 static void use_tree(void)
 {
 	const char *tmp = getenv("TMPDIR");
@@ -277,12 +413,18 @@ static void use_tree(void)
 			       "%s/tree-eventlog", tree_dir) > 0);
 	ASSERT_TRUE(strsprintf(pending_path, sizeof(pending_path),
 			       "%s/pending.json", tree_dir) > 0);
+	ASSERT_TRUE(strsprintf(leaving_path, sizeof(leaving_path),
+			       "%s/tree-leaving.json", top_dir) > 0);
+	ASSERT_TRUE(strsprintf(left_path, sizeof(left_path),
+			       "%s/tree-left.json", top_dir) > 0);
 }
 
 static void drop_tree(void)
 {
 	unlink(state_path);
 	unlink(outcomes_path);
+	unlink(leaving_path);
+	unlink(left_path);
 	rmdir(tree_dir);
 	rmdir(top_dir);
 }
@@ -638,6 +780,10 @@ static const struct unit_case cases[] = {
 	UNIT_CASE(gzip_config_is_one_whole_member),
 	UNIT_CASE(pending_is_an_operation_in_flight),
 	UNIT_CASE(leaving_is_a_leave_in_progress),
+	UNIT_CASE(leaving_reads_back_as_written),
+	UNIT_CASE(left_tree_refuses_an_older_rejoin),
+	UNIT_CASE(left_trees_fill_up),
+	UNIT_CASE(left_record_names_each_tree_once),
 	UNIT_CASE(labels_are_cut_at_the_first_equals),
 	UNIT_CASE(outcomes_append_and_read_back),
 	UNIT_CASE(outcomes_torn_last_line_is_dropped),

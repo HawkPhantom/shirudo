@@ -588,8 +588,12 @@ file, ``bpm tree sync`` does nothing.
    * - ``tree_id``
      - Optional. The ID of the tree the node follows, a package name of
        at most 127 bytes. ``bpm tree sync`` then refuses a publication
-       of any other tree. Without it, a node that has recorded no tree
-       takes the tree of the first publication it is served.
+       of any other tree, and a node whose state names another tree
+       leaves that tree for this one: it unloads what the old tree
+       loaded and joins the new one from its first operation
+       (:doc:`/reference/formats/upatch-tree`). Without the key, a node
+       that has recorded no tree takes the tree of the first publication
+       it is served, and a node that follows a tree never leaves it.
 
 A value may be enclosed in double quotes. An opening quote without
 a closing one is refused with ``EINVAL``. Lines without ``=`` and other

@@ -125,6 +125,7 @@ static void nul_in_the_log_is_refused(void)
 }
 
 #define DIGEST_HEX "abababababababababababababababababababababababababababababababab"
+#define OTHER_HEX "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
 #define OPERATION "sha256:" DIGEST_HEX
 
 static void tree_record(char *buf, size_t cap, __s64 seq, const char *op)
@@ -142,7 +143,7 @@ static void tree_record(char *buf, size_t cap, __s64 seq, const char *op)
 	ASSERT_EQ(e.err, 0);
 }
 
-static void leave_record(char *buf, size_t cap)
+static void leave_record_of(char *buf, size_t cap, const char *tree_id)
 {
 	struct json_emit e = { .buf = buf, .cap = cap };
 	__u8 digest[32];
@@ -150,12 +151,59 @@ static void leave_record(char *buf, size_t cap)
 	memset(digest, 9, sizeof(digest));
 	eventlog_record_open(&e, "tree_leave", digest);
 	json_obj_open_key(&e, "leave");
-	json_kv_string(&e, "tree_id", "fleet-base");
+	json_kv_string(&e, "tree_id", tree_id);
 	json_kv_int(&e, "last_seq", 3);
 	json_kv_string(&e, "projection_root", DIGEST_HEX);
 	json_obj_close(&e);
 	json_obj_close(&e);
 	ASSERT_EQ(e.err, 0);
+}
+
+static void leave_record(char *buf, size_t cap)
+{
+	leave_record_of(buf, cap, "fleet-base");
+}
+
+/*
+ * A leave is measured once: a run that finds it as the last tree record
+ * of the boot does not extend again. A leave of the same tree at the same
+ * cursor that lies before a later tree record is an earlier one.
+ */
+static void leave_is_measured_when_it_is_the_last_tree_record(void)
+{
+	char init[1024], tree[1024], leave[1024], other[1024], text[8192];
+	int len;
+
+	use_log();
+	record(init, sizeof(init), "init", 1);
+	tree_record(tree, sizeof(tree), 3, OPERATION);
+	leave_record(leave, sizeof(leave));
+	leave_record_of(other, sizeof(other), "fleet-canary");
+	EXPECT_EQ(eventlog_tree_leave_last("fleet-base", 3, DIGEST_HEX), 0);
+	len = strsprintf(text, sizeof(text), "%s\n%s\n", init, tree);
+	ASSERT_TRUE(len > 0);
+	write_log(text, (size_t)len);
+	EXPECT_EQ(eventlog_tree_leave_last("fleet-base", 3, DIGEST_HEX), 0);
+	len = strsprintf(text, sizeof(text), "%s\n%s\n%s\n", init, tree,
+			 leave);
+	ASSERT_TRUE(len > 0);
+	write_log(text, (size_t)len);
+	EXPECT_EQ(eventlog_tree_leave_last("fleet-base", 3, DIGEST_HEX), 1);
+	EXPECT_EQ(eventlog_tree_leave_last("fleet-base", 4, DIGEST_HEX), 0);
+	EXPECT_EQ(eventlog_tree_leave_last("fleet-canary", 3, DIGEST_HEX), 0);
+	EXPECT_EQ(eventlog_tree_leave_last("fleet-base", 3, OTHER_HEX), 0);
+	len = strsprintf(text, sizeof(text), "%s\n%s\n%s\n%s\n", init, tree,
+			 leave, tree);
+	ASSERT_TRUE(len > 0);
+	write_log(text, (size_t)len);
+	EXPECT_EQ(eventlog_tree_leave_last("fleet-base", 3, DIGEST_HEX), 0);
+	len = strsprintf(text, sizeof(text), "%s\n%s\n%s\n", init, leave,
+			 other);
+	ASSERT_TRUE(len > 0);
+	write_log(text, (size_t)len);
+	EXPECT_EQ(eventlog_tree_leave_last("fleet-base", 3, DIGEST_HEX), 0);
+	EXPECT_EQ(eventlog_tree_leave_last("fleet-canary", 3, DIGEST_HEX), 1);
+	drop_log();
 }
 
 /*
@@ -382,6 +430,7 @@ static const struct unit_case cases[] = {
 	UNIT_CASE(nul_in_the_log_is_refused),
 	UNIT_CASE(tree_op_measured_this_boot),
 	UNIT_CASE(tree_op_before_a_leave_is_not_this_tree_s),
+	UNIT_CASE(leave_is_measured_when_it_is_the_last_tree_record),
 	UNIT_CASE(set_counts_in_an_init_record_alone),
 	UNIT_CASE(upatch_records_name_type_and_direction),
 	UNIT_CASE(java_records_count_as_upatch_events),

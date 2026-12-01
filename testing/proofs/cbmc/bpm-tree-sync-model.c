@@ -22,8 +22,9 @@
  * carries more here than in the Lean model: its code, 1 or 3 by what the
  * install or the pins say, and the history root, a fold the sync starts
  * from the root its record holds at the cursor. And run() refuses a
- * publication of another tree than the subscription names, before any
- * write, which the Lean run leaves out.
+ * publication of another tree than the subscription names and, for a
+ * node without a state, one from before the node left its tree, both
+ * before any write, which the Lean run leaves out.
  */
 
 /* As proof.h, before the system headers can include <ctype.h>. */
@@ -273,10 +274,33 @@ bool image_config_active(void)
 void *xcalloc(size_t nmemb, size_t size)
 {
 	static struct trusted_set trusted;
+	static struct tree_left left;
 
-	__CPROVER_assert(nmemb == 1 && size == sizeof(trusted),
-			 "only the active signing set is allocated");
-	return fail_here() ? NULL : &trusted;
+	__CPROVER_assert(nmemb == 1 && (size == sizeof(trusted) ||
+					size == sizeof(left)),
+			 "only the active signing set and the record of the "
+			 "trees the node left are allocated");
+	if (fail_here())
+		return NULL;
+	return size == sizeof(trusted) ? (void *)&trusted : (void *)&left;
+}
+
+/*
+ * The record of the trees the node left, which a node without a state is
+ * held against: it refuses the fetched publication, or not.
+ */
+static bool left_refuses;
+
+int tree_left_read(struct tree_left *out)
+{
+	out->n = 0;
+	return fail_here() ? -EIO : 0;
+}
+
+int tree_left_allows(const struct tree_left *left,
+		     const struct tree_publication *pub)
+{
+	return left_refuses ? -ERANGE : 0;
 }
 
 int image_config_root_fd(void)
@@ -1180,7 +1204,8 @@ static bool run(void)
 	if (!checked() ||
 	    (subscription.tree_id[0] &&
 	     subscription.tree_id[0] != fetched.tree_id[0]) ||
-	    follows_pub(&fetched, fetched_manifest, have ? &st : NULL) < 0)
+	    follows_pub(&fetched, fetched_manifest, have ? &st : NULL) < 0 ||
+	    (!have && left_refuses))
 		return false;
 	want_write(W_TRUNCATE, 0, st.last_seq, NULL, NULL);
 	/* Back to the segment the cursor lies in. */
@@ -1356,10 +1381,11 @@ static void any_replay_root(void)
 void harness(void)
 {
 	__u32 first_failure;
-	bool accepted;
+	bool accepted, refuses;
 	int ret;
 
 	fail_at = first_failure;
+	left_refuses = refuses;
 	any_node();
 #ifdef TREE_SYNC_APPLICATION_ONLY
 	__CPROVER_assume(!have_pending);

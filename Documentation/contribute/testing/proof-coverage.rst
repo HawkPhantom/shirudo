@@ -695,6 +695,29 @@ Package tree
        one, cursor, tree ID,
        manifest, recorded head and base, both projection roots and the
        history root match the independent recovery model
+   * - ``bpm-tree-leave-model``
+     - ``tree_leave_run()``, with the scan of the artifact cache, the
+       unloads, the ``tree_leave`` measurement, the mark and the commit
+       under it
+     - Every state a recorded leave can stop in, with the tree's
+       directory there or gone and a leftover of the rename or none; a
+       cache of two artifacts in either order, each loaded as the tree
+       loaded it, loaded with another payload, not loaded, not loaded
+       and still archived as the tree loaded it, an unload directive, a blob that is no upatch or one that is no longer the
+       bytes its name addresses; every first failing call or none, the
+       read of an artifact and of what is loaded under its name among
+       them, and a second run that nothing fails
+     - Unloads exactly what the tree loaded, in name order, each once,
+       and removes an archive the tree left without a load, before the
+       leave is measured; measures the leave once, and not
+       again when it is this boot's last tree record; marks the tree as
+       left only once the leave is measured, renames the directory away
+       only once it is marked, and removes the record of the leave last;
+       does nothing after a call that failed and returns the failure;
+       a second run ends with the directory and the record gone,
+       nothing of the tree loaded and the leave measured as often as
+       one run would have. A run whose eventlog append failed after
+       its extend has no second run
    * - ``bpm-tree-overlap-model``
      - ``tree_selectors_disjoint()``, ``selector_covers()`` and the list,
        prefix and pair checks under them
@@ -749,6 +772,18 @@ Package tree
        upatch name and a sha256 digest; writes schema 1 and the
        operation's seq, id and digest once, which reads back as the
        operation's
+   * - ``bpm-tree-state-leaving``
+     - ``tree_leaving_parse()``, ``tree_leaving_write()``
+     - Any record ``json_parse()`` hands over and every leave of a tree
+       for another one with a generation and a cursor that are not
+       negative and a root of 64 hex digits, tree IDs up to 8 bytes; the
+       emitter, the directory or the write failing. ``util/json.c`` is a
+       stub that passes keys and values, and ``bpm_package_name_ok()``
+       one that takes plain words
+     - Takes exactly a whole record of schema 1 that names two different
+       trees, with a generation and a cursor that are not negative and a
+       root of 64 hex digits; writes schema 1 and the leave's trees,
+       generation, cursor and root once, which read back as the leave's
    * - ``bpm-tree-state-replay``
      - ``tree_event_replay()``
      - Tree eventlogs of 0 to 3 lines of any records; the read or the
@@ -1724,7 +1759,10 @@ Package tree
        its operations, apply the operations of the tree taken as one
        publication, in its order, with the same ``pending.json``,
        register, tree eventlog and outcomes writes, and end at the same
-       cursor and projection root
+       cursor and projection root; ``history_reach``, ``history_inv``: a
+       node that left any number of trees is a node its syncs since the
+       last leave reach from before a first sync, so each of the above
+       holds between two leaves
      - A sync that walks is taken as one sync per segment, which it is
        but for the state each segment but the last writes at its end, a
        pending record an earlier segment passed, which stays to the next
@@ -1738,7 +1776,11 @@ Package tree
        succeeds; an extend and its eventlog record are one write. An
        outcome line holds whether the selector matched, not which of 1
        and 3, and no history root; the check that the record covers the
-       cursor is a theorem, not a branch of the model
+       cursor is a theorem, not a branch of the model. A leave drops the
+       five files at once and bounds this boot's ``tree_op`` records,
+       with no sync between its measurement and its rename; the refusals
+       of a publication of another tree than the subscription names and
+       of one from before a leave are left out, as they only refuse more
      - CBMC, all run in CI: ``bpm-tree-follows`` for
        ``tree_publication_follows()``; ``bpm-tree-sync-model`` and its
        two-operation variants and ``bpm-tree-sync-walk`` check
@@ -1746,9 +1788,10 @@ Package tree
        sealed segment against the C restatement of ``run``, ``recover``
        and ``loop``, writes and refusals alike;
        ``bpm-tree-recovery-model`` for pending recovery,
-       ``bpm-tree-state-replay`` for ``tree_event_replay()``. The
-       restatement, ``tree_parse()`` and the walk as one sync per
-       segment by review
+       ``bpm-tree-state-replay`` for ``tree_event_replay()``,
+       ``bpm-tree-leave-model`` for the order of a leave's steps. The
+       restatement, ``tree_parse()``, the walk as one sync per
+       segment and the leave as one step by review
    * - ``Shirudo.TreeOverlap``, :src:`util/bpm_tree_overlap.c` against
        ``tree_selector_matches()`` of :src:`util/bpm_tree_state.c`
      - ``disjoint_sound``: no node matches two selectors that
@@ -1846,7 +1889,8 @@ Attestation, event logs, and TPM
        ``upatches_line()`` of :src:`util/eventlog.c` on the records
        :src:`builtin-upatch.c`, :src:`builtin-init.c`,
        :src:`builtin-keys.c` and :src:`builtin-bpm.c` write
-     - ``read_upatch``, ``read_init``, ``read_key``, ``read_tree``: every
+     - ``read_upatch``, ``read_init``, ``read_key``, ``read_tree``,
+       ``read_leave``: every
        record the writers give reads back as exactly the events
        ``Shirudo.Measured`` folds, whatever its other fields hold;
        ``load_from_fields``, ``unload_from_fields``, ``init_from_type``:

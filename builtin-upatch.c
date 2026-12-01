@@ -4270,9 +4270,10 @@ static int purge_no_signer(const char *name, int err)
 
 /*
  * Take name away under the register lock: detach it when it is loaded,
- * then remove its archive. 1 when it detached something.
+ * then remove its archive. 1 when it detached something. op names what
+ * takes it away in the messages, "purge" or "leave".
  */
-static int purge_remove_locked(const char *name, __u32 type,
+static int purge_remove_locked(const char *op, const char *name, __u32 type,
 			       const __u8 *payload, bool loaded,
 			       const char *reason)
 {
@@ -4284,26 +4285,26 @@ static int purge_remove_locked(const char *name, __u32 type,
 		return -ENAMETOOLONG;
 	/* As for unload: the event first, then the detach it describes. */
 	if (loaded) {
-		ret = upatch_chain_event_locked(type, false, "purge", name,
+		ret = upatch_chain_event_locked(type, false, op, name,
 						payload, reason, NULL, NULL);
 		if (ret)
 			return ret;
 		ret = type == UPATCH_TYPE_JAVA ? java_agent_retire(name) :
 						 remove_pin_dir(name);
 		if (ret) {
-			pr_err("upatch purge: measured, but failed to remove "
-			       "%s: %s", name, strerror(-ret));
+			pr_err("upatch %s: measured, but failed to remove "
+			       "%s: %s", op, name, strerror(-ret));
 			return ret;
 		}
 	}
 	if (unlink(persisted) != 0 && errno != ENOENT) {
-		pr_err("upatch purge: could not remove %s: %s", persisted,
+		pr_err("upatch %s: could not remove %s: %s", op, persisted,
 		       strerror(errno));
 		return -errno;
 	}
 	if (type == UPATCH_TYPE_JAVA)
-		java_options_sync("purge");
-	pr_audit("upatch purge: name=%s reason=%s %s", name, reason,
+		java_options_sync(op);
+	pr_audit("upatch %s: name=%s reason=%s %s", op, name, reason,
 		 loaded ? "detached" : "archive_only");
 	return loaded ? 1 : 0;
 }
@@ -4336,7 +4337,8 @@ static int upatch_purge_locked(const char *name, const struct cert *signer,
 	loaded = purge_is_loaded(name, type);
 	if (loaded < 0)
 		return loaded;
-	return purge_remove_locked(name, type, payload, loaded, reason);
+	return purge_remove_locked("purge", name, type, payload, loaded,
+				   reason);
 }
 
 /*
@@ -4361,6 +4363,39 @@ int upatch_purge(const char *name, const struct cert *signer,
 		return lock;
 	}
 	ret = upatch_purge_locked(name, signer, reason);
+	eventlog_unlock(lock);
+	return ret;
+}
+
+int upatch_leave(const char *name, __u32 type,
+		 const __u8 payload[UPATCH_PAYLOAD_HASH_LEN])
+{
+	bool loaded = false;
+	int lock, ret;
+
+	if (!upatch_name_valid(name))
+		return -EINVAL;
+	lock = eventlog_lock();
+	if (lock < 0) {
+		pr_err("upatch leave: cannot take the register lock: %s "
+		       "(category: tpm_error); nothing measured or detached",
+		       strerror(-lock));
+		return lock;
+	}
+	ret = undo_unmeasured(NULL, "leave");
+	if (!ret) {
+		ret = upatch_loaded_as(name, type, payload);
+		loaded = ret == 1;
+	}
+	/*
+	 * An archive the eventlog records as loaded comes back at the next
+	 * boot, on a node that has left the tree by then.
+	 */
+	if (!ret)
+		ret = upatch_archived_as(name, payload);
+	if (ret == 1)
+		ret = purge_remove_locked("leave", name, type, payload, loaded,
+					  "tree_leave");
 	eventlog_unlock(lock);
 	return ret;
 }

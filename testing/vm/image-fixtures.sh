@@ -129,7 +129,8 @@ for name in config-boot-keys config-live-new-key config-live-revoke-a config-rsa
 	config-tree-stopped config-tree-fetched config-tree-fixes \
 	config-tree-keepalive config-tree-unmatched config-tree-java-added \
 	config-tree-java-deleted config-tree-pinned config-tree-mispinned \
-	config-tree-nameless \
+	config-tree-nameless config-tree-migrate-a config-tree-migrate-a2 \
+	config-tree-migrate-b config-tree-migrate-b-any \
 	config-tree-segments config-tree-segments-other \
 	config-tree-segments-none \
 	config-otel config-jsonl config-jsonl-bad config-interrupted config-end2end \
@@ -173,9 +174,20 @@ for name in config-boot-keys config-live-new-key config-live-revoke-a config-rsa
 		*) tree_id= ;;
 		esac
 		[ -z "$tree_id" ] || reference=java-deleted
+		# t7118 moves a node between the fixture tree, at two of
+		# its publications, and the second tree of the registry.
+		case $name in
+		config-tree-migrate-a) reference=stable tree_id=shirudo-test-tree ;;
+		config-tree-migrate-a2) reference=updated tree_id=shirudo-test-tree ;;
+		config-tree-migrate-b) reference=stable tree_id=shirudo-test-move ;;
+		config-tree-migrate-b-any) reference=stable ;;
+		esac
 		sed "s/@reference@/$reference/g" \
 			"$templates/upatch-tree.conf.in" \
 			>"$root/etc/shirudo/bpm/upatch-tree.conf"
+		[ "${name#config-tree-migrate-b}" = "$name" ] ||
+			sed -i "s|/shirudo/upatch-tree\$|/shirudo/upatch-tree-move|" \
+				"$root/etc/shirudo/bpm/upatch-tree.conf"
 		[ -z "$tree_id" ] ||
 			printf 'tree_id = %s\n' "$tree_id" \
 				>>"$root/etc/shirudo/bpm/upatch-tree.conf"

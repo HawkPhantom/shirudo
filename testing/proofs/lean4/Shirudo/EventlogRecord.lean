@@ -27,8 +27,9 @@ refuse more, are left out.
 
 For every record the writer gives, with an upatch name that
 `upatch_name_valid()` accepts and its payload's 64 hex digits:
-`read_upatch`, `read_init`, `read_key`, `read_tree` show that the reader
-returns exactly the events of `Measured.Record.events`, whatever the
+`read_upatch`, `read_init`, `read_key`, `read_tree`, `read_leave` show
+that the reader returns exactly the events of `Measured.Record.events`,
+whatever the
 record's other fields hold. For every line at all, `load_from_fields` and
 `unload_from_fields` show that a load or an unload comes only from the
 fields that name it: the `type` and the `upatch` member's `name` and
@@ -274,6 +275,15 @@ def treeRecord (digest ts bootId op id operation chain : Str) (seq : Int) :
     [(Events.ascii "tree", .obj [(Events.ascii "seq", .num seq),
       (Events.ascii "op", .str op), (Events.ascii "id", .str id),
       (Events.ascii "operation_digest", .str operation)]),
+     (Events.ascii "chain", .str chain)])
+
+/-- `tree_leave_measure_locked()` of builtin-bpm.c. -/
+def leaveRecord (digest ts bootId treeId root chain : Str) (seq : Int) :
+    JVal :=
+  .obj (openMembers (Events.ascii "tree_leave") digest ts bootId ++
+    [(Events.ascii "leave", .obj [(Events.ascii "tree_id", .str treeId),
+      (Events.ascii "last_seq", .num seq),
+      (Events.ascii "projection_root", .str root)]),
      (Events.ascii "chain", .str chain)])
 
 /-! ### The keys apart -/
@@ -695,6 +705,19 @@ theorem read_tree (digest ts bootId op id operation chain : Str) (seq : Int)
     (by decide)
     (by
       show ([Events.ascii "tree", Events.ascii "chain"] : List Str).all
+        Skips = true
+      decide)
+
+/-- The leave of a tree reads back as no upatch event: the unloads it
+makes have records of their own. -/
+theorem read_leave (digest ts bootId treeId root chain : Str) (seq : Int)
+    (hb : fits bootId 64 = true) :
+    readLine (leaveRecord digest ts bootId treeId root chain seq) =
+      some (Measured.Record.events .other) :=
+  read_other _ digest ts bootId _ (by decide) hb (by decide) (by decide)
+    (by decide)
+    (by
+      show ([Events.ascii "leave", Events.ascii "chain"] : List Str).all
         Skips = true
       decide)
 

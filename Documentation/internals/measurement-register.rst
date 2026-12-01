@@ -255,18 +255,24 @@ the formulas, ``\0`` is the NUL that ends the tag.
      - ``upatch load``, ``bpm`` installs
    * - ``upatch_unload``
      - ``SHA256("shirudo-unload\0" || payload_sha256 || name)``
-     - ``upatch unload``, ``bpm`` removals, revocation purges
+     - ``upatch unload``, ``bpm`` removals, revocation purges, the
+       leave of a upatch tree
    * - ``java_load``
      - ``SHA256("shirudo-java\0" || payload_sha256 || name)``
      - ``upatch load`` and ``bpm`` installs of a Java upatch
    * - ``java_unload``
      - ``SHA256("shirudo-java-unload\0" || payload_sha256 || name)``
-     - ``upatch unload``, ``bpm`` removals and revocation purges of a
-       Java upatch
+     - ``upatch unload``, ``bpm`` removals, revocation purges and the
+       leave of a upatch tree, of a Java upatch
    * - ``tree_op``
      - ``SHA256("shirudo-tree\0" || seq || operation_digest)``, ``seq``
        as eight big-endian bytes
      - ``bpm tree sync``
+   * - ``tree_leave``
+     - ``SHA256("shirudo-tree-leave\0" || last_seq || projection_root ||
+       tree_id)``, ``last_seq`` as eight big-endian bytes
+     - ``bpm tree sync``, when the node leaves its upatch tree for
+       another one
    * - ``key_revoke``
      - ``SHA256("shirudo-key-revoke\0" || cert_sha256)``
      - live config activation that revokes an enrolled key
@@ -290,9 +296,17 @@ Revocations a config carries at boot are not individual events; the
 out, because its uprobe target is missing or another build, is no event
 either: the ``init`` event's set is without it.
 
+A node that leaves its upatch tree for another one unloads what the
+tree loaded, each unload an ``upatch_unload`` or a ``java_unload`` with
+the reason ``tree_leave``, and then extends ``tree_leave`` with the
+cursor and the projection root it left the tree at. The ``tree_op``
+events after it are the new tree's, numbered from its first operation,
+and the next boot's ``init`` event carries the new tree's root.
+
 Lean 4 proves that these encodings tell every two events apart, a Java
 event from a BPF one included, for upatch names of every length ``upatch_name_valid()`` takes, load and
-unload names of 1 to 256 bytes as ``attest predict`` takes them, and
+unload names of 1 to 256 bytes as ``attest predict`` takes them, tree
+IDs of up to 127 bytes and
 every sequence number, and that the ``init`` listing spells one set of
 distinct names whatever order ``qsort()`` leaves. With the register's
 fold, equal registers then come from the same events in the same order

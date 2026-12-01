@@ -332,6 +332,36 @@ int upatch_loaded_payload(const char *name,
 	return java_agent_payload(name, payload);
 }
 
+int upatch_loaded_as(const char *name, __u32 type,
+		     const __u8 payload[UPATCH_PAYLOAD_HASH_LEN])
+{
+	__u8 loaded[UPATCH_PAYLOAD_HASH_LEN];
+	int ret;
+
+	ret = type == UPATCH_TYPE_JAVA ? java_agent_payload(name, loaded) :
+					 upatch_pin_payload(name, loaded);
+	if (ret == -ENOENT || ret == -ENODATA || ret == -ESTALE)
+		return 0;
+	if (ret)
+		return ret;
+	return !memcmp(loaded, payload, sizeof(loaded));
+}
+
+int upatch_archived_as(const char *name,
+		       const __u8 payload[UPATCH_PAYLOAD_HASH_LEN])
+{
+	struct upatch u;
+	int ret;
+
+	ret = upatch_archive_verify(name, payload, &u);
+	if (ret == -ESTALE)
+		return 0;
+	if (ret)
+		return ret;
+	upatch_close(&u);
+	return 1;
+}
+
 struct unpinned_walk {
 	int	(*cb)(const char *name, void *ctx);
 	void	*ctx;

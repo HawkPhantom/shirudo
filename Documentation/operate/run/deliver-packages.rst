@@ -372,7 +372,8 @@ node labels, so one publication serves a mixed fleet.
    Add ``tree_id = <tree-id>`` to make the target take publications of
    that tree alone. Without it, a target that has followed no tree yet
    takes the tree of the first publication the registry serves at the
-   reference.
+   reference. The key is also what lets you move the target to another
+   tree later, see `Move a target to another tree`_.
 
 #. If operations select on labels, write the target's labels to
    ``etc/shirudo/node.labels``, one ``<key>=<value>`` per line.
@@ -420,6 +421,32 @@ publication:
 
    Figure 2. One target going through a tree publication. Skipped
    operations stay skipped.
+
+Move a target to another tree
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+A target follows one tree at a time. To move it, activate a config whose
+``upatch-tree.conf`` names the other tree:
+
+#. In the config source directory, set ``endpoint`` and ``reference`` to
+   the other tree's repository and tag, and ``tree_id`` to its ID. The
+   ID is required: without it the target refuses the other tree and
+   keeps following its own.
+#. Build, sign and activate the config as in `Change the signed config`_.
+#. Wait for the next ``shirudo-bpm-tree-sync.timer`` run, or run
+   ``shirudo bpm tree sync`` on the target. The sync unloads what the
+   old tree loaded, measures the leave and applies the new tree from its
+   first operation.
+#. Check ``shirudo status --json``: ``upatch_tree.tree_id`` names the
+   new tree and ``upatch_tree.leaving`` is ``null``.
+
+A upatch both trees carry is unloaded and then loaded again, so the
+target runs without it for the length of one sync. The target does not
+start the move when it cannot join the other tree, and stays as it was.
+It can come back to a tree it left, at a publication that is not older
+than the one it left the tree at. In the backend, load the other tree
+with ``tree-ingest`` before the move, or the target reads
+``publication unknown``.
 
 Timers and locks
 ----------------

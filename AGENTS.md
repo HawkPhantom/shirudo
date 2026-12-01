@@ -216,7 +216,9 @@ one usually still compiles and passes tests.
   and signed config, enrolls the initial certificate and vouched boot signer
   set, then seals the ring. No user-keyring staging is supported. The frozen
   record and BPF admission checks enforce that ring. Live signed config can
-  revoke an enrolled key and purge its upatches, but cannot enroll a new key.
+  revoke an enrolled key and purge its upatches, and name another upatch
+  tree, which unloads what the tree the target leaves loaded, but cannot
+  enroll a new key.
   Target-local key changes are refused. BPF upatches always require signed
   loaders; a signed config does not authorize unsigned BPF.
 - **The operator is stateless.** It writes only the keypair (`genkey`)
@@ -232,7 +234,10 @@ one usually still compiles and passes tests.
   them, or refuses when it cannot, under the register lock, which a
   load or an unload holds from before it touches the pins to its
   append, and a purge from its archive read until its pins and archive
-  are gone. `init` restores only an
+  are gone. A target that leaves its upatch tree measures each unload
+  the same way and then a `tree_leave` event, with a sealed record of
+  the leave that the next sync finishes from; it follows one tree at a
+  time and never unloads for a tree it cannot join. `init` restores only an
   archive whose load the eventlog records without a later unload; a
   labeled archive root brings back is reported and removed, never
   restored. A upatch whose uprobe target is missing or another build

@@ -119,18 +119,20 @@ Event kinds
    * - ``upatch_unload``
      - ``shirudo upatch unload``, before the detach. A live config
        activation that revokes a key writes one per loaded upatch the
-       key signed.
+       key signed, and a node that leaves its upatch tree one per upatch
+       that tree loaded.
      - ``upatch``: object with ``name`` and ``payload_sha256``.
        ``reason``: ``key_revoke`` for an unload caused by a key
-       revocation, absent otherwise.
+       revocation, ``tree_leave`` for one caused by the leave of a tree,
+       absent otherwise.
    * - ``java_load``
      - ``shirudo upatch load`` of a Java upatch, after the agent is
        installed, before it reports success.
      - As ``upatch_load``.
    * - ``java_unload``
      - ``shirudo upatch unload`` of a Java upatch, before the agent is
-       removed, and a live config activation that revokes the key that
-       signed it.
+       removed, a live config activation that revokes the key that
+       signed it, and a node that leaves the upatch tree that loaded it.
      - As ``upatch_unload``.
    * - ``key_revoke``
      - ``shirudo image update``, when the activated config revokes a
@@ -145,12 +147,13 @@ Event kinds
        (``sha256:<hex>``). ``chain``: the register value after the
        event.
    * - ``tree_leave``
-     - No command. ``attest verify``, ``attest predict`` and the
-       commands that fold this boot's records read it.
+     - ``shirudo bpm tree sync``, when the node leaves the upatch tree
+       it follows for another one, after the unloads of what the tree
+       loaded. Once for a leave in one boot.
      - ``leave``: object with ``tree_id``, ``last_seq`` (integer) and
-       ``projection_root`` (64 hex digits), the tree a node left and its
-       cursor and projection root there. ``chain``: the register value
-       after the event.
+       ``projection_root`` (64 hex digits), the tree the node left and
+       its cursor and projection root there. ``chain``: the register
+       value after the event.
 
 Fields of an init record
 ~~~~~~~~~~~~~~~~~~~~~~~~
@@ -354,8 +357,9 @@ Size limits
        eventlog size plus 4096 bytes exceeds it. ``upatch load`` and
        ``upatch unload`` report category ``eventlog_full`` (``ENOSPC``,
        phase ``pre_flight``). ``init`` fails without binding the
-       register. ``tree_op``, ``key_revoke`` and revocation ``upatch_unload``
-       records are appended without this check.
+       register. ``tree_op``, ``tree_leave``, ``key_revoke`` and the
+       ``upatch_unload`` records of a revocation or a leave are appended
+       without this check.
    * - Reader cap, 8 MiB
      - Readers load at most 8388608 bytes: the eventlog alone, and the
        eventlog and the pending record together. Above that the replay

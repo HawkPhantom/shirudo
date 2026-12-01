@@ -1150,7 +1150,10 @@ leaves, and Figure 3 in :ref:`register-lock` draws it for a load, an
 unload and a purge. A load whose archive copy or extension fails is
 undone, pins and archive. An unload or a purge is measured before it
 detaches, so an interruption leaves a register that claims more than
-happened, never a detach it does not know. A load that root stops
+happened, never a detach it does not know. The unloads of a target that
+leaves its upatch tree are purges of that kind, and the ``tree_leave``
+event follows the last of them; a leave that stops is finished by the
+next sync from the record it wrote first. A load that root stops
 between its pins and its extend, with ``SIGKILL`` say (counted as
 ``SealSignal``), leaves pins the register does not cover and the upatch
 attached: ``shirudo status`` reports them (``UpatchesMeasured``, verdict
@@ -1183,8 +1186,8 @@ counts as this boot's depends on what the caller sees (U9). A load or
 an unload refuses ``eventlog_full`` before it touches the TPM when the
 log would exceed ``eventlog.max_bytes``, and ``init`` checks the limit
 before it binds; each refuses as well when the settings that hold the
-limit cannot be read. The ``tree_op`` and ``key_revoke`` events do not
-check it (U6).
+limit cannot be read. The ``tree_op``, ``tree_leave`` and ``key_revoke``
+events do not check it (U6).
 ``upatch load`` and ``upatch unload`` given ``--expect-chain`` compare
 it with the register before acting. The comparison is not atomic with
 the extend and does not serialize concurrent commands, and package and
@@ -1321,7 +1324,7 @@ environment of the bpm units selects parts of the transport (U3).
 :Counters: none
 :Tests: ``t7005``, ``t7008``, ``t7101``, ``t7102``, ``t7103``, ``t7104``,
    ``t7105``, ``t7106``, ``t7107``, ``t7108``, ``t7111``, ``t7117``,
-   ``t8005``
+   ``t7118``, ``t8005``
 :Proofs: ``bpm-tar-header``, ``bpm-tar-octal``, ``bpm-archive-path``,
    ``bpm-oci-challenge``, ``bpm-oci-token``, ``bpm-oci-header``,
    ``bpm-oci-descriptor``, ``bpm-semver-model``, ``Shirudo.SemVer``,
@@ -1329,6 +1332,7 @@ environment of the bpm units selects parts of the transport (U3).
    ``Shirudo.JsonString``, ``Shirudo.TreeSync``, ``bpm-tree-follows``,
    ``bpm-tree-sync-model``, ``bpm-tree-sync-application``,
    ``bpm-tree-sync-pending``, ``bpm-tree-recovery-model``,
+   ``bpm-tree-leave-model``,
    ``bpm-tree-state-pending``, ``bpm-tree-state-replay``,
    ``bpm-tree-reader``, ``json-string``,
    ``json-limits``
@@ -1709,8 +1713,14 @@ R1 Unload runs in userspace, and directives are reusable
    time. A directive is not bound to the signer of the load either. Any
    key in the ``.bpf`` keyring that signed a directive with the right
    name and payload digest, both visible in ``shirudo status`` and the
-   eventlog, unloads the upatch. Detection: every application is an
-   unload event in the register. Mitigation: D5.
+   eventlog, unloads the upatch. Two paths unload without a directive,
+   both on the word of a signed config: a revocation purges what the
+   revoked key signed, and a config whose ``upatch-tree.conf`` names
+   another tree by ``tree_id`` makes the target leave its tree, which
+   unloads what that tree loaded (``t7118``). Detection: every
+   application is an unload event in the register, with the reason
+   ``key_revoke`` or ``tree_leave`` when no directive was applied, and a
+   leave adds a ``tree_leave`` event. Mitigation: D5.
 
 R2 The command interface of the runtime binary is the boundary
    Root can run any command of the runtime binary. It can load any
@@ -1817,8 +1827,11 @@ R8 Registry withholding and replay
    so a registry that serves another tree the key signs in its place, a
    canary tree at ``stable``, is refused (``t7005``, ``t7008``). A target
    refuses it as well when its subscription names the tree with
-   ``tree_id`` (``t7117``); without that key, a target that has recorded
-   no tree takes the first one it is served. A target
+   ``tree_id`` (``t7117``, ``t7118``); without that key, a target that
+   has recorded no tree takes the first one it is served. A target that
+   left a tree and joins it again has dropped the state that refuses an
+   older publication; the mark it kept of the leave refuses one in its
+   place (``t7118``). A target
    that processed an operation the second branch does not have refuses
    it, as its operations up to the target's cursor do not fold to the
    ``history_root`` the target holds, in a segment and at a segment's
@@ -1925,7 +1938,11 @@ R14 Configs roll back
    add a key to ``.bpf`` this boot, but it can roll back every other
    setting: repositories and their certificates, the tree subscription,
    export endpoints, the eventlog limit and revocation records, and the
-   selection persists across reboots. The selection journal under
+   selection persists across reboots. An older config that names another
+   tree by ``tree_id`` takes the target back to that tree: the target
+   leaves the one it follows, unloads what it loaded and joins the older
+   one again, at no publication older than the one it left that tree
+   at. The selection journal under
    ``/var/lib/shirudo/config-update`` is not authenticated, so a change
    to it between boots selects any config in the cache under
    ``/var/lib/shirudo/images``, its trusted set included. The config
@@ -2296,8 +2313,9 @@ U6 The eventlog becomes unreadable at 8 MiB
    :Affects: Every reader of the eventlog: replay, ``shirudo status``,
       ``shirudo attest`` and ``init``.
    :Consequence: The readers stop at 8 MiB, ``eventlog.max_bytes`` has
-      no default, the log is never rotated, and the ``tree_op`` and
-      ``key_revoke`` events do not check the limit. Root can grow the log by
+      no default, the log is never rotated, and the ``tree_op``,
+      ``tree_leave`` and ``key_revoke`` events do not check the limit. Root
+      can grow the log by
       applying published load and unload pairs. Past 8 MiB, status,
       replay and attestation fail across reboots. With a limit set,
       measuring commands and ``init`` refuse ``eventlog_full`` instead.

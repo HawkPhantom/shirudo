@@ -201,6 +201,18 @@ the label as foreign. In the initrd, ``init`` binds
      - ``0600``
      - ``skipped: module not loaded`` for an ``add`` operation whose
        target is absent.
+   * - ``bpm/tree-leaving.json``
+     - ``bpm tree sync``
+     - ``0600``
+     - A leave of the upatch tree in progress: the tree being left, the
+       generation, cursor and projection root it is left at, and the
+       tree it is left for. Removed when the leave is over.
+   * - ``bpm/tree-left.json``
+     - ``bpm tree sync``
+     - ``0600``
+     - The trees the target left, at most 64, each with the generation
+       and cursor it was left at. Never pruned: it refuses an older
+       publication when the target joins one of them again.
    * - ``config-update/lock``, ``state``, ``events``
      - ``init``, ``image update``
      - ``0600``

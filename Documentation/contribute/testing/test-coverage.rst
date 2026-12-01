@@ -1015,11 +1015,24 @@ signed config image.
        what the bind shows, nothing is loaded and no state is written.
        Without a bind it installs again.
    * - ``t7117-bpm-tree-id``
-     - A subscription that names its tree with ``tree_id``: a
-       publication of another tree is refused under ``tree_identity``
-       before the node records anything, the publication of the tree
-       named is taken, and a ``tree_id`` that is no tree ID is refused
-       before any fetch
+     - A subscription that names its tree with ``tree_id``, on a node
+       that follows a tree: the node stays, under ``leave_check``, when
+       the tree named is not the one published, the publication of the
+       tree named is taken, and a ``tree_id`` that is no tree ID is
+       refused before any fetch
+   * - ``t7118-bpm-tree-leave``
+     - In ``functional/bpm-migrate/``, a VM of its own. A node without a
+       tree is refused, under ``tree_identity``, a publication of
+       another tree than the one named. A node that follows a tree
+       stays on it under a subscription without ``tree_id``; a dry run
+       reports the leave and makes none; a sync leaves the tree, with an
+       ``upatch_unload`` of the reason ``tree_leave`` for each upatch the
+       tree loaded, in name order, then a ``tree_leave`` event of the
+       cursor and root, and joins the new tree from its first
+       operation; ``status`` reads ``ok`` and the evidence verifies
+       after it; the node does not leave for a publication older than
+       the one it left that tree at, and joins the tree again at one
+       that is not
 
 ``otel`` (8)
 ~~~~~~~~~~~~

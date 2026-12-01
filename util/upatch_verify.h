@@ -89,6 +89,22 @@ int upatch_loaded_payload(const char *name,
 			  __u8 payload[UPATCH_PAYLOAD_HASH_LEN]) __must_check;
 
 /*
+ * 1 when a upatch of this type is loaded under name with this payload, 0
+ * when the name holds another payload or nothing of that type, -errno
+ * when that cannot be told.
+ */
+int upatch_loaded_as(const char *name, __u32 type,
+		     const __u8 payload[UPATCH_PAYLOAD_HASH_LEN]) __must_check;
+
+/*
+ * 1 when the archive of name holds this payload, as
+ * upatch_archive_verify() checks it, 0 when it holds another or there is
+ * none, -errno when that cannot be told.
+ */
+int upatch_archived_as(const char *name,
+		       const __u8 payload[UPATCH_PAYLOAD_HASH_LEN]) __must_check;
+
+/*
  * The upatches the set holds that do not run: no pin directory, and for a
  * Java one no jar installed as archived; a BPF one is detached with no
  * unload of record, which only a task with runtime authority does. cb runs

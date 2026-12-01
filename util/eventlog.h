@@ -86,6 +86,15 @@ int eventlog_boot_lines(int (*cb)(const char *line, size_t len,
  */
 int eventlog_tree_op_measured(__s64 seq, const char *operation_digest);
 
+/*
+ * Whether the last tree record of this boot, a tree_op or a tree_leave,
+ * is the leave of tree_id at last_seq and projection_root, 64 hex digits:
+ * 1, 0, or -errno when the log cannot be read. A leave of the same tree
+ * at the same cursor measured before a later tree record is another one.
+ */
+int eventlog_tree_leave_last(const char *tree_id, __s64 last_seq,
+			     const char *projection_root);
+
 enum eventlog_upatch_event {
 	EVENTLOG_UPATCH_INIT,
 	EVENTLOG_UPATCH_LOAD,

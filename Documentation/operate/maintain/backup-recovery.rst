@@ -99,7 +99,9 @@ into a running target. Rebuild a lost target instead:
 Do not copy an eventlog, an activation journal or the tree state
 ``/var/lib/shirudo/bpm/upatch-tree/`` onto another target. The tree
 state records how far its own target got in the tree, and another
-target would skip every operation up to that point.
+target would skip every operation up to that point. The same holds for
+``/var/lib/shirudo/bpm/tree-left.json``, the trees a target left: on
+another target it would refuse publications that target never saw.
 
 Plan for eventlog growth
 ------------------------

@@ -383,11 +383,25 @@ for generation, (reference, head) in enumerate(heads.items(), start=1):
     payloads.with_name(payloads.name + "-" + reference + ".json") \
         .write_bytes(json.dumps(publication, separators=(",", ":"))
                      .encode())
+
+# A second tree, which t7118 has a node leave the first one for: its one
+# operation loads what the first tree loads at seq 3 and nothing else.
+moved = {
+    "schema": 1,
+    "tree_id": "shirudo-test-move",
+    "generation": 1,
+    "base": {"seq": 0},
+    "operations": [operation(1, "shirudo-test-tree-skip", this_node,
+                             skip_artifact)],
+    "head": {"seq": 1},
+}
+payloads.with_name(payloads.name + "-move-stable.json") \
+    .write_bytes(json.dumps(moved, separators=(",", ":")).encode())
 PY
 
 	for reference in stable updated deleted restored kconfig reloaded \
 			 outcomes stopped fetched fixes keepalive unmatched \
-			 java-added java-deleted; do
+			 java-added java-deleted move-stable; do
 		openssl cms -sign -binary -md sha512 \
 			-in "$payloads-$reference.json" \
 			-signer "$FIXTURE_WORK/trusted/cert.der" \
@@ -403,7 +417,6 @@ import pathlib
 import sys
 
 registry, payloads = map(pathlib.Path, sys.argv[1:3])
-repo = registry / "shirudo" / "upatch-tree"
 
 def digest(body):
     return "sha256:" + hashlib.sha256(body).hexdigest()
@@ -415,10 +428,17 @@ def write(path, body):
 # The manifest in the form bpm tree append writes, which a target takes
 # and no other: the same keys in the same order, with the empty config.
 empty_config = b"{}"
-write(repo / "blobs" / digest(empty_config), empty_config)
 for reference in ("stable", "updated", "deleted", "restored", "kconfig",
                   "reloaded", "outcomes", "stopped", "fetched", "fixes",
-                  "keepalive", "unmatched", "java-added", "java-deleted"):
+                  "keepalive", "unmatched", "java-added", "java-deleted",
+                  "move-stable"):
+    # The second tree has a repository of its own.
+    repo = registry / "shirudo" / "upatch-tree"
+    tag = reference
+    if reference.startswith("move-"):
+        repo = registry / "shirudo" / "upatch-tree-move"
+        tag = reference[len("move-"):]
+    write(repo / "blobs" / digest(empty_config), empty_config)
     stem = payloads.name + "-" + reference
     payload = payloads.with_name(stem + ".json").read_bytes()
     signature = payloads.with_name(stem + ".sig").read_bytes()
@@ -440,7 +460,7 @@ for reference in ("stable", "updated", "deleted", "restored", "kconfig",
              "digest": signature_digest, "size": len(signature)},
         ],
     }
-    write(repo / "manifests" / reference,
+    write(repo / "manifests" / tag,
           json.dumps(manifest, separators=(",", ":")).encode())
 PY
 }

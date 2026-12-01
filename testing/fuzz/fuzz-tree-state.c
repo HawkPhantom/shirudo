@@ -73,6 +73,31 @@ static void leaving_names_two_trees(const __u8 *data, size_t size)
 		abort();
 }
 
+/* A record of the trees a node left names each once, with its mark. */
+static void left_names_each_tree_once(const __u8 *data, size_t size)
+{
+	static struct tree_left left;
+	int i, j;
+
+	if (tree_left_parse((const char *)data, size, &left)) {
+		if (left.n)
+			abort();
+		return;
+	}
+	if (left.n < 0 || left.n > TREE_LEFT_MAX)
+		abort();
+	for (i = 0; i < left.n; i++) {
+		if (!bpm_package_name_ok(left.marks[i].tree_id) ||
+		    left.marks[i].generation < 0 || left.marks[i].last_seq < 0)
+			abort();
+		for (j = 0; j < i; j++) {
+			if (!strcmp(left.marks[i].tree_id,
+				    left.marks[j].tree_id))
+				abort();
+		}
+	}
+}
+
 int LLVMFuzzerTestOneInput(const __u8 *data, size_t size)
 {
 	struct tree_state state;
@@ -82,6 +107,7 @@ int LLVMFuzzerTestOneInput(const __u8 *data, size_t size)
 	if (fd < 0)
 		return 0;
 	leaving_names_two_trees(data, size);
+	left_names_each_tree_once(data, size);
 	rc = tree_state_read(&state);
 	eventlog_matches_a_state_read(&state, rc);
 	outcomes_read_back_as_written(fd, size);

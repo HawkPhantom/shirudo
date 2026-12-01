@@ -655,6 +655,35 @@ rc=<rc> (<strerror>)`` and exits 1:
      - The publication is of another tree than the ``tree_id`` of
        ``upatch-tree.conf`` names (``EINVAL``). A line before it names
        both trees. Nothing is recorded or applied.
+   * - ``tree_rejoin``
+     - The node has no tree state and left this tree at a later
+       generation or cursor than the publication holds (``ERANGE``).
+       Nothing is recorded or applied.
+   * - ``leave_check``
+     - The node is told to follow another tree and cannot join it: its
+       publication cannot be fetched or does not verify, is of another
+       tree than the one named (``EINVAL``), is older than the node left
+       that tree at (``ERANGE``), cannot be walked back to its first
+       operation, or the node has left 64 other trees (``ENOSPC``). A
+       line before it names both trees. The node stays on its tree and
+       nothing is unloaded.
+   * - ``leave_pending``
+     - An operation a sync left in flight on the tree the node is to
+       leave cannot be reconciled with the tree eventlog
+       (``EKEYREJECTED``), or its record cannot be read. The node stays.
+   * - ``leave_record``
+     - ``tree-leaving.json`` cannot be written, or the one an earlier
+       sync wrote cannot be read.
+   * - ``leave_unload``, ``leave_measure``, ``leave_mark``,
+       ``leave_commit``
+     - A step of a leave failed: an unload of what the tree loaded, the
+       ``tree_leave`` event, the write of ``tree-left.json``, or the
+       removal of the tree's state. ``tree-leaving.json`` stays, and the
+       next sync makes the steps again. Under ``leave_unload`` also
+       when what the tree loaded cannot be told, with nothing unloaded:
+       a cached artifact cannot be read or no longer hashes to its name
+       (``EKEYREJECTED``), or what is loaded under an artifact's name
+       cannot be read. A line before it names the artifact.
    * - ``operation_validate``
      - An operation of the publication is malformed or its digest does
        not match.

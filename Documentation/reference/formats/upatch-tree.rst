@@ -23,8 +23,9 @@ operations, and the checks that keep a publication from taking a node
 back, within the bounds :doc:`/contribute/testing/proof-coverage` lists.
 Lean 4 proves that across any history of syncs, stops and reboots a
 node's generation, cursor and tree eventlog never go back and each
-operation is applied at most once; CBMC shows that ``bpm tree sync``
-makes exactly the model's writes.
+operation is applied at most once, between two leaves of a tree
+(`Leaving a tree`_); CBMC shows that ``bpm tree sync`` makes exactly the
+model's writes.
 
 Overview
 --------
@@ -98,8 +99,8 @@ Names
      - Rule
    * - ``tree_id``
      - ``--tree-id``, else the package name of the first append
-     - A package name (:doc:`bpm-formats`). Fixed for the life of the
-       tree. Distinct from the operation ``id``.
+     - A package name (:doc:`bpm-formats`) of at most 127 bytes. Fixed
+       for the life of the tree. Distinct from the operation ``id``.
    * - Operation ``id``
      - Beefile ``[upatches.tree] id``
      - Must equal the upatch name of the artifact it publishes, so the
@@ -387,7 +388,11 @@ Target acceptance
    name, and every operation has a valid ``id``, ``op`` and digests and a
    correct ``operation_digest``.
 #. ``tree_id`` equals the one ``upatch-tree.conf`` names, when it names
-   one, and the one the node recorded.
+   one, and the one the node recorded. A node whose state names another
+   tree than the file leaves that tree first, see `Leaving a tree`_.
+#. A node without a state that left this tree before takes a publication
+   whose ``generation`` is not below the one it left the tree at and
+   whose ``head.seq`` is not below its cursor then.
 #. A publication other than the recorded one has a higher
    ``generation``. A direct successor that names a
    ``parent_manifest_digest`` names the recorded manifest.
@@ -622,6 +627,75 @@ The next sync does this with what a stopped one left:
   pending one, which that sync passed over, then the pending
   operation's, 3 when it is an ``add`` whose upatch is not loaded, with
   its ``status/<id>``, and 1 otherwise.
+
+Leaving a tree
+--------------
+
+A node follows one tree at a time. It leaves the tree its ``state.json``
+names when ``upatch-tree.conf`` names another one with ``tree_id``, which
+a new signed config image brings. A file without ``tree_id`` never makes
+a node leave: a publication of another tree is then refused, as before.
+
+Before it changes anything, ``bpm tree sync`` checks that it can join the
+tree it is told to follow: the publication verifies, is of that tree, is
+not older than the node left that tree at if it did, and the walk back
+to its first operation is within the limit and every segment of it is
+served. A check that fails leaves the node on its tree, with what the
+tree loaded still loaded. The sync then makes these steps, in this order:
+
+#. It writes ``/var/lib/shirudo/bpm/tree-leaving.json``: the tree it
+   leaves, the generation, cursor and projection root it leaves it at,
+   and the tree it leaves it for. An operation a stopped sync left in
+   ``pending.json`` counts when the tree eventlog or this boot's eventlog
+   records it; the cursor and the root are then the ones after it.
+#. It unloads every upatch the tree loaded that is still loaded as the
+   tree loaded it, in name order. Each unload is measured as an
+   ``upatch_unload`` or a ``java_unload`` with the reason ``tree_leave``,
+   before the detach, without an unload directive.
+#. It extends the register with a ``tree_leave`` event
+   (:doc:`/reference/eventlog`).
+#. It records the tree, the generation and the cursor in
+   ``/var/lib/shirudo/bpm/tree-left.json``.
+#. It renames ``upatch-tree/`` to ``upatch-tree.left/``, removes that
+   directory and then ``tree-leaving.json``.
+
+The same run then joins the new tree as a node without a state does,
+from its first operation. A upatch both trees carry is unloaded by the
+leave and loaded again by the join.
+
+The node keeps no record of which command loaded a upatch. What the tree
+loaded is taken to be each artifact in ``artifacts/`` that is no unload
+directive and whose name is loaded with the artifact's payload. A upatch
+loaded by hand with the same name and payload as one the tree fetched is
+unloaded with the tree's. An artifact whose name is archived with its
+payload and not loaded, as after a load or an upgrade cut short, loses
+its archive without an unload event, so that the next boot does not
+restore a upatch of a tree the node has left.
+
+A leave whose scan cannot tell what the tree loaded fails under
+``leave_unload`` before it unloads anything, and the node stays on its
+tree: an artifact that cannot be read or whose bytes no longer hash to
+the layer digest in its name (``EKEYREJECTED``), or a pin directory or
+Java archive of an artifact's name that cannot be read. A line before
+the failure names the artifact. An artifact that still hashes to its
+name and is no upatch is passed over, as the cache takes a blob before
+the sync checks it and such a blob never loaded.
+
+A sync that finds ``tree-leaving.json`` finishes that leave before it
+reads ``upatch-tree.conf``, whatever the file names by then. Every step
+can be made again: an unload finds nothing loaded, the ``tree_leave``
+event is not measured twice in one boot when it is the last tree record
+of the eventlog, the mark is the same, and the rename and the removals
+take away what is left. After a reboot in between, the event is measured
+again in the new boot. ``bpm tree sync --dry-run`` reports a leave it
+would make or finish and makes none; it then prints no report.
+
+``tree-left.json`` holds one mark for each tree the node left,
+``tree_id``, ``generation`` and ``last_seq``, the highest of each when it
+left a tree more than once. It holds at most 64 trees, and a node that
+has left 64 other trees does not leave its tree. The node keeps the file
+for good: without the state it dropped, the mark is what refuses a
+publication from before the leave when the node joins the tree again.
 
 :doc:`/reference/files` lists every file shirudo keeps.
 
