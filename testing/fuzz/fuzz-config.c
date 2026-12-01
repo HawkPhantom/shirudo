@@ -18,6 +18,10 @@ int LLVMFuzzerTestOneInput(const __u8 *data, size_t size)
 	char line[PATH_MAX], copy[PATH_MAX], key_file[BPM_MAX_KEY];
 	char endpoint[BPM_MAX_ENDPOINT], reference[BPM_MAX_DIGEST];
 	char index_repository[BPM_MAX_ENDPOINT] = {};
+	const struct bpm_conf_key tree_keys[] = {
+		{ "endpoint", endpoint, sizeof(endpoint) },
+		{ "reference", reference, sizeof(reference) },
+	};
 	struct config cfg;
 	char path[64];
 	FILE *fp;
@@ -37,8 +41,7 @@ int LLVMFuzzerTestOneInput(const __u8 *data, size_t size)
 				      index_repository,
 				      sizeof(index_repository), key_file,
 				      sizeof(key_file));
-		bpm_parse_tree_line(line, endpoint, sizeof(endpoint),
-				    reference, sizeof(reference));
+		bpm_parse_tree_line(line, tree_keys, ARRAY_SIZE(tree_keys));
 	}
 	if (fp)
 		fclose(fp);

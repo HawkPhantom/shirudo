@@ -1530,6 +1530,10 @@ struct bpm_tree_config {
 
 static int load_tree_config(struct bpm_tree_config *cfg)
 {
+	const struct bpm_conf_key keys[] = {
+		{ "endpoint", cfg->endpoint, sizeof(cfg->endpoint) },
+		{ "reference", cfg->reference, sizeof(cfg->reference) },
+	};
 	size_t capacity = 0;
 	char *line = NULL;
 	int got, ret = 0;
@@ -1542,10 +1546,7 @@ static int load_tree_config(struct bpm_tree_config *cfg)
 	while (!ret && (got = read_text_line(fp, &line, &capacity,
 					     PATH_MAX - 1)) != 0) {
 		if (got < 0 ||
-		    bpm_parse_tree_line(line, cfg->endpoint,
-					sizeof(cfg->endpoint),
-					cfg->reference,
-					sizeof(cfg->reference)))
+		    bpm_parse_tree_line(line, keys, ARRAY_SIZE(keys)))
 			ret = -EINVAL;
 	}
 	libc_free(line);

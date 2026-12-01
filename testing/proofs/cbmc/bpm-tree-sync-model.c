@@ -331,13 +331,13 @@ void xfree(void *p, size_t size)
 {
 }
 
-int bpm_parse_tree_line(char *line, char *endpoint, size_t endpoint_sz,
-			char *reference, size_t reference_sz)
+int bpm_parse_tree_line(char *line, const struct bpm_conf_key *keys,
+			size_t n_keys)
 {
-	endpoint[0] = 'e';
-	endpoint[1] = '\0';
-	reference[0] = 'r';
-	reference[1] = '\0';
+	keys[0].value[0] = 'e';
+	keys[0].value[1] = '\0';
+	keys[1].value[0] = 'r';
+	keys[1].value[1] = '\0';
 	return 0;
 }
 

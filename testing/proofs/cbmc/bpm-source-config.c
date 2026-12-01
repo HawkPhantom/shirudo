@@ -121,6 +121,10 @@ static void source_line(void)
 static void tree_line(void)
 {
 	char endpoint[OUT], reference[OUT], e[OUT], r[OUT];
+	const struct bpm_conf_key keys[] = {
+		{ "endpoint", endpoint, OUT },
+		{ "reference", reference, OUT },
+	};
 	char was[LINE_MAX + 1], *line = any_line(was);
 	char *eq = strchr(line, '=');
 	bool is_e, is_r, quoted;
@@ -129,7 +133,7 @@ static void tree_line(void)
 
 	memcpy(e, endpoint, OUT);
 	memcpy(r, reference, OUT);
-	ret = bpm_parse_tree_line(line, endpoint, OUT, reference, OUT);
+	ret = bpm_parse_tree_line(line, keys, ARRAY_SIZE(keys));
 	is_e = key_is(line, eq, "endpoint");
 	is_r = key_is(line, eq, "reference");
 	if (!eq) {

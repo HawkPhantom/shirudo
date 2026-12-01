@@ -62,13 +62,12 @@ static char *trim(char *s)
 	return s;
 }
 
-int bpm_parse_tree_line(char *line,
-			char *endpoint, size_t endpoint_sz,
-			char *reference, size_t reference_sz)
+int bpm_parse_tree_line(char *line, const struct bpm_conf_key *keys,
+			size_t n_keys)
 {
 	char *eq = strchr(line, '=');
 	char *key, *value;
-	size_t len;
+	size_t len, i;
 
 	if (!eq)
 		return 0;
@@ -82,11 +81,10 @@ int bpm_parse_tree_line(char *line,
 		value[len - 1] = '\0';
 		value++;
 	}
-	if (!strcmp(key, "endpoint") &&
-	    strscpy(endpoint, value, endpoint_sz) < 0)
-		return -E2BIG;
-	if (!strcmp(key, "reference") &&
-	    strscpy(reference, value, reference_sz) < 0)
-		return -E2BIG;
+	for (i = 0; i < n_keys; i++) {
+		if (!strcmp(key, keys[i].name) &&
+		    strscpy(keys[i].value, value, keys[i].size) < 0)
+			return -E2BIG;
+	}
 	return 0;
 }
