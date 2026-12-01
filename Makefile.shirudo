@@ -275,6 +275,7 @@ UTIL_SRCS := \
     util/http.c \
     util/enroll.c \
     util/tenant.c \
+    util/tree_service.c \
     util/bpm_cleanup.c \
     util/bpm_install.c \
     util/bpm_package.c \
@@ -1369,6 +1370,8 @@ $(FUZZ_OUT)/fuzz-oci-http: testing/fuzz/fuzz-oci-http.c $(FUZZ_BASE) \
                             $(FUZZ_OCI)
 $(FUZZ_OUT)/fuzz-oci-ref: testing/fuzz/fuzz-oci-ref.c $(FUZZ_BASE) \
                            $(FUZZ_OCI)
+$(FUZZ_OUT)/fuzz-tree-service: testing/fuzz/fuzz-tree-service.c \
+                                $(FUZZ_BASE) util/tree_service.c $(FUZZ_OCI)
 $(FUZZ_OUT)/fuzz-registry-auth: testing/fuzz/fuzz-registry-auth.c \
                                  $(FUZZ_BASE) $(FUZZ_OCI)
 $(FUZZ_OUT)/fuzz-config: testing/fuzz/fuzz-config.c $(FUZZ_BASE) \

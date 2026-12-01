@@ -63,6 +63,7 @@ attest-pcr		--unwind 1 --unwindset harness.0:65,harness.1:33,harness.2:33,hex_de
 attest-challenge	--unwind 3 --unwindset any_strings.0:514,any_strings.1:6,hex_decode.0:257,strlen.0:514,strnlen.0:514,strcmp.0:20,memchr.0:514,memcpy.0:33
 enroll-instance-id	--unwind 22 LEN=0-21
 enroll-replies		--unwind 3 --unwindset any_strings.0:1026,any_strings.1:6,session_valid.0:1026,line_valid.0:257,harness.0:1026,harness.1:257,challenge.0:1026,result.0:257,hex_decode.0:35,strlen.0:514,strcmp.0:28,memchr.0:1026,reason_from_name.0:6
+tree-service-replies	--unwind 3 --unwindset json_parse.0:514,json_parse.1:6,harness.0:514,harness.1:130,strlen.0:514,strcmp.0:28,memchr.0:514,strchr.0:6,url_bytes.0:514,memcmp.0:8,strncmp.0:12
 eventlog-records	--unwind 34 LEN=0-32
 config-image		--unwind 6 --unwindset memcmp.0:89,harness.0:33 LEN=0,511,512,4096
 config-auth		--unwind 18 LEN=0-16

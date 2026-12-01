@@ -1244,9 +1244,9 @@ The unit suites in :src:`testing/unit/` cover 49 of the modules in
 ``kernel_prereq``, ``kernel_release``, ``keys``, ``log``, ``measured``,
 ``options``,
 ``paths``, ``report``, ``seal``, ``string``, ``sysinfo``, ``tenant``,
-``timefmt``, ``tpm``, ``upatch``,
-``upatch_decode``, ``upatch_files``, ``upatch_pins``, ``upatch_resolve``,
-``upatch_verify`` and ``xdp``, and
+``timefmt``, ``tpm``, ``tree_service``, ``upatch``, ``upatch_decode``,
+``upatch_files``, ``upatch_pins``, ``upatch_resolve``, ``upatch_verify``
+and ``xdp``, and
 ``overflow`` the arithmetic of
 :src:`include/shirudo/overflow.h`. ``jar`` covers the
 ``shirudo-build`` checks of a Java agent's jar in
@@ -1349,8 +1349,12 @@ output.
      - TPM structures in evidence
    * - ``tree``
      - A upatch tree publication
+   * - ``tree-service``
+     - The assignment of a tree service as a target reads it, and the
+       ``shirudo://`` endpoint that names one
    * - ``tree-state``
-     - The tree's ``state.json``, eventlog and outcome lines
+     - The tree's ``state.json``, eventlog and outcome lines, the record
+       of a leave and of the trees a target left
    * - ``upatch``
      - A ``.upatch`` container and its decoder table
    * - ``upatch-info``
@@ -1488,9 +1492,10 @@ Coverage by area
        ``t7101``, ``t7102``, ``t7103``, ``t7104``, ``t7105``, ``t7106``,
        ``t7107``, ``t7108``, ``t7109``, ``t7110``, ``t7113``,
        ``t9105``, ``t9109``, ``t9110``, ``t9111``.
-       Fuzz: ``tree``,
+       Fuzz: ``tree``, ``tree-service``,
        ``tree-state``, ``kconfig``. Unit: ``bpm_tree``,
-       ``bpm_tree_overlap``, ``bpm_tree_state``, ``chain_history``,
+       ``bpm_tree_overlap``, ``bpm_tree_state``, ``tree_service``,
+       ``chain_history``,
        ``kernel_build_id``, ``kernel_release``
    * - Policy labels
      - upatch labels and Beefile serialization: ``t3109``, ``t7006``.

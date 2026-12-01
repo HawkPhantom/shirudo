@@ -893,6 +893,18 @@ Attestation, event logs, and TPM
        node named and no reason, or as refused with one of the four
        reasons; a node's name holds no control byte; a refusal leaves
        nothing of the reply in the result
+   * - ``tree-service-replies``
+     - ``tree_assignment_parse()``
+     - Every length of answer and every outcome of ``json_parse()``, each
+       member any string that fits its room; ``bpm_package_name_ok()``
+       as any verdict
+     - An answer past its limit is refused; an assignment is taken only
+       as unassigned with no tree named, or as assigned with a tree ID
+       ``bpm_package_name_ok()`` takes, an endpoint of ``oci://`` and a
+       host, and a reference, both of bytes a URL holds as they are
+       without a query, a fragment or a ``..``, the reference without a
+       slash; a refusal, and an unassigned answer, leave nothing of the
+       answer in the result
    * - ``tpm-reader``
      - The TPM reader primitives of :src:`util/tpm_wire.c`: ``get8()``
        to ``get64()``, ``get2b()``, ``get2b_fixed()``, ``get_name()``
@@ -2213,6 +2225,12 @@ two parsers of a service's replies. ``enroll_request_emit()`` and
 cover and have none, and neither have ``enroll_marker_emit()`` and
 ``enroll_marker_parse()``, which write and read a file of the target's
 own sealed state; the ``enroll`` unit cases read what all four write.
+
+Of :src:`util/tree_service.c` the proof covers the parser of a service's
+answer. ``tree_service_url()`` formats a URL from an endpoint of the
+signed config and ``tree_query_emit()`` writes through the emitter the
+``json-`` proofs cover; the ``tree_service`` unit cases and the
+``tree-service`` fuzz target cover both.
 
 Of the other files the proofs read in part, these functions have no
 proof: ``dns_name_valid()`` of :src:`util/string.c` at its limits of a
