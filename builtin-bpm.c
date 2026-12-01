@@ -2444,12 +2444,12 @@ static int tree_walk_forward(struct tree_source *src, struct tree_sync *sync,
 	return tree_apply_segment(sync, tag, tag_digest, w->n == 1);
 }
 
-static int cmd_bpm_tree_sync(bool dry_run, const char *report_path)
+static int cmd_bpm_tree_sync(const struct bpm_tree_config *cfg, bool dry_run,
+			     const char *report_path)
 {
 	struct tree_source src = {};
 	struct tree_walk walk = {};
 	struct tree_sync sync = { .dry_run = dry_run };
-	struct bpm_tree_config cfg;
 	struct tree_publication pub = {};
 	char manifest_digest[BPM_MAX_DIGEST];
 	char report[PATH_MAX] = {};
@@ -2459,23 +2459,15 @@ static int cmd_bpm_tree_sync(bool dry_run, const char *report_path)
 		ret = -ENAMETOOLONG;
 		goto out;
 	}
-	ret = load_tree_config(&cfg);
-	/* Optional integration: manual `shirudo upatch` remains valid. */
-	if (ret == -ENOENT) {
-		ret = 0;
-		goto out;
-	}
-	if (ret)
-		goto out;
 	ret = tree_state_read(&sync.state);
 	if (!ret)
 		sync.have_state = true;
 	else if (ret != -ENOENT)
 		goto out;
-	ret = tree_source_open(&cfg, &src);
+	ret = tree_source_open(cfg, &src);
 	if (ret)
 		goto out;
-	ret = tree_fetch_checked(&src, cfg.reference, &pub, manifest_digest,
+	ret = tree_fetch_checked(&src, cfg->reference, &pub, manifest_digest,
 				 sizeof(manifest_digest));
 	if (ret)
 		goto out;
@@ -3226,6 +3218,7 @@ static int bpm_info_cmd(int argc, const char **argv)
 static int bpm_tree_cmd(int argc, const char **argv)
 {
 	const char *values[ARRAY_SIZE(bpm_tree_sync_opts)] = {};
+	struct bpm_tree_config cfg;
 	struct opt_parser p;
 	int lock, ret;
 	bool dry_run;
@@ -3275,7 +3268,13 @@ static int bpm_tree_cmd(int argc, const char **argv)
 		}
 	}
 	if (ret >= 0)
-		ret = cmd_bpm_tree_sync(dry_run, values[TREE_SYNC_REPORT]);
+		ret = load_tree_config(&cfg);
+	/* Optional integration: manual `shirudo upatch` remains valid. */
+	if (ret == -ENOENT)
+		ret = 0;
+	else if (!ret)
+		ret = cmd_bpm_tree_sync(&cfg, dry_run,
+					values[TREE_SYNC_REPORT]);
 	return bpm_finish(lock, ret, "tree sync");
 }
 

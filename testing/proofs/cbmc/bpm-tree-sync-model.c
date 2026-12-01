@@ -268,39 +268,6 @@ bool image_config_active(void)
 	return true;
 }
 
-int image_open(enum image_path which, int flags)
-{
-	return 3;
-}
-
-static FILE conf_file;
-
-FILE *fdopen(int fd, const char *mode)
-{
-	return &conf_file;
-}
-
-int fclose(FILE *f)
-{
-	return 0;
-}
-
-static char conf_line[2] = "x";
-
-int read_text_line(FILE *f, char **line, size_t *cap, size_t max)
-{
-	static int calls;
-
-	if (calls++)
-		return 0;
-	*line = conf_line;
-	return 1;
-}
-
-void libc_free(void *p)
-{
-}
-
 void *xcalloc(size_t nmemb, size_t size)
 {
 	static struct trusted_set trusted;
@@ -329,16 +296,6 @@ int keys_check_image_set(const struct trusted_set *trusted)
 
 void xfree(void *p, size_t size)
 {
-}
-
-int bpm_parse_tree_line(char *line, const struct bpm_conf_key *keys,
-			size_t n_keys)
-{
-	keys[0].value[0] = 'e';
-	keys[0].value[1] = '\0';
-	keys[1].value[0] = 'r';
-	keys[1].value[1] = '\0';
-	return 0;
 }
 
 int tree_state_read(struct tree_state *out)
@@ -1388,6 +1345,7 @@ static void any_replay_root(void)
 
 void harness(void)
 {
+	const struct bpm_tree_config cfg = { .endpoint = "e", .reference = "r" };
 	__u32 first_failure;
 	bool accepted;
 	int ret;
@@ -1402,7 +1360,7 @@ void harness(void)
 	any_publication();
 	any_replay_root();
 	accepted = run();
-	ret = cmd_bpm_tree_sync(false, NULL);
+	ret = cmd_bpm_tree_sync(&cfg, false, NULL);
 	__CPROVER_assert(failed || n_got == n_want,
 			 "all of them when nothing fails");
 	__CPROVER_assert(failed || (ret == 0) == accepted,
