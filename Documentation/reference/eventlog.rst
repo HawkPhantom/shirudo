@@ -92,8 +92,8 @@ Every record carries these fields:
      - The event, 64 hex digits: the value extended into the register.
    * - ``type``
      - string
-     - ``init``, ``upatch_load``, ``upatch_unload``, ``key_revoke`` or
-       ``tree_op``.
+     - ``init``, ``upatch_load``, ``upatch_unload``, ``java_load``,
+       ``java_unload``, ``key_revoke``, ``tree_op`` or ``tree_leave``.
    * - ``boot_id``
      - string
      - ``/proc/sys/kernel/random/boot_id`` at the append.
@@ -144,6 +144,13 @@ Event kinds
        ``delete``), ``id`` (the upatch name) and ``operation_digest``
        (``sha256:<hex>``). ``chain``: the register value after the
        event.
+   * - ``tree_leave``
+     - No command. ``attest verify``, ``attest predict`` and the
+       commands that fold this boot's records read it.
+     - ``leave``: object with ``tree_id``, ``last_seq`` (integer) and
+       ``projection_root`` (64 hex digits), the tree a node left and its
+       cursor and projection root there. ``chain``: the register value
+       after the event.
 
 Fields of an init record
 ~~~~~~~~~~~~~~~~~~~~~~~~
@@ -247,10 +254,16 @@ document.
      - ``SHA256("shirudo-key-revoke\0" || cert_sha256)``
    * - ``tree_op``
      - ``SHA256("shirudo-tree\0" || seq || operation_digest)``
+   * - ``tree_leave``
+     - ``SHA256("shirudo-tree-leave\0" || last_seq || projection_root ||
+       tree_id)``
 
 - ``name`` is the upatch name's bytes without a terminating NUL, at most
   256 bytes.
-- ``seq`` is the tree sequence number as an 8-byte big-endian integer.
+- ``seq`` and ``last_seq`` are tree sequence numbers as 8-byte
+  big-endian integers.
+- ``tree_id`` is the tree ID's bytes without a terminating NUL, at most
+  127 bytes.
 - ``set_digest`` is the SHA-256 of one line ``<payload_sha256> <name>\n``
   per member of ``set``, prefixed with ``java `` for a member whose
   ``type`` is ``java``, sorted by name, concatenated. An empty set

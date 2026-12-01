@@ -6,6 +6,7 @@
  * the operator.
  */
 
+#include <ctype.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <stdarg.h>
@@ -603,6 +604,9 @@ struct parse {
 	char		tree_op[16];
 	char		tree_digest_hex[sizeof("sha256:") + 64];
 	__s64		tree_seq;
+	char		left_tree[CHAIN_TREE_ID_MAX + 1];
+	char		left_root_hex[65];
+	__s64		left_seq;
 	char		key_fingerprint[65];
 	char		key_sha_hex[65];
 	struct record	*recs;
@@ -632,6 +636,17 @@ static bool record_word(const char *s)
 {
 	for (; *s; s++)
 		if ((*s < 'a' || *s > 'z') && *s != '_')
+			return false;
+	return true;
+}
+
+/* A tree ID as the report may print it: the bytes of a package name. */
+static bool tree_id_word(const char *s)
+{
+	if (!*s)
+		return false;
+	for (; *s; s++)
+		if (!isalnum((__u8)*s) && *s != '.' && *s != '_' && *s != '-')
 			return false;
 	return true;
 }
@@ -726,6 +741,19 @@ static int on_record(void *ctx)
 				       p->tree_digest_hex + 7) < 0)
 				return -E2BIG;
 		}
+	} else if (!strcmp(p->type, "tree_leave")) {
+		__u8 root[32], event[32];
+
+		if (tree_id_word(p->left_tree) && p->left_seq >= 0 &&
+		    !hex_decode(p->left_root_hex, root, 32) &&
+		    !chain_tree_leave_event(p->left_tree, p->left_seq, root,
+					    event)) {
+			r->derived = !memneq_explicit(event, r->digest, 32);
+			if (strsprintf(r->label, sizeof(r->label),
+				       "tree %s at seq %lld", p->left_tree,
+				       (__s64)p->left_seq) < 0)
+				return -E2BIG;
+		}
 	} else if (!strcmp(p->type, "key_revoke")) {
 		__u8 sha[32], event[32];
 
@@ -752,12 +780,15 @@ static int on_record(void *ctx)
 	p->tree_id[0] = '\0';
 	p->tree_op[0] = '\0';
 	p->tree_digest_hex[0] = '\0';
+	p->left_tree[0] = '\0';
+	p->left_root_hex[0] = '\0';
 	p->key_fingerprint[0] = '\0';
 	p->key_sha_hex[0] = '\0';
 	p->anchor[0] = '\0';
 	p->writer_public_hex[0] = '\0';
 	p->bound_in[0] = '\0';
 	p->tree_seq = 0;
+	p->left_seq = 0;
 	p->rec_pcr = -1;
 	p->rec_phase_pcr = -1;
 	p->rec_reset = -1;
@@ -980,6 +1011,13 @@ static int evidence_parse(struct verify *v, const char *evidence, size_t len)
 		  p->tree_digest_hex, sizeof(p->tree_digest_hex), 0,
 		  NULL, 0 },
 	};
+	struct json_field leave_sub[] = {
+		{ "tree_id", JSON_T_STRING, p->left_tree,
+		  sizeof(p->left_tree), 0, NULL, 0 },
+		{ "last_seq", JSON_T_INT, &p->left_seq, 0, 0, NULL, 0 },
+		{ "projection_root", JSON_T_STRING, p->left_root_hex,
+		  sizeof(p->left_root_hex), 0, NULL, 0 },
+	};
 	struct json_field rec_sub[] = {
 		{ "type", JSON_T_STRING, p->type,
 		  sizeof(p->type), 0, NULL, 0 },
@@ -1015,6 +1053,8 @@ static int evidence_parse(struct verify *v, const char *evidence, size_t len)
 		  upatch_sub, ARRAY_SIZE(upatch_sub) },
 		{ "tree", JSON_T_OBJECT, NULL, 0, 0, tree_sub,
 		  ARRAY_SIZE(tree_sub) },
+		{ "leave", JSON_T_OBJECT, NULL, 0, 0, leave_sub,
+		  ARRAY_SIZE(leave_sub) },
 		{ "key", JSON_T_OBJECT, NULL, 0, 0, key_sub,
 		  ARRAY_SIZE(key_sub) },
 	};

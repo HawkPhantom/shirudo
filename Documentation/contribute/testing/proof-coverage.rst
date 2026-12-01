@@ -951,10 +951,11 @@ Attestation, event logs, and TPM
    * - ``attest-replay-model``
      - ``on_record()``
      - Eventlogs of 1 to 3 records: an init of any reset count, the load
-       of a BPF upatch, the unload of a Java one, a tree operation or
-       another type, each with or without a record word, a digest, fields
-       that decode and a valid name; hex decoding and event digests as
-       stubs, the record types and their tags as copies
+       of a BPF upatch, the unload of a Java one, a tree operation, the
+       leave of a tree or another type, each with or without a record
+       word, a digest, fields that decode and a valid name or tree ID;
+       hex decoding and event digests as stubs, the record types and
+       their tags as copies
      - Refuses exactly where ``step`` of ``Shirudo.AttestReplay`` does and
        keeps the records of the last init, their digests, which are
        derived, ``inits_epoch`` and the last init's reset count and digest
@@ -967,15 +968,17 @@ Attestation, event logs, and TPM
        were; a refusal marks nothing
    * - ``chain-events``
      - ``chain_upatch_tag()``, ``chain_upatch_event()``,
-       ``chain_key_event()``, ``chain_tree_event()``, ``chain_fold()``,
+       ``chain_key_event()``, ``chain_tree_event()``,
+       ``chain_tree_leave_event()``, ``chain_fold()``,
        ``chain_history_step()``, ``chain_init_event()`` of an empty set
-     - Names of 0 to 8 and 255 to 257 bytes; every payload, digest,
-       sequence number, register and history root
+     - Names and tree IDs of 0 to 8, 126 to 128 and 255 to 257 bytes;
+       every payload, digest, sequence number, register and history root
      - SHA-256 is given exactly the bytes of the Lean model
        ``Shirudo.Events``: the tag and its NUL, then the fixed fields, the
-       name cut at 256 bytes and the sequence number most significant byte
-       first; the event, or the next history root, is the digest, or zeros
-       with the error; a BPF or Java load or unload takes the model's tag
+       name cut at 256 bytes, the tree ID at 127 and the sequence number
+       most significant byte first; the event, or the next history root,
+       is the digest, or zeros with the error; a BPF or Java load or
+       unload takes the model's tag
    * - ``measured-fold-model``
      - ``measured_event()``, ``measured_holds()``
      - Every sequence of up to six init, load and unload records over two
@@ -1826,8 +1829,10 @@ Attestation, event logs, and TPM
        digest and none to 32 zero bytes, for ``verify_sound`` only the
        64-byte strings of the folds; names ``upatch_name_valid()``
        accepts, and for a load or an unload ``attest predict`` expects
-       any name of 1 to 256 bytes; sequence numbers of a ``__s64``
-     - CBMC, ``chain-events``, names of up to 8 and of 255 to 257 bytes;
+       any name of 1 to 256 bytes; tree IDs of at most 127 bytes;
+       sequence numbers of a ``__s64``
+     - CBMC, ``chain-events``, names and tree IDs of up to 8, of 126 to
+       128 and of 255 to 257 bytes;
        the listing of a non-empty set and the NV extend by review
    * - ``Shirudo.Measured``, ``measured_event()`` of :src:`util/measured.c`
      - ``holds_iff``: ``measured_holds()`` finds a name and payload exactly

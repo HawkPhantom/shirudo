@@ -80,8 +80,9 @@ int eventlog_boot_lines(int (*cb)(const char *line, size_t len,
 
 /*
  * Whether this boot's records hold the tree_op of operation seq with
- * operation_digest: 1, 0, or -errno when the log cannot be read. A boot
- * without an init record holds none.
+ * operation_digest since the last tree_leave record, if there is one: 1,
+ * 0, or -errno when the log cannot be read. A boot without an init record
+ * holds none.
  */
 int eventlog_tree_op_measured(__s64 seq, const char *operation_digest);
 

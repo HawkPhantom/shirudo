@@ -97,9 +97,12 @@ struct record_fields {
 	char			payload_hex[2 * UPATCH_PAYLOAD_HASH_LEN + 1];
 	char			member_type[8];
 	__s64			seq;
+	char			left_tree[CHAIN_TREE_ID_MAX + 1];
+	char			left_root_hex[2 * 32 + 1];
+	__s64			left_seq;
 	struct measured_upatch	*set;
 	size_t			n;
-	bool			init, upatch, key, tree;
+	bool			init, upatch, key, tree, leave;
 };
 
 /* The fields one record's set entries are parsed into, for that record only. */
@@ -152,6 +155,13 @@ static int record_parse(const char *line, size_t len, struct record_fields *r)
 		{ "operation_digest", JSON_T_STRING, r->operation,
 		  sizeof(r->operation), 0, NULL, 0 },
 	};
+	struct json_field leave[] = {
+		{ "tree_id", JSON_T_STRING, r->left_tree, sizeof(r->left_tree),
+		  0, NULL, 0 },
+		{ "last_seq", JSON_T_INT, &r->left_seq, 0, 0, NULL, 0 },
+		{ "projection_root", JSON_T_STRING, r->left_root_hex,
+		  sizeof(r->left_root_hex), 0, NULL, 0 },
+	};
 	struct record_set entries = { r, entry };
 	struct json_array set = { record_set_entry, &entries };
 	struct json_field f[] = {
@@ -167,6 +177,8 @@ static int record_parse(const char *line, size_t len, struct record_fields *r)
 		  ARRAY_SIZE(upatch) },
 		{ "key", JSON_T_OBJECT, NULL, 0, 0, key, ARRAY_SIZE(key) },
 		{ "tree", JSON_T_OBJECT, NULL, 0, 0, tree, ARRAY_SIZE(tree) },
+		{ "leave", JSON_T_OBJECT, NULL, 0, 0, leave,
+		  ARRAY_SIZE(leave) },
 	};
 
 	if (json_parse(line, len, f, ARRAY_SIZE(f)) || !f[0].seen ||
@@ -176,6 +188,8 @@ static int record_parse(const char *line, size_t len, struct record_fields *r)
 	r->upatch = f[5].seen;
 	r->key = key[0].seen;
 	r->tree = tree[0].seen && tree[1].seen && r->seq > 0;
+	r->leave = leave[0].seen && leave[1].seen && leave[2].seen &&
+		   r->left_tree[0] && r->left_seq >= 0;
 	return 0;
 }
 
@@ -220,6 +234,15 @@ static int tree_event_of(struct record_fields *r, __u8 event[32])
 	return chain_tree_event(r->seq, operation, event);
 }
 
+static int leave_event_of(struct record_fields *r, __u8 event[32])
+{
+	__u8 root[32];
+
+	if (!r->leave || hex_decode(r->left_root_hex, root, sizeof(root)))
+		return -EINVAL;
+	return chain_tree_leave_event(r->left_tree, r->left_seq, root, event);
+}
+
 static int record_event_of(struct record_fields *r, __u8 event[32])
 {
 	__u32 type;
@@ -233,6 +256,8 @@ static int record_event_of(struct record_fields *r, __u8 event[32])
 		return key_event_of(r, event);
 	if (!strcmp(r->type, "tree_op"))
 		return tree_event_of(r, event);
+	if (!strcmp(r->type, "tree_leave"))
+		return leave_event_of(r, event);
 	return -EINVAL;
 }
 

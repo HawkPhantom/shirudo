@@ -475,6 +475,12 @@ signed config image.
        NUL in the log hides no record behind it and its line reads as
        ``unparseable``, an append that did not finish is no entry, and
        the entries counted are the entries listed
+   * - ``t4008-predict-tree-events``
+     - ``attest predict`` folds the leave of a upatch tree as
+       ``SHA256("shirudo-tree-leave\0" || last_seq || projection_root ||
+       tree_id)``: the tree, the cursor and the root each change the
+       register, a leave is no tree operation of the same numbers, and
+       one without a tree, a cursor or a root is refused
    * - ``t4010-systemd-enroll``
      - ``shirudo-enroll.service`` as text: what it runs and after what,
        its retries and the exit status it does not retry, that it does
@@ -1440,9 +1446,10 @@ Coverage by area
      - ``t4001``, ``t4003``, ``t4101``, ``t4102``, ``t4103``,
        ``t6125``, ``t6128``, ``t6143``, ``t6144``. Unit: ``chain``, ``tpm``
    * - Attestation
-     - ``t2003``, ``t2005``, ``t4003``, ``t4004``, ``t4102``,
-       ``t4104``, ``t9105``, ``t9109``, ``t9112``. Fuzz: ``attest``,
-       ``attest-report``, ``tpm-wire``. Unit: ``crypto_openssl``
+     - ``t2003``, ``t2005``, ``t4003``, ``t4004``, ``t4008``,
+       ``t4102``, ``t4104``, ``t9105``, ``t9109``, ``t9112``. Fuzz:
+       ``attest``, ``attest-report``, ``tpm-wire``. Unit:
+       ``crypto_openssl``
    * - Eventlog
      - ``t4002``, ``t4007``, ``t4102``, ``t5007``, ``t6114``, ``t6128``.
        Fuzz: ``eventlog``. Unit: ``eventlog``, ``io``

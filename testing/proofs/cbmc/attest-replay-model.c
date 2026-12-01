@@ -5,9 +5,10 @@
  * on_record() of util/attest.c against step of the Lean model
  * Shirudo.AttestReplay, on every eventlog of up to LEN records: an init
  * record of any reset count, the load of a BPF upatch, the unload of a
- * Java one, a tree operation or a type the verifier does not read, each
- * with or without a word for its type, a digest, fields that decode and a
- * name upatch_name_valid() takes. After each record, on_record() refuses
+ * Java one, a tree operation, the leave of a tree or a type the verifier
+ * does not read, each with or without a word for its type, a digest,
+ * fields that decode and a name upatch_name_valid() takes, or for a leave
+ * a tree ID the report may print. After each record, on_record() refuses
  * exactly where step does, and keeps the records of the last init, their
  * digests, which of them are derived, inits_epoch and the last init's
  * reset count and digest as step does. Digests and decoded fields are one
@@ -141,13 +142,21 @@ int chain_tree_event(__s64 seq, const __u8 operation[32], __u8 event[32])
 	return 0;
 }
 
+int chain_tree_leave_event(const char *tree_id, __s64 last_seq,
+			   const __u8 root[32], __u8 event[32])
+{
+	memset(event, (__u8)(root[0] ^ ((__u8)last_seq ^ 1) ^
+			     (tree_id[0] ^ 't')), 32);
+	return 0;
+}
+
 int chain_key_event(const char *tag, const __u8 cert[32], __u8 event[32])
 {
 	memset(event, (__u8)(cert[0] ^ 0x20), 32);
 	return 0;
 }
 
-enum kind { K_INIT, K_LOAD, K_JAVA_UNLOAD, K_TREE, K_OTHER };
+enum kind { K_INIT, K_LOAD, K_JAVA_UNLOAD, K_TREE, K_LEAVE, K_OTHER };
 
 /* step's state, each digest its byte. */
 struct model {
@@ -170,13 +179,14 @@ static void fill(char *s, size_t len, char c)
 static void any_record(struct parse *p, enum kind k, bool word, char digest,
 		       char field, bool fields_ok, bool name_ok, __s64 reset)
 {
-	static const char types[6][16] = {
-		"init", "upatch_load", "java_unload", "tree_op", "zz", "Init",
+	static const char types[7][16] = {
+		"init", "upatch_load", "java_unload", "tree_op", "tree_leave",
+		"zz", "Init",
 	};
 	size_t i;
 
 	for (i = 0; i < sizeof(p->type); i++)
-		p->type[i] = types[word ? k : 5][i];
+		p->type[i] = types[word ? k : 6][i];
 	if (digest)
 		fill(p->digest_hex, 64, digest);
 	if (k == K_INIT) {
@@ -199,6 +209,13 @@ static void any_record(struct parse *p, enum kind k, bool word, char digest,
 		p->tree_seq = 1;
 		memcpy(p->tree_digest_hex, "sha256:", 7);
 		fill(p->tree_digest_hex + 7, 64, field);
+	} else if (k == K_LEAVE) {
+		if (name_ok)
+			strscpy_literal(p->left_tree, "t");
+		else
+			strscpy_literal(p->left_tree, "!");
+		p->left_seq = 1;
+		fill(p->left_root_hex, 64, field);
 	}
 }
 
@@ -230,7 +247,8 @@ static bool model_step(struct model *m, enum kind k, bool word, char digest,
 	}
 	if ((k == K_LOAD || k == K_JAVA_UNLOAD) && !name_ok)
 		return false;
-	if (k == K_LOAD || k == K_TREE)
+	/* A leave whose tree ID the report may not print derives nothing. */
+	if (k == K_LOAD || k == K_TREE || (k == K_LEAVE && name_ok))
 		event = (__u8)field;
 	else if (k == K_JAVA_UNLOAD)
 		event = (__u8)(field ^ 3);

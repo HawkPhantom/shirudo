@@ -160,6 +160,22 @@ int chain_tree_event(__s64 seq, const __u8 operation_digest[32],
 	return sha256_buffer(buf, taglen + 40, event);
 }
 
+int chain_tree_leave_event(const char *tree_id, __s64 last_seq,
+			   const __u8 projection_root[32], __u8 event[32])
+{
+	__u8 buf[sizeof("shirudo-tree-leave") + 8 + 32 + CHAIN_TREE_ID_MAX];
+	size_t taglen = sizeof("shirudo-tree-leave"), i;
+	size_t idlen = strnlen(tree_id, CHAIN_TREE_ID_MAX);
+	__u64 s = (__u64)last_seq;
+
+	memcpy(buf, "shirudo-tree-leave", taglen);
+	for (i = 0; i < 8; i++)
+		buf[taglen + i] = (__u8)(s >> (56 - 8 * i));
+	memcpy(buf + taglen + 8, projection_root, 32);
+	memcpy(buf + taglen + 40, tree_id, idlen);
+	return sha256_buffer(buf, taglen + 40 + idlen, event);
+}
+
 int chain_fold(__u8 chain[32], const __u8 event[32])
 {
 	__u8 cat[64];

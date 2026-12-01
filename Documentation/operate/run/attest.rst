@@ -490,7 +490,8 @@ records, never from the target's eventlog.
    boot, in
    order: ``load:<name>=<payload-sha256>``,
    ``unload:<name>=<payload-sha256>``,
-   ``revoke:<label>=<cert-sha256>`` or ``tree:<seq>=<digest>``.
+   ``revoke:<label>=<cert-sha256>``, ``tree:<seq>=<digest>`` or
+   ``tree-leave:<tree-id>@<seq>=<projection-root>``.
 
    ``set_digest`` covers the boot set, ``init_event`` is the init
    record's digest and ``register_at_boot`` is the register right after

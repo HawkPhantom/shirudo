@@ -142,6 +142,49 @@ static void tree_record(char *buf, size_t cap, __s64 seq, const char *op)
 	ASSERT_EQ(e.err, 0);
 }
 
+static void leave_record(char *buf, size_t cap)
+{
+	struct json_emit e = { .buf = buf, .cap = cap };
+	__u8 digest[32];
+
+	memset(digest, 9, sizeof(digest));
+	eventlog_record_open(&e, "tree_leave", digest);
+	json_obj_open_key(&e, "leave");
+	json_kv_string(&e, "tree_id", "fleet-base");
+	json_kv_int(&e, "last_seq", 3);
+	json_kv_string(&e, "projection_root", DIGEST_HEX);
+	json_obj_close(&e);
+	json_obj_close(&e);
+	ASSERT_EQ(e.err, 0);
+}
+
+/*
+ * Two trees that start with the same operations give them the same
+ * digests at the same sequence numbers. What the node measured for the
+ * tree it left must not pass for an operation of the tree it joined.
+ */
+static void tree_op_before_a_leave_is_not_this_tree_s(void)
+{
+	char init[1024], tree[1024], leave[1024], text[4096];
+	int len;
+
+	use_log();
+	record(init, sizeof(init), "init", 1);
+	tree_record(tree, sizeof(tree), 3, OPERATION);
+	leave_record(leave, sizeof(leave));
+	len = strsprintf(text, sizeof(text), "%s\n%s\n%s\n", init, tree,
+			 leave);
+	ASSERT_TRUE(len > 0);
+	write_log(text, (size_t)len);
+	EXPECT_EQ(eventlog_tree_op_measured(3, OPERATION), 0);
+	len = strsprintf(text, sizeof(text), "%s\n%s\n%s\n%s\n", init, tree,
+			 leave, tree);
+	ASSERT_TRUE(len > 0);
+	write_log(text, (size_t)len);
+	EXPECT_EQ(eventlog_tree_op_measured(3, OPERATION), 1);
+	drop_log();
+}
+
 /*
  * Tree recovery asks whether an operation was measured this boot before
  * it applies the operation again, which would measure it twice.
@@ -338,6 +381,7 @@ static const struct unit_case cases[] = {
 	UNIT_CASE(unfinished_append_is_no_record),
 	UNIT_CASE(nul_in_the_log_is_refused),
 	UNIT_CASE(tree_op_measured_this_boot),
+	UNIT_CASE(tree_op_before_a_leave_is_not_this_tree_s),
 	UNIT_CASE(set_counts_in_an_init_record_alone),
 	UNIT_CASE(upatch_records_name_type_and_direction),
 	UNIT_CASE(java_records_count_as_upatch_events),

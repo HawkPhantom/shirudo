@@ -196,8 +196,9 @@ static const struct opt_spec predict_opts[] = {
 	[PREDICT_TREE_ROOT] = { "--tree-root", 0, 0, "<hex>",
 		"the upatch tree projection root at boot" },
 	[PREDICT_EVENT] = { "--event", 0, OPT_REPEAT, "<kind>:<name>=<hex>",
-		"a load, unload, java-load, java-unload, tree:<seq> or "
-		"revoke:<fingerprint> event after boot" },
+		"a load, unload, java-load, java-unload, tree:<seq>, "
+		"tree-leave:<tree-id>@<seq> or revoke:<fingerprint> event "
+		"after boot" },
 	[PREDICT_BIND_PCR] = { "--bind-pcr", 0, OPT_REPEAT, "<n>=<hex>",
 		"PCR 9 and 11 values at binding, for the register name" },
 	[PREDICT_JSON] = { "--json", 0, 0, NULL,
@@ -340,6 +341,18 @@ static int apply_event(const char *spec, __u8 chain[32])
 		if (parse_s64(name, strlen(name), 1, INT64_MAX, &seq))
 			return -EINVAL;
 		if (chain_tree_event(seq, digest, event))
+			return -EIO;
+	} else if (span_equals(spec, kind_len, "tree-leave")) {
+		char *at = strrchr(name, '@');
+		__s64 seq;
+
+		/* <tree-id>@<seq>: the tree and the cursor it was left at. */
+		if (!at || at == name ||
+		    (size_t)(at - name) > CHAIN_TREE_ID_MAX ||
+		    parse_s64(at + 1, strlen(at + 1), 0, INT64_MAX, &seq))
+			return -EINVAL;
+		*at = '\0';
+		if (chain_tree_leave_event(name, seq, digest, event))
 			return -EIO;
 	} else if (span_equals(spec, kind_len, "revoke")) {
 		if (chain_key_event("shirudo-key-revoke", digest, event))

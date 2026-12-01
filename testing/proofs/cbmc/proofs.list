@@ -109,7 +109,7 @@ bpm-tree-manifest	--max-field-sensitivity-array-size 768 --unwind 80 --unwindset
 bpm-source-config	--unwind 24
 bpm-oci-strings	--unwind 9
 bpm-semver-model	--slice-formula --unwind 1 --unwindset strlen.0:10,strcmp.0:10,span_until.0:2,span_until.1:4,digits.0:10,parse_base.0:10,parse_base.1:10,semver_parse.0:4,semver_identifiers.0:4,semver_identifiers.1:3,prerelease_compare.0:3,memchr.0:4,memcmp.0:4,bpm_semver_compare.0:4,strnlen.0:10,any_string.0:10,break_at.0:10,split_on.0:10,next_ident.0:4,numeral.0:8,numeric.0:8,ident_ok.0:4,identifiers.0:3,lex_bytes.0:10,memcmp_model.0:4,lex_idents.0:3,semver_model_compare.0:4 LEN=9
-chain-events		--unwind 258 LEN=0-8,255-257
+chain-events		--unwind 258 LEN=0-8,126-128,255-257
 hex-model		--unwind 20
 paths-bpffs-name-model	--unwind 20
 json-emit-string-model	--unwind 5 --unwindset put_string_n.0:5,put_string_n.1:5,put_raw.0:7,model_write.0:5,model_write.1:5,memcmp.0:27 LEN=0-4

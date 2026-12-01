@@ -53,8 +53,9 @@ inductive Kind where
   /-- A load or an unload: whether `upatch_name_valid()` takes its name,
   and the event its fields name if they decode. -/
   | upatch (nameOk : Bool) (event : Option Event)
-  /-- A tree operation, a key revocation or a type `on_record()` does not
-  read: the event its fields name if they decode, none otherwise. -/
+  /-- A tree operation, the leave of a tree, a key revocation or a type
+  `on_record()` does not read: the event its fields name if they decode,
+  none otherwise. -/
   | other (event : Option Event)
 
 /-- One element of the evidence's eventlog. -/

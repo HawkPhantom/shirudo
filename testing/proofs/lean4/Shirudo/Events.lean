@@ -19,7 +19,11 @@ hashes them. Every event is SHA-256 of a tag, its NUL and fixed fields:
 - `chain_key_event()`: `"shirudo-key-revoke"` and the certificate's
   digest;
 - `chain_tree_event()`: `"shirudo-tree"`, the operation's sequence
-  number, as a `__u64` most significant byte first, and its digest.
+  number, as a `__u64` most significant byte first, and its digest;
+- `chain_tree_leave_event()`: `"shirudo-tree-leave"`, the cursor the node
+  left its tree at, as a `__u64` most significant byte first, the
+  projection root there and the tree's ID cut at
+  `strnlen(tree_id, CHAIN_TREE_ID_MAX)`.
 
 `chain_fold()`, and the TPM's NV extend, set the register to SHA-256 of
 the register and the event, from 32 zero bytes before the first extend.
@@ -33,15 +37,17 @@ string `chain_init_event()` builds, and `Event.digest` the event digest.
 A byte is a `UInt8`, a digest 32 of them, a C string the bytes before its
 NUL. testing/proofs/cbmc/chain-events.c checks that the C hashes exactly
 `Fields.bytes` for every name of up to 8 bytes and of 255 to 257, every
+tree ID of up to 8 bytes, of 126 to 128 and of 255 to 257, every
 payload, digest and sequence number, the init event of an empty set
 included, `fold` for every register and event and `historyBytes` for
 every root and digest.
 
 On the domain the callers admit, upatch names that `upatch_name_valid()`
-accepts of at most `UPATCH_NAME_MAX` bytes and sequence numbers a
-`__s64` holds, `Fields.bytes` is injective (`bytes_injective`): the first
-NUL ends the tag, no tag holds one and no two are equal, and every field
-after it has a fixed length but the name, which runs to the end. The
+accepts of at most `UPATCH_NAME_MAX` bytes, tree IDs of at most
+`CHAIN_TREE_ID_MAX` and sequence numbers a `__s64` holds, `Fields.bytes`
+is injective (`bytes_injective`): the first NUL ends the tag, no tag
+holds one and no two are equal, and every field after it has a fixed
+length but the name or the tree ID, which runs to the end. The
 listing is injective while no name holds a newline (`listing_injective`):
 no hex digit is the `j` of `"java "`, so a Java line cannot pass for a
 BPF one.
@@ -82,6 +88,9 @@ open Shirudo
 /-- `UPATCH_NAME_MAX` of include/shirudo/upatch.h. -/
 def nameMax : Nat := 256
 
+/-- `CHAIN_TREE_ID_MAX`. -/
+def treeIdMax : Nat := 127
+
 /-- The bytes of a C string literal before its NUL. -/
 def ascii (s : String) : List UInt8 := s.toList.map fun c => c.toNat.toUInt8
 
@@ -108,6 +117,7 @@ def tagJava : List UInt8 := ascii "shirudo-java"
 def tagJavaUnload : List UInt8 := ascii "shirudo-java-unload"
 def tagKeyRevoke : List UInt8 := ascii "shirudo-key-revoke"
 def tagTree : List UInt8 := ascii "shirudo-tree"
+def tagTreeLeave : List UInt8 := ascii "shirudo-tree-leave"
 def tagHistory : List UInt8 := ascii "shirudo-tree-history"
 
 /-- `strnlen(s, max)` of the C string whose bytes, up to its NUL, start
@@ -127,6 +137,7 @@ inductive Fields where
   | javaUnload (name : List UInt8) (payload : Digest)
   | keyRevoke (cert : Digest)
   | tree (seq : Int) (operation : Digest)
+  | leave (treeId : List UInt8) (seq : Int) (root : Digest)
 
 /-- `chain_init_event()`'s `tag` buffer: `"shirudo-init"` copied with its
 NUL, then the certificate set's digest, the set's and the tree root. -/
@@ -156,6 +167,14 @@ sequence number and the operation's digest. -/
 def treeBytes (seq : Int) (operation : Digest) : List UInt8 :=
   tagTree ++ [0] ++ be64 (u64OfS64 seq) ++ operation.bytes
 
+/-- `chain_tree_leave_event()`'s buffer: `"shirudo-tree-leave"` with its
+NUL, the cursor, the projection root and the tree's ID up to
+`strnlen(tree_id, CHAIN_TREE_ID_MAX)`. -/
+def leaveBytes (treeId : List UInt8) (seq : Int) (root : Digest) :
+    List UInt8 :=
+  tagTreeLeave ++ [0] ++ be64 (u64OfS64 seq) ++ root.bytes ++
+    treeId.take (strnlen treeId treeIdMax)
+
 /-- `chain_history_step()`'s buffer: `"shirudo-tree-history"` with its
 NUL, the history root before the operation and the operation's digest.
 It is no register event: a tree's history root is a chain of its own. -/
@@ -171,6 +190,7 @@ def Fields.bytes : Fields → List UInt8
   | .javaUnload n p => upatchBytes tagJavaUnload n p
   | .keyRevoke c => keyBytes tagKeyRevoke c
   | .tree s o => treeBytes s o
+  | .leave t s r => leaveBytes t s r
 
 /-! ### The domain the callers admit -/
 
@@ -206,6 +226,11 @@ not cut. The names `attest predict` reads with
 fit too, though `upatch_name_valid()` need not accept them. -/
 def NameFits (n : List UInt8) : Prop := 0 ∉ n ∧ n.length ≤ nameMax
 
+/-- What the encoding needs of a tree ID: a C string that `strnlen()`
+does not cut. The IDs `bpm_package_name_ok()` accepts, of at most 127
+bytes, fit. -/
+def IdFits (t : List UInt8) : Prop := 0 ∉ t ∧ t.length ≤ treeIdMax
+
 /-- A sequence number a `__s64` holds. -/
 def S64 (seq : Int) : Prop :=
   -9223372036854775808 ≤ seq ∧ seq < 9223372036854775808
@@ -217,6 +242,7 @@ def Fields.Fits : Fields → Prop
   | .javaLoad n _ => NameFits n
   | .javaUnload n _ => NameFits n
   | .tree s _ => S64 s
+  | .leave t s _ => IdFits t ∧ S64 s
   | _ => True
 
 theorem nameValid_mem {n : List UInt8} (h : nameValid n = true) :
@@ -277,6 +303,11 @@ theorem strnlen_fits {n : List UInt8} (h : NameFits n) :
   rw [strnlen, takeWhile_no_nul n h.1, Nat.min_eq_left h.2]
   exact List.take_of_length_le (Nat.le_refl _)
 
+theorem strnlen_id_fits {t : List UInt8} (h : IdFits t) :
+    t.take (strnlen t treeIdMax) = t := by
+  rw [strnlen, takeWhile_no_nul t h.1, Nat.min_eq_left h.2]
+  exact List.take_of_length_le (Nat.le_refl _)
+
 theorem be64_length (s : Nat) : (be64 s).length = 8 := by
   simp [be64]
 
@@ -323,6 +354,7 @@ def Fields.tag : Fields → List UInt8
   | .javaUnload .. => tagJavaUnload
   | .keyRevoke .. => tagKeyRevoke
   | .tree .. => tagTree
+  | .leave .. => tagTreeLeave
 
 /-- What follows the tag's NUL. -/
 def Fields.body : Fields → List UInt8
@@ -333,11 +365,13 @@ def Fields.body : Fields → List UInt8
   | .javaUnload n p => p.bytes ++ n.take (strnlen n nameMax)
   | .keyRevoke c => c.bytes
   | .tree s o => be64 (u64OfS64 s) ++ o.bytes
+  | .leave t s r =>
+    be64 (u64OfS64 s) ++ r.bytes ++ t.take (strnlen t treeIdMax)
 
 theorem Fields.bytes_eq (f : Fields) : f.bytes = f.tag ++ 0 :: f.body := by
   cases f <;>
     simp [Fields.bytes, Fields.tag, Fields.body, initBytes, upatchBytes,
-      keyBytes, treeBytes]
+      keyBytes, treeBytes, leaveBytes]
 
 theorem Fields.tag_no_nul (f : Fields) : 0 ∉ f.tag := by
   cases f <;> simp only [Fields.tag] <;> decide
@@ -380,10 +414,17 @@ theorem Fields.body_injective {f g : Fields} (hf : f.Fits) (hg : g.Fits)
     have hs := u64OfS64_injective hf hg
       (be64_injective (u64OfS64_lt s) (u64OfS64_lt s') h'.1)
     rw [hs, Digest.ext_bytes h'.2]
+  case leave.leave t s r t' s' r' =>
+    have h' := List.append_inj h (by rw [be64_length, be64_length])
+    have hs := u64OfS64_injective hf.2 hg.2
+      (be64_injective (u64OfS64_lt s) (u64OfS64_lt s') h'.1)
+    obtain ⟨hr, ht⟩ := split_digest h'.2
+    rw [strnlen_id_fits hf.1, strnlen_id_fits hg.1] at ht
+    rw [hs, hr, ht]
 
-/-- Two events whose names `strnlen()` does not cut, and whose sequence
-numbers a `__s64` holds, hash the same bytes only when they are the same
-event. -/
+/-- Two events whose names and tree IDs `strnlen()` does not cut, and
+whose sequence numbers a `__s64` holds, hash the same bytes only when they
+are the same event. -/
 theorem bytes_injective_of_fits {f g : Fields} (hf : f.Fits) (hg : g.Fits)
     (h : f.bytes = g.bytes) : f = g := by
   rw [Fields.bytes_eq, Fields.bytes_eq] at h
@@ -391,13 +432,15 @@ theorem bytes_injective_of_fits {f g : Fields} (hf : f.Fits) (hg : g.Fits)
   exact Fields.body_injective hf hg (Fields.tag_kind ht) hb
 
 /-- The events the callers admit: names `upatch_name_valid()` accepts of
-at most `UPATCH_NAME_MAX` bytes, sequence numbers of a `__s64`. -/
+at most `UPATCH_NAME_MAX` bytes, tree IDs of at most `CHAIN_TREE_ID_MAX`,
+sequence numbers of a `__s64`. -/
 def Fields.Admitted : Fields → Prop
   | .upatch n _ => NameAdmitted n
   | .unload n _ => NameAdmitted n
   | .javaLoad n _ => NameAdmitted n
   | .javaUnload n _ => NameAdmitted n
   | .tree s _ => S64 s
+  | .leave t s _ => IdFits t ∧ S64 s
   | _ => True
 
 theorem Fields.Admitted.fits {f : Fields} (h : f.Admitted) : f.Fits := by
@@ -407,6 +450,7 @@ theorem Fields.Admitted.fits {f : Fields} (h : f.Admitted) : f.Fits := by
   | javaLoad n p => exact NameAdmitted.fits h
   | javaUnload n p => exact NameAdmitted.fits h
   | tree s o => exact h
+  | leave t s r => exact h
   | init => trivial
   | keyRevoke => trivial
 
@@ -686,7 +730,7 @@ theorem sorts_tie (n : List UInt8) (p q : Digest) :
 /-- An event the register measures, as the target means it: an init event
 with its certificate set's digest, the restored set as `qsort()` left it
 and the tree root; a load or an unload of a BPF or a Java upatch; a key
-revocation; a tree operation. -/
+revocation; a tree operation; the leave of a tree. -/
 inductive Event where
   | init (cert : Digest) (set : List Member) (treeRoot : Digest)
   | load (name : List UInt8) (payload : Digest)
@@ -695,6 +739,7 @@ inductive Event where
   | javaUnload (name : List UInt8) (payload : Digest)
   | keyRevoke (cert : Digest)
   | tree (seq : Int) (operation : Digest)
+  | leave (treeId : List UInt8) (seq : Int) (root : Digest)
 
 /-- The events the callers admit. -/
 def Event.Admitted : Event → Prop
@@ -705,11 +750,13 @@ def Event.Admitted : Event → Prop
   | .javaUnload n _ => NameAdmitted n
   | .keyRevoke _ => True
   | .tree s _ => S64 s
+  | .leave t s _ => IdFits t ∧ S64 s
 
 /-- The events the operator can expect: `attest predict --event` takes a
 load or an unload of a name of 1 to 256 bytes, those before the first
-`=`, which need only fit, and a tree operation of a sequence number a
-`__s64` holds; an init event's set passes `measured_set_add()`, whose
+`=`, which need only fit, a tree operation of a sequence number a
+`__s64` holds and the leave of a tree whose ID has at most
+`CHAIN_TREE_ID_MAX` bytes; an init event's set passes `measured_set_add()`, whose
 names `upatch_name_valid()` accepts. Every admitted event is one. -/
 def Event.Predicted : Event → Prop
   | .init _ s _ => ∀ m ∈ s, NameAdmitted m.name
@@ -719,6 +766,7 @@ def Event.Predicted : Event → Prop
   | .javaUnload n _ => NameFits n
   | .keyRevoke _ => True
   | .tree s _ => S64 s
+  | .leave t s _ => IdFits t ∧ S64 s
 
 theorem Event.Admitted.predicted {e : Event} (h : e.Admitted) :
     e.Predicted := by
@@ -730,6 +778,7 @@ theorem Event.Admitted.predicted {e : Event} (h : e.Admitted) :
   | javaUnload n p => exact NameAdmitted.fits h
   | keyRevoke => trivial
   | tree s o => exact h
+  | leave t s r => exact h
 
 variable (sha : List UInt8 → Digest)
 
@@ -743,6 +792,7 @@ def Event.fields : Event → Fields
   | .javaUnload n p => .javaUnload n p
   | .keyRevoke c => .keyRevoke c
   | .tree s o => .tree s o
+  | .leave t s r => .leave t s r
 
 /-- The event digest `chain_*_event()` gives. -/
 def Event.digest (e : Event) : Digest := sha (e.fields sha).bytes
@@ -793,6 +843,7 @@ theorem Event.admitted_fields {e : Event} (h : e.Admitted) :
   | javaUnload n p => exact h
   | keyRevoke => trivial
   | tree s o => exact h
+  | leave t s r => exact h
 
 theorem Event.predicted_fits {e : Event} (h : e.Predicted) :
     (e.fields sha).Fits := by
@@ -804,6 +855,7 @@ theorem Event.predicted_fits {e : Event} (h : e.Predicted) :
   | javaUnload n p => exact h
   | keyRevoke => trivial
   | tree s o => exact h
+  | leave t s r => exact h
 
 theorem Event.bytes_mem_inputs (e : Event) :
     (e.fields sha).bytes ∈ e.inputs sha := by
@@ -839,6 +891,7 @@ theorem Event.digest_injective_on (a b : Event) (ha : a.Predicted)
     | (simp only [Fields.javaUnload.injEq] at hf; rw [hf.1, hf.2])
     | (simp only [Fields.keyRevoke.injEq] at hf; rw [hf])
     | (simp only [Fields.tree.injEq] at hf; rw [hf.1, hf.2])
+    | (simp only [Fields.leave.injEq] at hf; rw [hf.1, hf.2.1, hf.2.2])
 
 /-- Equal registers come from the same admitted events, in the same order,
 when SHA-256 maps no two different strings the two histories hash to one

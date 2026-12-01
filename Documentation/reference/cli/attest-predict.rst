@@ -72,6 +72,10 @@ Events
        the directive names
    * - ``tree:<sequence>=<operation-digest>``
      - an operation ``bpm tree sync`` applied
+   * - ``tree-leave:<tree-id>@<sequence>=<projection-root>``
+     - the leave of the tree ``<tree-id>``, of at most 127 bytes, at the
+       last sequence number the node processed and the projection root
+       it held there
    * - ``revoke:<label>=<certificate-sha256>``
      - a key revocation. ``<certificate-sha256>`` is the SHA-256 of the
        revoked certificate. ``<label>`` is required and not used.

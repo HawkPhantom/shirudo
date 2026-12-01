@@ -67,6 +67,15 @@ int chain_upatch_event(const char *tag, const char *name,
 		       const __u8 payload[32], __u8 event[32]) __must_check;
 int chain_tree_event(__s64 seq, const __u8 operation_digest[32],
 		     __u8 event[32]) __must_check;
+/*
+ * SHA256("shirudo-tree-leave" || NUL || last_seq || projection_root ||
+ * tree_id): a node leaves the tree tree_id at that cursor and root. The
+ * sequence number is big-endian, the ID cut at CHAIN_TREE_ID_MAX bytes.
+ */
+#define CHAIN_TREE_ID_MAX 127
+int chain_tree_leave_event(const char *tree_id, __s64 last_seq,
+			   const __u8 projection_root[32],
+			   __u8 event[32]) __must_check;
 int chain_fold(__u8 chain[32], const __u8 event[32]) __must_check;
 /* A step for every operation, whatever its outcome here; out may be prev. */
 int chain_history_step(const __u8 prev[32], const __u8 operation_digest[32],

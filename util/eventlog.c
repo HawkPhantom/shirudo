@@ -541,9 +541,13 @@ static int tree_op_line(const char *line, size_t len, bool is_init,
 
 	if (json_parse(line, len, f, ARRAY_SIZE(f)))
 		return -EINVAL;
-	if (f[0].seen && !strcmp(type, "tree_op") && tree[0].seen &&
-	    tree[1].seen && seq == t->seq &&
-	    !strcmp(digest, t->operation_digest))
+	if (!f[0].seen)
+		return 0;
+	/* What the node measured for a tree it has left is not this tree's. */
+	if (!strcmp(type, "tree_leave"))
+		t->found = false;
+	else if (!strcmp(type, "tree_op") && tree[0].seen && tree[1].seen &&
+		 seq == t->seq && !strcmp(digest, t->operation_digest))
 		t->found = true;
 	return 0;
 }
