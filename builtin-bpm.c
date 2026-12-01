@@ -46,6 +46,7 @@
 #include "util/format.h"
 #include "util/help.h"
 #include "util/hex.h"
+#include "util/http.h"
 #include "util/io.h"
 #include "util/identity.h"
 #include "util/initrd.h"
@@ -60,6 +61,8 @@
 #include "util/measured.h"
 #include "util/paths.h"
 #include "util/seal.h"
+#include "util/tpm.h"
+#include "util/tree_service.h"
 #include "util/upatch.h"
 #include "util/upatch_pins.h"
 #include "util/upatch_rodata.h"
@@ -1530,7 +1533,40 @@ struct bpm_tree_config {
 	char reference[BPM_MAX_DIGEST];
 	/* The one tree the node takes publications of, or "" for any. */
 	char tree_id[BPM_MAX_NAME];
+	/* The authority of the tree service an endpoint names, or "". */
+	char ca_file[PATH_MAX];
+	/*
+	 * A tree service named the tree, where the signed config did not:
+	 * the node leaves its tree for it only if that tree accepts it.
+	 */
+	bool assigned;
 };
+
+/*
+ * A subscription names a repository, a reference and maybe the tree, or
+ * a tree service, which names all three, and maybe its authority.
+ */
+static int tree_config_check(const struct bpm_tree_config *cfg)
+{
+	char url[TREE_SERVICE_URL_MAX];
+	const char *ca = cfg->ca_file;
+
+	if (!tree_service_named(cfg->endpoint)) {
+		if (!cfg->endpoint[0] || !cfg->reference[0] || ca[0])
+			return -EINVAL;
+		if (cfg->tree_id[0] && !bpm_package_name_ok(cfg->tree_id))
+			return -EINVAL;
+		return 0;
+	}
+	if (cfg->reference[0] || cfg->tree_id[0] ||
+	    tree_service_url(cfg->endpoint, url, sizeof(url)))
+		return -EINVAL;
+	if (ca[0] && ca[0] != '/') {
+		pr_err("bpm tree sync: ca_file %s is not an absolute path", ca);
+		return -EINVAL;
+	}
+	return 0;
+}
 
 static int load_tree_config(struct bpm_tree_config *cfg)
 {
@@ -1538,6 +1574,7 @@ static int load_tree_config(struct bpm_tree_config *cfg)
 		{ "endpoint", cfg->endpoint, sizeof(cfg->endpoint) },
 		{ "reference", cfg->reference, sizeof(cfg->reference) },
 		{ "tree_id", cfg->tree_id, sizeof(cfg->tree_id) },
+		{ "ca_file", cfg->ca_file, sizeof(cfg->ca_file) },
 	};
 	size_t capacity = 0;
 	char *line = NULL;
@@ -1558,11 +1595,7 @@ static int load_tree_config(struct bpm_tree_config *cfg)
 	fclose(fp);
 	if (ret)
 		return ret;
-	if (!cfg->endpoint[0] || !cfg->reference[0])
-		return -EINVAL;
-	if (cfg->tree_id[0] && !bpm_package_name_ok(cfg->tree_id))
-		return -EINVAL;
-	return 0;
+	return tree_config_check(cfg);
 }
 
 static bool tree_digest_valid(const char *digest)
@@ -3676,6 +3709,13 @@ static int tree_leave_check(const struct bpm_tree_config *cfg,
 					 sizeof(digest));
 	if (!ret)
 		ret = tree_expected_check(&pub, cfg);
+	/* A config that names the tree is signed; a service's answer is not. */
+	if (!ret && cfg->assigned &&
+	    !tree_publication_accepts(&pub, state->tree_id)) {
+		pr_err("bpm tree sync: tree %s does not accept nodes from tree %s",
+		       pub.tree_id, state->tree_id);
+		ret = -EPERM;
+	}
 	if (!ret)
 		ret = tree_left_load(&left);
 	if (!ret)
@@ -3770,15 +3810,125 @@ static int tree_leave_told(const struct bpm_tree_config *cfg, bool dry_run,
 	return tree_leave(cfg, &state, dry_run, due);
 }
 
+/* The name of this node's attestation key, which a tree service knows it by. */
+static int tree_node_name(__u8 ak_name[TPM_NAME_LEN])
+{
+	struct tpm *tpm;
+	int ret;
+
+	ret = tpm_open(&tpm);
+	if (ret)
+		return ret;
+	ret = tpm_ak_name(tpm, ak_name);
+	tpm_close(tpm);
+	return ret;
+}
+
+/* One query of the service at url: its answer, parsed. */
+static int tree_assignment_query(const char *url, struct tls_ca *ca,
+				 struct tree_assignment *out)
+{
+	struct http_reply reply = {};
+	__u8 ak_name[TPM_NAME_LEN];
+	char query[TREE_QUERY_MAX];
+	size_t len;
+	int ret;
+
+	ret = tree_node_name(ak_name);
+	if (ret) {
+		tree_sync_report_error("assignment_identity", NULL, ret);
+		return ret;
+	}
+	ret = tree_query_emit(ak_name, query, sizeof(query), &len);
+	if (!ret)
+		ret = http_post_json(url, ca, query, len, TREE_ASSIGNMENT_MAX,
+				     &reply);
+	tls_ca_cleanup(ca);
+	if (!ret && reply.status != 200) {
+		pr_err("bpm tree sync: %s answered HTTP %d", url, reply.status);
+		ret = -EPROTO;
+	}
+	if (ret) {
+		tree_sync_report_error("assignment_fetch", NULL, ret);
+	} else {
+		ret = tree_assignment_parse(reply.body, reply.len, out);
+		if (ret)
+			tree_sync_report_error("assignment_parse", NULL, ret);
+	}
+	http_reply_free(&reply);
+	return ret;
+}
+
+/*
+ * The query under the authority ca_file names, or the system's alone. With
+ * a config image active that authority is read from the image: the image
+ * is signed, and a path is root's to mount over.
+ */
+static int tree_assignment_ask(const char *url, const char *ca_file,
+			       struct tree_assignment *out)
+{
+	struct cert authority = {};
+	struct tls_ca ca = { .cert = &authority };
+	int ret;
+
+	if (!ca_file[0])
+		return tree_assignment_query(url, NULL, out);
+	ret = keys_read_authority(ca_file, &authority);
+	if (ret) {
+		pr_err("bpm tree sync: ca_file %s cannot be read%s: %s", ca_file,
+		       image_config_active() ? " from the config image" : "",
+		       strerror(-ret));
+		return ret;
+	}
+	ret = tree_assignment_query(url, &ca, out);
+	cert_free(&authority);
+	return ret;
+}
+
+/*
+ * Ask the tree service cfg names which tree the node follows, and put its
+ * answer in the subscription's place. The service chooses the tree and no
+ * more: its repository and reference take the checks a subscription of
+ * the config takes, the tree is fetched and verified as any is, and a
+ * node that follows another tree leaves it only for one that accepts it.
+ * *assigned is false for a node the service assigns no tree.
+ */
+static int tree_assignment_fetch(struct bpm_tree_config *cfg, bool *assigned)
+{
+	struct bpm_oci_client c __cleanup(bpm_oci_client_clear) = {};
+	char repository[BPM_MAX_ENDPOINT], url[TREE_SERVICE_URL_MAX];
+	struct tree_assignment a;
+	int ret;
+
+	*assigned = false;
+	ret = tree_service_url(cfg->endpoint, url, sizeof(url));
+	if (!ret)
+		ret = tree_assignment_ask(url, cfg->ca_file, &a);
+	if (ret || !a.assigned)
+		return ret;
+	ret = bpm_oci_parse_tree_repo(a.endpoint, &c, repository,
+				      sizeof(repository));
+	if (ret) {
+		tree_sync_report_error("assignment_check", NULL, ret);
+		return ret;
+	}
+	bpm_copy_string(cfg->endpoint, sizeof(cfg->endpoint), a.endpoint);
+	bpm_copy_string(cfg->reference, sizeof(cfg->reference), a.reference);
+	bpm_copy_string(cfg->tree_id, sizeof(cfg->tree_id), a.tree_id);
+	cfg->assigned = true;
+	*assigned = true;
+	return 0;
+}
+
 /*
  * A sync of the tree the node is told to follow: a leave an earlier sync
  * recorded first, with or without a subscription by now, then the leave
- * the subscription asks for, then the sync.
+ * the subscription or the tree service asks for, then the sync.
  */
 static int tree_follow(bool dry_run, const char *report_path)
 {
 	struct bpm_tree_config cfg;
-	bool due = false;
+	bool due = false, assigned;
 	int ret;
 
 	/* Before a leave, which a sync refused for its report would follow. */
@@ -3791,6 +3941,13 @@ static int tree_follow(bool dry_run, const char *report_path)
 	/* Optional integration: manual `shirudo upatch` remains valid. */
 	if (ret == -ENOENT)
 		return 0;
+	if (!ret && tree_service_named(cfg.endpoint)) {
+		ret = tree_assignment_fetch(&cfg, &assigned);
+		if (!ret && !assigned) {
+			pr_info("bpm tree sync: the tree service assigns this node no tree; nothing is synced");
+			return 0;
+		}
+	}
 	if (!ret)
 		ret = tree_leave_told(&cfg, dry_run, &due);
 	if (ret || due)

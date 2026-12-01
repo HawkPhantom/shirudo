@@ -1,0 +1,137 @@
+..
+   SPDX-License-Identifier: BSD-2-Clause
+   Copyright (c) 2026 Authors of shirudo
+
+:page-type: Reference
+:audience: Operators
+
+Tree service messages
+=====================
+
+The JSON documents a target exchanges with a tree service: the query it
+sends to learn which upatch tree it follows and the assignment it reads
+back. :doc:`upatch-tree` describes the tree an assignment points at, and
+:doc:`/reference/configuration` the subscription that names a service.
+
+Transport
+---------
+
+``shirudo bpm tree sync`` sends one query on every run, to the URL its
+subscription's endpoint gives:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 40 60
+
+   * - Endpoint in ``upatch-tree.conf``
+     - URL asked
+   * - ``shirudo://<host>[:<port>][/<prefix>]``
+     - ``https://<host>[:<port>][/<prefix>]/v1/tree``
+
+.. list-table::
+   :header-rows: 1
+   :widths: 34 26 40
+
+   * - Method and path
+     - Body
+     - Reply with status 200
+   * - ``POST /v1/tree``
+     - Query
+     - Assignment
+
+The service's certificate must chain to the authority ``ca_file`` of the
+subscription names, or to one of the system's. The target reads at most
+4 KiB of the reply. A reply with another status than 200, a longer one
+and one that is no assignment fail the sync, under the phases
+``assignment_fetch`` and ``assignment_parse`` of
+:doc:`/reference/failure-categories`, and the target keeps the tree it
+follows and what that tree loaded.
+
+Names and values
+----------------
+
+.. list-table::
+   :header-rows: 1
+   :widths: 22 78
+
+   * - Value
+     - Form
+   * - ``tree_id``
+     - A package name (:doc:`bpm-formats`), 1 to 127 bytes: a letter or
+       a digit, then letters, digits, ``.``, ``_`` and ``-``.
+   * - ``endpoint``
+     - ``oci://<host>[:<port>]/<repository>``, at most 511 bytes of
+       printable ASCII without a space. No ``?``, ``#`` or ``@``. The
+       repository has no ``..``, ``//`` or ``:`` and neither starts nor
+       ends with ``/``.
+   * - ``reference``
+     - A tag or ``sha256:<digest>``, 1 to 127 bytes of printable ASCII
+       without a space, ``/``, ``?``, ``#`` or ``..``.
+   * - ``ak_name``
+     - The name of a target's attestation key: ``000b`` and 64 lowercase
+       hex digits.
+
+Query
+-----
+
+.. code-block:: json
+
+   {"schema": "shirudo.tree.query/1",
+    "ak_name": "000b..."}
+
+.. list-table::
+   :header-rows: 1
+   :widths: 26 74
+
+   * - Member
+     - Value
+   * - ``schema``
+     - ``shirudo.tree.query/1``
+   * - ``ak_name``
+     - The name of the target's attestation key.
+
+The target writes the members in this order, in at most 512 bytes. The
+query proves no key: the target does not show that it holds the key it
+names.
+
+Assignment
+----------
+
+.. code-block:: json
+
+   {"schema": "shirudo.tree.assignment/1",
+    "status": "assigned",
+    "tree_id": "fleet-base",
+    "endpoint": "oci://registry.example.com/shirudo/fleet-base",
+    "reference": "stable"}
+
+.. code-block:: json
+
+   {"schema": "shirudo.tree.assignment/1",
+    "status": "unassigned"}
+
+.. list-table::
+   :header-rows: 1
+   :widths: 26 74
+
+   * - Member
+     - Value
+   * - ``schema``
+     - ``shirudo.tree.assignment/1``
+   * - ``status``
+     - ``assigned`` or ``unassigned``.
+   * - ``tree_id``
+     - With ``assigned`` only. The tree the node follows.
+   * - ``endpoint``
+     - With ``assigned`` only. The repository the tree is published in.
+   * - ``reference``
+     - With ``assigned`` only. The tag or digest to fetch.
+
+An ``assigned`` answer names all three, and an ``unassigned`` one none
+of them; the target refuses any other. An assignment is not signed. The
+target fetches the publication at the reference, verifies it against
+the signer set of its config and holds it to the tree ID, as it does a
+tree its config names, and leaves the tree it follows for the one
+assigned only when that tree's publication lists its own in ``accepts``.
+An ``unassigned`` answer ends the sync with exit status 0, and the
+target unloads nothing.

@@ -201,6 +201,9 @@ int tree_publication_expected(const struct tree_publication *pub,
  * TREE_MAX_ACCEPTS.
  */
 int tree_accepts_add(struct tree_publication *pub, const char *tree_id);
+/* Whether pub names tree_id among the trees it accepts nodes from. */
+bool tree_publication_accepts(const struct tree_publication *pub,
+			      const char *tree_id);
 int tree_segment_precedes(const struct tree_publication *pred,
 			  const char *pred_manifest_digest,
 			  const struct tree_publication *succ) __must_check;

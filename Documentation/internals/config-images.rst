@@ -185,7 +185,8 @@ A config image holds:
   ``tenant.*`` keys;
 - ``etc/shirudo/bpm/registries.d/`` and ``etc/shirudo/bpm/keys/``, the
   repositories and their certificates;
-- ``etc/shirudo/bpm/upatch-tree.conf``, the tree subscription;
+- ``etc/shirudo/bpm/upatch-tree.conf``, the tree subscription, with
+  the certificate authority of a tree service it names;
 - ``etc/shirudo/node.labels``, the labels tree selectors match;
 - ``keys/trusted/``, further BPF certificates, each with a ``.vouch``
   signature by a certificate already in the set;

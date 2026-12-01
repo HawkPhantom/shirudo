@@ -741,6 +741,18 @@ int tree_accepts_add(struct tree_publication *pub, const char *tree_id)
 	return 0;
 }
 
+bool tree_publication_accepts(const struct tree_publication *pub,
+			      const char *tree_id)
+{
+	int i;
+
+	for (i = 0; i < pub->n_accepts && i < TREE_MAX_ACCEPTS; i++) {
+		if (!strcmp(pub->accepts[i], tree_id))
+			return true;
+	}
+	return false;
+}
+
 int tree_publication_check(const struct tree_publication *pub)
 {
 	__u8 digest[32];

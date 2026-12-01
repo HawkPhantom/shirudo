@@ -189,8 +189,9 @@ tree sync
 ``tree sync`` applies the signed upatch tree that
 ``etc/shirudo/bpm/upatch-tree.conf`` of the config image, or
 ``/etc/shirudo/bpm/upatch-tree.conf`` without one, names (``endpoint``
-and ``reference``). Without that file it exits with 0 at once, without
-reading its options.
+and ``reference``), or the one a tree service names when the file's
+``endpoint`` is ``shirudo://``. Without that file it exits with 0 at
+once, without reading its options.
 
 #. It finishes a leave that an earlier sync recorded in
    ``/var/lib/shirudo/bpm/tree-leaving.json`` and did not finish, also
@@ -200,6 +201,17 @@ reading its options.
    tree's state, as "Leaving a tree" in
    :doc:`/reference/formats/upatch-tree` has it. It leaves nothing when
    it cannot join the tree named.
+
+   With a tree service, it first sends the name of the target's
+   attestation key to the service and reads the tree ID, the repository
+   and the reference from the answer
+   (:doc:`/reference/formats/tree-service`). They take the place of the
+   file's from there on, with one difference: the target leaves its
+   tree for the one the service names only when that tree's publication
+   lists the target's tree in ``accepts``. A service that answers
+   ``unassigned`` ends the sync with exit status 0 and a message,
+   without a report, and nothing is unloaded. A service that cannot be reached fails the
+   sync, and the target keeps what it has loaded.
 #. It fetches the publication, refuses one of another tree than the
    file's ``tree_id`` names, when it names one, and checks the
    publication's tree ID, generation, parent and sequence numbers

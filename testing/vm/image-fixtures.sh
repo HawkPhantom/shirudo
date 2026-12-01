@@ -131,6 +131,8 @@ for name in config-boot-keys config-live-new-key config-live-revoke-a config-rsa
 	config-tree-java-deleted config-tree-pinned config-tree-mispinned \
 	config-tree-nameless config-tree-migrate-a config-tree-migrate-a2 \
 	config-tree-migrate-b config-tree-migrate-b-any \
+	config-tree-service-down config-tree-service-reference \
+	config-tree-service-outside config-tree-oci-ca \
 	config-tree-segments config-tree-segments-other \
 	config-tree-segments-none \
 	config-otel config-jsonl config-jsonl-bad config-interrupted config-end2end \
@@ -185,6 +187,19 @@ for name in config-boot-keys config-live-new-key config-live-revoke-a config-rsa
 		sed "s/@reference@/$reference/g" \
 			"$templates/upatch-tree.conf.in" \
 			>"$root/etc/shirudo/bpm/upatch-tree.conf"
+		# t7119: a tree service nothing listens at, and subscriptions
+		# that mix the keys of a service with those of a repository.
+		conf="$root/etc/shirudo/bpm/upatch-tree.conf"
+		case $name in
+		config-tree-service-down)
+			printf 'endpoint = shirudo://127.0.0.1:9\n' >"$conf" ;;
+		config-tree-service-reference)
+			printf 'endpoint = shirudo://127.0.0.1:9\nreference = stable\n' >"$conf" ;;
+		config-tree-service-outside)
+			printf 'endpoint = shirudo://127.0.0.1:9\nca_file = /etc/ssl/certs/ca-certificates.crt\n' >"$conf" ;;
+		config-tree-oci-ca)
+			printf 'ca_file = /etc/shirudo/ca.pem\n' >>"$conf" ;;
+		esac
 		[ "${name#config-tree-migrate-b}" = "$name" ] ||
 			sed -i "s|/shirudo/upatch-tree\$|/shirudo/upatch-tree-move|" \
 				"$root/etc/shirudo/bpm/upatch-tree.conf"

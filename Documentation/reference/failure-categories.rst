@@ -655,6 +655,23 @@ rc=<rc> (<strerror>)`` and exits 1:
      - The publication is of another tree than the ``tree_id`` of
        ``upatch-tree.conf`` names (``EINVAL``). A line before it names
        both trees. Nothing is recorded or applied.
+   * - ``assignment_identity``
+     - The subscription names a tree service and the name of the
+       target's attestation key cannot be read from the TPM. Nothing is
+       asked or applied.
+   * - ``assignment_fetch``
+     - The tree service cannot be reached (``EHOSTUNREACH``,
+       ``ETIMEDOUT``), answered with more than 4 KiB (``EFBIG``) or with
+       another status than 200 (``EPROTO``), which a line before it
+       names. Nothing is applied and nothing is unloaded.
+   * - ``assignment_parse``
+     - The service's answer is no assignment: another schema or status,
+       an ``assigned`` one without a tree ID, an ``oci://`` endpoint and
+       a reference, or an ``unassigned`` one that names any of them
+       (``EINVAL``).
+   * - ``assignment_check``
+     - The endpoint of the assignment is no repository
+       ``upatch-tree.conf`` could name.
    * - ``tree_rejoin``
      - The node has no tree state and left this tree at a later
        generation or cursor than the publication holds (``ERANGE``).
@@ -662,9 +679,11 @@ rc=<rc> (<strerror>)`` and exits 1:
    * - ``leave_check``
      - The node is told to follow another tree and cannot join it: its
        publication cannot be fetched or does not verify, is of another
-       tree than the one named (``EINVAL``), is older than the node left
-       that tree at (``ERANGE``), cannot be walked back to its first
-       operation, or the node has left 64 other trees (``ENOSPC``). A
+       tree than the one named (``EINVAL``), does not list the node's
+       tree in ``accepts`` when a tree service named it (``EPERM``), is
+       older than the node left that tree at (``ERANGE``), cannot be
+       walked back to its first operation, or the node has left 64
+       other trees (``ENOSPC``). A
        line before it names both trees. The node stays on its tree and
        nothing is unloaded.
    * - ``leave_pending``

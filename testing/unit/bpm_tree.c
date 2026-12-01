@@ -117,6 +117,15 @@ static void accepted_trees_read_back(void)
 	}
 	EXPECT_EQ(tree_accepts_add(&pub, "one-more"), -E2BIG);
 	EXPECT_EQ(tree_accepts_add(&pub, "tree-3"), 0);
+
+	EXPECT_TRUE(tree_publication_accepts(&pub, "fleet-base"));
+	EXPECT_TRUE(tree_publication_accepts(&pub, "tree-15"));
+	EXPECT_FALSE(tree_publication_accepts(&pub, "fleet"));
+	EXPECT_FALSE(tree_publication_accepts(&pub, "moved"));
+	EXPECT_FALSE(tree_publication_accepts(&pub, "one-more"));
+	EXPECT_FALSE(tree_publication_accepts(&pub, ""));
+	pub.n_accepts = 0;
+	EXPECT_FALSE(tree_publication_accepts(&pub, "fleet-base"));
 	tree_publication_free(&back);
 }
 

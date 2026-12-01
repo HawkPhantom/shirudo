@@ -384,7 +384,8 @@ shirudo-bpm-tree-sync.service
      - ``infinity``
 
 ``bpm tree sync`` exits 0 without contacting a registry when no
-``upatch-tree.conf`` is configured.
+``upatch-tree.conf`` is configured. When the file names a tree service,
+each run asks the service first which tree the target follows.
 
 Timers
 ------

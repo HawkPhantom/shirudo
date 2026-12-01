@@ -11,7 +11,9 @@
  * asks for a walk back exactly when such a publication starts past the
  * cursor, or past 0 without a state. And tree_publication_expected(),
  * which accepts exactly a publication of the tree the subscription names,
- * and any when it names none. And tree_segment_precedes(), one
+ * and any when it names none. And tree_publication_accepts(), which
+ * finds exactly a tree the publication lists among the up to two it
+ * accepts nodes from. And tree_segment_precedes(), one
  * step of that walk, which accepts exactly the segment the successor
  * names, of its tree, ending at its base and of a lower generation. And
  * tree_walk_within(), the limit of that walk, which allows exactly
@@ -85,6 +87,23 @@ static void is_of_the_expected_tree(void)
 			 "names, any when it names none");
 }
 
+static void accepts_a_listed_tree(void)
+{
+	struct tree_publication pub;
+	char tree_id[3];
+	int n;
+
+	__CPROVER_assume(n >= 0 && n <= 2);
+	pub.n_accepts = n;
+	short_string(pub.accepts[0]);
+	short_string(pub.accepts[1]);
+	short_string(tree_id);
+	__CPROVER_assert(tree_publication_accepts(&pub, tree_id) ==
+			 ((n >= 1 && !strcmp(pub.accepts[0], tree_id)) ||
+			  (n >= 2 && !strcmp(pub.accepts[1], tree_id))),
+			 "exactly a tree the publication lists");
+}
+
 static void precedes_the_successor(void)
 {
 	struct tree_publication pred, succ;
@@ -129,6 +148,7 @@ void harness(void)
 {
 	follows_the_state();
 	is_of_the_expected_tree();
+	accepts_a_listed_tree();
 	precedes_the_successor();
 	walks_within_the_limit();
 }

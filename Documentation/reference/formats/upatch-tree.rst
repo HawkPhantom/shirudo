@@ -211,8 +211,10 @@ holds the segment's operations so far.
        accepts nodes from, at most 16, each a tree ID other than
        ``tree_id`` and named once; a publication with any other list is
        refused. ``bpm tree append --accept-from`` writes it and every
-       later generation carries it until ``--accept-none``. ``bpm tree
-       sync`` checks the list and does not act on it.
+       later generation carries it until ``--accept-none``. A target
+       that a tree service tells to follow this tree leaves the tree it
+       follows only when that tree is in the list, see `Leaving a
+       tree`_.
    * - ``base.seq``
      - Required. 0 for the first segment of the tree, otherwise the
        ``head.seq`` of the sealed segment before it.
@@ -640,12 +642,23 @@ Leaving a tree
 --------------
 
 A node follows one tree at a time. It leaves the tree its ``state.json``
-names when ``upatch-tree.conf`` names another one with ``tree_id``, which
-a new signed config image brings. A file without ``tree_id`` never makes
-a node leave: a publication of another tree is then refused, as before.
+names when it is told to follow another one:
+
+- ``upatch-tree.conf`` names the other tree with ``tree_id``, which a
+  new signed config image brings. The config's signature is what allows
+  the leave.
+- A tree service the file names with a ``shirudo://`` endpoint answers
+  with the other tree. The answer is not signed, so the leave needs the
+  operator's word from elsewhere: the publication of the other tree has
+  to list the node's tree in ``accepts``. Otherwise the sync is refused
+  under ``leave_check`` with ``EPERM`` and the node stays.
+
+A file with an ``oci://`` endpoint and no ``tree_id`` never makes a node
+leave: a publication of another tree is then refused, as before.
 
 Before it changes anything, ``bpm tree sync`` checks that it can join the
-tree it is told to follow: the publication verifies, is of that tree, is
+tree it is told to follow: the publication verifies, is of that tree,
+accepts the node's tree when a service named it, is
 not older than the node left that tree at if it did, and the walk back
 to its first operation is within the limit and every segment of it is
 served. A check that fails leaves the node on its tree, with what the

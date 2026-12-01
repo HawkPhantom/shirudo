@@ -612,7 +612,8 @@ Package tree
        nothing changed then
    * - ``bpm-tree-follows``
      - ``tree_publication_follows()``, ``tree_publication_expected()``,
-       ``tree_segment_precedes()``, ``tree_walk_within()``
+       ``tree_publication_accepts()``, ``tree_segment_precedes()``,
+       ``tree_walk_within()``
      - Every sequence number and generation; strings up to 2 bytes
      - Refuses exactly a publication of another tree, of an earlier
        generation unless the same manifest, naming another parent when
@@ -620,7 +621,8 @@ Package tree
        asks for a walk exactly when one it accepts starts past the
        cursor, or past 0 without a state. A subscription that names a
        tree accepts exactly a publication of it, and one that names
-       none accepts any. A step of the walk accepts
+       none accepts any. A publication accepts nodes from exactly the
+       trees it lists, of up to two. A step of the walk accepts
        exactly the segment the successor names, of its tree, ending at
        its base and of a lower generation. The walk is allowed exactly
        ``TREE_MAX_JOIN_OPS`` operations back from 0 and

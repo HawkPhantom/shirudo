@@ -19,6 +19,7 @@ the messages it exchanges with an enrollment service.
    upatch-format
    bpm-formats
    upatch-tree
+   tree-service
    status-json
    otlp
    keepalive

@@ -580,14 +580,31 @@ file, ``bpm tree sync`` does nothing.
    * - Key
      - Value
    * - ``endpoint``
-     - Required. ``oci://<host>[:<port>]/<repository>``. The repository
-       may not contain ``..``, ``//`` or ``:``.
+     - Required. ``oci://<host>[:<port>]/<repository>``, the repository
+       of the tree, which may not contain ``..``, ``//`` or ``:``. Or
+       ``shirudo://<host>[:<port>][/<prefix>]``, a tree service
+       (:doc:`/reference/formats/tree-service`) that names the tree:
+       ``bpm tree sync`` then asks
+       ``https://<host>[:<port>][/<prefix>]/v1/tree`` on every run which
+       tree the target follows, and takes the tree ID, the repository
+       and the reference from the answer. The service's part may hold
+       no user information, query, fragment or ``..``.
    * - ``reference``
-     - Required. Tag or digest of the tree publication, without ``/``,
+     - Required with an ``oci://`` endpoint and refused with a tree
+       service. Tag or digest of the tree publication, without ``/``,
        ``?``, ``#`` or ``..``.
+   * - ``ca_file``
+     - With a tree service only, and refused with an ``oci://``
+       endpoint. An absolute path to a PEM file of the certificate
+       authority the service's certificate must chain to, beside the
+       system's. With a config image active the path names a file under
+       the image root: ``/etc/shirudo/tree-ca.pem`` is the image's
+       ``etc/shirudo/tree-ca.pem``, and a path with ``..`` or a symbolic
+       link on it is refused.
    * - ``tree_id``
-     - Optional. The ID of the tree the node follows, a package name of
-       at most 127 bytes. ``bpm tree sync`` then refuses a publication
+     - Optional with an ``oci://`` endpoint and refused with a tree
+       service, which names the tree. The ID of the tree the node
+       follows, a package name of at most 127 bytes. ``bpm tree sync`` then refuses a publication
        of any other tree, and a node whose state names another tree
        leaves that tree for this one: it unloads what the old tree
        loaded and joins the new one from its first operation

@@ -1036,6 +1036,14 @@ signed config image.
        after it; the node does not leave for a publication older than
        the one it left that tree at, and joins the tree again at one
        that is not
+   * - ``t7119-bpm-tree-service``
+     - In ``functional/bpm-migrate/``, after ``t7118``. A subscription
+       that names a tree service nothing answers at fails the sync under
+       ``assignment_fetch`` and leaves the node on its tree with what
+       the tree loaded; one that names a service and a reference, a
+       repository and a service's authority, or an authority the
+       config image does not hold, though the host does, is refused
+       before the node asks anyone
 
 ``otel`` (8)
 ~~~~~~~~~~~~

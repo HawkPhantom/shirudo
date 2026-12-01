@@ -69,6 +69,15 @@ shirudo.
 The cost is latency: a fix reaches a target at its next update run, not
 when the operator publishes it.
 
+Which tree a target follows is part of its signed config, or the answer
+of a tree service the signed config names. The service is asked, never
+connects in, and chooses among trees the operator signed: what a target
+loads still comes from the registry and is verified as before, and a
+target leaves the tree it follows for another one only when the other
+tree's signed publication accepts it. The record of which target
+follows which tree lives with whoever runs the service. shirudo itself
+still holds no inventory.
+
 Stateless operator
 ------------------
 
