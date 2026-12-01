@@ -192,9 +192,10 @@ tree sync
 and ``reference``). Without that file it exits with 0 at once, without
 reading its options.
 
-#. It fetches the publication and checks its tree ID, generation, parent
-   and sequence numbers against the state in
-   ``/var/lib/shirudo/bpm/upatch-tree/state.json``.
+#. It fetches the publication, refuses one of another tree than the
+   file's ``tree_id`` names, when it names one, and checks the
+   publication's tree ID, generation, parent and sequence numbers
+   against the state in ``/var/lib/shirudo/bpm/upatch-tree/state.json``.
 #. It drops from ``upatch-tree/outcomes`` what a sync that stopped left
    past the recorded ``last_seq`` and refuses a record that does not
    cover it.

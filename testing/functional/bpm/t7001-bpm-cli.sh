@@ -129,7 +129,8 @@ test_expect_success 'bpm parses repository source and tree configuration lines' 
 	echo "$out" | grep -qx "endpoint=oci://registry.test:5443" &&
 	echo "$out" | grep -qx "key_file=/etc/shirudo/bpm/keys/jbrust.pem" &&
 	echo "$out" | grep -qx "tree endpoint=oci://registry.test/tree" &&
-	echo "$out" | grep -qx "tree reference=sha256:feed"
+	echo "$out" | grep -qx "tree reference=sha256:feed" &&
+	echo "$out" | grep -qx "tree tree_id=fleet-base"
 '
 
 test_done

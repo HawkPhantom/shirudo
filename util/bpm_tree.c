@@ -761,6 +761,12 @@ int tree_publication_follows(const struct tree_publication *pub,
 	return pub->base_seq > state->last_seq ? TREE_FOLLOWS_WALK : 0;
 }
 
+int tree_publication_expected(const struct tree_publication *pub,
+			      const char *tree_id)
+{
+	return tree_id[0] && strcmp(pub->tree_id, tree_id) ? -EINVAL : 0;
+}
+
 int tree_segment_precedes(const struct tree_publication *pred,
 			  const char *pred_manifest_digest,
 			  const struct tree_publication *succ)

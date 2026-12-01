@@ -651,6 +651,10 @@ rc=<rc> (<strerror>)`` and exits 1:
 
    * - Phase
      - Failure
+   * - ``tree_identity``
+     - The publication is of another tree than the ``tree_id`` of
+       ``upatch-tree.conf`` names (``EINVAL``). A line before it names
+       both trees. Nothing is recorded or applied.
    * - ``operation_validate``
      - An operation of the publication is malformed or its digest does
        not match.

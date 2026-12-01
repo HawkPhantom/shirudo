@@ -1526,6 +1526,8 @@ static int cmd_bpm_config(int argc, const char **argv)
 struct bpm_tree_config {
 	char endpoint[BPM_MAX_ENDPOINT];
 	char reference[BPM_MAX_DIGEST];
+	/* The one tree the node takes publications of, or "" for any. */
+	char tree_id[BPM_MAX_NAME];
 };
 
 static int load_tree_config(struct bpm_tree_config *cfg)
@@ -1533,6 +1535,7 @@ static int load_tree_config(struct bpm_tree_config *cfg)
 	const struct bpm_conf_key keys[] = {
 		{ "endpoint", cfg->endpoint, sizeof(cfg->endpoint) },
 		{ "reference", cfg->reference, sizeof(cfg->reference) },
+		{ "tree_id", cfg->tree_id, sizeof(cfg->tree_id) },
 	};
 	size_t capacity = 0;
 	char *line = NULL;
@@ -1554,6 +1557,8 @@ static int load_tree_config(struct bpm_tree_config *cfg)
 	if (ret)
 		return ret;
 	if (!cfg->endpoint[0] || !cfg->reference[0])
+		return -EINVAL;
+	if (cfg->tree_id[0] && !bpm_package_name_ok(cfg->tree_id))
 		return -EINVAL;
 	return 0;
 }
@@ -2471,6 +2476,13 @@ static int cmd_bpm_tree_sync(const struct bpm_tree_config *cfg, bool dry_run,
 				 sizeof(manifest_digest));
 	if (ret)
 		goto out;
+	ret = tree_publication_expected(&pub, cfg->tree_id);
+	if (ret) {
+		pr_err("bpm tree sync: the publication is of tree %s, the subscription names %s",
+		       pub.tree_id, cfg->tree_id);
+		tree_sync_report_error("tree_identity", NULL, ret);
+		goto out;
+	}
 	ret = tree_publication_follows(&pub, sync.have_state ?
 					     &sync.state : NULL,
 				       manifest_digest);

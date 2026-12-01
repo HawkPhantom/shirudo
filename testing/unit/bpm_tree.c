@@ -429,6 +429,20 @@ static void publication_follows_the_recorded_state(void)
 	EXPECT_EQ(tree_publication_follows(&pub, &state, "m7"), -ERANGE);
 }
 
+/* A subscription that names a tree takes publications of that tree alone. */
+static void publication_is_of_the_expected_tree(void)
+{
+	struct tree_publication pub = {};
+
+	set(pub.tree_id, sizeof(pub.tree_id), "fleet-base");
+	EXPECT_EQ(tree_publication_expected(&pub, ""), 0);
+	EXPECT_EQ(tree_publication_expected(&pub, "fleet-base"), 0);
+	EXPECT_EQ(tree_publication_expected(&pub, "fleet"), -EINVAL);
+	EXPECT_EQ(tree_publication_expected(&pub, "fleet-base-canary"),
+		  -EINVAL);
+	EXPECT_EQ(tree_publication_expected(&pub, "Fleet-base"), -EINVAL);
+}
+
 /*
  * A node behind a segment's base walks back to it, once the publication
  * would otherwise follow; a node at or past the base does not.
@@ -592,6 +606,7 @@ static const struct unit_case cases[] = {
 	UNIT_CASE(publication_verifies_as_sync_does),
 	UNIT_CASE(segment_names_its_base),
 	UNIT_CASE(publication_follows_the_recorded_state),
+	UNIT_CASE(publication_is_of_the_expected_tree),
 	UNIT_CASE(segment_asks_for_a_walk),
 	UNIT_CASE(segment_precedes_its_successor),
 	UNIT_CASE(walk_stays_within_its_limit),

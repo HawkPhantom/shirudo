@@ -17,10 +17,12 @@ int LLVMFuzzerTestOneInput(const __u8 *data, size_t size)
 {
 	char line[PATH_MAX], copy[PATH_MAX], key_file[BPM_MAX_KEY];
 	char endpoint[BPM_MAX_ENDPOINT], reference[BPM_MAX_DIGEST];
+	char tree_id[BPM_MAX_NAME];
 	char index_repository[BPM_MAX_ENDPOINT] = {};
 	const struct bpm_conf_key tree_keys[] = {
 		{ "endpoint", endpoint, sizeof(endpoint) },
 		{ "reference", reference, sizeof(reference) },
+		{ "tree_id", tree_id, sizeof(tree_id) },
 	};
 	struct config cfg;
 	char path[64];

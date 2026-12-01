@@ -170,6 +170,9 @@ int tree_emit_publication(const struct tree_publication *pub,
  * its base lies past the cursor, 0 without a state, and the node must
  * walk back through the sealed segments before it.
  *
+ * tree_publication_expected(): pub is of the tree the node's subscription
+ * names, tree_id, or the subscription names none, "". 0 or -EINVAL.
+ *
  * tree_segment_precedes() is the check of one step of that walk: pred,
  * whose manifest hashed to pred_manifest_digest, is the sealed segment
  * succ names, of the same tree, ending where succ starts and of a lower
@@ -184,6 +187,8 @@ int tree_publication_verify(const struct tree_publication *pub,
 int tree_publication_follows(const struct tree_publication *pub,
 			     const struct tree_state *state,
 			     const char *manifest_digest);
+int tree_publication_expected(const struct tree_publication *pub,
+			      const char *tree_id);
 int tree_segment_precedes(const struct tree_publication *pred,
 			  const char *pred_manifest_digest,
 			  const struct tree_publication *succ) __must_check;

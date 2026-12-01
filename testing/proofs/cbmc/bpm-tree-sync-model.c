@@ -21,7 +21,9 @@
  * prefix checks and run() run, with its walk and loop. An outcome line
  * carries more here than in the Lean model: its code, 1 or 3 by what the
  * install or the pins say, and the history root, a fold the sync starts
- * from the root its record holds at the cursor.
+ * from the root its record holds at the cursor. And run() refuses a
+ * publication of another tree than the subscription names, before any
+ * write, which the Lean run leaves out.
  */
 
 /* As proof.h, before the system headers can include <ctype.h>. */
@@ -1144,6 +1146,12 @@ static void loop(struct mstate *st, const struct tree_publication *p)
 	}
 }
 
+/* The subscription sync is given: it names a tree, or none. */
+static struct bpm_tree_config subscription = {
+	.endpoint = "e",
+	.reference = "r",
+};
+
 static bool run(void)
 {
 	const struct tree_publication *walk[NSEG + 1];
@@ -1170,6 +1178,8 @@ static bool run(void)
 	else
 		memset(st.hist, 0, 32);
 	if (!checked() ||
+	    (subscription.tree_id[0] &&
+	     subscription.tree_id[0] != fetched.tree_id[0]) ||
 	    follows_pub(&fetched, fetched_manifest, have ? &st : NULL) < 0)
 		return false;
 	want_write(W_TRUNCATE, 0, st.last_seq, NULL, NULL);
@@ -1345,7 +1355,6 @@ static void any_replay_root(void)
 
 void harness(void)
 {
-	const struct bpm_tree_config cfg = { .endpoint = "e", .reference = "r" };
 	__u32 first_failure;
 	bool accepted;
 	int ret;
@@ -1359,8 +1368,9 @@ void harness(void)
 #endif
 	any_publication();
 	any_replay_root();
+	any_name(subscription.tree_id, true);
 	accepted = run();
-	ret = cmd_bpm_tree_sync(&cfg, false, NULL);
+	ret = cmd_bpm_tree_sync(&subscription, false, NULL);
 	__CPROVER_assert(failed || n_got == n_want,
 			 "all of them when nothing fails");
 	__CPROVER_assert(failed || (ret == 0) == accepted,

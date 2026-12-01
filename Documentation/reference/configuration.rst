@@ -585,8 +585,13 @@ file, ``bpm tree sync`` does nothing.
    * - ``reference``
      - Required. Tag or digest of the tree publication, without ``/``,
        ``?``, ``#`` or ``..``.
+   * - ``tree_id``
+     - Optional. The ID of the tree the node follows, a package name of
+       at most 127 bytes. ``bpm tree sync`` then refuses a publication
+       of any other tree. Without it, a node that has recorded no tree
+       takes the tree of the first publication it is served.
 
-Either value may be enclosed in double quotes. An opening quote without
+A value may be enclosed in double quotes. An opening quote without
 a closing one is refused with ``EINVAL``. Lines without ``=`` and other
 keys are ignored. See :doc:`/reference/formats/upatch-tree` for the
 publication.

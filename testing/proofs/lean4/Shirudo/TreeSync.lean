@@ -96,7 +96,10 @@ one and two operations, the last with and without a pending record
 (bpm-tree-sync-model, -application, -pending), and through a walk back over
 one sealed segment of one operation (bpm-tree-sync-walk);
 bpm-tree-recovery-model checks `tree_recover_pending()` alone on
-publications of up to two operations.
+publications of up to two operations. The restatement refuses one thing
+`run` does not: a publication of another tree than the one the node's
+subscription names, `tree_publication_expected()`, when it names one. A
+sync it refuses there writes nothing, so every theorem holds with it.
 
 A publication that starts past the cursor is a segment the node reaches by
 walking back through the sealed segments before it. The sync then takes

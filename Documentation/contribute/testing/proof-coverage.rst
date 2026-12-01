@@ -608,14 +608,16 @@ Package tree
        ``-E2BIG`` at ``TREE_MAX_OPS`` and ``-ENOMEM`` without memory,
        nothing changed then
    * - ``bpm-tree-follows``
-     - ``tree_publication_follows()``, ``tree_segment_precedes()``,
-       ``tree_walk_within()``
+     - ``tree_publication_follows()``, ``tree_publication_expected()``,
+       ``tree_segment_precedes()``, ``tree_walk_within()``
      - Every sequence number and generation; strings up to 2 bytes
      - Refuses exactly a publication of another tree, of an earlier
        generation unless the same manifest, naming another parent when
        the next generation, or with its head before the node's cursor;
        asks for a walk exactly when one it accepts starts past the
-       cursor, or past 0 without a state. A step of the walk accepts
+       cursor, or past 0 without a state. A subscription that names a
+       tree accepts exactly a publication of it, and one that names
+       none accepts any. A step of the walk accepts
        exactly the segment the successor names, of its tree, ending at
        its base and of a lower generation. The walk is allowed exactly
        ``TREE_MAX_JOIN_OPS`` operations back from 0 and
@@ -649,8 +651,10 @@ Package tree
        or prefix is not the node's history writes nothing past the cut;
        nothing is written after a failure or a refusal, every expected
        write happens when nothing fails, and sync refuses exactly what
-       the model refuses. The harness also checks that per-upatch status
-       is updated before the cursor commits a matched operation.
+       the model refuses, a publication of another tree than the
+       subscription names included. The harness also checks that
+       per-upatch status is updated before the cursor commits a matched
+       operation.
    * - ``bpm-tree-sync-application``
      - ``cmd_bpm_tree_sync()``
      - Two operations with no pending record; every selector answer

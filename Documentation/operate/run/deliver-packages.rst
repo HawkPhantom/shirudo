@@ -369,6 +369,11 @@ node labels, so one publication serves a mixed fleet.
    tag ``bpm tree append`` published to, ``stable`` unless you chose
    another.
 
+   Add ``tree_id = <tree-id>`` to make the target take publications of
+   that tree alone. Without it, a target that has followed no tree yet
+   takes the tree of the first publication the registry serves at the
+   reference.
+
 #. If operations select on labels, write the target's labels to
    ``etc/shirudo/node.labels``, one ``<key>=<value>`` per line.
 

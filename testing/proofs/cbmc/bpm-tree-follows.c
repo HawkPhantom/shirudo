@@ -9,7 +9,9 @@
  * unless it is the same manifest, naming the recorded parent when it is
  * the next generation, with its head not before the node's cursor, and
  * asks for a walk back exactly when such a publication starts past the
- * cursor, or past 0 without a state. And tree_segment_precedes(), one
+ * cursor, or past 0 without a state. And tree_publication_expected(),
+ * which accepts exactly a publication of the tree the subscription names,
+ * and any when it names none. And tree_segment_precedes(), one
  * step of that walk, which accepts exactly the segment the successor
  * names, of its tree, ending at its base and of a lower generation. And
  * tree_walk_within(), the limit of that walk, which allows exactly
@@ -67,6 +69,22 @@ static void follows_the_state(void)
 			 "a walk exactly when it starts past the cursor");
 }
 
+static void is_of_the_expected_tree(void)
+{
+	struct tree_publication pub;
+	char expected[3];
+	int ret;
+
+	short_string(pub.tree_id);
+	short_string(expected);
+	ret = tree_publication_expected(&pub, expected);
+	__CPROVER_assert(ret == 0 || ret == -EINVAL, "0 or -EINVAL");
+	__CPROVER_assert(!ret == (!expected[0] ||
+				  !strcmp(pub.tree_id, expected)),
+			 "exactly a publication of the tree the subscription "
+			 "names, any when it names none");
+}
+
 static void precedes_the_successor(void)
 {
 	struct tree_publication pred, succ;
@@ -110,6 +128,7 @@ static void walks_within_the_limit(void)
 void harness(void)
 {
 	follows_the_state();
+	is_of_the_expected_tree();
 	precedes_the_successor();
 	walks_within_the_limit();
 }

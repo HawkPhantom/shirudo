@@ -128,7 +128,9 @@ for name in config-boot-keys config-live-new-key config-live-revoke-a config-rsa
 	config-tree-kconfig config-tree-reloaded config-tree-outcomes \
 	config-tree-stopped config-tree-fetched config-tree-fixes \
 	config-tree-keepalive config-tree-unmatched config-tree-java-added \
-	config-tree-java-deleted config-tree-segments config-tree-segments-other \
+	config-tree-java-deleted config-tree-pinned config-tree-mispinned \
+	config-tree-nameless \
+	config-tree-segments config-tree-segments-other \
 	config-tree-segments-none \
 	config-otel config-jsonl config-jsonl-bad config-interrupted config-end2end \
 	config-edge config-core config-enroll-local config-enroll-badtoken \
@@ -161,9 +163,22 @@ for name in config-boot-keys config-live-new-key config-live-revoke-a config-rsa
 			esac >"$root/etc/shirudo/node.labels"
 			;;
 		esac
+		# These name the last publication of the fixture tree, and
+		# the tree a node takes: that one, one no fixture holds, and
+		# one that is no tree ID.
+		case $name in
+		config-tree-pinned) tree_id=shirudo-test-tree ;;
+		config-tree-mispinned) tree_id=shirudo-test-other ;;
+		config-tree-nameless) tree_id=not/a/name ;;
+		*) tree_id= ;;
+		esac
+		[ -z "$tree_id" ] || reference=java-deleted
 		sed "s/@reference@/$reference/g" \
 			"$templates/upatch-tree.conf.in" \
 			>"$root/etc/shirudo/bpm/upatch-tree.conf"
+		[ -z "$tree_id" ] ||
+			printf 'tree_id = %s\n' "$tree_id" \
+				>>"$root/etc/shirudo/bpm/upatch-tree.conf"
 		[ "$reference" != segments ] ||
 			sed -i "s|127.0.0.1:5443/shirudo/upatch-tree|127.0.0.1:$segments_port/shirudo/segments|" \
 				"$root/etc/shirudo/bpm/upatch-tree.conf"

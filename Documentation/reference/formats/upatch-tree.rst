@@ -386,7 +386,8 @@ Target acceptance
 #. The document parses with the rules above, ``tree_id`` is a package
    name, and every operation has a valid ``id``, ``op`` and digests and a
    correct ``operation_digest``.
-#. ``tree_id`` equals the one the node recorded.
+#. ``tree_id`` equals the one ``upatch-tree.conf`` names, when it names
+   one, and the one the node recorded.
 #. A publication other than the recorded one has a higher
    ``generation``. A direct successor that names a
    ``parent_manifest_digest`` names the recorded manifest.

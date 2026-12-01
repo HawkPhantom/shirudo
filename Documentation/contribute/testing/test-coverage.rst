@@ -1008,6 +1008,12 @@ signed config image.
        install refuses: neither the archive nor the version lands in
        what the bind shows, nothing is loaded and no state is written.
        Without a bind it installs again.
+   * - ``t7117-bpm-tree-id``
+     - A subscription that names its tree with ``tree_id``: a
+       publication of another tree is refused under ``tree_identity``
+       before the node records anything, the publication of the tree
+       named is taken, and a ``tree_id`` that is no tree ID is refused
+       before any fetch
 
 ``otel`` (8)
 ~~~~~~~~~~~~
