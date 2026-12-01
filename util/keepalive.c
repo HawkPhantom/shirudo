@@ -221,22 +221,26 @@ static bool tree_state_same(const struct tree_state *a, int a_rc,
 int keepalive_snapshot(const struct keepalive_snapshot_ops *ops, void *ctx,
 		       struct tree_state *state, int *state_rc, __u32 *flags)
 {
-	bool pending = false, settled = false;
+	bool pending = false, leaving = false, settled = false;
 	struct tree_state again;
 	int tries, again_rc, ret;
 
 	for (tries = 0; tries < KEEPALIVE_SNAPSHOT_TRIES && !settled; tries++) {
 		*state_rc = ops->read_state(ctx, state);
 		pending = ops->pending(ctx);
+		leaving = ops->leaving(ctx);
 		ret = ops->collect(ctx, state, *state_rc);
 		if (ret)
 			return ret;
 		pending = ops->pending(ctx) || pending;
+		leaving = ops->leaving(ctx) || leaving;
 		again_rc = ops->read_state(ctx, &again);
 		settled = tree_state_same(state, *state_rc, &again, again_rc);
 	}
 	if (pending)
 		*flags |= KEEPALIVE_TREE_OP_PENDING;
+	if (leaving)
+		*flags |= KEEPALIVE_TREE_LEAVING;
 	if (!settled)
 		*flags |= KEEPALIVE_SNAPSHOT_UNSETTLED;
 	return 0;

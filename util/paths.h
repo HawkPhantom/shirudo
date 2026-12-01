@@ -70,6 +70,7 @@
 #define BPM_TREE_PENDING_PATH BPM_TREE_VAR_DIR "/pending.json"
 #define BPM_TREE_ARTIFACTS_DIR BPM_TREE_VAR_DIR "/artifacts"
 #define BPM_TREE_STATUS_DIR BPM_TREE_VAR_DIR "/status"
+#define BPM_TREE_LEAVING_PATH BPM_VAR_DIR "/tree-leaving.json"
 #define BPM_LOCK_PATH	LOCKS_DIR "/bpm.lock"
 #define LSM_LINK_PIN		BPFFS_DIR "/lsm_link"
 #define LSM_PROG_LOAD_LINK_PIN	BPFFS_DIR "/bpf2_bpf_prog_load_link"

@@ -1431,13 +1431,13 @@ CLI, status, logging, and telemetry
    * - ``keepalive-snapshot``
      - ``keepalive_snapshot()``, ``tree_state_same()``
      - Every answer of the state's reads, of any fields with strings of
-       one byte, of pending.json's and of ``collect()``, over all
-       ``KEEPALIVE_SNAPSHOT_TRIES`` tries
+       one byte, of pending.json's, of the record of a leave's and of
+       ``collect()``, over all ``KEEPALIVE_SNAPSHOT_TRIES`` tries
      - Tries up to the first whose two reads agree, the state handed
        back the first read of the last try; ``PENDING`` exactly when
-       that try saw pending.json, ``UNSETTLED`` exactly when no try's
-       reads agreed; ``collect()``'s error returned at once with no flag
-       set
+       that try saw pending.json, ``LEAVING`` exactly when it saw the
+       record of a leave, ``UNSETTLED`` exactly when no try's reads
+       agreed; ``collect()``'s error returned at once with no flag set
    * - ``keepalive-quote``
      - ``keepalive_quote_format()``, ``base64_encode()`` a stub that may
        fail

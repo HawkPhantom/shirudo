@@ -59,6 +59,20 @@ static void eventlog_matches_a_state_read(const struct tree_state *state,
 		abort();
 }
 
+/* A record of a leave names two trees and where the first was left. */
+static void leaving_names_two_trees(const __u8 *data, size_t size)
+{
+	struct tree_leaving l;
+	__u8 root[32];
+
+	if (tree_leaving_parse((const char *)data, size, &l))
+		return;
+	if (!bpm_package_name_ok(l.tree_id) || !bpm_package_name_ok(l.to) ||
+	    !strcmp(l.tree_id, l.to) || l.generation < 0 || l.last_seq < 0 ||
+	    hex_decode(l.projection_root, root, sizeof(root)))
+		abort();
+}
+
 int LLVMFuzzerTestOneInput(const __u8 *data, size_t size)
 {
 	struct tree_state state;
@@ -67,6 +81,7 @@ int LLVMFuzzerTestOneInput(const __u8 *data, size_t size)
 	fd = fuzz_file(data, size, fuzz_path, sizeof(fuzz_path));
 	if (fd < 0)
 		return 0;
+	leaving_names_two_trees(data, size);
 	rc = tree_state_read(&state);
 	eventlog_matches_a_state_read(&state, rc);
 	outcomes_read_back_as_written(fd, size);

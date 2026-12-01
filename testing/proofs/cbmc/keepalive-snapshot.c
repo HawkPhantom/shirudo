@@ -6,8 +6,9 @@
  * keepalive reports without the tree lock, for every answer of its reads:
  * a try is over when its two reads of the state agree, the state handed
  * back is the first read of the last try, PENDING says that try saw
- * pending.json and UNSETTLED that the tries ran out; collect()'s error is
- * returned at once with no flag set.
+ * pending.json, LEAVING that it saw the record of a leave and UNSETTLED
+ * that the tries ran out; collect()'s error is returned at once with no
+ * flag set.
  */
 
 #include "proof.h"
@@ -24,8 +25,9 @@ struct answers {
 	char		tree_id[READS], root[READS], root_tpm[READS];
 	char		manifest[READS];
 	bool		pending[READS];
+	bool		leaving[READS];
 	int		collect[KEEPALIVE_SNAPSHOT_TRIES];
-	int		reads, pendings, collects;
+	int		reads, pendings, leavings, collects;
 };
 
 static struct answers *in;
@@ -61,6 +63,14 @@ static bool pending(void *ctx)
 	return in->pending[k];
 }
 
+static bool leaving(void *ctx)
+{
+	int k = in->leavings++;
+
+	__CPROVER_assert(k < READS, "two looks a try");
+	return in->leaving[k];
+}
+
 static int collect(void *ctx, const struct tree_state *state, int state_rc)
 {
 	int k = in->collects++;
@@ -74,7 +84,7 @@ static int collect(void *ctx, const struct tree_state *state, int state_rc)
 }
 
 static const struct keepalive_snapshot_ops ops = {
-	read_state, pending, collect,
+	read_state, pending, leaving, collect,
 };
 
 /* The two reads of try t agree: the same error, or the same state. */
@@ -105,6 +115,7 @@ void harness(void)
 	in = &any;
 	in->reads = 0;
 	in->pendings = 0;
+	in->leavings = 0;
 	in->collects = 0;
 	was = flags;
 	ret = keepalive_snapshot(&ops, NULL, &state, &state_rc, &flags);
@@ -135,7 +146,12 @@ void harness(void)
 	__CPROVER_assert(!!(flags & KEEPALIVE_SNAPSHOT_UNSETTLED) ==
 			 (!settled || !!(was & KEEPALIVE_SNAPSHOT_UNSETTLED)),
 			 "UNSETTLED exactly when no try's reads agreed");
+	__CPROVER_assert(!!(flags & KEEPALIVE_TREE_LEAVING) ==
+			 (in->leaving[2 * last] || in->leaving[2 * last + 1] ||
+			  !!(was & KEEPALIVE_TREE_LEAVING)),
+			 "LEAVING when the last try saw the record of a leave");
 	__CPROVER_assert(!(flags & ~was & ~(KEEPALIVE_TREE_OP_PENDING |
+					    KEEPALIVE_TREE_LEAVING |
 					    KEEPALIVE_SNAPSHOT_UNSETTLED)),
 			 "no other flag set");
 }

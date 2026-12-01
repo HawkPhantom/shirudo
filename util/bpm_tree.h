@@ -233,6 +233,24 @@ int tree_pending_parse(const char *body, size_t len,
 int tree_pending_read(struct tree_pending *out);
 int tree_pending_write(const struct tree_operation *op);
 
+/*
+ * A leave in progress, the record of BPM_TREE_LEAVING_PATH: the tree the
+ * node is leaving, with the generation, cursor and projection root it
+ * left it at, and the tree it leaves it for. tree_leaving_read() gives
+ * -ENOENT for a node that is leaving no tree.
+ */
+struct tree_leaving {
+	char tree_id[TREE_STRING_MAX];
+	__s64 generation;
+	__s64 last_seq;
+	char projection_root[65];
+	char to[TREE_STRING_MAX];
+};
+
+int tree_leaving_parse(const char *body, size_t len,
+		       struct tree_leaving *out);
+int tree_leaving_read(struct tree_leaving *out);
+
 int tree_state_read(struct tree_state *out);
 int tree_state_write(const struct tree_state *state);
 int tree_event_append(__s64 seq, const char *operation_digest,

@@ -188,6 +188,53 @@ static void pending_is_an_operation_in_flight(void)
 			  "\"operation_digest\":\"sha256:00\"}", &p), -EINVAL);
 }
 
+#define LEAVING_ROOT \
+	"00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+#define LEAVING(schema, from, generation, seq, root, to) \
+	"{\"schema\":" schema ",\"tree_id\":\"" from "\",\"generation\":" \
+	generation ",\"last_seq\":" seq ",\"projection_root\":\"" root \
+	"\",\"to\":\"" to "\"}"
+
+static int leaving(const char *doc, struct tree_leaving *out)
+{
+	return tree_leaving_parse(doc, strlen(doc), out);
+}
+
+/* The tree left, where it was left, and the tree it is left for. */
+static void leaving_is_a_leave_in_progress(void)
+{
+	struct tree_leaving l;
+
+	ASSERT_EQ(leaving(LEAVING("1", "fleet-base", "5", "12", LEAVING_ROOT,
+				  "fleet-canary"), &l), 0);
+	EXPECT_STREQ(l.tree_id, "fleet-base");
+	EXPECT_EQ(l.generation, 5);
+	EXPECT_EQ(l.last_seq, 12);
+	EXPECT_STREQ(l.projection_root, LEAVING_ROOT);
+	EXPECT_STREQ(l.to, "fleet-canary");
+	/* A tree left before it applied anything is left at 0. */
+	EXPECT_EQ(leaving(LEAVING("1", "a", "0", "0", LEAVING_ROOT, "b"), &l),
+		  0);
+	EXPECT_EQ(leaving(LEAVING("2", "a", "5", "12", LEAVING_ROOT, "b"), &l),
+		  -EINVAL);
+	EXPECT_EQ(leaving(LEAVING("1", "a", "5", "12", LEAVING_ROOT, "a"), &l),
+		  -EINVAL);
+	EXPECT_EQ(leaving(LEAVING("1", "../a", "5", "12", LEAVING_ROOT, "b"),
+			  &l), -EINVAL);
+	EXPECT_EQ(leaving(LEAVING("1", "a", "5", "12", LEAVING_ROOT, ""), &l),
+		  -EINVAL);
+	EXPECT_EQ(leaving(LEAVING("1", "a", "-1", "12", LEAVING_ROOT, "b"),
+			  &l), -EINVAL);
+	EXPECT_EQ(leaving(LEAVING("1", "a", "5", "-1", LEAVING_ROOT, "b"), &l),
+		  -EINVAL);
+	EXPECT_EQ(leaving(LEAVING("1", "a", "5", "12", "0011", "b"), &l),
+		  -EINVAL);
+	EXPECT_EQ(leaving("{\"schema\":1,\"tree_id\":\"a\",\"generation\":5,"
+			  "\"last_seq\":12,\"projection_root\":\""
+			  LEAVING_ROOT "\"}", &l), -EINVAL);
+	EXPECT_NE(leaving("", &l), 0);
+}
+
 /* As the format has it: blanks go but for those between a key and its =. */
 static void labels_are_cut_at_the_first_equals(void)
 {
@@ -590,6 +637,7 @@ static const struct unit_case cases[] = {
 	UNIT_CASE(config_with_a_nul_is_no_config),
 	UNIT_CASE(gzip_config_is_one_whole_member),
 	UNIT_CASE(pending_is_an_operation_in_flight),
+	UNIT_CASE(leaving_is_a_leave_in_progress),
 	UNIT_CASE(labels_are_cut_at_the_first_equals),
 	UNIT_CASE(outcomes_append_and_read_back),
 	UNIT_CASE(outcomes_torn_last_line_is_dropped),

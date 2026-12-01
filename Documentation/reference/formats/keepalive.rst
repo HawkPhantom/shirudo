@@ -275,6 +275,11 @@ The bits of ``flags``:
    * - 6
      - ``integrity_unavailable``
      - The integrity counters cannot be read; ``integrity`` is ``null``.
+   * - 7
+     - ``tree_leaving``
+     - The node is leaving its tree: the record of the leave existed
+       before or after the read. The tree keys and the loaded set are
+       then of a node between two trees.
 
 Upatch tree
 ~~~~~~~~~~~

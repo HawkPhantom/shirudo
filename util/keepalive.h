@@ -45,6 +45,7 @@ BUILD_BUG_ON(KEEPALIVE_WINDOW_OPS < 1 ||
 #define KEEPALIVE_TREE_OP_PENDING	(1u << 4)
 #define KEEPALIVE_SNAPSHOT_UNSETTLED	(1u << 5)
 #define KEEPALIVE_INTEGRITY_UNAVAILABLE	(1u << 6)
+#define KEEPALIVE_TREE_LEAVING		(1u << 7)
 
 /*
  * How many times a snapshot reads the tree before it gives up on a state
@@ -116,19 +117,21 @@ __u16 keepalive_cond(const struct condition *conds, size_t n);
 struct keepalive_snapshot_ops {
 	int	(*read_state)(void *ctx, struct tree_state *state);
 	bool	(*pending)(void *ctx);
+	bool	(*leaving)(void *ctx);
 	int	(*collect)(void *ctx, const struct tree_state *state,
 			   int state_rc);
 };
 
 /*
  * Reads the tree keys and the loaded set of one point without the tree
- * lock, which a sync holds for minutes: the state, pending.json, what
- * collect() reads, pending.json and the state again, over again while
- * the second state differs from the first, at most
- * KEEPALIVE_SNAPSHOT_TRIES times. *state and *state_rc are the first
+ * lock, which a sync holds for minutes: the state, pending.json and
+ * the record of a leave, what collect() reads, those two and the state
+ * again, over again while the second state differs from the first, at
+ * most KEEPALIVE_SNAPSHOT_TRIES times. *state and *state_rc are the first
  * read of the last try. Sets KEEPALIVE_TREE_OP_PENDING in *flags when
- * that try saw pending.json and KEEPALIVE_SNAPSHOT_UNSETTLED when the
- * tries ran out. 0, or what collect() returned.
+ * that try saw pending.json, KEEPALIVE_TREE_LEAVING when it saw the
+ * record of a leave and KEEPALIVE_SNAPSHOT_UNSETTLED when the tries ran
+ * out. 0, or what collect() returned.
  */
 int keepalive_snapshot(const struct keepalive_snapshot_ops *ops, void *ctx,
 		       struct tree_state *state, int *state_rc,

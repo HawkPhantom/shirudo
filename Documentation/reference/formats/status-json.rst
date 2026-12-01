@@ -723,6 +723,13 @@ upatch_tree
      - The replay equals ``projection_root``; ``false`` when the tree
        state cannot be read, as the keepalive's ``tree_log_mismatch``
        has it, and ``null`` when the log cannot be replayed.
+   * - ``leaving``
+     - object or ``null``
+     - The leave ``/var/lib/shirudo/bpm/tree-leaving.json`` records:
+       ``tree_id``, the tree the node is leaving, ``last_seq``, the
+       cursor it left it at, and ``to``, the tree it leaves it for.
+       ``null`` without that file, and an empty object when the file
+       cannot be read.
 
 :doc:`upatch-tree` defines the tree state.
 
@@ -1152,7 +1159,8 @@ indented here:
        "pending": false,
        "state": null,
        "eventlog_projection_root": null,
-       "eventlog_matches_state": null
+       "eventlog_matches_state": null,
+       "leaving": null
      },
      "enrollment": {
        "state": "not_configured"

@@ -23,6 +23,7 @@
 #include <shirudo/misc.h>
 #include <shirudo/string.h>
 
+#include "bpm_oci.h"
 #include "bpm_tree.h"
 #include "chain.h"
 #include "crypto.h"
@@ -542,6 +543,53 @@ int tree_pending_write(const struct tree_operation *op)
 	return seal_write_file(BPM_TREE_PENDING_PATH, buf, e.len, 0600);
 }
 
+int tree_leaving_parse(const char *body, size_t len,
+		       struct tree_leaving *out)
+{
+	__s64 schema = 0;
+	struct json_field fields[] = {
+		{ "schema", JSON_T_INT, &schema, 0, 0, NULL, 0 },
+		{ "tree_id", JSON_T_STRING, out->tree_id,
+		  sizeof(out->tree_id), 0, NULL, 0 },
+		{ "generation", JSON_T_INT, &out->generation, 0, 0, NULL, 0 },
+		{ "last_seq", JSON_T_INT, &out->last_seq, 0, 0, NULL, 0 },
+		{ "projection_root", JSON_T_STRING, out->projection_root,
+		  sizeof(out->projection_root), 0, NULL, 0 },
+		{ "to", JSON_T_STRING, out->to, sizeof(out->to), 0, NULL, 0 },
+	};
+	size_t i;
+	int ret;
+
+	*out = (struct tree_leaving){};
+	ret = json_parse(body, len, fields, ARRAY_SIZE(fields));
+	if (ret)
+		return ret;
+	for (i = 0; i < ARRAY_SIZE(fields); i++) {
+		if (!fields[i].seen)
+			return -EINVAL;
+	}
+	if (schema != 1 || out->generation < 0 || out->last_seq < 0 ||
+	    !bpm_package_name_ok(out->tree_id) ||
+	    !bpm_package_name_ok(out->to) || !strcmp(out->tree_id, out->to) ||
+	    !hex32_valid(out->projection_root))
+		return -EINVAL;
+	return 0;
+}
+
+int tree_leaving_read(struct tree_leaving *out)
+{
+	size_t len;
+	char *body;
+	int ret;
+
+	ret = read_file(BPM_TREE_LEAVING_PATH, 64u * 1024u, &body, &len);
+	if (ret)
+		return ret;
+	ret = tree_leaving_parse(body, len, out);
+	xfree(body, len + 1);
+	return ret;
+}
+
 int tree_state_read(struct tree_state *out)
 {
 	__u8 *body, digest[32];
@@ -922,6 +970,25 @@ int tree_eventlog_matches(const struct tree_state *s, int state_rc,
 	return 0;
 }
 
+/* The leave in progress: null without one, empty when it cannot be read. */
+static void tree_emit_leaving(struct json_emit *e)
+{
+	struct tree_leaving l;
+	int ret = tree_leaving_read(&l);
+
+	if (ret == -ENOENT) {
+		json_kv_null(e, "leaving");
+		return;
+	}
+	json_obj_open_key(e, "leaving");
+	if (!ret) {
+		json_kv_string(e, "tree_id", l.tree_id);
+		json_kv_int(e, "last_seq", l.last_seq);
+		json_kv_string(e, "to", l.to);
+	}
+	json_obj_close(e);
+}
+
 void tree_emit_status(struct json_emit *e)
 {
 	struct tree_state s = {};
@@ -953,5 +1020,6 @@ void tree_emit_status(struct json_emit *e)
 		json_kv_null(e, "eventlog_projection_root");
 		json_kv_null(e, "eventlog_matches_state");
 	}
+	tree_emit_leaving(e);
 	json_obj_close(e);
 }

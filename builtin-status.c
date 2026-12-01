@@ -540,6 +540,11 @@ static bool keepalive_pending(void *ctx)
 	return access(BPM_TREE_PENDING_PATH, F_OK) == 0;
 }
 
+static bool keepalive_leaving(void *ctx)
+{
+	return access(BPM_TREE_LEAVING_PATH, F_OK) == 0;
+}
+
 /*
  * The window reaches past the recorded segment's base into the segments
  * before it, whose outcomes the record keeps from seq 1.
@@ -703,6 +708,7 @@ static int keepalive_collect(void *ctx, const struct tree_state *state,
 static const struct keepalive_snapshot_ops keepalive_ops = {
 	.read_state	= keepalive_read_state,
 	.pending	= keepalive_pending,
+	.leaving	= keepalive_leaving,
 	.collect	= keepalive_collect,
 };
 

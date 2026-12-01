@@ -819,17 +819,21 @@ static void body_of_the_largest_values_fits(void)
  * A node read by a snapshot. Each state read gives the next of seqs as
  * last_seq and the last one past the end, or with no seqs a last_seq
  * that moves on every read; each pending() call gives the next of
- * pending, false past the end.
+ * pending, and each leaving() call the next of leaving, false past the
+ * end.
  */
 struct fake_node {
 	const __s64	*seqs;
 	int		n_seqs;
 	const bool	*pending;
 	int		n_pending;
+	const bool	*leaving;
+	int		n_leaving;
 	int		state_rc;
 	int		collect_ret;
 	int		reads;
 	int		pending_calls;
+	int		leaving_calls;
 	int		collects;
 };
 
@@ -837,6 +841,8 @@ struct fake_node {
 			.n_seqs = ARRAY_SIZE(((const __s64[]){ __VA_ARGS__ }))
 #define PENDING(...)	.pending = (const bool[]){ __VA_ARGS__ },	\
 			.n_pending = ARRAY_SIZE(((const bool[]){ __VA_ARGS__ }))
+#define LEAVING(...)	.leaving = (const bool[]){ __VA_ARGS__ },	\
+			.n_leaving = ARRAY_SIZE(((const bool[]){ __VA_ARGS__ }))
 
 #define MOVING_FROM	100
 
@@ -863,6 +869,14 @@ static bool fake_pending(void *ctx)
 	return call < node->n_pending && node->pending[call];
 }
 
+static bool fake_leaving(void *ctx)
+{
+	struct fake_node *node = ctx;
+	int call = node->leaving_calls++;
+
+	return call < node->n_leaving && node->leaving[call];
+}
+
 static int fake_collect(void *ctx, const struct tree_state *state,
 			int state_rc)
 {
@@ -875,6 +889,7 @@ static int fake_collect(void *ctx, const struct tree_state *state,
 static const struct keepalive_snapshot_ops fake_ops = {
 	.read_state	= fake_read_state,
 	.pending	= fake_pending,
+	.leaving	= fake_leaving,
 	.collect	= fake_collect,
 };
 
@@ -949,6 +964,24 @@ static void snapshot_tells_the_pending_operation_of_its_last_try(void)
 	EXPECT_EQ(node.pending_calls, 4);
 }
 
+/* A leave that starts or ends around the read is told, like an operation. */
+static void snapshot_sees_a_leave_before_or_after_it_reads(void)
+{
+	struct fake_node before = { SEQS(7), LEAVING(true, false) };
+	struct fake_node after = { SEQS(7), LEAVING(false, true) };
+	struct fake_node both = { SEQS(7), PENDING(true, true),
+				  LEAVING(true, true) };
+	struct fake_node earlier = { SEQS(7, 8), LEAVING(true, true) };
+	struct tree_state state;
+
+	EXPECT_UEQ(snapshot_of(&before, &state), KEEPALIVE_TREE_LEAVING);
+	EXPECT_UEQ(snapshot_of(&after, &state), KEEPALIVE_TREE_LEAVING);
+	EXPECT_UEQ(snapshot_of(&both, &state),
+		   KEEPALIVE_TREE_OP_PENDING | KEEPALIVE_TREE_LEAVING);
+	EXPECT_UEQ(snapshot_of(&earlier, &state), 0);
+	EXPECT_EQ(earlier.leaving_calls, 4);
+}
+
 static void snapshot_of_no_tree_settles(void)
 {
 	struct fake_node node = { .state_rc = -ENOENT };
@@ -1010,6 +1043,7 @@ static const struct unit_case cases[] = {
 	UNIT_CASE(snapshot_sees_a_pending_operation_before_it_reads),
 	UNIT_CASE(snapshot_sees_a_pending_operation_after_it_reads),
 	UNIT_CASE(snapshot_tells_the_pending_operation_of_its_last_try),
+	UNIT_CASE(snapshot_sees_a_leave_before_or_after_it_reads),
 	UNIT_CASE(snapshot_of_no_tree_settles),
 	UNIT_CASE(snapshot_stops_at_a_failed_collect),
 	{}
