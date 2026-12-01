@@ -4268,6 +4268,46 @@ static int purge_no_signer(const char *name, int err)
 	return UPATCH_PURGE_NO_SIGNER;
 }
 
+/*
+ * Take name away under the register lock: detach it when it is loaded,
+ * then remove its archive. 1 when it detached something.
+ */
+static int purge_remove_locked(const char *name, __u32 type,
+			       const __u8 *payload, bool loaded,
+			       const char *reason)
+{
+	char persisted[PATH_MAX];
+	int ret;
+
+	if (strsprintf(persisted, sizeof(persisted), "%s/%s.upatch",
+		       UPATCHES_DIR, name) < 0)
+		return -ENAMETOOLONG;
+	/* As for unload: the event first, then the detach it describes. */
+	if (loaded) {
+		ret = upatch_chain_event_locked(type, false, "purge", name,
+						payload, reason, NULL, NULL);
+		if (ret)
+			return ret;
+		ret = type == UPATCH_TYPE_JAVA ? java_agent_retire(name) :
+						 remove_pin_dir(name);
+		if (ret) {
+			pr_err("upatch purge: measured, but failed to remove "
+			       "%s: %s", name, strerror(-ret));
+			return ret;
+		}
+	}
+	if (unlink(persisted) != 0 && errno != ENOENT) {
+		pr_err("upatch purge: could not remove %s: %s", persisted,
+		       strerror(errno));
+		return -errno;
+	}
+	if (type == UPATCH_TYPE_JAVA)
+		java_options_sync("purge");
+	pr_audit("upatch purge: name=%s reason=%s %s", name, reason,
+		 loaded ? "detached" : "archive_only");
+	return loaded ? 1 : 0;
+}
+
 static int upatch_purge_locked(const char *name, const struct cert *signer,
 			       const char *reason)
 {
@@ -4293,34 +4333,10 @@ static int upatch_purge_locked(const char *name, const struct cert *signer,
 		return purge_no_signer(name, ret);
 	if (ret != 1)
 		return UPATCH_PURGE_OTHER_SIGNER;
-
-	/* As for unload: the event first, then the detach it describes. */
 	loaded = purge_is_loaded(name, type);
 	if (loaded < 0)
 		return loaded;
-	if (loaded) {
-		ret = upatch_chain_event_locked(type, false, "purge", name,
-						payload, reason, NULL, NULL);
-		if (ret)
-			return ret;
-		ret = type == UPATCH_TYPE_JAVA ? java_agent_retire(name) :
-						 remove_pin_dir(name);
-		if (ret) {
-			pr_err("upatch purge: measured, but failed to remove "
-			       "%s: %s", name, strerror(-ret));
-			return ret;
-		}
-	}
-	if (unlink(persisted) != 0 && errno != ENOENT) {
-		pr_err("upatch purge: could not remove %s: %s", persisted,
-		       strerror(errno));
-		return -errno;
-	}
-	if (type == UPATCH_TYPE_JAVA)
-		java_options_sync("purge");
-	pr_audit("upatch purge: name=%s reason=%s %s", name, reason,
-		 loaded ? "detached" : "archive_only");
-	return loaded ? 1 : 0;
+	return purge_remove_locked(name, type, payload, loaded, reason);
 }
 
 /*
