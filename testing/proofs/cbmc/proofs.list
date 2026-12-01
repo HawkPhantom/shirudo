@@ -154,7 +154,7 @@ bpm-beefile-members	--unwind 11 LEN=0-6
 bpm-beefile-fixes	--unwind 5 --unwindset strchr.0:67 LEN=0-2
 bpm-index-writer	--unwind 26 --unwindset strlen.0:64,strnlen.0:64,memcpy.0:64,put_string_n.1:64 --max-field-sensitivity-array-size 512 LEN=0-3
 bpm-index-append	--unwind 26 --unwindset strlen.0:260,strcmp.0:64,strnlen.0:64,memcpy.0:64,put_string_n.1:64 --max-field-sensitivity-array-size 512 LEN=0-2
-bpm-tree-writer		--unwind 80 --max-field-sensitivity-array-size 512 LEN=0-4
+bpm-tree-writer		--unwind 80 --max-field-sensitivity-array-size 512 LEN=0-5
 conditions-verdict	--unwind 66
 conditions-rows		--object-bits 12 --max-field-sensitivity-array-size 192 --unwind 1 --unwindset vsnprintf.0:3,vsnprintf.1:67,memcpy.0:65,strnlen.0:65,strcmp.0:18,spells.0:65,harness.0:10,harness.1:10,conditions_print.0:10 LEN=0-10
 conditions-detail	--object-bits 12 --unwind 195 --unwindset vsnprintf.2:836 LEN=193,1024

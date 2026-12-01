@@ -50,8 +50,13 @@ static void read_back(const struct tree_publication *pub,
 		   pub->segment_manifest_digest) ||
 	    strcmp(again.history_root, pub->history_root) ||
 	    again.head_seq != pub->head_seq ||
+	    again.n_accepts != pub->n_accepts ||
 	    !tree_publication_check(&again) != !tree_publication_check(pub))
 		abort();
+	for (int i = 0; i < pub->n_accepts; i++) {
+		if (strcmp(again.accepts[i], pub->accepts[i]))
+			abort();
+	}
 	for (int i = 0; i < pub->n_operations; i++) {
 		if (tree_operation_digest(&pub->operations[i], digest) !=
 		    tree_operation_digest(&again.operations[i], back) ||

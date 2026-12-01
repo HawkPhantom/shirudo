@@ -583,11 +583,14 @@ Package tree
      - ``tree_map_pair()``, ``tree_take_operation()``,
        ``tree_publication_check()``
      - Every pair and operation, into an empty or a full publication;
-       every base and head with 0 or 1 operation at any seq, and a
-       parent and segment keys of every content the parser leaves
+       every base and head with 0 or 1 operation at any seq, a
+       parent and segment keys of every content the parser leaves, and
+       up to two accepted trees of one byte each, or a count out of
+       range
      - A key taken once, with a value, below its limit; an operation
        taken exactly when whole and with room; a publication accepted
-       exactly with a parent that is none or a ``sha256:`` digest, a
+       exactly with a parent that is none or a ``sha256:`` digest,
+       accepted trees that are tree IDs of other trees, each once, a
        base of 0 without the segment keys or a later one with an
        operation, a ``sha256:`` digest and a root of 64 hex digits, and
        operations that run from the base to the head
@@ -640,9 +643,11 @@ Package tree
      - The full command with 0 or 1 operation at any base, every pending
        state, selector answer, install answer and first failing I/O
        call, or no failure; a publication past the cursor asks for a walk
-       the registry cannot serve. Names have one byte, and the previous
-       root and the history roots the outcomes record holds at the cursor
-       and at any other seq have 32 symbolic bytes each.
+       the registry cannot serve. A publication accepts nodes from up
+       to two trees, or holds a count no publication may. Names have one
+       byte, and the previous root and the history roots the outcomes
+       record holds at the cursor and at any other seq have 32 symbolic
+       bytes each.
      - Writes match the C restatement of the Lean model
        ``Shirudo.TreeSync`` in ``bpm-tree-sync-model.c`` in order, the
        cut of the outcomes record, each outcome line with its code and
@@ -803,10 +808,11 @@ Package tree
    * - ``bpm-tree-writer``
      - ``tree_emit_publication()``, against ``tree_parse()`` and
        ``tree_publication_check()``
-     - Five fixed publications without operations: the first of a tree,
-       the last generation and sequence number, one past each, and one
-       without a tree ID
-     - Tree, generation, parent, base and head read back as written;
+     - Six fixed publications without operations: the first of a tree,
+       one that accepts nodes from two trees, the last generation and
+       sequence number, one past each, and one without a tree ID
+     - Tree, generation, parent, accepted trees, base and head read back
+       as written;
        the target reads up to generation and sequence number
        2\ :sup:`63` - 2 and refuses the three ``bpm tree append`` does
        not write

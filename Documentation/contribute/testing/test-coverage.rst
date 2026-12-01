@@ -864,7 +864,10 @@ signed config image.
        without ``--tree-id`` or with another tree's id, A-to-B tree
        signing-key rotation with explicit predecessor verification, and
        an ``oci://`` package taken by its tag and ``--package-digest``,
-       refused when the tag serves another manifest
+       refused when the tag serves another manifest, and the ``accepts``
+       list ``--accept-from`` signs, which the next generation carries,
+       ``--accept-none`` drops, and which takes neither the tree itself,
+       what is no tree ID nor a seventeenth tree
    * - ``t7006-policy-labels``
      - Beefile policy declarations are serialized into the signed
        upatch section, a path with a pattern as it is written;

@@ -261,6 +261,8 @@ int tree_parse(const char *body, size_t len,
 		struct json_array pair_sink = { tree_list_value, &pair };
 		struct json_map kconfig_map = { tree_map_pair, &kconfig };
 		struct json_map labels_map = { tree_map_pair, &labels };
+		struct tree_list accepts = { r, out->accepts, &out->n_accepts };
+		struct json_array accepts_sink = { tree_list_value, &accepts };
 		struct json_array operations = { tree_take_operation, r };
 		struct json_field value[] = {
 			{ "", JSON_T_STRING, r->value, sizeof(r->value), 0, NULL,
@@ -333,6 +335,8 @@ int tree_parse(const char *body, size_t len,
 			  operation, ARRAY_SIZE(operation) },
 			{ "head", JSON_T_OBJECT, NULL, 0, 0, head,
 			  ARRAY_SIZE(head) },
+			{ "accepts", JSON_T_ARRAY, &accepts_sink, 0, 0, value,
+			  ARRAY_SIZE(value) },
 		};
 
 		r->lists = selector;
@@ -600,8 +604,9 @@ static size_t tree_operation_bound(const struct tree_operation *op)
 
 /*
  * Serialise a publication in the field order every publisher has used:
- * schema, tree_id, generation, parent_manifest_digest (when any), base
- * with its segment keys (when any), operations, head. The bound covers
+ * schema, tree_id, generation, parent_manifest_digest (when any), accepts
+ * (when any), base with its segment keys (when any), operations, head.
+ * The bound covers
  * the published form; the emitter grows past it only for keys extra adds.
  */
 int tree_emit_publication(const struct tree_publication *pub,
@@ -615,6 +620,8 @@ int tree_emit_publication(const struct tree_publication *pub,
 
 	for (int i = 0; i < pub->n_operations; i++)
 		cap += tree_operation_bound(&pub->operations[i]);
+	/* A tree ID needs no escape: its bytes, two quotes and a comma. */
+	cap += (size_t)pub->n_accepts * (TREE_STRING_MAX + 3);
 	body = xmalloc(cap);
 	if (!body)
 		return -ENOMEM;
@@ -628,6 +635,12 @@ int tree_emit_publication(const struct tree_publication *pub,
 	if (pub->parent_manifest_digest[0])
 		json_kv_string(&e, "parent_manifest_digest",
 			       pub->parent_manifest_digest);
+	if (pub->n_accepts) {
+		json_arr_open(&e, "accepts");
+		for (int i = 0; i < pub->n_accepts; i++)
+			json_str_value(&e, pub->accepts[i]);
+		json_arr_close(&e);
+	}
 	json_obj_open_key(&e, "base");
 	json_kv_int(&e, "seq", pub->base_seq);
 	if (pub->segment_manifest_digest[0])
@@ -690,6 +703,44 @@ static bool tree_base_valid(const struct tree_publication *pub)
 	       !hex_decode(pub->history_root, digest, sizeof(digest));
 }
 
+/* Each tree pub accepts nodes from is a tree ID, another one, named once. */
+static bool tree_accepts_valid(const struct tree_publication *pub)
+{
+	int i, j;
+
+	if (pub->n_accepts < 0 || pub->n_accepts > TREE_MAX_ACCEPTS)
+		return false;
+	for (i = 0; i < pub->n_accepts; i++) {
+		if (!bpm_package_name_ok(pub->accepts[i]) ||
+		    !strcmp(pub->accepts[i], pub->tree_id))
+			return false;
+		for (j = 0; j < i; j++) {
+			if (!strcmp(pub->accepts[i], pub->accepts[j]))
+				return false;
+		}
+	}
+	return true;
+}
+
+int tree_accepts_add(struct tree_publication *pub, const char *tree_id)
+{
+	int i;
+
+	if (!bpm_package_name_ok(tree_id) || !strcmp(tree_id, pub->tree_id))
+		return -EINVAL;
+	for (i = 0; i < pub->n_accepts; i++) {
+		if (!strcmp(pub->accepts[i], tree_id))
+			return 0;
+	}
+	if (pub->n_accepts >= TREE_MAX_ACCEPTS)
+		return -E2BIG;
+	if (strscpy(pub->accepts[pub->n_accepts], tree_id,
+		    sizeof(pub->accepts[0])) < 0)
+		return -EINVAL;
+	pub->n_accepts++;
+	return 0;
+}
+
 int tree_publication_check(const struct tree_publication *pub)
 {
 	__u8 digest[32];
@@ -697,6 +748,8 @@ int tree_publication_check(const struct tree_publication *pub)
 
 	if (pub->parent_manifest_digest[0] &&
 	    sha256_digest_decode(pub->parent_manifest_digest, digest))
+		return -EINVAL;
+	if (!tree_accepts_valid(pub))
 		return -EINVAL;
 	if (!tree_base_valid(pub))
 		return -EINVAL;

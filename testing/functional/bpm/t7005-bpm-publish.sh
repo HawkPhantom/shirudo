@@ -686,4 +686,56 @@ test_expect_success 'bpm tree append takes --package-digest with an oci:// packa
 	grep -q "is not sha256:<64 lowercase hex>" "$WORK/usage.err"
 '
 
+# The trees the publication at ns/tree-accept:stable accepts nodes from,
+# or - without the key.
+accepts_now() {
+	split_layers "$REG/ns/tree-accept/manifests/stable" \
+		"$REG/ns/tree-accept" "$WORK/accept" &&
+		python3 -c '
+import json, sys
+print(" ".join(json.load(open(sys.argv[1])).get("accepts", ["-"])))' \
+			"$WORK/accept.payload"
+}
+
+accept_append() {
+	"$S" bpm tree append "$WORK/t7005-1.0.0.bee" \
+		"oci://$REGISTRY/ns/tree-accept" --keys-dir "$WORK/keys" "$@" \
+		>/dev/null 2>"$WORK/accept.err"
+}
+
+accept_usage() {
+	accept_append "$@"
+	test $? -eq 2
+}
+
+test_expect_success 'tree append signs the trees a publication accepts nodes from' '
+	accept_append --tree-id moved --accept-from fleet-base \
+		--accept-from fleet-canary &&
+	[ "$(accepts_now)" = "fleet-base fleet-canary" ] &&
+	cms_verify "$WORK/accept.sig" "$WORK/accept.payload"
+'
+
+test_expect_success 'the next generation carries them and takes each tree once' '
+	accept_append --tree-id moved --op delete --accept-from fleet-base \
+		--accept-from fleet-edge &&
+	[ "$(accepts_now)" = "fleet-base fleet-canary fleet-edge" ]
+'
+
+test_expect_success '--accept-none drops them before --accept-from adds' '
+	accept_append --tree-id moved --accept-none --accept-from fleet-edge &&
+	[ "$(accepts_now)" = fleet-edge ] &&
+	accept_append --tree-id moved --op delete --accept-none &&
+	[ "$(accepts_now)" = - ]
+'
+
+test_expect_success 'a tree accepts neither itself nor what is no tree ID nor a seventeenth tree' '
+	cp "$REG/ns/tree-accept/manifests/stable" "$WORK/accept.manifest" &&
+	! accept_append --tree-id moved --accept-from moved &&
+	grep -q "tree moved cannot accept nodes from itself" "$WORK/accept.err" &&
+	accept_usage --tree-id moved --accept-from no/tree &&
+	accept_usage --tree-id moved $(for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17; do
+		printf " --accept-from tree-%d" "$i"; done) &&
+	cmp -s "$REG/ns/tree-accept/manifests/stable" "$WORK/accept.manifest"
+'
+
 test_done

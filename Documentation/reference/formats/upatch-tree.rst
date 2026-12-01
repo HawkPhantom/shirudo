@@ -183,6 +183,7 @@ holds the segment's operations so far.
     "tree_id": "<tree-id>",
     "generation": <n>,
     "parent_manifest_digest": "sha256:<hex>",
+    "accepts": ["<tree-id>", ...],
     "base": {"seq": <b>,
              "segment_manifest_digest": "sha256:<hex>",
              "history_root": "<hex>"},
@@ -205,6 +206,13 @@ holds the segment's operations so far.
    * - ``parent_manifest_digest``
      - Digest of the publication manifest this one replaces. Absent in
        the first publication.
+   * - ``accepts``
+     - Optional, and absent when empty. The IDs of the trees this tree
+       accepts nodes from, at most 16, each a tree ID other than
+       ``tree_id`` and named once; a publication with any other list is
+       refused. ``bpm tree append --accept-from`` writes it and every
+       later generation carries it until ``--accept-none``. ``bpm tree
+       sync`` checks the list and does not act on it.
    * - ``base.seq``
      - Required. 0 for the first segment of the tree, otherwise the
        ``head.seq`` of the sealed segment before it.

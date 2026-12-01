@@ -293,6 +293,18 @@ package as the next operations of the signed tree at
        ``oci://`` package, as ``bpm push`` prints it and the repository
        index lists it. Required with an ``oci://`` package and refused
        with a package file.
+   * - ``--accept-from``
+     - none
+     - The ID of a tree whose nodes may leave it for this one, added to
+       the ``accepts`` list of the publication. Repeatable, up to 16
+       trees in the list. A new generation keeps the list of the one
+       before it, so name a tree once. The tree's own ID is refused with
+       ``bpm tree append: tree <id> cannot accept nodes from itself``,
+       and a value that is no tree ID is a usage error.
+   * - ``--accept-none``
+     - off
+     - Drop the list the last generation carried, before
+       ``--accept-from`` adds to it.
 
 ``<package>`` is a ``.bee`` file, or ``oci://<registry>/<repository>:<tag>``
 with ``--package-digest``. The append downloads that package to a file

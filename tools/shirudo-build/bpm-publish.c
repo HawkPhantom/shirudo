@@ -56,6 +56,8 @@ enum tree_append_opt {
 	TREE_APPEND_OP,
 	TREE_APPEND_SEGMENT_OPS,
 	TREE_APPEND_PACKAGE_DIGEST,
+	TREE_APPEND_ACCEPT_FROM,
+	TREE_APPEND_ACCEPT_NONE,
 };
 
 static const struct opt_spec tree_append_opts[] = {
@@ -79,6 +81,11 @@ static const struct opt_spec tree_append_opts[] = {
 		__stringify(TREE_SEGMENT_OPS) ")" },
 	[TREE_APPEND_PACKAGE_DIGEST] = { "--package-digest", 0, 0,
 		"<sha256:hex>", "the manifest digest of an oci:// package" },
+	[TREE_APPEND_ACCEPT_FROM] = { "--accept-from", 0, OPT_REPEAT,
+		"<tree-id>",
+		"a tree whose nodes may leave it for this one (repeatable)" },
+	[TREE_APPEND_ACCEPT_NONE] = { "--accept-none", 0, 0, NULL,
+		"drop the trees accepted so far, before --accept-from" },
 };
 
 static const struct help_section tree_append_sections[] = {
@@ -1187,6 +1194,8 @@ static int tree_start_segment(const struct tree_publication *sealed,
 		.head_seq = sealed->head_seq,
 	};
 	bpm_copy_string(pub->tree_id, sizeof(pub->tree_id), sealed->tree_id);
+	memcpy(pub->accepts, sealed->accepts, sizeof(pub->accepts));
+	pub->n_accepts = sealed->n_accepts;
 	bpm_copy_string(pub->segment_manifest_digest,
 			sizeof(pub->segment_manifest_digest), sealed_digest);
 	ret = tree_history_at(sealed, sealed->head_seq, root);
@@ -1233,6 +1242,9 @@ struct tree_append {
 	const char		*previous_cert;
 	const char		*tree_id;
 	const char		*reference;
+	const char		*accept_from[TREE_MAX_ACCEPTS];
+	int			n_accept_from;
+	bool			accept_none;
 	int			segment_ops;
 	bool			unload;
 	char			key_path[PATH_MAX];
@@ -1326,6 +1338,22 @@ static int tree_append_parse(struct tree_append *ta, int argc,
 				return EXIT_USAGE;
 			}
 			ta->package_digest = p.value;
+			break;
+		case TREE_APPEND_ACCEPT_FROM:
+			if (!bpm_package_name_ok(p.value)) {
+				opt_usage(&p, "invalid --accept-from %s",
+					  p.value);
+				return EXIT_USAGE;
+			}
+			if (ta->n_accept_from == TREE_MAX_ACCEPTS) {
+				opt_usage(&p, "more than %d --accept-from",
+					  TREE_MAX_ACCEPTS);
+				return EXIT_USAGE;
+			}
+			ta->accept_from[ta->n_accept_from++] = p.value;
+			break;
+		case TREE_APPEND_ACCEPT_NONE:
+			ta->accept_none = true;
 			break;
 		case OPT_ARG:
 			if (ta->raw_repository) {
@@ -1489,6 +1517,33 @@ static int tree_append_extend(struct tree_append *ta)
 	return 0;
 }
 
+/*
+ * The trees the new generation accepts nodes from: the ones the last
+ * generation named, unless --accept-none drops them, and the ones
+ * --accept-from adds.
+ */
+static int tree_append_accepts(struct tree_append *ta)
+{
+	int i, ret;
+
+	if (ta->accept_none) {
+		memset(ta->pub.accepts, 0, sizeof(ta->pub.accepts));
+		ta->pub.n_accepts = 0;
+	}
+	for (i = 0; i < ta->n_accept_from; i++) {
+		ret = tree_accepts_add(&ta->pub, ta->accept_from[i]);
+		if (ret == -E2BIG)
+			pr_err("bpm tree append: tree %s would accept nodes from more than %d trees",
+			       ta->pub.tree_id, TREE_MAX_ACCEPTS);
+		else if (ret)
+			pr_err("bpm tree append: tree %s cannot accept nodes from itself",
+			       ta->pub.tree_id);
+		if (ret)
+			return ret;
+	}
+	return 0;
+}
+
 /* The next generation of the tree at the reference, or a new tree's first. */
 static int tree_append_head(struct tree_append *ta)
 {
@@ -1523,7 +1578,7 @@ static int tree_append_head(struct tree_append *ta)
 	ta->pub.schema = 1;
 	bpm_copy_string(ta->pub.parent_manifest_digest,
 			sizeof(ta->pub.parent_manifest_digest), ta->parent);
-	return 0;
+	return tree_append_accepts(ta);
 }
 
 static int tree_append_carry_fixes(struct tree_append *ta)

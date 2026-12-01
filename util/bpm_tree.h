@@ -91,11 +91,17 @@ struct tree_operation {
 	char operation_digest[128];
 };
 
+/* The trees a publication may name as the ones it accepts nodes from. */
+#define TREE_MAX_ACCEPTS TREE_MAX_SELECTOR_VALUES
+
 struct tree_publication {
 	int schema;
 	char tree_id[TREE_STRING_MAX];
 	__s64 generation;
 	char parent_manifest_digest[128];
+	/* The trees whose nodes may leave them for this one, each once. */
+	char accepts[TREE_MAX_ACCEPTS][TREE_STRING_MAX];
+	int n_accepts;
 	__s64 base_seq;
 	/* Past the first segment: its sealed predecessor, history at base. */
 	char segment_manifest_digest[128];
@@ -189,6 +195,12 @@ int tree_publication_follows(const struct tree_publication *pub,
 			     const char *manifest_digest);
 int tree_publication_expected(const struct tree_publication *pub,
 			      const char *tree_id);
+/*
+ * Add tree_id to the trees pub accepts nodes from: 0, also when it is
+ * there already, -EINVAL for what is no tree ID or pub's own, -E2BIG past
+ * TREE_MAX_ACCEPTS.
+ */
+int tree_accepts_add(struct tree_publication *pub, const char *tree_id);
 int tree_segment_precedes(const struct tree_publication *pred,
 			  const char *pred_manifest_digest,
 			  const struct tree_publication *succ) __must_check;
