@@ -669,6 +669,12 @@ void prog_specs_free(struct prog_spec *specs, __u32 nr_progs)
 		xfree(specs[i].kprobe_sym_buf, specs[i].kprobe_sym_buf_len);
 		xfree(specs[i].kprobe_syms, (size_t)specs[i].nr_kprobe_syms *
 		      sizeof(*specs[i].kprobe_syms));
+		xfree(specs[i].usdt_specs, (size_t)specs[i].nr_usdt_specs *
+		      sizeof(*specs[i].usdt_specs));
+		xfree(specs[i].usdt_spec_ids, (size_t)specs[i].nr_uprobe_offsets *
+		      sizeof(*specs[i].usdt_spec_ids));
+		xfree(specs[i].usdt_ref_ctr_offsets, (size_t)specs[i].nr_uprobe_offsets *
+		      sizeof(*specs[i].usdt_ref_ctr_offsets));
 	}
 	xfree(specs, (size_t)nr_progs * sizeof(*specs));
 }
@@ -844,10 +850,183 @@ static int parse_kprobe_targets(const __u8 **pos, const __u8 *end, struct prog_s
 	return 0;
 }
 
+/* An arg the parser of util/usdt.c could have given for machine. */
+static bool usdt_arg_valid(__u16 machine, const struct upatch_usdt_arg *arg)
+{
+	if ((arg->size != 1 && arg->size != 2 && arg->size != 4 && arg->size != 8) ||
+	    arg->is_signed > 1 || arg->reserved)
+		return false;
+	switch (arg->type) {
+	case USDT_ARG_CONST:
+		return !arg->reg && !arg->idx_reg && !arg->scale_shift;
+	case USDT_ARG_REG:
+		return usdt_reg_valid(machine, arg->reg) && !arg->idx_reg && !arg->scale_shift &&
+		       !arg->val_off;
+	case USDT_ARG_REG_DEREF:
+		return usdt_reg_valid(machine, arg->reg) && !arg->idx_reg && !arg->scale_shift;
+	case USDT_ARG_SIB:
+		return machine == USDT_EM_X86_64 && usdt_reg_valid(machine, arg->reg) &&
+		       usdt_reg_valid(machine, arg->idx_reg) && arg->scale_shift <= 3;
+	default:
+		return false;
+	}
+}
+
+static int parse_usdt_spec_table(const __u8 **pos, const __u8 *end, __u16 machine,
+				 struct usdt_spec *table, __u32 nr_specs)
+{
+	const __u8 *cursor = *pos;
+	__u32 i, j;
+
+	for (i = 0; i < nr_specs; i++) {
+		struct upatch_usdt_spec spec;
+		__u32 nr_args;
+
+		if ((size_t)(end - cursor) < sizeof(spec))
+			return -EINVAL;
+		memcpy(&spec, cursor, sizeof(spec));
+		cursor += sizeof(spec);
+		nr_args = le32_to_cpu(spec.nr_args);
+		if (nr_args > UPATCH_USDT_ARGS_MAX || spec.reserved ||
+		    (size_t)(end - cursor) < (size_t)nr_args * sizeof(struct upatch_usdt_arg))
+			return -EINVAL;
+		table[i].nr_args = nr_args;
+		for (j = 0; j < nr_args; j++) {
+			struct upatch_usdt_arg arg;
+			struct usdt_arg *out = &table[i].args[j];
+
+			memcpy(&arg, cursor, sizeof(arg));
+			cursor += sizeof(arg);
+			if (!usdt_arg_valid(machine, &arg))
+				return -EINVAL;
+			out->type = arg.type;
+			out->size = arg.size;
+			out->is_signed = arg.is_signed;
+			out->scale_shift = arg.scale_shift;
+			out->reg = arg.reg;
+			out->idx_reg = arg.idx_reg;
+			out->val_off = (__s64)le64_to_cpu(arg.val_off);
+		}
+	}
+	*pos = cursor;
+	return 0;
+}
+
+/* The caller's prog_specs_free() releases what a failure leaves in spec. */
+static int parse_usdt_sites(const __u8 **pos, const __u8 *end, __u32 nr_specs,
+			    struct prog_spec *spec)
+{
+	const __u8 *cursor = *pos;
+	__u32 i, nr_sites = spec->nr_uprobe_offsets;
+
+	if ((size_t)(end - cursor) < (size_t)nr_sites * sizeof(struct upatch_usdt_site))
+		return -EINVAL;
+	spec->usdt_spec_ids = xcalloc(nr_sites, sizeof(*spec->usdt_spec_ids));
+	if (!spec->usdt_spec_ids)
+		return -ENOMEM;
+	spec->usdt_ref_ctr_offsets = xcalloc(nr_sites, sizeof(*spec->usdt_ref_ctr_offsets));
+	if (!spec->usdt_ref_ctr_offsets)
+		return -ENOMEM;
+	for (i = 0; i < nr_sites; i++) {
+		struct upatch_usdt_site site;
+
+		memcpy(&site, cursor, sizeof(site));
+		cursor += sizeof(site);
+		spec->usdt_spec_ids[i] = le32_to_cpu(site.spec_id);
+		spec->usdt_ref_ctr_offsets[i] = le64_to_cpu(site.ref_ctr_offset);
+		if (spec->usdt_spec_ids[i] >= nr_specs || site.reserved)
+			return -EINVAL;
+	}
+	*pos = cursor;
+	return 0;
+}
+
+/* The caller's prog_specs_free() releases what a failure leaves in spec. */
+static int usdt_specs_copy(struct prog_spec *spec, __u16 machine,
+			   const struct usdt_spec *table, __u32 nr_specs)
+{
+	spec->usdt_specs = xcalloc(nr_specs, sizeof(*spec->usdt_specs));
+	if (!spec->usdt_specs)
+		return -ENOMEM;
+	memcpy(spec->usdt_specs, table, (size_t)nr_specs * sizeof(*table));
+	spec->nr_usdt_specs = nr_specs;
+	spec->usdt_machine = machine;
+	return 0;
+}
+
+static int parse_usdt_targets(const __u8 **pos, const __u8 *end, struct prog_spec *specs,
+			      __u32 nr_progs, __u16 machine, const struct usdt_spec *table,
+			      __u32 nr_specs, __u32 nr_targets)
+{
+	const __u8 *cursor = *pos;
+	__u32 i;
+	int ret;
+
+	for (i = 0; i < nr_targets; i++) {
+		struct upatch_usdt_target record;
+		struct prog_spec *spec;
+		__u32 prog_idx;
+
+		if ((size_t)(end - cursor) < sizeof(record))
+			return -EINVAL;
+		memcpy(&record, cursor, sizeof(record));
+		cursor += sizeof(record);
+		prog_idx = le32_to_cpu(record.prog_idx);
+		if (prog_idx >= nr_progs)
+			return -EINVAL;
+		spec = &specs[prog_idx];
+		if (!kind_is_usdt(spec->kind) || spec->usdt_specs ||
+		    le32_to_cpu(record.nr_sites) != spec->nr_uprobe_offsets)
+			return -EINVAL;
+		ret = usdt_specs_copy(spec, machine, table, nr_specs);
+		if (!ret)
+			ret = parse_usdt_sites(&cursor, end, nr_specs, spec);
+		if (ret)
+			return ret;
+	}
+	*pos = cursor;
+	return 0;
+}
+
+static int parse_usdt_specs(const __u8 **pos, const __u8 *end, struct prog_spec *specs,
+			    __u32 nr_progs, __u32 nr_usdts)
+{
+	struct upatch_usdt_specs header;
+	struct usdt_spec *table = NULL;
+	const __u8 *cursor = *pos;
+	__u32 machine, nr_specs = 0;
+	int ret = -EINVAL;
+
+	if ((size_t)(end - cursor) < sizeof(header))
+		return -EINVAL;
+	memcpy(&header, cursor, sizeof(header));
+	cursor += sizeof(header);
+	machine = le32_to_cpu(header.machine);
+	nr_specs = le32_to_cpu(header.nr_specs);
+	if (le32_to_cpu(header.magic) != UPATCH_USDT_MAGIC ||
+	    le32_to_cpu(header.version) != UPATCH_USDT_VERSION || header.reserved ||
+	    machine > UINT16_MAX || !usdt_machine_supported((__u16)machine) ||
+	    !nr_specs || nr_specs > UPATCH_USDT_SPECS_MAX ||
+	    le32_to_cpu(header.nr_targets) != nr_usdts)
+		return -EINVAL;
+	table = xcalloc(nr_specs, sizeof(*table));
+	if (!table)
+		return -ENOMEM;
+	ret = parse_usdt_spec_table(&cursor, end, (__u16)machine, table, nr_specs);
+	if (!ret)
+		ret = parse_usdt_targets(&cursor, end, specs, nr_progs, (__u16)machine, table,
+					 nr_specs, nr_usdts);
+	xfree(table, (size_t)nr_specs * sizeof(*table));
+	if (ret)
+		return ret;
+	*pos = cursor;
+	return 0;
+}
+
 int prog_specs_parse(const void *metadata, __u32 metadata_len,
 		     __u32 nr_maps, __u32 nr_progs, struct prog_spec **out)
 {
-	__u32 magic, version, count, i, nr_uprobes = 0, nr_kprobe_multis = 0;
+	__u32 magic, version, count, i, nr_uprobes = 0, nr_kprobe_multis = 0, nr_usdts = 0;
 	__u32 xdp_classes = 0;
 	const struct upatch_prog_entry empty = {};
 	struct upatch_prog_metadata md;
@@ -947,6 +1126,12 @@ int prog_specs_parse(const void *metadata, __u32 metadata_len,
 		case UPATCH_ATTACH_URETPROBE:
 			nr_uprobes++;
 			break;
+		case UPATCH_ATTACH_USDT:
+			if (prog.offset)
+				goto out;
+			nr_uprobes++;
+			nr_usdts++;
+			break;
 		case UPATCH_ATTACH_XDP:
 			spec->device_classes = le32_to_cpu(prog.xdp.device_classes);
 			/* A device runs one native XDP program at a time. */
@@ -994,6 +1179,11 @@ int prog_specs_parse(const void *metadata, __u32 metadata_len,
 	}
 	if (nr_kprobe_multis) {
 		ret = parse_kprobe_targets(&cursor, end, specs, nr_progs, nr_kprobe_multis);
+		if (ret)
+			goto out;
+	}
+	if (nr_usdts) {
+		ret = parse_usdt_specs(&cursor, end, specs, nr_progs, nr_usdts);
 		if (ret)
 			goto out;
 	}

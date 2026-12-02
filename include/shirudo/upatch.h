@@ -205,6 +205,9 @@ struct upatch_decoder_blob {
 #define UPATCH_KPROBE_TARGET_VERSION	1u
 #define UPATCH_KPROBE_SYM_MAX		512u		/* KSYM_NAME_LEN */
 #define UPATCH_KPROBE_SYMS_MAX		(1u << 20)	/* MAX_KPROBE_MULTI_CNT */
+#define UPATCH_USDT_MAGIC		0x53555055u /* "UPUS" le */
+#define UPATCH_USDT_VERSION		1u
+#define UPATCH_USDT_SPECS_MAX		4096u
 #define UPATCH_USDT_ARGS_MAX		12u		/* BPF_USDT_MAX_ARG_CNT */
 
 enum upatch_attach_kind {
@@ -222,6 +225,7 @@ enum upatch_attach_kind {
 	UPATCH_ATTACH_URETPROBE = 11,
 	UPATCH_ATTACH_KPROBE_MULTI = 12,
 	UPATCH_ATTACH_KRETPROBE_MULTI = 13,
+	UPATCH_ATTACH_USDT = 14,
 };
 
 /* Bit 4 is not a class: loopback has no native XDP, so nothing selects it. */
@@ -303,6 +307,52 @@ struct upatch_kprobe_target {
 	__le32		prog_idx;
 	__le32		nr_syms;
 	__le32		syms_len;
+};
+
+/*
+ * One UPUS block follows the UPKS block, or the blocks before it when
+ * there is none. It is required when any program has the usdt attach
+ * kind and absent otherwise. nr_specs specs follow the header, each with
+ * nr_args args, then nr_targets records, each with one site per offset
+ * the program's UPUT record holds, in that order. A site's spec_id is
+ * the BPF cookie of its offset, and its ref_ctr_offset the file offset of
+ * its semaphore, or 0. Registers are numbered as util/usdt.h numbers them
+ * for the machine. Nothing has padding.
+ */
+struct upatch_usdt_specs {
+	__le32		magic;		/* UPATCH_USDT_MAGIC */
+	__le32		version;	/* UPATCH_USDT_VERSION */
+	__le32		machine;	/* e_machine of the binaries */
+	__le32		nr_specs;
+	__le32		nr_targets;
+	__le32		reserved;
+};
+
+struct upatch_usdt_spec {
+	__le32		nr_args;
+	__le32		reserved;
+};
+
+struct upatch_usdt_arg {
+	__u8		type;
+	__u8		size;
+	__u8		is_signed;
+	__u8		scale_shift;
+	__u8		reg;
+	__u8		idx_reg;
+	__le16		reserved;
+	__le64		val_off;
+};
+
+struct upatch_usdt_target {
+	__le32		prog_idx;
+	__le32		nr_sites;
+};
+
+struct upatch_usdt_site {
+	__le32		spec_id;
+	__le32		reserved;
+	__le64		ref_ctr_offset;
 };
 
 

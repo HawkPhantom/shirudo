@@ -7,8 +7,9 @@
  * prog_specs_parse() reads nothing outside it, gives every program a known
  * role and kind with terminated names, every uprobe an absolute path and
  * rising offsets, every kprobe multi program terminated, strictly rising
- * names in its buffer, every XDP program known device classes, and frees
- * all it took on refusal, as prog_specs_free() does.
+ * names in its buffer, every usdt program a spec for each site, every XDP
+ * program known device classes, and frees all it took on refusal, as
+ * prog_specs_free() does.
  */
 
 #include "proof.h"
@@ -65,7 +66,7 @@ static void uprobe_valid(const struct prog_spec *s)
 	if (kind_is_uprobe_multi(s->kind))
 		__CPROVER_assert(!strchr(s->target, ',') && !strchr(s->target, '|'),
 				 "a glob without separators");
-	else
+	else if (kind_is_uprobe_single(s->kind))
 		__CPROVER_assert(s->nr_uprobe_offsets == 1, "one offset for a uprobe");
 	__CPROVER_assert(s->build_id_len && s->build_id_len <=
 			 UPATCH_BUILD_ID_MAX, "a build ID");
@@ -93,10 +94,22 @@ static void kprobe_multi_valid(const struct prog_spec *s)
 	}
 }
 
+static void usdt_valid(const struct prog_spec *s)
+{
+	__u32 i;
+
+	__CPROVER_assert(usdt_machine_supported(s->usdt_machine), "a known machine");
+	__CPROVER_assert(s->usdt_specs && s->nr_usdt_specs &&
+			 s->nr_usdt_specs <= UPATCH_USDT_SPECS_MAX, "specs within the limit");
+	__CPROVER_assert(s->usdt_spec_ids && s->usdt_ref_ctr_offsets, "a spec for each site");
+	for (i = 0; i < s->nr_uprobe_offsets; i++)
+		__CPROVER_assert(s->usdt_spec_ids[i] < s->nr_usdt_specs, "a spec of the table");
+}
+
 static void attach_valid(const struct prog_spec *s)
 {
 	__CPROVER_assert(!s->map[0], "no map");
-	__CPROVER_assert(s->kind <= UPATCH_ATTACH_KRETPROBE_MULTI, "a known attach kind");
+	__CPROVER_assert(s->kind <= UPATCH_ATTACH_USDT, "a known attach kind");
 	if (s->kind == UPATCH_ATTACH_XDP)
 		__CPROVER_assert(s->device_classes &&
 				 !(s->device_classes & ~(__u32)UPATCH_XDP_ALL),
@@ -113,6 +126,8 @@ static void attach_valid(const struct prog_spec *s)
 			 !s->offset, "an offset for a kprobe or uprobe alone");
 	if (kind_has_uprobe_target(s->kind))
 		uprobe_valid(s);
+	if (kind_is_usdt(s->kind))
+		usdt_valid(s);
 }
 
 static void spec_valid(const struct prog_spec *s)
@@ -130,6 +145,9 @@ static void spec_valid(const struct prog_spec *s)
 	if (!kind_is_kprobe_multi(s->kind))
 		__CPROVER_assert(!s->kprobe_syms && !s->kprobe_sym_buf,
 				 "kprobe names for kprobe multi alone");
+	if (!kind_is_usdt(s->kind))
+		__CPROVER_assert(!s->usdt_specs && !s->usdt_spec_ids && !s->usdt_ref_ctr_offsets,
+				 "usdt specs for usdt alone");
 	switch (s->role) {
 	case UPATCH_PROG_ROLE_ATTACH:
 		attach_valid(s);

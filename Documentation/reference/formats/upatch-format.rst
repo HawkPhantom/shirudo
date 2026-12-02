@@ -448,7 +448,8 @@ Each program entry is 160 bytes:
        ``uprobe`` and ``uretprobe``, the function glob for ``uprobe.multi``
        and ``uretprobe.multi`` (no ``,`` or ``|``). Empty for every other
        kind and role, ``kprobe.multi`` and ``kretprobe.multi`` included,
-       whose names are in the ``UPKS`` record.
+       whose names are in the ``UPKS`` record, and
+       ``<provider>:<name>`` for ``usdt``.
    * - +144
      - 16
      - ``map``
@@ -528,6 +529,10 @@ Each program entry is 160 bytes:
    * - 13
      - kretprobe.multi
      - ``kretprobe.multi/<symbol>[,<symbol>...]``
+   * - 14
+     - usdt
+     - ``usdt/<absolute-path>:<provider>:<name>``,
+       ``usdt.s/<absolute-path>:<provider>:<name>``
 
 :doc:`/upatches/write/attach-kinds` describes how the target attaches each kind.
 XDP retains the 160-byte entry and UPGM version 1; readers that do not
@@ -536,11 +541,12 @@ refuses a device-class mask that sets a bit outside 27, which bit 4 is,
 and a table whose XDP entries share a class.
 :doc:`/upatches/write/attach-kinds` says how a device is classified.
 
-When any entry has kind 7, 9, 10 or 11, one ``UPUT`` block follows the
-program entries. When any entry has kind 12 or 13, one ``UPKS`` block
-follows, after the ``UPUT`` block where there is one. The last block
-ends the section, and without either the section ends after the program
-entries.
+When any entry has kind 7, 9, 10, 11 or 14, one ``UPUT`` block follows
+the program entries. When any entry has kind 12 or 13, one ``UPKS``
+block follows, after the ``UPUT`` block where there is one. When any
+entry has kind 14, one ``UPUS`` block follows the blocks before it. The
+last block ends the section, and without any of them the section ends
+after the program entries.
 
 .. list-table::
    :header-rows: 1
@@ -561,8 +567,8 @@ entries.
    * - +8
      - 4
      - ``nr_targets``
-     - Number of target records, equal to the number of kind 7, 9, 10 and
-       11 entries.
+     - Number of target records, equal to the number of kind 7, 9, 10, 11
+       and 14 entries.
    * - +12
      - 4
      - ``reserved``
@@ -580,8 +586,8 @@ variable parts:
      - Value
    * - +0
      - ``prog_idx``
-     - Index of a kind 7, 9, 10 or 11 program entry. Each such entry has
-       exactly one record.
+     - Index of a kind 7, 9, 10, 11 or 14 program entry. Each such entry
+       has exactly one record.
    * - +4
      - ``path_len``
      - Length of the path, 1 to 4095.
@@ -591,6 +597,7 @@ variable parts:
    * - +12
      - ``nr_offsets``
      - Number of offsets, 1 to 1048576; exactly 1 for kinds 10 and 11.
+       For kind 14, one per site of the probe.
    * - +16
      - path
      - ``path_len`` bytes, an absolute path without a NUL.
@@ -656,6 +663,121 @@ names:
      - ``nr_syms`` NUL-terminated names in strictly ascending byte order,
        which fill ``syms_len`` bytes exactly. A name is 1 to 511 printable
        ASCII bytes without a space, ``,``, ``*``, ``?`` or ``|``.
+
+The ``UPUS`` block holds the argument specs of the usdt programs and
+which spec and semaphore each site takes. A 24-byte header comes first:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 8 6 20 66
+
+   * - Offset
+     - Size
+     - Field
+     - Value
+   * - +0
+     - 4
+     - ``magic``
+     - ``0x53555055``, the bytes ``UPUS``.
+   * - +4
+     - 4
+     - ``version``
+     - ``1``.
+   * - +8
+     - 4
+     - ``machine``
+     - The ``e_machine`` of the probed binaries: 62 (x86-64), 183 (arm64)
+       or 243 (riscv64).
+   * - +12
+     - 4
+     - ``nr_specs``
+     - Number of specs, 1 to 4096.
+   * - +16
+     - 4
+     - ``nr_targets``
+     - Number of target records, equal to the number of kind 14 entries.
+   * - +20
+     - 4
+     - ``reserved``
+     - 0.
+
+``nr_specs`` specs follow, each an 8-byte head, a little-endian ``u32
+nr_args`` of 0 to 12 and a ``u32`` 0, followed by ``nr_args`` args of 16
+bytes:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 8 6 20 66
+
+   * - Offset
+     - Size
+     - Field
+     - Value
+   * - +0
+     - 1
+     - ``type``
+     - 0 a constant, 1 a register, 2 memory at a register plus
+       ``val_off``, 3 memory at a base plus a scaled index plus
+       ``val_off``, which only x86-64 has.
+   * - +1
+     - 1
+     - ``size``
+     - 1, 2, 4 or 8 bytes.
+   * - +2
+     - 1
+     - ``is_signed``
+     - 0 or 1.
+   * - +3
+     - 1
+     - ``scale_shift``
+     - The index's scale as a shift, 0 to 3, for type 3; 0 otherwise.
+   * - +4
+     - 1
+     - ``reg``
+     - The register, numbered for ``machine``: x86-64 0 ``rip``, then
+       ``rax``, ``rbx``, ``rcx``, ``rdx``, ``rsi``, ``rdi``, ``rbp``,
+       ``rsp``, ``r8`` to ``r15``; arm64 0 to 30 ``x0`` to ``x30`` and 31
+       ``sp``; riscv64 the register's number, 1 to 31. 0 for type 0.
+   * - +5
+     - 1
+     - ``idx_reg``
+     - The index register for type 3, 0 otherwise.
+   * - +6
+     - 2
+     - ``reserved``
+     - 0.
+   * - +8
+     - 8
+     - ``val_off``
+     - The constant for type 0, the offset for types 2 and 3, 0 for
+       type 1. Little-endian and signed.
+
+Then ``nr_targets`` records, each a little-endian ``u32 prog_idx`` of a
+kind 14 entry and a ``u32 nr_sites`` equal to the ``nr_offsets`` of that
+entry's ``UPUT`` record, followed by ``nr_sites`` sites of 16 bytes in
+the order of those offsets:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 8 6 20 66
+
+   * - Offset
+     - Size
+     - Field
+     - Value
+   * - +0
+     - 4
+     - ``spec_id``
+     - Index of the site's spec, below ``nr_specs``; the BPF cookie of
+       the site's offset.
+   * - +4
+     - 4
+     - ``reserved``
+     - 0.
+   * - +8
+     - 8
+     - ``ref_ctr_offset``
+     - File offset of the site's semaphore, or 0 for none.
 
 DCDB section
 ~~~~~~~~~~~~
@@ -979,6 +1101,9 @@ Versioning
      - 1
      - Load refused.
    * - ``UPKS``
+     - 1
+     - Load refused.
+   * - ``UPUS``
      - 1
      - Load refused.
    * - ``DCDB``

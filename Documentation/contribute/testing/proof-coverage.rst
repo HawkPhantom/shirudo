@@ -1344,6 +1344,15 @@ upatch format, metadata, and writers
        absolute path of its stated length without a NUL, one offset for a
        single uprobe, a build ID of 1 to 64 bytes, offsets non-empty and
        strictly rising, everything freed
+   * - ``upatch-usdt-specs``
+     - ``parse_usdt_specs()``
+     - The 56 and 72 bytes of a usdt block after one usdt program whose
+       ``UPUT`` record held one offset: up to 4 specs of up to 2 args and
+       one site
+     - Reads only the block and changes only the usdt fields; a machine
+       it knows, at most 12 args per spec, each of a size of 1, 2, 4 or 8
+       bytes with registers of that machine, a scaled index on x86-64
+       alone, and a site whose spec is in the table; everything freed
    * - ``upatch-prog-kprobes``
      - The kprobe multi target records of ``prog_specs_parse()``
      - Arbitrary tables of 206 to 210 bytes, one program, 2 to 6 bytes

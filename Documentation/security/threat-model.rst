@@ -1100,7 +1100,7 @@ test makes the two differ, which takes runtime authority.
 :Proofs: ``upatch-header``, ``upatch-signed-sections``,
    ``upatch-signed-name``, ``upatch-name``, ``upatch-prog-specs``,
    ``upatch-prog-uprobes``, ``upatch-uprobe-targets``,
-   ``upatch-prog-kprobes``, ``upatch-decoders``,
+   ``upatch-usdt-specs``, ``upatch-prog-kprobes``, ``upatch-decoders``,
    ``upatch-policy-labels``
 :Residual: R1, R16
 

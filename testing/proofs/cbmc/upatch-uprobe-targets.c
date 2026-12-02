@@ -32,7 +32,7 @@ static void uprobe_valid(const struct prog_spec *s)
 			 strnlen(s->uprobe_path, UPATCH_UPROBE_PATH_MAX) <
 			 UPATCH_UPROBE_PATH_MAX,
 			 "an absolute, terminated path");
-	if (!kind_is_uprobe_multi(s->kind))
+	if (kind_is_uprobe_single(s->kind))
 		__CPROVER_assert(s->nr_uprobe_offsets == 1, "one offset for a uprobe");
 	__CPROVER_assert(s->build_id_len && s->build_id_len <=
 			 UPATCH_BUILD_ID_MAX, "a build ID");
@@ -63,6 +63,10 @@ void harness(void)
 	entry.kprobe_sym_buf_len = 0;
 	entry.kprobe_syms = NULL;
 	entry.nr_kprobe_syms = 0;
+	entry.usdt_specs = NULL;
+	entry.nr_usdt_specs = 0;
+	entry.usdt_spec_ids = NULL;
+	entry.usdt_ref_ctr_offsets = NULL;
 	entry.target_fd = -1;
 	specs = xcalloc(1, sizeof(*specs));
 	if (!specs)

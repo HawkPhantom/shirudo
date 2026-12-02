@@ -15,6 +15,8 @@
 #include <stddef.h>
 #include <sys/stat.h>
 
+#include "usdt.h"
+
 /* The largest container the parser accepts. */
 #define UPATCH_FILE_MAX		(16u * 1024u * 1024u)
 
@@ -170,6 +172,13 @@ struct prog_spec {
 	size_t kprobe_sym_buf_len;
 	const char **kprobe_syms;
 	__u32 nr_kprobe_syms;
+	/* The UPUS block, which every usdt program holds a copy of. */
+	__u16 usdt_machine;
+	struct usdt_spec *usdt_specs;
+	__u32 nr_usdt_specs;
+	/* By site, one for each of uprobe_offsets. */
+	__u32 *usdt_spec_ids;
+	__u64 *usdt_ref_ctr_offsets;
 	int target_fd;
 	struct stat target_stat;
 };
@@ -184,10 +193,15 @@ static inline bool kind_is_uprobe_single(__u32 kind)
 	return kind == UPATCH_ATTACH_UPROBE || kind == UPATCH_ATTACH_URETPROBE;
 }
 
+static inline bool kind_is_usdt(__u32 kind)
+{
+	return kind == UPATCH_ATTACH_USDT;
+}
+
 /* The kinds that attach to a userspace binary named in the UPUT block. */
 static inline bool kind_has_uprobe_target(__u32 kind)
 {
-	return kind_is_uprobe_multi(kind) || kind_is_uprobe_single(kind);
+	return kind_is_uprobe_multi(kind) || kind_is_uprobe_single(kind) || kind_is_usdt(kind);
 }
 
 static inline bool kind_is_kprobe_multi(__u32 kind)
