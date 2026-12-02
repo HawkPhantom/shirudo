@@ -56,8 +56,8 @@ and returns without generating another.
 
 The signing commands read a key only when it is a regular file with mode
 0600. Pass the same ``--keys-dir`` to :doc:`build`, :doc:`keys`
-``vouch``, :doc:`bpm` ``build`` and ``tree append``, and :doc:`image`
-``build``. ``bpm push`` ignores ``SHIRUDO_KEYS_DIR`` and signs only with
+``vouch``, :doc:`bpm` ``build``, ``tree create`` and ``tree append``,
+and :doc:`image` ``build``. ``bpm push`` ignores ``SHIRUDO_KEYS_DIR`` and signs only with
 an explicit ``--keys-dir`` or ``--index-key`` and ``--index-cert``.
 
 .. warning::

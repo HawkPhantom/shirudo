@@ -115,7 +115,10 @@ Append it to the tree
           oci://<registry>/<namespace>/<tree> --tree-id <tree-id> \
           --keys-dir <keys-dir>
 
-   ``<tree>`` is the tree's repository. The command fetches the current
+   ``<tree>`` is the tree's repository. Without a publication there,
+   the append starts the tree; ``shirudo bpm tree create`` publishes one
+   without operations beforehand, where targets are to follow the tree
+   before it holds any. The command fetches the current
    publication at ``<tree>:stable`` and verifies its signature against
    your certificate. For every entry it checks that the artifact is a
    load directive whose upatch name equals the entry's ``id``, pushes the

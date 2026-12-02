@@ -1228,7 +1228,7 @@ static int tree_new_id(const char *tree_id, const char *package,
 
 #define TREE_APPEND_DOWNLOAD	"/tmp/shirudo-bpm-append-XXXXXX"
 
-/* One bpm tree append, filled in by its steps in turn. */
+/* One bpm tree append or create, filled in by its steps in turn. */
 struct tree_append {
 	/* The command, as its messages name it. */
 	const char		*cmd;
@@ -1922,6 +1922,163 @@ static int cmd_bpm_tree_append(int argc, const char **argv)
 	return ret;
 }
 
+enum tree_create_opt {
+	TREE_CREATE_KEYS_DIR,
+	TREE_CREATE_KEY,
+	TREE_CREATE_CERT,
+	TREE_CREATE_TREE_ID,
+	TREE_CREATE_REFERENCE,
+	TREE_CREATE_ACCEPT_FROM,
+};
+
+static const struct opt_spec tree_create_opts[] = {
+	[TREE_CREATE_KEYS_DIR] = { "--keys-dir", 0, 0, "<dir>",
+		"read signing_key.pem and cert.der from <dir>" },
+	[TREE_CREATE_KEY] = { "--key", 0, 0, "<signing_key.pem>",
+		"the signing key, over --keys-dir" },
+	[TREE_CREATE_CERT] = { "--cert", 0, 0, "<cert.der>",
+		"the certificate, over --keys-dir" },
+	[TREE_CREATE_TREE_ID] = { "--tree-id", 0, 0, "<id>",
+		"the tree's ID" },
+	[TREE_CREATE_REFERENCE] = { "--reference", 0, 0, "<ref>",
+		"the tag of the publication (default stable)" },
+	[TREE_CREATE_ACCEPT_FROM] = { "--accept-from", 0, OPT_REPEAT,
+		"<tree-id>",
+		"a tree whose nodes may leave it for this one (repeatable)" },
+};
+
+static const struct help_section tree_create_sections[] = {
+	HELP_OPTIONS("options:", tree_create_opts),
+};
+
+static const struct help tree_create_help = {
+	.usage	    = "shirudo bpm tree create <repository> --tree-id <id> "
+		      "[options]",
+	.summary    = "Publish the first generation of a signed tree at "
+		      "<repository>:<ref>,\nwithout operations: a target "
+		      "that follows it loads nothing until bpm tree\nappend "
+		      "adds one. A reference that holds a publication is "
+		      "refused. The key\ndefaults to --keys-dir, "
+		      KEYS_DIR_ENV " or " KEYS_DIR ".",
+	.sections   = tree_create_sections,
+	.n_sections = ARRAY_SIZE(tree_create_sections),
+	.footer	    = "Examples:\n"
+		      "  shirudo bpm tree create "
+		      "oci://quay.io/namespace/fleet-base \\\n"
+		      "      --tree-id fleet-base\n"
+		      "  shirudo bpm tree create "
+		      "oci://quay.io/namespace/fleet-canary \\\n"
+		      "      --tree-id fleet-canary --accept-from fleet-base",
+};
+
+/*
+ * 0, or EXIT_USAGE for a usage error, reported, or OPT_DONE where help
+ * or the option list was printed.
+ */
+static int tree_create_parse(struct tree_append *ta, int argc,
+			     const char **argv)
+{
+	struct opt_parser p;
+	int opt;
+
+	OPT_INIT(&p, "bpm tree create", tree_create_opts, &tree_create_help,
+		 argc, argv, 2);
+	for (opt = opt_next(&p); opt != OPT_END; opt = opt_next(&p)) {
+		switch (opt) {
+		case TREE_CREATE_KEYS_DIR:
+			ta->keys_dir_arg = p.value;
+			break;
+		case TREE_CREATE_KEY:
+			ta->key = p.value;
+			break;
+		case TREE_CREATE_CERT:
+			ta->cert = p.value;
+			break;
+		case TREE_CREATE_TREE_ID:
+			if (tree_opt_tree_id(&p, ta))
+				return EXIT_USAGE;
+			break;
+		case TREE_CREATE_REFERENCE:
+			ta->reference = p.value;
+			break;
+		case TREE_CREATE_ACCEPT_FROM:
+			if (tree_opt_accept_from(&p, ta))
+				return EXIT_USAGE;
+			break;
+		case OPT_ARG:
+			if (ta->raw_repository) {
+				opt_usage(&p, "unexpected argument '%s'",
+					  p.value);
+				return EXIT_USAGE;
+			}
+			ta->raw_repository = p.value;
+			break;
+		case OPT_DONE:
+			return OPT_DONE;
+		default:
+			return EXIT_USAGE;
+		}
+	}
+	if (!ta->raw_repository || !ta->tree_id) {
+		opt_usage(&p, "takes <repository> and --tree-id <id>");
+		return EXIT_USAGE;
+	}
+	return 0;
+}
+
+/* A first generation without operations, where the reference holds none. */
+static int tree_create_head(struct tree_append *ta)
+{
+	int ret;
+
+	ret = tree_append_fetch_head(ta);
+	if (!ret) {
+		pr_err("bpm tree create: %s:%s already holds tree %s",
+		       ta->repo_ref, ta->reference, ta->pub.tree_id);
+		return -EEXIST;
+	}
+	if (ret != 1)
+		return ret;
+	ta->pub = (struct tree_publication){ .schema = 1, .generation = 1 };
+	if (strscpy(ta->pub.tree_id, ta->tree_id, sizeof(ta->pub.tree_id)) < 0)
+		return -E2BIG;
+	return tree_append_accepts(ta);
+}
+
+static int tree_create_run(struct tree_append *ta)
+{
+	int ret;
+
+	ret = tree_append_signing_keys(ta);
+	if (!ret)
+		ret = tree_append_trim_repository(ta);
+	if (!ret)
+		ret = tree_append_parse_repository(ta);
+	if (!ret)
+		ret = tree_create_head(ta);
+	if (!ret)
+		ret = tree_append_sign(ta);
+	if (!ret)
+		ret = tree_push_document(ta);
+	return ret;
+}
+
+static int cmd_bpm_tree_create(int argc, const char **argv)
+{
+	struct tree_append ta = {
+		.cmd = "bpm tree create",
+		.reference = "stable",
+	};
+	int ret;
+
+	ret = tree_create_parse(&ta, argc, argv);
+	if (ret)
+		return ret == OPT_DONE ? 0 : ret;
+	ret = tree_create_run(&ta);
+	tree_append_free(&ta);
+	return ret;
+}
+
 enum push_opt {
 	PUSH_KEYS_DIR,
 	PUSH_INDEX_CERT,
@@ -2045,19 +2202,24 @@ int build_bpm_push(int argc, const char **argv)
 
 int build_bpm_tree(int argc, const char **argv)
 {
+	bool create;
 	int ret;
 
 	if (argc >= 2 && !strcmp(argv[1], "show"))
 		return build_bpm_tree_show(argc - 1, argv + 1);
-	if (argc < 2 || strcmp(argv[1], "append")) {
+	create = argc >= 2 && !strcmp(argv[1], "create");
+	if (argc < 2 || (!create && strcmp(argv[1], "append"))) {
 		print_help(&tree_append_help);
 		return argc >= 2 && is_help(argv[1]) ? 0 : EXIT_USAGE;
 	}
 	if (curl_global_init(CURL_GLOBAL_DEFAULT) != CURLE_OK)
 		return publish_fail("initialize curl", -EIO);
-	ret = cmd_bpm_tree_append(argc, argv);
+	ret = create ? cmd_bpm_tree_create(argc, argv) :
+		       cmd_bpm_tree_append(argc, argv);
 	curl_global_cleanup();
 	if (ret == EXIT_USAGE)
 		return EXIT_USAGE;
-	return ret ? publish_fail("tree append", ret) : 0;
+	if (ret)
+		return publish_fail(create ? "tree create" : "tree append", ret);
+	return 0;
 }

@@ -30,6 +30,7 @@ Usage
                              [--rodata-input <name>=<path>]... [--keys-dir <dir>]
    shirudo bpm repo update [<source>]
    shirudo bpm tree sync [--dry-run] [--report <path> | --report=<path>]
+   shirudo bpm tree create oci://<registry>/<repository> --tree-id <id> [<create-options>]
    shirudo bpm tree append <package> oci://<registry>/<repository> [<append-options>]
    shirudo bpm tree show oci://<registry>/<repository> (--cert <certificate> | --cert=<certificate>)
                          [--reference <reference> | --reference=<reference>] [--walk]
@@ -84,7 +85,7 @@ Usage
      - target
      - yes
      - yes
-   * - ``tree append``, ``tree show``
+   * - ``tree create``, ``tree append``, ``tree show``
      - operator host, helper
      - no
      - no
@@ -118,8 +119,8 @@ whose device and inode init recorded at boot. Before enforcement BPM uses
 ``/var/lib/shirudo/locks/bpm.lock``. A locked subcommand waits for it. The helper subcommands execute ``shirudo-build`` (see
 :doc:`shirudo`). ``shirudo bpm --help`` and ``--list-cmds`` show ``build``
 and ``push`` only where the helper resolves. Elsewhere they are unknown
-subcommands. ``config update``, ``tree append`` and ``tree show`` always
-execute the helper and fail with 127 without it.
+subcommands. ``config update``, ``tree create``, ``tree append`` and
+``tree show`` always execute the helper and fail with 127 without it.
 
 Subcommand names after ``bpm`` and ``bpm key`` may be abbreviated (see
 :doc:`shirudo`). The words after ``config``, ``repo`` and ``tree`` may
@@ -254,6 +255,49 @@ finish it reports in a message, makes none of it and prints no report.
 An ``add`` whose kprobe target
 module is not loaded is skipped and recorded as ``skipped: module not
 loaded``.
+
+tree create
+-----------
+
+``tree create`` publishes the first generation of a signed tree at
+``<repository>:<reference>`` without operations and prints
+``oci://<registry>/<repository>:<reference> <digest>``. A target that
+follows the tree records it and loads nothing. ``tree append`` extends
+it, and the first operation takes sequence number 1. Its options take
+the value as the next argument or after ``=``:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 20 30 50
+
+   * - Option
+     - Default
+     - Description
+   * - ``--keys-dir``
+     - ``$SHIRUDO_KEYS_DIR``, else ``/var/lib/shirudo/keys``
+     - Keys directory.
+   * - ``--key``, ``--cert``
+     - from the keys directory
+     - Signing key and certificate.
+   * - ``--tree-id``
+     - none
+     - Required. The tree's ID, a package name.
+   * - ``--reference``
+     - ``stable``
+     - Tag of the tree publication.
+   * - ``--accept-from``
+     - none
+     - The ID of a tree whose nodes may leave it for this one, as for
+       ``tree append``. Repeatable, up to 16 trees.
+
+A reference that holds a publication is refused with ``bpm tree create:
+<repository>:<reference> already holds tree <id>``. One whose
+publication the signing certificate does not verify, or whose manifest
+the registry serves without one of its layers, is refused with ``bpm
+tree create: cannot read the publication at <repository>:<reference>``.
+Neither writes to the registry. A tree is created once: ``tree append``
+makes every later generation, and nothing publishes a second first
+generation at a reference.
 
 tree append
 -----------

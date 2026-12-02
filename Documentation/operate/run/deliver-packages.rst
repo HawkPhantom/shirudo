@@ -353,7 +353,9 @@ Follow the upatch tree
 
 The upatch tree is a signed, ordered list of ``add`` and ``delete``
 operations that you append on the operator host with
-``shirudo bpm tree append``. Each operation can carry selectors on the
+``shirudo bpm tree append``. ``shirudo bpm tree create`` publishes a
+tree before its first operation, which a target follows and loads
+nothing from. Each operation can carry selectors on the
 kernel release, kernel build ID, architecture, kernel configuration and
 node labels, so one publication serves a mixed fleet.
 

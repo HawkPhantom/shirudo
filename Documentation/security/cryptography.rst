@@ -38,7 +38,7 @@ Signatures
        certificate in the signed config image
    * - Tree publication
      - The publication document
-     - ``shirudo bpm tree append``
+     - ``shirudo bpm tree create`` and ``shirudo bpm tree append``
      - ``shirudo bpm tree sync``, against the active config's trusted
        set, each member also in ``.bpf``
    * - Config root

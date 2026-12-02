@@ -817,7 +817,7 @@ Package tree
        as written;
        the target reads up to generation and sequence number
        2\ :sup:`63` - 2 and refuses the three ``bpm tree append`` does
-       not write
+       not write. The first is what ``bpm tree create`` signs
 
 .. _cbmc-coverage-attestation:
 
@@ -2300,9 +2300,10 @@ sequence numbers ``bpm tree append`` counts up have no proof. A value of any len
 document moves every byte behind it, and a tree operation takes 13 KiB
 in each of its copies: a proof over either runs for minutes. Of
 :src:`tools/shirudo-build/bpm-publish.c` the proofs read
-``push_index()`` and what it calls; ``cmd_bpm_tree_append()`` and the
-steps it runs, ``tree_append_parse()`` to ``tree_append_free()``, have
-none.
+``push_index()`` and what it calls; ``cmd_bpm_tree_append()`` and
+``cmd_bpm_tree_create()`` and the steps they run, ``tree_append_parse()``
+to ``tree_append_free()`` and ``tree_create_parse()`` to
+``tree_create_run()``, have none.
 
 Within the ``.upatch`` reader, the proofs cover its parts but not their
 composition: ``upatch_parse()`` and ``upatch_open_memory()`` join the

@@ -108,8 +108,9 @@ authentication. The registry may name a separate token service.
 How shirudo uses a registry
 ---------------------------
 
-The operator publishes with ``shirudo bpm push`` and
-``shirudo bpm tree append``, which run in the ``shirudo-build`` helper.
+The operator publishes with ``shirudo bpm push``, ``shirudo bpm tree
+create`` and ``shirudo bpm tree append``, which run in the
+``shirudo-build`` helper.
 A target fetches with ``shirudo bpm repo update``, ``install``,
 ``upgrade``, ``pull`` and ``tree sync``. Every object is an image
 manifest with shirudo's own media types:

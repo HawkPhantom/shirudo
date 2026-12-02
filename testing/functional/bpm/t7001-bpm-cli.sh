@@ -53,9 +53,10 @@ test_expect_success 'bpm rejects an unknown subcommand' '
 	! $SHIRUDO bpm not-a-command >/dev/null 2>&1
 '
 
-test_expect_success 'bpm tree help covers sync and append' '
+test_expect_success 'bpm tree help covers sync, create and append' '
 	out=$($SHIRUDO bpm tree --help 2>&1) &&
 	echo "$out" | grep -q "tree sync \[--dry-run\]" &&
+	echo "$out" | grep -q "tree create <repository> --tree-id <id>" &&
 	echo "$out" | grep -q "tree append <package-file> <repository>" &&
 	! $SHIRUDO bpm tree not-a-command >/dev/null 2>&1
 '

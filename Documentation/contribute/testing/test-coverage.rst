@@ -918,6 +918,16 @@ signed config image.
        carries a token, with registry credentials set as without; a
        challenge whose scheme only starts with ``Bearer`` or ``Basic``
        gets neither a token nor credentials
+   * - ``t7013-bpm-tree-create``
+     - ``bpm tree create`` publishes a signed first generation without
+       operations, which ``bpm tree show`` verifies, with the trees
+       ``--accept-from`` names, each once; refuses a reference that
+       holds a publication, its own, another tree's or another key's,
+       and one whose manifest is served without a layer, a tree that
+       accepts itself and its usage errors, each without writing to the
+       registry; another reference of the repository takes a tree of its
+       own; ``bpm tree append`` extends the tree from sequence number 1
+       and carries its ``accepts`` list
    * - ``t7101-bpm-tree``
      - Tree sync with a selector
    * - ``t7102-bpm-tree-sequential``

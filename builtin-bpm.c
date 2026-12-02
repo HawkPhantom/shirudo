@@ -3156,6 +3156,7 @@ static const struct opt_spec bpm_tree_sync_opts[] = {
 
 static const struct help_item bpm_tree_subcmds[] = {
 	{ "sync", "apply the configured tree on a target" },
+	{ "create", "publish a tree without operations (operator)" },
 	{ "append", "publish a package's tree entries (operator)" },
 	{ "show", "print a verified publication (operator)" },
 };
@@ -3167,16 +3168,20 @@ static const struct help_section bpm_tree_sections[] = {
 
 static const struct help bpm_tree_help = {
 	.usage	    = "shirudo bpm tree sync [--dry-run] [--report=<path>]\n"
+		      "       shirudo bpm tree create <repository> "
+		      "--tree-id <id> [options]\n"
 		      "       shirudo bpm tree append <package-file> "
 		      "<repository> [options]\n"
 		      "       shirudo bpm tree show <repository> --cert <file> "
 		      "[--reference <ref>] [--walk]",
-	.summary    = "sync applies the configured tree on a target. append "
-		      "and show are\noperator-only and run in shirudo-build: "
-		      "append publishes the\n[upatches.tree] entries of a "
-		      "built package as the next operations of the\nsigned "
-		      "tree, show prints a verified publication; see their "
-		      "--help where\nthe operator package is installed.",
+	.summary    = "sync applies the configured tree on a target. create, "
+		      "append and show\nare operator-only and run in "
+		      "shirudo-build: create publishes a signed\ntree "
+		      "without operations, append publishes the "
+		      "[upatches.tree] entries of\na built package as the "
+		      "next operations of a signed tree, show prints a\n"
+		      "verified publication; see their --help where the "
+		      "operator package is\ninstalled.",
 	.sections   = bpm_tree_sections,
 	.n_sections = ARRAY_SIZE(bpm_tree_sections),
 };
@@ -3971,7 +3976,8 @@ static int bpm_tree_cmd(int argc, const char **argv)
 		print_subcmd_list(bpm_tree_subcmds, ARRAY_SIZE(bpm_tree_subcmds));
 		return 0;
 	}
-	if (!strcmp(argv[2], "append") || !strcmp(argv[2], "show"))
+	if (!strcmp(argv[2], "create") || !strcmp(argv[2], "append") ||
+	    !strcmp(argv[2], "show"))
 		return bpm_exec_operator("tree", argc, argv);
 	if (strcmp(argv[2], "sync")) {
 		pr_err("bpm tree: '%s' is not a subcommand", argv[2]);

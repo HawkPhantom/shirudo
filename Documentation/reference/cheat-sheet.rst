@@ -223,6 +223,13 @@ update <cli/bpm>`. ``watch`` names the Beefile input ``watch.list``:
 
    operator$ shirudo bpm config update --base-package ./kernel-obs-1.0.0.bee --version 1.0.1 --rodata-input watch=./watch.list --keys-dir ~/shirudo-keys
 
+Publish a signed tree that holds no operation yet with :doc:`bpm tree
+create <cli/bpm>`:
+
+.. code-block:: console
+
+   operator$ shirudo bpm tree create oci://quay.io/example/tree --tree-id <tree-id> --keys-dir ~/shirudo-keys
+
 Append a package's tree entries to the signed tree with :doc:`bpm tree
 append <cli/bpm>`. ``<package>`` is a built package whose Beefile has
 ``[upatches.tree]`` entries:

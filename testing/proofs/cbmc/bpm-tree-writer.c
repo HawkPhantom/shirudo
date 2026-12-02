@@ -2,11 +2,11 @@
 /*
  * Copyright (c) 2026 Authors of shirudo
  *
- * tree_emit_publication() of util/bpm_tree.c, which bpm tree append signs,
- * against tree_parse(), on publications without operations that LEN
- * picks: tree, generation, parent, the trees it accepts nodes from, base
- * and head read back as written, up to the last generation and sequence
- * number the target takes.
+ * tree_emit_publication() of util/bpm_tree.c, which bpm tree create and
+ * bpm tree append sign, against tree_parse(), on publications without
+ * operations that LEN picks: tree, generation, parent, the trees it
+ * accepts nodes from, base and head read back as written, up to the last
+ * generation and sequence number the target takes.
  */
 
 /* util/string.c behind a file that includes its header. */

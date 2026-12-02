@@ -13,9 +13,10 @@ upatch tree
 A upatch tree is a signed, append-only list of ``add`` and ``delete``
 operations in one OCI repository, ``oci://<registry>/<repository>``. The
 operator publishes it with ``bpm tree append``, one operation per
-``[upatches.tree]`` entry of a package. Every node reads it with ``bpm
-tree sync``, walks it in order and applies the operations whose selector
-matches. The ``mask`` and ``projection_root`` of the keepalive
+``[upatches.tree]`` entry of a package, after ``bpm tree create`` where
+the tree is to exist before its first operation. Every node reads it
+with ``bpm tree sync``, walks it in order and applies the operations
+whose selector matches. The ``mask`` and ``projection_root`` of the keepalive
 (:ref:`keepalive-body-format`) are a node's account of that walk.
 
 CBMC proves the target's readers of the tree publication's selectors and
@@ -175,7 +176,8 @@ Publication document
 --------------------
 
 One JSON object per generation. Every append signs a new document that
-holds the segment's operations so far.
+holds the segment's operations so far. ``bpm tree create`` signs a first
+one that holds none.
 
 .. code-block:: text
 
@@ -210,8 +212,9 @@ holds the segment's operations so far.
      - Optional, and absent when empty. The IDs of the trees this tree
        accepts nodes from, at most 16, each a tree ID other than
        ``tree_id`` and named once; a publication with any other list is
-       refused. ``bpm tree append --accept-from`` writes it and every
-       later generation carries it until ``--accept-none``. A target
+       refused. ``--accept-from`` of ``bpm tree create`` and ``bpm tree
+       append`` writes it and every later generation carries it until
+       ``--accept-none``. A target
        that a tree service tells to follow this tree leaves the tree it
        follows only when that tree is in the list, see `Leaving a
        tree`_.
@@ -843,5 +846,6 @@ Related
 - :doc:`bpm-formats` for packages and the repository index
 - :doc:`keepalive` for what a node reports of its walk
 - :doc:`/upatches/publish/publishing`
-- :doc:`/reference/cli/bpm` for ``bpm tree append``, ``sync`` and ``show``
+- :doc:`/reference/cli/bpm` for ``bpm tree create``, ``append``, ``sync``
+  and ``show``
 - :doc:`/reference/configuration` for the tree settings
