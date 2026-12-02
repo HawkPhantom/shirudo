@@ -13,11 +13,12 @@ upatch tree
 A upatch tree is a signed, append-only list of ``add`` and ``delete``
 operations in one OCI repository, ``oci://<registry>/<repository>``. The
 operator publishes it with ``bpm tree append``, one operation per
-``[upatches.tree]`` entry of a package, after ``bpm tree create`` where
-the tree is to exist before its first operation. Every node reads it
-with ``bpm tree sync``, walks it in order and applies the operations
-whose selector matches. The ``mask`` and ``projection_root`` of the keepalive
-(:ref:`keepalive-body-format`) are a node's account of that walk.
+``[upatches.tree]`` entry of a package or the one ``--entry`` names,
+after ``bpm tree create`` where the tree is to exist before its first
+operation. Every node reads it with ``bpm tree sync``, walks it in order
+and applies the operations whose selector matches. The ``mask`` and
+``projection_root`` of the keepalive (:ref:`keepalive-body-format`) are
+a node's account of that walk.
 
 CBMC proves the target's readers of the tree publication's selectors and
 operations, and the checks that keep a publication from taking a node

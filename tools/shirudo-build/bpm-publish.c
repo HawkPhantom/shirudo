@@ -55,6 +55,7 @@ enum tree_append_opt {
 	TREE_APPEND_PARENT_DIGEST,
 	TREE_APPEND_REFERENCE,
 	TREE_APPEND_OP,
+	TREE_APPEND_ENTRY,
 	TREE_APPEND_SEGMENT_OPS,
 	TREE_APPEND_PACKAGE_DIGEST,
 	TREE_APPEND_ACCEPT_FROM,
@@ -79,6 +80,8 @@ static const struct opt_spec tree_append_opts[] = {
 		"the tag of the publication (default stable)" },
 	[TREE_APPEND_OP] = { "--op", 0, 0, "add|delete",
 		"add the entries, or delete them (default add)" },
+	[TREE_APPEND_ENTRY] = { "--entry", 0, 0, "<id>",
+		"take the [upatches.tree] entry of this id alone (default all)" },
 	[TREE_APPEND_SEGMENT_OPS] = { "--segment-ops", 0, 0, "<n>",
 		"seal a segment holding n operations and start the next, 1 to "
 		__stringify(TREE_MAX_OPS) " (default "
@@ -1254,6 +1257,7 @@ struct tree_append {
 	bool			accept_none;
 	int			segment_ops;
 	bool			unload;
+	const char		*entry;
 	char			key_path[PATH_MAX];
 	char			cert_path[PATH_MAX];
 	char			repo_ref[BPM_MAX_ENDPOINT];
@@ -1362,6 +1366,13 @@ static int tree_append_parse(struct tree_append *ta, int argc,
 		case TREE_APPEND_OP:
 			if (OPT_CHOICE(&p, tree_append_ops, &op_delete))
 				return EXIT_USAGE;
+			break;
+		case TREE_APPEND_ENTRY:
+			if (!upatch_name_valid(p.value)) {
+				opt_usage(&p, "invalid --entry %s", p.value);
+				return EXIT_USAGE;
+			}
+			ta->entry = p.value;
 			break;
 		case TREE_APPEND_SEGMENT_OPS:
 			if (opt_u64(&p, 1, TREE_MAX_OPS, &n_ops))
@@ -1505,6 +1516,13 @@ static int tree_append_fetch_package(struct tree_append *ta)
 	return 0;
 }
 
+/* Whether the append takes the upatch: each tree entry, or the one of --entry. */
+static bool tree_append_takes(const struct tree_append *ta,
+			      const struct bpm_build_upatch *u)
+{
+	return u->tree.present && (!ta->entry || !strcmp(u->tree.id, ta->entry));
+}
+
 static int tree_append_read_package(struct tree_append *ta)
 {
 	int ret;
@@ -1531,7 +1549,7 @@ static int tree_append_read_package(struct tree_append *ta)
 		return ret;
 	}
 	for (size_t i = 0; i < ta->spec->n_upatches; i++)
-		ta->entries += ta->spec->upatches[i].tree.present;
+		ta->entries += tree_append_takes(ta, &ta->spec->upatches[i]);
 	return 0;
 }
 
@@ -1805,11 +1823,16 @@ static int tree_append_operations(struct tree_append *ta)
 	if (!ta->op || !ta->seen || !ta->uploads)
 		return -ENOMEM;
 	for (size_t i = 0; i < ta->spec->n_upatches; i++) {
-		if (!ta->spec->upatches[i].tree.present)
+		if (!tree_append_takes(ta, &ta->spec->upatches[i]))
 			continue;
 		ret = tree_append_entry(ta, &ta->spec->upatches[i]);
 		if (ret)
 			return ret;
+	}
+	if (!ta->appended && ta->entry) {
+		pr_err("bpm tree append: %s has no [upatches.tree] entry %s",
+		       ta->package, ta->entry);
+		return -ENOENT;
 	}
 	if (!ta->appended) {
 		pr_err("bpm tree append: %s has no [upatches.tree] entries",

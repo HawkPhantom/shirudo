@@ -348,6 +348,12 @@ package as the next operations of the signed tree at
    * - ``--op``
      - ``add``
      - ``add`` or ``delete``.
+   * - ``--entry``
+     - every entry
+     - The ``id`` of one ``[upatches.tree]`` entry of the package. The
+       append publishes that entry's operation alone, and refuses a
+       package without it with ``bpm tree append: <package> has no
+       [upatches.tree] entry <id>``.
    * - ``--segment-ops``
      - ``64``
      - Operations after which a segment is sealed, 1 to 512. Any other

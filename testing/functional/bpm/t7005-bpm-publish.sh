@@ -802,4 +802,55 @@ test_expect_success '--parent-digest refuses a reference without a publication a
 		"$WORK/pinned.err"
 '
 
+# A package of two upatches, each with a tree entry.
+mkdir -p "$WORK/pair" &&
+ln -s "$REPO/vendor" "$WORK/pair/vendor" &&
+ln -s "$REPO/bpf" "$WORK/pair/bpf" &&
+printf '[package]\nname = "pair"\n' >"$WORK/pair/Beefile" &&
+for name in pair-a pair-b; do
+	printf '// SPDX-License-Identifier: GPL-2.0 OR BSD-2-Clause\n#include "vmlinux.h"\n#include <bpf/bpf_helpers.h>\n#include <bpf/bpf_tracing.h>\n\nchar _license[] SEC("license") = "Dual BSD/GPL";\n\nSEC("fentry/do_nanosleep")\nint BPF_PROG(pair_fn)\n{\n\treturn 0;\n}\n' \
+		>"$WORK/pair/$name.bpf.c" &&
+	printf '\n[[upatches]]\nsource = "%s.bpf.c"\n\n[upatches.tree]\nid = "%s"\n' \
+		"$name" "$name" >>"$WORK/pair/Beefile" || break
+done
+
+# Run append of the pair package on the tree ns/pair with $@.
+pair_append() {
+	"$S" bpm tree append "$WORK/pair-1.0.0.bee" "oci://$REGISTRY/ns/pair" \
+		--tree-id pair --keys-dir "$WORK/keys" "$@" \
+		>"$WORK/pair.out" 2>"$WORK/pair.err"
+}
+
+# The operations of the tree ns/pair, as "seq op id", on one line.
+pair_ops() {
+	"$S" bpm tree show "oci://$REGISTRY/ns/pair" --cert "$WORK/keys/cert.der" |
+		python3 -c '
+import json, sys
+print(" ".join("%d %s %s" % (o["seq"], o["op"], o["id"])
+               for o in json.load(sys.stdin)["document"]["operations"]))'
+}
+
+test_expect_success 'tree append takes one entry of a package with --entry' '
+	( cd "$WORK" && "$S" bpm build pair --version 1.0.0 \
+		--keys-dir "$WORK/keys" ) >&2 &&
+	pair_append --entry pair-b &&
+	[ "$(pair_ops)" = "1 add pair-b" ] &&
+	pair_append --entry pair-a &&
+	pair_append --op delete --entry pair-b &&
+	[ "$(pair_ops)" = "1 add pair-b 2 add pair-a 3 delete pair-b" ] &&
+	pair_append --op delete &&
+	[ "$(pair_ops)" = "1 add pair-b 2 add pair-a 3 delete pair-b 4 delete pair-a 5 delete pair-b" ]
+'
+
+test_expect_success '--entry refuses an id the package has no tree entry for' '
+	cp "$REG/ns/pair/manifests/stable" "$WORK/pair.manifest" &&
+	! pair_append --entry pair-c &&
+	grep -q "pair-1.0.0.bee has no \[upatches.tree\] entry pair-c" "$WORK/pair.err" &&
+	rc=0 &&
+	{ pair_append --entry "not/a/name" || rc=$?; } &&
+	[ "$rc" -eq 2 ] &&
+	grep -q "invalid --entry not/a/name" "$WORK/pair.err" &&
+	cmp -s "$REG/ns/pair/manifests/stable" "$WORK/pair.manifest"
+'
+
 test_done

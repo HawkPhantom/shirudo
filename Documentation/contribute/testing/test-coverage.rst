@@ -863,7 +863,8 @@ signed config image.
        each before anything is uploaded, its refusal to extend a tree
        without ``--tree-id`` or with another tree's id, to start
        one where a manifest is served without its layers, and to extend
-       another generation than ``--parent-digest`` names, A-to-B tree
+       another generation than ``--parent-digest`` names, the one entry
+       of a package ``--entry`` names, A-to-B tree
        signing-key rotation with explicit predecessor verification, and
        an ``oci://`` package taken by its tag and ``--package-digest``,
        refused when the tag serves another manifest, and the ``accepts``
