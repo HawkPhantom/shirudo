@@ -330,7 +330,11 @@ The existing publication must pass the checks ``tree sync`` makes before
 it applies anything: the sequence numbers, the ``base`` keys and every
 operation's digest. Otherwise the append is refused with ``bpm tree
 append: the publication at <repository>:<reference> does not verify``
-and nothing is published.
+and nothing is published. A tree is new only where the reference holds
+no manifest. A registry that serves the manifest and not one of its
+layers is refused with ``bpm tree append: cannot read the publication at
+<repository>:<reference>``, as a first generation published there would
+replace the tree under its own tag.
 
 A tree is a chain of segments, each one publication document of at most
 512 operations; :doc:`/reference/formats/upatch-tree` has the ``base``

@@ -1830,7 +1830,10 @@ R8 Registry withholding and replay
    packages added since; a registry that claims to have none is refused
    unless ``--new-index`` is given. ``bpm tree append`` builds the next
    publication on the one the registry serves the same way, so an older
-   one makes the operator sign a second branch of the tree. It extends
+   one makes the operator sign a second branch of the tree. A registry
+   that serves a tree's manifest and withholds a layer is refused, and
+   not taken for one without the tree, where the operator would sign a
+   first generation in the tree's place (``t7005``). The append extends
    only the tree ``--tree-id`` names, which an existing tree requires,
    so a registry that serves another tree the key signs in its place, a
    canary tree at ``stable``, is refused (``t7005``, ``t7008``). A target

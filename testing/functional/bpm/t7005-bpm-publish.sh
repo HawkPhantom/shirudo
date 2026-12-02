@@ -484,6 +484,32 @@ PY
 	grep -q "no \[upatches.tree\] entries" "$WORK/plain.err"
 '
 
+# A registry that serves the manifest of a tree and not its layers is not
+# one without the tree: a first generation signed there would replace the
+# tree's history under its own tag.
+test_expect_success 'tree append starts no tree where a manifest is served without its layers' '
+	"$S" bpm tree append "$WORK/t7005-1.0.0.bee" "oci://$REGISTRY/ns/torn" \
+		--tree-id torn --keys-dir "$WORK/keys" >/dev/null 2>&1 &&
+	cp "$REG/ns/torn/manifests/stable" "$WORK/torn.manifest" &&
+	for n in 0 1; do
+		layer=$(python3 -c "
+import json, sys
+print(json.load(open(sys.argv[1]))[\"layers\"][int(sys.argv[2])][\"digest\"])" \
+			"$WORK/torn.manifest" "$n") &&
+		mv "$REG/ns/torn/blobs/$layer" "$WORK/torn.layer" &&
+		! "$S" bpm tree append "$WORK/t7005-1.0.0.bee" \
+			"oci://$REGISTRY/ns/torn" --tree-id torn \
+			--keys-dir "$WORK/keys" --op delete \
+			>"$WORK/torn.out" 2>"$WORK/torn.err" &&
+		grep -q "cannot read the publication at oci://$REGISTRY/ns/torn:stable" \
+			"$WORK/torn.err" &&
+		cmp -s "$REG/ns/torn/manifests/stable" "$WORK/torn.manifest" &&
+		mv "$WORK/torn.layer" "$REG/ns/torn/blobs/$layer" || exit 1
+	done &&
+	"$S" bpm tree append "$WORK/t7005-1.0.0.bee" "oci://$REGISTRY/ns/torn" \
+		--tree-id torn --keys-dir "$WORK/keys" --op delete >/dev/null 2>&1
+'
+
 # A package of one XDP upatch named $1 for the device classes $2, with $3
 # as the rest of its tree entry. A second name $4 adds an upatch for the
 # same classes.

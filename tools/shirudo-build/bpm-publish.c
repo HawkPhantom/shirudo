@@ -1561,7 +1561,13 @@ static int tree_append_head(struct tree_append *ta)
 	if (!ret)
 		ret = tree_parse((const char *)ta->previous.data,
 				 ta->previous.len, &ta->pub);
-	if (ret == -ENOENT) {
+	/*
+	 * A tree is new where the reference holds no manifest. A registry
+	 * that serves the manifest and answers 404 for a layer gives
+	 * -ENOENT as well, with the manifest's digest in ta->parent, and a
+	 * first generation there would be signed over the tree's history.
+	 */
+	if (ret == -ENOENT && !ta->parent[0]) {
 		ta->pub = (struct tree_publication){ .schema = 1,
 						     .generation = 1 };
 		ta->parent[0] = '\0';
