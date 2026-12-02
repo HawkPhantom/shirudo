@@ -1230,6 +1230,8 @@ static int tree_new_id(const char *tree_id, const char *package,
 
 /* One bpm tree append, filled in by its steps in turn. */
 struct tree_append {
+	/* The command, as its messages name it. */
+	const char		*cmd;
 	const char		*package;
 	const char		*package_digest;
 	const char		*package_file;
@@ -1285,6 +1287,31 @@ static bool package_digest_ok(const char *digest)
 	return !strcmp(digest, canonical);
 }
 
+/* --tree-id and --accept-from: 0, or EXIT_USAGE, reported. */
+static int tree_opt_tree_id(struct opt_parser *p, struct tree_append *ta)
+{
+	if (!bpm_package_name_ok(p->value)) {
+		opt_usage(p, "invalid --tree-id %s", p->value);
+		return EXIT_USAGE;
+	}
+	ta->tree_id = p->value;
+	return 0;
+}
+
+static int tree_opt_accept_from(struct opt_parser *p, struct tree_append *ta)
+{
+	if (!bpm_package_name_ok(p->value)) {
+		opt_usage(p, "invalid --accept-from %s", p->value);
+		return EXIT_USAGE;
+	}
+	if (ta->n_accept_from == TREE_MAX_ACCEPTS) {
+		opt_usage(p, "more than %d --accept-from", TREE_MAX_ACCEPTS);
+		return EXIT_USAGE;
+	}
+	ta->accept_from[ta->n_accept_from++] = p->value;
+	return 0;
+}
+
 /*
  * 0, or EXIT_USAGE for a usage error, reported, or OPT_DONE where help
  * or the option list was printed.
@@ -1313,11 +1340,8 @@ static int tree_append_parse(struct tree_append *ta, int argc,
 			ta->previous_cert = p.value;
 			break;
 		case TREE_APPEND_TREE_ID:
-			if (!bpm_package_name_ok(p.value)) {
-				opt_usage(&p, "invalid --tree-id %s", p.value);
+			if (tree_opt_tree_id(&p, ta))
 				return EXIT_USAGE;
-			}
-			ta->tree_id = p.value;
 			break;
 		case TREE_APPEND_REFERENCE:
 			ta->reference = p.value;
@@ -1340,17 +1364,8 @@ static int tree_append_parse(struct tree_append *ta, int argc,
 			ta->package_digest = p.value;
 			break;
 		case TREE_APPEND_ACCEPT_FROM:
-			if (!bpm_package_name_ok(p.value)) {
-				opt_usage(&p, "invalid --accept-from %s",
-					  p.value);
+			if (tree_opt_accept_from(&p, ta))
 				return EXIT_USAGE;
-			}
-			if (ta->n_accept_from == TREE_MAX_ACCEPTS) {
-				opt_usage(&p, "more than %d --accept-from",
-					  TREE_MAX_ACCEPTS);
-				return EXIT_USAGE;
-			}
-			ta->accept_from[ta->n_accept_from++] = p.value;
 			break;
 		case TREE_APPEND_ACCEPT_NONE:
 			ta->accept_none = true;
@@ -1413,11 +1428,51 @@ static int tree_append_signing_keys(struct tree_append *ta)
 static int tree_append_trim_repository(struct tree_append *ta)
 {
 	if (bpm_trim(ta->raw_repository, ta->repo_ref, sizeof(ta->repo_ref))) {
-		pr_err("bpm tree append: repository is longer than %zu bytes",
+		pr_err("%s: repository is longer than %zu bytes", ta->cmd,
 		       sizeof(ta->repo_ref) - 1);
 		return -ENAMETOOLONG;
 	}
 	return 0;
+}
+
+static int tree_append_parse_repository(struct tree_append *ta)
+{
+	int ret;
+
+	ret = bpm_oci_parse_push_repo(ta->repo_ref, &ta->c, ta->repository,
+				      sizeof(ta->repository));
+	if (ret)
+		pr_err("%s: the repository must be oci://registry/repository",
+		       ta->cmd);
+	return ret;
+}
+
+/*
+ * The publication the reference holds, into ta->pub: 0, 1 when the
+ * reference holds no manifest, or -errno, reported.
+ */
+static int tree_append_fetch_head(struct tree_append *ta)
+{
+	int ret;
+
+	ret = bpm_tree_fetch_document(&ta->c, ta->repository, ta->reference,
+				      ta->previous_cert, NULL, &ta->previous,
+				      ta->parent, sizeof(ta->parent));
+	if (!ret)
+		ret = tree_parse((const char *)ta->previous.data,
+				 ta->previous.len, &ta->pub);
+	/*
+	 * A registry that serves the manifest and answers 404 for a layer
+	 * gives -ENOENT as well, with the manifest's digest in ta->parent:
+	 * that reference holds a tree, which a first generation published
+	 * there would replace.
+	 */
+	if (ret == -ENOENT && !ta->parent[0])
+		return 1;
+	if (ret)
+		pr_err("%s: cannot read the publication at %s:%s", ta->cmd,
+		       ta->repo_ref, ta->reference);
+	return ret;
 }
 
 static int tree_append_fetch_package(struct tree_append *ta)
@@ -1533,11 +1588,11 @@ static int tree_append_accepts(struct tree_append *ta)
 	for (i = 0; i < ta->n_accept_from; i++) {
 		ret = tree_accepts_add(&ta->pub, ta->accept_from[i]);
 		if (ret == -E2BIG)
-			pr_err("bpm tree append: tree %s would accept nodes from more than %d trees",
-			       ta->pub.tree_id, TREE_MAX_ACCEPTS);
+			pr_err("%s: tree %s would accept nodes from more than %d trees",
+			       ta->cmd, ta->pub.tree_id, TREE_MAX_ACCEPTS);
 		else if (ret)
-			pr_err("bpm tree append: tree %s cannot accept nodes from itself",
-			       ta->pub.tree_id);
+			pr_err("%s: tree %s cannot accept nodes from itself",
+			       ta->cmd, ta->pub.tree_id);
 		if (ret)
 			return ret;
 	}
@@ -1549,34 +1604,16 @@ static int tree_append_head(struct tree_append *ta)
 {
 	int ret;
 
-	ret = bpm_oci_parse_push_repo(ta->repo_ref, &ta->c, ta->repository,
-				      sizeof(ta->repository));
-	if (ret) {
-		pr_err("bpm tree append: the repository must be oci://registry/repository");
+	ret = tree_append_parse_repository(ta);
+	if (ret)
 		return ret;
-	}
-	ret = bpm_tree_fetch_document(&ta->c, ta->repository, ta->reference,
-				      ta->previous_cert, NULL, &ta->previous,
-				      ta->parent, sizeof(ta->parent));
-	if (!ret)
-		ret = tree_parse((const char *)ta->previous.data,
-				 ta->previous.len, &ta->pub);
-	/*
-	 * A tree is new where the reference holds no manifest. A registry
-	 * that serves the manifest and answers 404 for a layer gives
-	 * -ENOENT as well, with the manifest's digest in ta->parent, and a
-	 * first generation there would be signed over the tree's history.
-	 */
-	if (ret == -ENOENT && !ta->parent[0]) {
+	ret = tree_append_fetch_head(ta);
+	if (ret == 1) {
 		ta->pub = (struct tree_publication){ .schema = 1,
 						     .generation = 1 };
-		ta->parent[0] = '\0';
 		ret = tree_new_id(ta->tree_id, ta->info.name, ta->reference,
 				  ta->pub.tree_id, sizeof(ta->pub.tree_id));
-	} else if (ret) {
-		pr_err("bpm tree append: cannot read the publication at %s:%s",
-		       ta->repo_ref, ta->reference);
-	} else {
+	} else if (!ret) {
 		ret = tree_append_extend(ta);
 	}
 	if (ret)
@@ -1870,6 +1907,7 @@ static void tree_append_free(struct tree_append *ta)
 static int cmd_bpm_tree_append(int argc, const char **argv)
 {
 	struct tree_append ta = {
+		.cmd = "bpm tree append",
 		.reference = "stable",
 		.segment_ops = TREE_SEGMENT_OPS,
 	};
