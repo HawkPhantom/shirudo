@@ -63,13 +63,15 @@ Description
    directive unloads it.
 #. It parses the artifact: a LOAD artifact, a safe and signed name, a
    payload digest that matches the payload, valid attach metadata
-   (``parser_rejected``). For a uprobe it checks each target binary
-   against its recorded build ID (``target_verify`` phase).
+   (``parser_rejected``). For a uprobe or a usdt program it checks each
+   target binary against its recorded build ID (``target_verify``
+   phase).
 #. It loads the loader with ``BPF_PROG_LOAD`` against the ``.bpf``
    keyring. The kernel checks the signature before the verifier runs
    (``signed_loader_load`` phase).
 #. It runs the loader, which loads the payload programs and maps
-   (``payload_load`` phase).
+   (``payload_load`` phase). For usdt programs it then writes their
+   signed argument specs into the spec map and freezes it.
 #. It attaches every program and pins the links under
    ``/run/shirudo/bpffs/upatches/<name>/``, where a dot in the name becomes
    ``~d``, with the payload digest in the directory's

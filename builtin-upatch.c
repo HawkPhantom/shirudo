@@ -72,6 +72,7 @@
 #include "util/upatch_resolve.h"
 #include "util/upatch_verify.h"
 #include "util/upatch_table.h"
+#include "util/upatch_usdt.h"
 #include "util/version.h"
 #include "util/xdp.h"
 
@@ -1282,6 +1283,8 @@ static const char *attach_kind_name(__u32 kind)
 		return "uprobe";
 	case UPATCH_ATTACH_URETPROBE:
 		return "uretprobe";
+	case UPATCH_ATTACH_USDT:
+		return "usdt";
 	default:
 		return "unknown";
 	}
@@ -1365,6 +1368,13 @@ static int uprobe_target_check(const struct prog_spec *spec, int fd)
 		       path, (__s64)st.st_size, spec->uprobe_offsets[i]);
 		return -ERANGE;
 	}
+	for (i = 0; spec->usdt_ref_ctr_offsets && i < spec->nr_uprobe_offsets; i++) {
+		if (spec->usdt_ref_ctr_offsets[i] < (__u64)st.st_size)
+			continue;
+		pr_err("upatch: uprobe target %s has %lld bytes, the upatch has a usdt semaphore at offset 0x%llx",
+		       path, (__s64)st.st_size, spec->usdt_ref_ctr_offsets[i]);
+		return -ERANGE;
+	}
 	ret = elf_build_id_fd(fd, build_id, &build_id_len);
 	if (ret) {
 		pr_err("upatch: uprobe target %s has no build ID shirudo can read",
@@ -1394,6 +1404,13 @@ static int prepare_uprobe_targets(struct prog_spec *specs, __u32 nr_progs,
 		if (!kind_has_uprobe_target(spec->kind))
 			continue;
 		*failed = spec->uprobe_path;
+		/* The specs name registers of the machine the binary was built for. */
+		if (kind_is_usdt(spec->kind) &&
+		    spec->usdt_machine != usdt_host_machine()) {
+			pr_err("upatch: uprobe target %s was built for another machine than this host",
+			       spec->uprobe_path);
+			return -ESTALE;
+		}
 		fd = uprobe_target_reopen(spec, root_fd, &spec->target_stat);
 		if (fd < 0)
 			return fd;
@@ -1407,10 +1424,25 @@ static int prepare_uprobe_targets(struct prog_spec *specs, __u32 nr_progs,
 	return 0;
 }
 
+/* The BPF cookie of each usdt site, its spec id, as usdt.bpf.h reads it. */
+static __u64 *usdt_cookies(const struct prog_spec *spec)
+{
+	__u64 *cookies;
+	__u32 i;
+
+	cookies = xcalloc(spec->nr_uprobe_offsets, sizeof(*cookies));
+	if (!cookies)
+		return NULL;
+	for (i = 0; i < spec->nr_uprobe_offsets; i++)
+		cookies[i] = spec->usdt_spec_ids[i];
+	return cookies;
+}
+
 static int prog_attach_uprobe_multi(int prog_fd,
 				    const struct prog_spec *spec)
 {
 	union bpf_attr attr = {};
+	__u64 *cookies = NULL;
 	long fd;
 
 	if (spec->target_fd < 0 || !spec->uprobe_path ||
@@ -1424,9 +1456,20 @@ static int prog_attach_uprobe_multi(int prog_fd,
 	attr.link_create.uprobe_multi.flags = BPF_F_UPROBE_MULTI_PATH_FD;
 	if (spec->kind == UPATCH_ATTACH_URETPROBE_MULTI)
 		attr.link_create.uprobe_multi.flags |= BPF_F_UPROBE_MULTI_RETURN;
+	if (kind_is_usdt(spec->kind)) {
+		cookies = usdt_cookies(spec);
+		if (!cookies)
+			return -ENOMEM;
+		attr.link_create.uprobe_multi.cookies = ptr_to_u64(cookies);
+		attr.link_create.uprobe_multi.ref_ctr_offsets =
+			ptr_to_u64(spec->usdt_ref_ctr_offsets);
+	}
 	attr.link_create.uprobe_multi.path_fd = (__u32)spec->target_fd;
 	fd = syscall(__NR_bpf, BPF_LINK_CREATE, &attr, sizeof(attr));
-	return fd >= 0 ? (int)fd : -errno;
+	if (fd < 0)
+		fd = -errno;
+	xfree(cookies, (size_t)spec->nr_uprobe_offsets * sizeof(*cookies));
+	return (int)fd;
 }
 
 /*
@@ -1483,6 +1526,7 @@ static int prog_attach_for_spec(int prog_fd,
 		return prog_attach_netfilter_ipv6_pre_routing(prog_fd);
 	case UPATCH_ATTACH_UPROBE_MULTI:
 	case UPATCH_ATTACH_URETPROBE_MULTI:
+	case UPATCH_ATTACH_USDT:
 		return prog_attach_uprobe_multi(prog_fd, spec);
 	case UPATCH_ATTACH_KPROBE_MULTI:
 	case UPATCH_ATTACH_KRETPROBE_MULTI:
@@ -1522,6 +1566,55 @@ static int prog_attach_for_spec(int prog_fd,
  * the descriptor it was opened through fixes the inode, and the name the
  * kernel reports can differ from the signed path by a symlink.
  */
+struct usdt_link_sites {
+	__u64	*offsets;
+	__u64	*ref_ctr_offsets;
+	__u64	*cookies;
+};
+
+static int usdt_link_read(int link_fd, __u32 count, struct usdt_link_sites *sites)
+{
+	struct bpf_link_info info = {};
+	__u32 len = sizeof(info);
+
+	sites->offsets = xcalloc(count, sizeof(__u64));
+	sites->ref_ctr_offsets = xcalloc(count, sizeof(__u64));
+	sites->cookies = xcalloc(count, sizeof(__u64));
+	if (!sites->offsets || !sites->ref_ctr_offsets || !sites->cookies)
+		return -ENOMEM;
+	info.uprobe_multi.offsets = ptr_to_u64(sites->offsets);
+	info.uprobe_multi.ref_ctr_offsets = ptr_to_u64(sites->ref_ctr_offsets);
+	info.uprobe_multi.cookies = ptr_to_u64(sites->cookies);
+	info.uprobe_multi.count = count;
+	if (bpf_link_get_info_by_fd(link_fd, &info, &len))
+		return -errno;
+	return info.uprobe_multi.count == count ? 0 : -EXDEV;
+}
+
+/*
+ * The sites, semaphores and cookies of a usdt link, which the kernel
+ * reports in the order they were given, against the signed ones.
+ */
+static int usdt_link_matches(int link_fd, const struct prog_spec *spec)
+{
+	struct usdt_link_sites sites = {};
+	__u32 i, count = spec->nr_uprobe_offsets;
+	size_t size = (size_t)count * sizeof(__u64);
+	int ret;
+
+	ret = usdt_link_read(link_fd, count, &sites);
+	for (i = 0; !ret && i < count; i++) {
+		if (sites.offsets[i] != spec->uprobe_offsets[i] ||
+		    sites.ref_ctr_offsets[i] != spec->usdt_ref_ctr_offsets[i] ||
+		    sites.cookies[i] != spec->usdt_spec_ids[i])
+			ret = -EXDEV;
+	}
+	xfree(sites.offsets, size);
+	xfree(sites.ref_ctr_offsets, size);
+	xfree(sites.cookies, size);
+	return ret;
+}
+
 static int link_matches_spec(int link_fd,
 			     const struct prog_spec *spec, __u32 ifindex)
 {
@@ -1587,6 +1680,12 @@ static int link_matches_spec(int link_fd,
 		    !!(info.uprobe_multi.flags & BPF_F_UPROBE_MULTI_RETURN) != ret)
 			return -EXDEV;
 		return 0;
+	case UPATCH_ATTACH_USDT:
+		if (info.type != BPF_LINK_TYPE_UPROBE_MULTI ||
+		    info.uprobe_multi.count != spec->nr_uprobe_offsets ||
+		    (info.uprobe_multi.flags & BPF_F_UPROBE_MULTI_RETURN))
+			return -EXDEV;
+		return usdt_link_matches(link_fd, spec);
 	case UPATCH_ATTACH_KPROBE_MULTI:
 	case UPATCH_ATTACH_KRETPROBE_MULTI:
 		ret = spec->kind == UPATCH_ATTACH_KRETPROBE_MULTI;
@@ -2851,6 +2950,92 @@ static int loader_run(struct signed_load *sl)
 	return 0;
 }
 
+/* The first usdt program's copy of the specs, NULL without one. */
+static const struct prog_spec *usdt_specs_of(const struct prog_spec *specs, __u32 nr_progs)
+{
+	__u32 i;
+
+	for (i = 0; i < nr_progs; i++)
+		if (kind_is_usdt(specs[i].kind))
+			return &specs[i];
+	return NULL;
+}
+
+/* The loader's descriptor of the map the kernel names name, or -ENOENT. */
+static int loader_map_by_name(const struct loader_ctx *cx, __u32 nr_maps, const char *name,
+			      struct bpf_map_info *info)
+{
+	const struct map_desc *md = (const void *)(cx + 1);
+	int found = -ENOENT;
+	__u32 i;
+
+	for (i = 0; i < nr_maps; i++) {
+		struct bpf_map_info mi = {};
+		__u32 len = sizeof(mi);
+
+		if (md[i].map_fd <= 0 || bpf_map_get_info_by_fd(md[i].map_fd, &mi, &len) ||
+		    strcmp(mi.name, name))
+			continue;
+		if (found >= 0)
+			return -EINVAL;
+		found = md[i].map_fd;
+		*info = mi;
+	}
+	return found;
+}
+
+static int usdt_specs_write(int map_fd, const struct prog_spec *spec)
+{
+	__u8 value[USDT_BPF_SPEC_SIZE];
+	__u32 i;
+	int ret;
+
+	for (i = 0; i < spec->nr_usdt_specs; i++) {
+		ret = usdt_spec_encode(&spec->usdt_specs[i], value);
+		if (ret)
+			return ret;
+		if (bpf_map_update_elem(map_fd, &i, value, BPF_ANY))
+			return -errno;
+	}
+	return bpf_map_freeze(map_fd) ? -errno : 0;
+}
+
+/*
+ * The signed specs of the usdt programs in libbpf's spec map, which the
+ * signed loader created empty, before any program is attached. The
+ * frozen map takes no other write, and the BPF programs none at all.
+ */
+static int usdt_specs_fill(const struct signed_load *sl)
+{
+	const struct prog_spec *spec = usdt_specs_of(sl->prog_specs, sl->u->hdr.nr_progs);
+	struct bpf_map_info info = {};
+	int map_fd;
+
+	if (!spec)
+		return 0;
+	map_fd = loader_map_by_name(sl->cx, sl->u->hdr.nr_maps, USDT_SPECS_MAP_NAME, &info);
+	if (map_fd < 0)
+		return map_fd == -ENOENT ? -EINVAL : map_fd;
+	if (info.type != BPF_MAP_TYPE_ARRAY || info.key_size != sizeof(__u32) ||
+	    info.value_size != USDT_BPF_SPEC_SIZE || info.max_entries < spec->nr_usdt_specs ||
+	    !(info.map_flags & BPF_F_RDONLY_PROG))
+		return -EINVAL;
+	return usdt_specs_write(map_fd, spec);
+}
+
+static int usdt_prepare(const struct signed_load *sl)
+{
+	int ret = usdt_specs_fill(sl);
+
+	if (!ret)
+		return 0;
+	pr_err("upatch: the usdt spec map of '%s' cannot take its signed specs: %s",
+	       sl->upatch_name, strerror(-ret));
+	rep_fail(sl->rep, "link_create", "parser_rejected", -ret,
+		 "usdt spec map does not fit its specs");
+	return 1;
+}
+
 /*
  * Without a pinned link a program detaches when this one-shot CLI
  * exits.
@@ -2883,7 +3068,7 @@ static int signed_load_run(struct signed_load *sl)
 	if (sl->verify_only)
 		return 0;
 	if (loader_ctx_alloc(sl) || loader_ctx_bind_policy_maps(sl) ||
-	    loader_run(sl) || upatch_attach(sl))
+	    loader_run(sl) || usdt_prepare(sl) || upatch_attach(sl))
 		return 1;
 
 	pin_upatch_maps(sl->cx->maps, u->hdr.nr_maps, sl->shared_policy_map_idx,

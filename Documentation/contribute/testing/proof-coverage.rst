@@ -2160,6 +2160,10 @@ a proof covers.
        unit cases run it on every truncation and every byte flip of a
        jar, and the ``jar`` fuzz target covers it; no proof harness is
        written for it yet
+   * - :src:`util/upatch_usdt.c`
+     - The layout of libbpf's usdt spec map value and the target's
+       ``struct pt_regs`` offsets: data and copies that the kernel and
+       libbpf define, which a harness could only restate
    * - :src:`util/usdt.c`
      - The builder's reader of the USDT notes of a binary the operator
        names, which libelf walks. The ``usdt`` unit cases run its

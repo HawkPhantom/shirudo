@@ -49,9 +49,9 @@ the rest of the artifact in ``parse``, and then goes from
        payload recorded on the pin directory, or the archive of a Java
        upatch, with the directive's, and removing the pins or the jar.
    * - ``target_verify``
-     - Opening each ``uprobe``, ``uretprobe``, ``uprobe.multi`` and
-       ``uretprobe.multi`` target binary and comparing its GNU build ID
-       with the one the artifact records.
+     - Opening each ``uprobe``, ``uretprobe``, ``uprobe.multi``,
+       ``uretprobe.multi`` and ``usdt`` target binary and comparing its
+       GNU build ID with the one the artifact records.
    * - ``signed_loader_load``
      - Creating, filling and freezing ``__loader.map`` and the
        ``BPF_PROG_LOAD`` of the signed loader, where the kernel verifies
@@ -69,7 +69,8 @@ the rest of the artifact in ``parse``, and then goes from
      - ``BPF_PROG_TEST_RUN`` of the loader, which loads the payload
        programs and maps through the verifier.
    * - ``link_create``
-     - Attaching each program, checking the link against the attach
+     - Writing the argument specs of usdt programs into their spec map,
+       attaching each program, checking the link against the attach
        metadata, pinning it in the private bpffs and recording the payload
        on the pin directory.
    * - ``persist``
@@ -150,7 +151,7 @@ Categories
        adds more than its nodes hold stops at that operation until one
        is unloaded or the node follows another tree.
    * - ``parser_rejected``
-     - ``parse``, ``target_verify``, ``java_verify``
+     - ``parse``, ``target_verify``, ``java_verify``, ``link_create``
      - - The artifact cannot be read or is malformed: the errno of the
          read.
        - An unsigned BPF object from ``shirudo build --bpf``:
@@ -159,9 +160,13 @@ Categories
          unsafe or unsigned name, ``payload_sha256`` mismatch, or
          unsigned attach metadata: no errno.
        - Invalid attach metadata: the errno of its check.
-       - In ``target_verify``, a uprobe offset beyond the target file or
-         another target the checks refuse: ``ERANGE``, ``EINVAL`` or
-         ``E2BIG``.
+       - In ``target_verify``, a uprobe offset or a usdt semaphore
+         beyond the target file or another target the checks refuse:
+         ``ERANGE``, ``EINVAL`` or ``E2BIG``.
+       - In ``link_create``, a usdt upatch whose ``__bpf_usdt_specs`` map
+         is missing, is not a read-only array of
+         ``struct __bpf_usdt_spec`` or holds fewer entries than its
+         signed specs: ``EINVAL``.
      - Rebuild the artifact with ``shirudo build`` and check it with
        ``shirudo upatch info``.
    * - ``attach_target_missing``
@@ -204,11 +209,12 @@ Categories
    * - ``binary_mismatch``
      - ``target_verify``, ``link_create``
      - ``ESTALE``. The uprobe target is not a regular file, was replaced
-       while it was opened, has no build ID shirudo can read, or its
-       build ID differs from the recorded one. The line ``upatch: uprobe
-       target <path> ...`` before the failure names the file and says
-       which, with the build ID of the file and the one the upatch was
-       built for.
+       while it was opened, has no build ID shirudo can read, its build
+       ID differs from the recorded one, or the binaries of a usdt upatch
+       were built for another machine than the target's. The line
+       ``upatch: uprobe target <path> ...`` before the failure names the
+       file and says which, with the build ID of the file and the one the
+       upatch was built for.
      - Rebuild the upatch against the installed binary.
    * - ``signature_rejected``
      - ``signed_loader_load``, ``java_verify``

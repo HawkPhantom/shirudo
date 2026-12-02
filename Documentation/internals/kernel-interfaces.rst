@@ -194,6 +194,11 @@ where the caller is the loader.
    * - loader: ``BPF_MAP_CREATE``, ``BPF_MAP_UPDATE_ELEM``,
        ``BPF_MAP_FREEZE``, ``BPF_PROG_LOAD`` through ``bpf_sys_bpf()``
      - As gen_loader recorded them.
+   * - ``BPF_MAP_UPDATE_ELEM``, ``BPF_MAP_FREEZE``
+     - A upatch with usdt programs only: one update of libbpf's
+       ``__bpf_usdt_specs`` map per signed spec, the key its index and
+       the value ``struct __bpf_usdt_spec`` with this host's
+       ``struct pt_regs`` offsets, then the freeze of that map.
    * - ``BPF_RAW_TRACEPOINT_OPEN``, ``BPF_LINK_CREATE``
      - One per program, with the attributes of its attach kind in the
        table below.
@@ -273,6 +278,12 @@ numbered as in the signed attach metadata. Every call is
      - ``target_fd`` a perf event of the uprobe PMU, below.
      - Perf event type, the file offset as signed and
        ``ref_ctr_offset`` 0.
+   * - 14: ``usdt`` and ``usdt.s``
+     - ``BPF_TRACE_UPROBE_MULTI``
+     - As for kind 7, with ``cookies`` each site's spec id and
+       ``ref_ctr_offsets`` each site's semaphore offset, or 0.
+     - Offset count, no return flag, and each site's offset, semaphore
+       offset and cookie as signed.
 
 A kprobe link's perf event comes from ``perf_event_open(2)`` with
 ``type`` read from ``/sys/bus/event_source/devices/kprobe/type``,
