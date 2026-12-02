@@ -52,6 +52,7 @@ enum tree_append_opt {
 	TREE_APPEND_CERT,
 	TREE_APPEND_PREVIOUS_CERT,
 	TREE_APPEND_TREE_ID,
+	TREE_APPEND_PARENT_DIGEST,
 	TREE_APPEND_REFERENCE,
 	TREE_APPEND_OP,
 	TREE_APPEND_SEGMENT_OPS,
@@ -71,6 +72,9 @@ static const struct opt_spec tree_append_opts[] = {
 		"the certificate the tree was signed with so far" },
 	[TREE_APPEND_TREE_ID] = { "--tree-id", 0, 0, "<id>",
 		"the tree to extend, which an existing tree needs" },
+	[TREE_APPEND_PARENT_DIGEST] = { "--parent-digest", 0, 0,
+		"<sha256:hex>",
+		"the manifest the reference has to hold, for the append to extend it" },
 	[TREE_APPEND_REFERENCE] = { "--reference", 0, 0, "<ref>",
 		"the tag of the publication (default stable)" },
 	[TREE_APPEND_OP] = { "--op", 0, 0, "add|delete",
@@ -1243,6 +1247,7 @@ struct tree_append {
 	const char		*cert;
 	const char		*previous_cert;
 	const char		*tree_id;
+	const char		*parent_digest;
 	const char		*reference;
 	const char		*accept_from[TREE_MAX_ACCEPTS];
 	int			n_accept_from;
@@ -1342,6 +1347,14 @@ static int tree_append_parse(struct tree_append *ta, int argc,
 		case TREE_APPEND_TREE_ID:
 			if (tree_opt_tree_id(&p, ta))
 				return EXIT_USAGE;
+			break;
+		case TREE_APPEND_PARENT_DIGEST:
+			if (!package_digest_ok(p.value)) {
+				opt_usage(&p, "--parent-digest %s is not sha256:<64 lowercase hex>",
+					  p.value);
+				return EXIT_USAGE;
+			}
+			ta->parent_digest = p.value;
 			break;
 		case TREE_APPEND_REFERENCE:
 			ta->reference = p.value;
@@ -1599,22 +1612,52 @@ static int tree_append_accepts(struct tree_append *ta)
 	return 0;
 }
 
+/*
+ * The registry chooses what the reference holds, an older generation of
+ * the tree among what the key signed. --parent-digest names the one the
+ * caller builds on, so that the next generation is signed over no other.
+ */
+static int tree_append_expect_parent(const struct tree_append *ta, bool held)
+{
+	if (!ta->parent_digest)
+		return 0;
+	if (!held) {
+		pr_err("bpm tree append: %s:%s holds no publication, not %s",
+		       ta->repo_ref, ta->reference, ta->parent_digest);
+		return -EINVAL;
+	}
+	if (strcmp(ta->parent, ta->parent_digest)) {
+		pr_err("bpm tree append: %s:%s holds publication %s, not %s; refusing to extend another generation",
+		       ta->repo_ref, ta->reference, ta->parent,
+		       ta->parent_digest);
+		return -EINVAL;
+	}
+	return 0;
+}
+
 /* The next generation of the tree at the reference, or a new tree's first. */
 static int tree_append_head(struct tree_append *ta)
 {
+	bool held;
 	int ret;
 
 	ret = tree_append_parse_repository(ta);
 	if (ret)
 		return ret;
 	ret = tree_append_fetch_head(ta);
-	if (ret == 1) {
+	if (ret < 0)
+		return ret;
+	held = !ret;
+	ret = tree_append_expect_parent(ta, held);
+	if (ret)
+		return ret;
+	if (held) {
+		ret = tree_append_extend(ta);
+	} else {
 		ta->pub = (struct tree_publication){ .schema = 1,
 						     .generation = 1 };
 		ret = tree_new_id(ta->tree_id, ta->info.name, ta->reference,
 				  ta->pub.tree_id, sizeof(ta->pub.tree_id));
-	} else if (!ret) {
-		ret = tree_append_extend(ta);
 	}
 	if (ret)
 		return ret;

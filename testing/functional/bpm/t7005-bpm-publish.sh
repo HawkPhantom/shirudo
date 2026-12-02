@@ -764,4 +764,42 @@ test_expect_success 'a tree accepts neither itself nor what is no tree ID nor a 
 	cmp -s "$REG/ns/tree-accept/manifests/stable" "$WORK/accept.manifest"
 '
 
+# Run append on the tree ns/pinned with $@; its output lands in
+# $WORK/pinned.out, its errors in $WORK/pinned.err.
+pinned_append() {
+	"$S" bpm tree append "$WORK/t7005-1.0.0.bee" "oci://$REGISTRY/ns/pinned" \
+		--tree-id pinned --keys-dir "$WORK/keys" "$@" \
+		>"$WORK/pinned.out" 2>"$WORK/pinned.err"
+}
+
+# A registry can serve an older generation the key signed, and the append
+# would sign a second branch of the tree on it.
+test_expect_success 'tree append extends the publication --parent-digest names and no other' '
+	pinned_append &&
+	first=$(cut -d" " -f2 "$WORK/pinned.out") &&
+	pinned_append --op delete --parent-digest "$first" &&
+	second=$(cut -d" " -f2 "$WORK/pinned.out") &&
+	[ "$first" != "$second" ] &&
+	cp "$REG/ns/pinned/manifests/stable" "$WORK/pinned.manifest" &&
+	! pinned_append --parent-digest "$first" &&
+	grep -q "ns/pinned:stable holds publication $second, not $first; refusing to extend another generation" \
+		"$WORK/pinned.err" &&
+	cmp -s "$REG/ns/pinned/manifests/stable" "$WORK/pinned.manifest" &&
+	pinned_append --parent-digest "$second"
+'
+
+test_expect_success '--parent-digest refuses a reference without a publication and what is no digest' '
+	! "$S" bpm tree append "$WORK/t7005-1.0.0.bee" "oci://$REGISTRY/ns/unpinned" \
+		--tree-id unpinned --keys-dir "$WORK/keys" \
+		--parent-digest "$(cut -d" " -f2 "$WORK/pinned.out")" \
+		>/dev/null 2>"$WORK/unpinned.err" &&
+	grep -q "ns/unpinned:stable holds no publication, not sha256:" "$WORK/unpinned.err" &&
+	! test -e "$REG/ns/unpinned/manifests/stable" &&
+	rc=0 &&
+	{ pinned_append --parent-digest sha256:abc || rc=$?; } &&
+	[ "$rc" -eq 2 ] &&
+	grep -q -- "--parent-digest sha256:abc is not sha256:<64 lowercase hex>" \
+		"$WORK/pinned.err"
+'
+
 test_done

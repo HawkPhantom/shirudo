@@ -332,6 +332,16 @@ package as the next operations of the signed tree at
      - Tree ID. Required to extend an existing tree, and it must be that
        tree's: the registry chooses what the reference holds, so only the
        operator can say which tree the new generation belongs to.
+   * - ``--parent-digest``
+     - none
+     - ``sha256:`` and 64 lowercase hex digits, the manifest digest of
+       the publication to extend, as the last append printed it. The
+       append is refused with ``bpm tree append: <repository>:<reference>
+       holds publication <digest>, not <digest>; refusing to extend
+       another generation`` when the reference holds another one, and
+       with ``holds no publication, not <digest>`` when it holds none. A
+       registry can serve an older generation that the key signed, and
+       an append without the option extends whichever it is served.
    * - ``--reference``
      - ``stable``
      - Tag of the tree publication.
