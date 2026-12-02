@@ -1362,7 +1362,7 @@ The unit suites in :src:`testing/unit/` cover 49 of the modules in
 ``paths``, ``report``, ``seal``, ``string``, ``sysinfo``, ``tenant``,
 ``timefmt``, ``tpm``, ``tree_service``, ``upatch``, ``upatch_decode``,
 ``upatch_files``, ``upatch_maps``, ``upatch_pins``, ``upatch_resolve``,
-``upatch_verify``, ``usdt`` and ``xdp``, and
+``upatch_usdt``, ``upatch_verify``, ``usdt`` and ``xdp``, and
 ``overflow`` the arithmetic of
 :src:`include/shirudo/overflow.h`. ``jar`` covers the
 ``shirudo-build`` checks of a Java agent's jar in
@@ -1893,7 +1893,7 @@ Parsers and units
 
 - The dm-verity superblock check in :src:`util/config_image.c` has no
   fuzz target. ``t5001`` covers truncation and unsupported fields.
-- 32 of the 80 modules in :src:`util/` have no unit suite of their own.
+- 31 of the 80 modules in :src:`util/` have no unit suite of their own.
 
 Related
 -------
