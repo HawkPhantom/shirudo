@@ -476,7 +476,9 @@ build_tree_segments_registry()
 	local registry="$TMP_DIR/fixtures/segments-oci"
 	local repo="$registry/shirudo/segments"
 	local builder="$REPO_ROOT/tools/shirudo-build/shirudo-build"
+	local empty="$registry/shirudo/empty"
 	local pid port pkg op k
+	local -a tree
 
 	mkdir -p "$work"
 	for pkg in match other; do
@@ -520,6 +522,28 @@ build_tree_segments_registry()
 			--segment-ops 2 --op "$op" >/dev/null ||
 			{ kill "$pid"; die "bpm tree append $k of the segment tree failed"; }
 		cp "$repo/manifests/stable" "$repo/manifests/g$k"
+	done
+	# The tree t7120 follows, in a repository of its own: bpm tree create
+	# publishes it without operations, and two appends add and delete
+	# the upatch this node takes. Its generations stay as g1 to g3.
+	tree=(env -u BPM_OCI_CA_FILE -u BPM_OCI_USERNAME -u BPM_OCI_PASSWORD
+	      BPM_OCI_SCHEME=http REGISTRY_AUTH_FILE="$work/absent-auth.json"
+	      NO_PROXY=127.0.0.1 no_proxy=127.0.0.1 SHIRUDO_BUILD="$builder"
+	      "$REPO_ROOT/shirudo" bpm tree)
+	"${tree[@]}" create "oci://127.0.0.1:$port/shirudo/empty" \
+		--keys-dir "$FIXTURE_WORK/trusted" \
+		--tree-id shirudo-test-empty >/dev/null ||
+		{ kill "$pid"; die "bpm tree create of the empty tree failed"; }
+	cp "$empty/manifests/stable" "$empty/manifests/g1"
+	k=1
+	for op in add delete; do
+		k=$((k + 1))
+		"${tree[@]}" append "$work/seg-match-1.0.0.bee" \
+			"oci://127.0.0.1:$port/shirudo/empty" \
+			--keys-dir "$FIXTURE_WORK/trusted" \
+			--tree-id shirudo-test-empty --op "$op" >/dev/null ||
+			{ kill "$pid"; die "bpm tree append $op to the empty tree failed"; }
+		cp "$empty/manifests/stable" "$empty/manifests/g$k"
 	done
 	# The guest has no shirudo-build: t7108 checks what bpm tree show
 	# --walk printed of the whole tree here against the copy it serves.

@@ -1055,6 +1055,15 @@ signed config image.
        repository and a service's authority, or an authority the
        config image does not hold, though the host does, is refused
        before the node asks anyone
+   * - ``t7120-bpm-tree-empty``
+     - In ``functional/bpm-migrate/``, after ``t7119``. A node told to
+       follow a tree that ``bpm tree create`` published without
+       operations leaves its tree, measured, and joins the empty one at
+       sequence number 0 with nothing loaded and no tree record but the
+       leave; a second sync changes
+       nothing; the first operation ``bpm tree append`` adds is applied
+       as sequence number 1, with ``status`` ``ok`` and evidence that
+       verifies, and a delete takes the upatch out again
 
 ``otel`` (8)
 ~~~~~~~~~~~~

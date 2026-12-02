@@ -134,14 +134,15 @@ for name in config-boot-keys config-live-new-key config-live-revoke-a config-rsa
 	config-tree-service-down config-tree-service-reference \
 	config-tree-service-outside config-tree-oci-ca \
 	config-tree-segments config-tree-segments-other \
-	config-tree-segments-none \
+	config-tree-segments-none config-tree-empty \
 	config-otel config-jsonl config-jsonl-bad config-interrupted config-end2end \
 	config-edge config-core config-enroll-local config-enroll-badtoken \
 	config-local-stack \
 	config-builtin config-untrusted; do
 	[ "$name" != config-builtin ] || [ -n "$builtin_key" ] || continue
 	case $name in
-	config-tree-segments*) [ -n "$segments_port" ] || continue ;;
+	config-tree-segments*|config-tree-empty)
+		[ -n "$segments_port" ] || continue ;;
 	esac
 	root="$output/source/$name"
 	mkdir -p "$root/etc/shirudo" "$root/keys/trusted" "$root/keys/revoked"
@@ -183,6 +184,9 @@ for name in config-boot-keys config-live-new-key config-live-revoke-a config-rsa
 		config-tree-migrate-a2) reference=updated tree_id=shirudo-test-tree ;;
 		config-tree-migrate-b) reference=stable tree_id=shirudo-test-move ;;
 		config-tree-migrate-b-any) reference=stable ;;
+		# t7120 follows the tree bpm tree create published beside
+		# the segment tree.
+		config-tree-empty) reference=empty tree_id=shirudo-test-empty ;;
 		esac
 		sed "s/@reference@/$reference/g" \
 			"$templates/upatch-tree.conf.in" \
@@ -208,6 +212,9 @@ for name in config-boot-keys config-live-new-key config-live-revoke-a config-rsa
 				>>"$root/etc/shirudo/bpm/upatch-tree.conf"
 		[ "$reference" != segments ] ||
 			sed -i "s|127.0.0.1:5443/shirudo/upatch-tree|127.0.0.1:$segments_port/shirudo/segments|" \
+				"$root/etc/shirudo/bpm/upatch-tree.conf"
+		[ "$name" != config-tree-empty ] ||
+			sed -i "s|127.0.0.1:5443/shirudo/upatch-tree|127.0.0.1:$segments_port/shirudo/empty|" \
 				"$root/etc/shirudo/bpm/upatch-tree.conf"
 		;;
 	config-otel)
