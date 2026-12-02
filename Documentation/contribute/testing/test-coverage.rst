@@ -432,6 +432,13 @@ signed config image.
        file by its signed path. The file rewritten in place, the
        patterns and the reasons a check cannot run are covered by the
        ``upatch_files`` and ``conditions`` unit cases
+   * - ``t3123-usdt``
+     - A live ``usdt`` upatch reads a register, a memory and a constant
+       argument at every site of two probes of a host-built target, and
+       the probe's semaphore stays above zero while it is loaded and
+       drops to zero after the unload; a sleepable ``usdt.s`` reads its
+       args too; a target whose build ID changed is refused with
+       ``binary_mismatch`` before any BPF load
    * - ``t3131-plain-bpf-refused``
      - ``upatch load`` refuses an unsigned BPF object from ``build
        --bpf`` in its parse phase as ``parser_rejected`` with
@@ -1564,10 +1571,10 @@ Coverage by area
        ``t3010``, ``t3015``. Loaded on a target: fentry (fixtures), ``lsm``
        (``t9101``), ``cgroup_skb`` and netfilter (``t6116``),
        ``uprobe``, ``uretprobe``, ``uprobe.multi``, ``uretprobe.multi`` and
-       ``uprobe.multi.s`` (``t3107``), a ``uprobe`` restored at boot
-       (``t5108``) and left out at one (``t5109``), a probed file
-       replaced under a loaded upatch (``t3122``). Unit:
-       ``upatch_files``, ``upatch_pins``
+       ``uprobe.multi.s`` (``t3107``), ``usdt`` and ``usdt.s`` (``t3123``),
+       a ``uprobe`` restored at boot (``t5108``) and left out at one
+       (``t5109``), a probed file replaced under a loaded upatch
+       (``t3122``). Unit: ``upatch_files``, ``upatch_pins``
    * - bpffs pins and mounts
      - ``t4101``, ``t6105``, ``t6106``, ``t6108``, ``t6120``,
        ``t6121``

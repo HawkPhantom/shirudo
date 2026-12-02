@@ -1090,6 +1090,9 @@ mkdir -p "$TMP_DIR/fixtures/decoders" "$FIXTURE_WORK/trusted" \
 "${CC:-cc}" -O0 -g -Wl,--build-id=sha1 \
 	-o /tmp/shirudo-test-uprobe-target \
 	"$REPO_ROOT/testing/fixtures/uprobe-target.c"
+"${CC:-cc}" -O2 -g -Wl,--build-id=sha1 \
+	-o /tmp/shirudo-test-usdt-target \
+	"$REPO_ROOT/testing/fixtures/usdt-target.c"
 
 pids=()
 queue_fixture build_fixture basic.bpf.c shirudo-test-basic "$FIXTURE_WORK/trusted"
@@ -1118,6 +1121,11 @@ aarch64) fixture_arch=arm64 ;;
 *) fixture_arch=x86 ;;
 esac
 queue_fixture build_fixture sleepable.bpf.c shirudo-test-sleepable "$FIXTURE_WORK/trusted" \
+	"-D__TARGET_ARCH_$fixture_arch"
+# usdt.bpf.h reads the instruction pointer through bpf_tracing.h.
+queue_fixture build_fixture usdt.bpf.c shirudo-test-usdt "$FIXTURE_WORK/trusted" \
+	"-D__TARGET_ARCH_$fixture_arch"
+queue_fixture build_fixture usdt-sleepable.bpf.c shirudo-test-usdt-sleepable "$FIXTURE_WORK/trusted" \
 	"-D__TARGET_ARCH_$fixture_arch"
 queue_fixture build_fixture scope-netfilter.bpf.c shirudo-test-scope-netfilter "$FIXTURE_WORK/trusted"
 queue_fixture build_fixture scope-cgroup.bpf.c shirudo-test-scope-cgroup "$FIXTURE_WORK/trusted"
@@ -1172,6 +1180,12 @@ uprobe_single_payload="$($REPO_ROOT/shirudo upatch info \
 	python3 -c 'import json,sys; print(json.load(sys.stdin)["payload_sha256"])')"
 uprobe_root_payload="$($REPO_ROOT/shirudo upatch info \
 	"$TMP_DIR/fixtures/shirudo-test-uprobe-root.upatch" --json |
+	python3 -c 'import json,sys; print(json.load(sys.stdin)["payload_sha256"])')"
+usdt_payload="$($REPO_ROOT/shirudo upatch info \
+	"$TMP_DIR/fixtures/shirudo-test-usdt.upatch" --json |
+	python3 -c 'import json,sys; print(json.load(sys.stdin)["payload_sha256"])')"
+usdt_sleepable_payload="$($REPO_ROOT/shirudo upatch info \
+	"$TMP_DIR/fixtures/shirudo-test-usdt-sleepable.upatch" --json |
 	python3 -c 'import json,sys; print(json.load(sys.stdin)["payload_sha256"])')"
 uretprobe_single_payload="$($REPO_ROOT/shirudo upatch info \
 	"$TMP_DIR/fixtures/shirudo-test-uretprobe.upatch" --json |
@@ -1274,6 +1288,8 @@ shirudo-test-uprobe-multi-sleepable $uprobe_sleepable_payload shirudo-test-uprob
 shirudo-test-uprobe $uprobe_single_payload shirudo-test-uprobe.unload.upatch
 shirudo-test-uprobe-root $uprobe_root_payload shirudo-test-uprobe-root.unload.upatch
 shirudo-test-uretprobe $uretprobe_single_payload shirudo-test-uretprobe.unload.upatch
+shirudo-test-usdt $usdt_payload shirudo-test-usdt.unload.upatch
+shirudo-test-usdt-sleepable $usdt_sleepable_payload shirudo-test-usdt-sleepable.unload.upatch
 shirudo-test-kprobe-multi $kprobe_multi_payload shirudo-test-kprobe-multi.unload.upatch
 shirudo-test-fentry-fexit $fentry_fexit_payload shirudo-test-fentry-fexit.unload.upatch
 shirudo-test-sleepable $sleepable_payload shirudo-test-sleepable.unload.upatch
@@ -1299,6 +1315,8 @@ build_tree_segments_registry
 
 mv /tmp/shirudo-test-uprobe-target \
 	"$TMP_DIR/fixtures/shirudo-test-uprobe-target"
+mv /tmp/shirudo-test-usdt-target \
+	"$TMP_DIR/fixtures/shirudo-test-usdt-target"
 
 cp "$REPO_ROOT/upatches/kernel-cve/sources/cve-2026-31431-crypto-algif-aead-copy-fail/reproducer/cve-2026-31431-repro.py" \
 	"$TMP_DIR/fixtures/cve-2026-31431-repro.py"
