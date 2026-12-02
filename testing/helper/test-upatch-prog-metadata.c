@@ -266,6 +266,54 @@ static int expect_uprobe_and_kprobe_multi(const struct upatch *u, const char *pa
 	return ret;
 }
 
+static void print_usdt_arg(const struct usdt_arg *a)
+{
+	printf(" %u%c@%u:%u:%u:%u:%lld", a->size, a->is_signed ? 's' : 'u', a->type, a->reg,
+	       a->idx_reg, a->scale_shift, (long long)a->val_off);
+}
+
+/*
+ * Prints what the reader gives for each usdt program, whose binary must be
+ * path: its target and machine, then a line per site with its file offset,
+ * semaphore offset and the args of its spec.
+ */
+static int print_usdt(const struct upatch *u, const char *path)
+{
+	struct prog_spec *specs = NULL;
+	const void *attach;
+	__u32 len, i, j, k, nr_usdts = 0;
+
+	attach = upatch_signed_attach(u, &len);
+	if (!attach)
+		return fail("missing signed metadata");
+	if (prog_specs_parse(attach, len, u->hdr.nr_maps, u->hdr.nr_progs, &specs))
+		return fail("the reader refuses the metadata");
+	for (i = 0; i < u->hdr.nr_progs; i++) {
+		const struct prog_spec *s = &specs[i];
+
+		if (!kind_is_usdt(s->kind))
+			continue;
+		nr_usdts++;
+		if (!s->uprobe_path || strcmp(s->uprobe_path, path)) {
+			prog_specs_free(specs, u->hdr.nr_progs);
+			return fail("usdt target mismatch");
+		}
+		printf("prog %s machine=%u sites=%u specs=%u\n", s->target, s->usdt_machine,
+		       s->nr_uprobe_offsets, s->nr_usdt_specs);
+		for (j = 0; j < s->nr_uprobe_offsets; j++) {
+			const struct usdt_spec *spec = &s->usdt_specs[s->usdt_spec_ids[j]];
+
+			printf("site 0x%llx sem=0x%llx spec=%u args=%u:", s->uprobe_offsets[j],
+			       s->usdt_ref_ctr_offsets[j], s->usdt_spec_ids[j], spec->nr_args);
+			for (k = 0; k < spec->nr_args; k++)
+				print_usdt_arg(&spec->args[k]);
+			putchar('\n');
+		}
+	}
+	prog_specs_free(specs, u->hdr.nr_progs);
+	return nr_usdts ? 0 : fail("no usdt program");
+}
+
 static int expect_policy_labels(const struct upatch *u)
 {
 	static const char *const policies[] = {
@@ -389,6 +437,8 @@ int main(int argc, char **argv)
 		ret = expect_kprobe_multi(&u, UPATCH_ATTACH_KRETPROBE_MULTI, argv[3]);
 	} else if (strcmp(mode, "uprobe-kprobe-multi") == 0 && argc == 5) {
 		ret = expect_uprobe_and_kprobe_multi(&u, argv[3], argv[4]);
+	} else if (strcmp(mode, "usdt") == 0 && argc == 4) {
+		ret = print_usdt(&u, argv[3]);
 	} else if (strcmp(mode, "policy-labels") == 0 && argc == 3) {
 		ret = expect_policy_labels(&u);
 	} else {

@@ -283,6 +283,12 @@ signed config image.
        that is no jar, a jar without a ``Premain-Class``, ``--java``
        alone, rodata on a Java upatch and a header relabelled BPF are
        refused
+   * - ``t3015-usdt-metadata``
+     - ``usdt`` and ``usdt.s`` record each site's file offset, semaphore
+       offset and argument spec, one spec id for identical specs across
+       the programs of a upatch; a missing probe, a binary without a build
+       ID, a relative path, a probe without provider or name, other
+       ``usdt`` forms and a program without ``usdt.bpf.h`` are refused
    * - ``t3022-plain-bpf-build``
      - ``build --bpf`` writes the header of an unsigned BPF object and
        the object's bytes as they were, and refuses ``--keys-dir``,
@@ -1555,7 +1561,7 @@ Coverage by area
        ``t6116``, ``t6122``, ``t6128``. Unit: ``kernel_abi``
    * - Attach kinds
      - Offline metadata: ``t3006``, ``t3007``, ``t3008``, ``t3009``,
-       ``t3010``. Loaded on a target: fentry (fixtures), ``lsm``
+       ``t3010``, ``t3015``. Loaded on a target: fentry (fixtures), ``lsm``
        (``t9101``), ``cgroup_skb`` and netfilter (``t6116``),
        ``uprobe``, ``uretprobe``, ``uprobe.multi``, ``uretprobe.multi`` and
        ``uprobe.multi.s`` (``t3107``), a ``uprobe`` restored at boot
