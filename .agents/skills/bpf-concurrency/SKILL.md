@@ -63,7 +63,7 @@ instances and `uretprobe` and `uretprobe.multi` returns beyond the
 task's 64, so a detector can miss what it looks for; on a target,
 `shirudo status` (`MISSED`, `missed_runs`) and `shirudo upatch get`
 show the skips the kernel counts, and `-` or `null` for the uprobe
-kinds, whose skips it does not count. Refuse an
+kinds, `usdt` among them, whose skips it does not count. Refuse an
 operation in an `lsm` program wherever a hook covers it, and in
 `fmod_ret` only where none does: a skipped `fmod_ret` run lets the
 call through, and a task can arrange the skip.

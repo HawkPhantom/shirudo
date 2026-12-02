@@ -82,6 +82,11 @@ the link against the metadata and pins it.
      - kprobe
      - as ``uprobe.multi``, with ``BPF_F_UPROBE_MULTI_RETURN``
      - ``CONFIG_UPROBE_EVENTS``
+   * - ``usdt/<path>:<provider>:<name>``,
+       ``usdt.s/<path>:<provider>:<name>``
+     - kprobe
+     - as ``uprobe.multi``, with a cookie and a semaphore offset per site
+     - ``CONFIG_UPROBE_EVENTS``
    * - ``cgroup_skb/ingress``, ``cgroup_skb/egress``
      - cgroup skb
      - ``BPF_LINK_CREATE`` on ``/sys/fs/cgroup``,
@@ -372,6 +377,81 @@ target attaches them as it does the others.
      - 1 to 1,048,576
    * - glob
      - one pattern, without ``,`` or ``|`` alternation
+
+usdt
+----
+
+``usdt/<path>:<provider>:<name>`` attaches to every site of a statically
+defined tracepoint (USDT) in a userspace binary, in every process, for
+example ``SEC("usdt//usr/bin/example:example:request")``. ``<path>`` is
+absolute. The program is written with libbpf's ``usdt.bpf.h``: it
+declares its arguments with ``BPF_USDT()`` or reads them with
+``bpf_usdt_arg()``, and defines the ``__TARGET_ARCH_*`` macro for
+``bpf_tracing.h``, as a kprobe does.
+
+.. code-block:: c
+
+   #define __TARGET_ARCH_x86
+   #include "vmlinux.h"
+   #include <bpf/bpf_helpers.h>
+   #include <bpf/usdt.bpf.h>
+
+   SEC("usdt//usr/bin/example:example:request")
+   int BPF_USDT(on_request, int id, long size)
+   {
+           return 0;
+   }
+
+The builder reads the binary's ``.note.stapsdt`` notes on the operator
+host. For each site of ``<provider>:<name>`` it records the file offset of
+the probe, the file offset of the semaphore if the probe has one, and the
+argument spec, where each argument is a constant, a register, or memory at
+a register plus an offset, and on x86-64 also at a base register plus a
+scaled index register. It reads the argument strings of x86-64, arm64 and
+riscv64 binaries, records the binary's machine and GNU build ID, and
+refuses a probe that is not there, a binary without a build ID, a binary
+of another machine, an argument form it cannot read and two usdt programs
+of one upatch on binaries of different machines.
+
+Every usdt program of a upatch shares libbpf's ``__bpf_usdt_specs`` map.
+The builder gives each distinct spec of the upatch an id, refuses more
+specs than the map holds, which ``BPF_USDT_MAX_SPEC_CNT`` sets before
+``usdt.bpf.h`` is included, and creates the map and
+``__bpf_usdt_ip_to_spec_id`` with ``BPF_F_RDONLY_PROG``, as no program
+writes them.
+
+On the target, shirudo checks the binary as it does for
+``uprobe.multi``, every semaphore offset included, and refuses a upatch
+built for binaries of another machine than its own with
+``binary_mismatch``. After the loader has run, it writes each spec into
+``__bpf_usdt_specs`` with its registers at their offsets in this kernel's
+``struct pt_regs``, and freezes the map. It then attaches with
+``BPF_TRACE_UPROBE_MULTI`` through the checked descriptor, with each
+site's spec id as the BPF cookie that ``usdt.bpf.h`` reads, and each
+site's semaphore offset, so that the kernel counts the semaphore up while
+the link exists and the application runs the code behind its probe.
+
+``usdt.s`` declares a sleepable program and takes the same attach kind,
+14.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 40 60
+
+   * - Limit
+     - Value
+   * - path
+     - absolute, shorter than 4096 bytes
+   * - ``<provider>:<name>``
+     - both present, no other ``:``, shorter than 128 bytes together
+   * - build ID
+     - 1 to 64 bytes
+   * - sites per program
+     - 1 to 1,048,576
+   * - arguments per site
+     - 12
+   * - distinct specs per upatch
+     - 4096, and no more than ``__bpf_usdt_specs`` holds
 
 cgroup_skb
 ----------
@@ -822,6 +902,31 @@ it generates a loader.
        of the function``
    * - ``uretprobe`` or ``uretprobe.s`` with ``+<offset>``
      - ``uretprobe offsets are unsupported in section '<section>'``
+   * - ``usdt`` without a probe and other ``usdt.*`` forms
+     - ``unsupported usdt section '<section>'; use
+       usdt[.s]//absolute/path:provider:name``
+   * - ``usdt`` or ``usdt.s`` with a relative path, or without a provider
+       or a name
+     - ``invalid usdt section '<section>'; expected
+       usdt[.s]//absolute/path:provider:name``
+   * - ``usdt`` on a probe the binary does not have
+     - ``usdt probe '<provider>:<name>' not found in <path> (or the ELF
+       has no GNU build ID)``
+   * - ``usdt`` on a binary of another machine, or with an argument the
+       builder cannot read
+     - ``usdt probe '<provider>:<name>' in <path>: the binary's machine or
+       an argument form is unsupported``
+   * - usdt programs on binaries of two machines
+     - ``usdt section '<section>': <path> is built for another machine
+       than the binaries of the other usdt programs``
+   * - usdt programs with more distinct specs than ``__bpf_usdt_specs``
+       holds
+     - ``the usdt programs need <n> argument specs; define
+       BPF_USDT_MAX_SPEC_CNT to at least that before including
+       usdt.bpf.h``
+   * - usdt programs without ``usdt.bpf.h``
+     - ``usdt programs need map __bpf_usdt_specs; include usdt.bpf.h and
+       read arguments with bpf_usdt_arg()``
    * - ``sk_skb``, ``sk_skb/*``
      - ``unsupported sk_skb section '<section>'; supported network packet
        sections are cgroup_skb/ingress, cgroup_skb/egress, and netfilter``
@@ -839,7 +944,8 @@ it generates a loader.
      - ``unsupported section '<section>'; supported are fentry, fexit,
        fmod_ret, lsm, tp_btf, kprobe, kretprobe, kprobe.multi,
        kretprobe.multi, uprobe[.s], uretprobe[.s], uprobe.multi[.s],
-       uretprobe.multi[.s], cgroup_skb, netfilter and xdp/<mask>``
+       uretprobe.multi[.s], usdt[.s], cgroup_skb, netfilter and
+       xdp/<mask>``
    * - ``syscall`` with another program name
      - ``SEC("syscall") program '<name>' must be named shirudo_test__<id>``
 
@@ -878,6 +984,9 @@ signed metadata:
    * - ``uprobe.multi``, ``uretprobe.multi``
      - a uprobe multi link with as many offsets as recorded and the same
        direction
+   * - ``usdt``
+     - a uprobe multi link for entry with the recorded offsets, semaphore
+       offsets and cookies, site by site
    * - ``fmod_ret``
      - a tracing link with attach type ``BPF_MODIFY_RETURN``
    * - ``fentry``, ``fexit``, ``lsm``, ``tp_btf``
@@ -893,9 +1002,9 @@ Missing attach targets
 ``attach_target_missing`` reports a site that does not exist on this
 target: a ``kprobe`` symbol that kallsyms does not list, often because the
 module that holds it is not loaded, a kernel without the kprobe PMU, a
-missing ``/sys/fs/cgroup``, or the binary of a uprobe, uretprobe or
-their multi forms that is not there. ``shirudo upatch load`` exits with
-status 1 for it, as for any other refusal.
+missing ``/sys/fs/cgroup``, or the binary of a uprobe, uretprobe, their
+multi forms or a usdt program that is not there. ``shirudo upatch load``
+exits with status 1 for it, as for any other refusal.
 
 The BTF-based kinds never report it. ``fentry``, ``fexit``, ``fmod_ret``,
 ``lsm`` and ``tp_btf`` targets are looked up inside the signed loader, and

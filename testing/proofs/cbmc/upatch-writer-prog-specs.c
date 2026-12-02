@@ -38,6 +38,7 @@ static void *metadata_realloc(void *ptr, size_t old_nmemb, size_t new_nmemb,
 #define xreallocarray metadata_realloc
 #endif
 #include "../../../tools/shirudo-build/package.c"
+#include "../../../tools/shirudo-build/usdt-build.c"
 #if defined(KPROBE_OBJECTS) && LEN == 14
 #undef xreallocarray
 #endif
@@ -46,6 +47,7 @@ static void *metadata_realloc(void *ptr, size_t old_nmemb, size_t new_nmemb,
 #define TEXT_MAX	160
 #define NR_PROGS_MAX	2
 #define NR_OFFSETS	2
+#define USDT_NR_ARGS	2
 #define UPROBE_PATH	"/x"
 #define A15		"aaaaaaaaaaaaaaa"
 #define A127		A15 "a" A15 "a" A15 "a" A15 "a" A15 "a" A15 "a" \
@@ -59,7 +61,8 @@ enum { TAKEN, EITHER, REFUSED };
  * other where tail says so, whether the writer takes it, and what the
  * reader then gives. A uprobe's binary has a build ID of build_id_len
  * bytes, and the resolver finds it unless no_binary is set. A kprobe multi
- * program reads back syms, its names sorted and joined by ','.
+ * program reads back syms, its names sorted and joined by ','. A usdt
+ * program's binary is built for machine.
  */
 struct shape {
 	const char	*sec;
@@ -73,6 +76,7 @@ struct shape {
 	__u32		build_id_len;
 	bool		no_binary;
 	const char	*syms;
+	__u16		machine;
 };
 
 #define PROG(sec, verdict, kind, ...) \
@@ -104,6 +108,10 @@ struct shape {
 	PROG(sec, REFUSED, kind, "f", 0, 20, true)
 #define KMULTI(sec, kind, syms) \
 	PROG(sec, TAKEN, kind, "", 0, 0, false, syms)
+#define USDT(sec, verdict, target, build_id_len, machine) \
+	PROG(sec, verdict, USDT, target, 0, build_id_len, false, "", USDT_EM_##machine)
+#define NO_USDT_BINARY(sec) \
+	PROG(sec, REFUSED, USDT, "p:n", 0, 20, true, "", USDT_EM_X86_64)
 
 static const struct {
 	__u32		nr_progs;
@@ -138,6 +146,25 @@ static const struct {
 	{ 1, { REFUSE("kprobe/") } },
 	{ 1, { REFUSE("kretprobe") } },
 	{ 1, { REFUSE("kretprobe/") } },
+#elif defined(USDT_OBJECTS)
+	{ 1, { USDT(AT("usdt", "p:n"), TAKEN, "p:n", 20, X86_64) } },
+	{ 1, { USDT(AT("usdt.s", "p:n"), TAKEN, "p:n", UPATCH_BUILD_ID_MAX, AARCH64) } },
+	{ 1, { USDT(AT("usdt", "p:n"), TAKEN, "p:n", 1, RISCV) } },
+	{ 2, { USDT(AT("usdt", "p:a"), TAKEN, "p:a", 20, X86_64),
+	       USDT(AT("usdt.s", "q:b"), TAKEN, "q:b", 3, X86_64) } },
+	{ 2, { UPROBE(AT("uprobe", "f"), UPROBE, "f", 0, 20),
+	       USDT(AT("usdt", "p:n"), TAKEN, "p:n", 20, AARCH64) } },
+	{ 2, { USDT(AT("usdt", "p:a"), TAKEN, "p:a", 20, X86_64),
+	       USDT(AT("usdt", "p:b"), REFUSED, "p:b", 20, RISCV) } },
+	{ 1, { REFUSE(AT("usdt", "p")) } },
+	{ 1, { REFUSE(AT("usdt", ":n")) } },
+	{ 1, { REFUSE(AT("usdt", "p:")) } },
+	{ 1, { REFUSE(AT("usdt", "p:n:x")) } },
+	{ 1, { REFUSE("usdt/x:p:n") } },
+	{ 1, { REFUSE("usdt") } },
+	{ 1, { REFUSE("usdt/") } },
+	{ 1, { REFUSE("usdt.multi/x") } },
+	{ 1, { NO_USDT_BINARY(AT("usdt", "p:n")) } },
 #elif defined(XDP_OBJECTS)
 	{ 1, { XDP("0", EITHER) } },
 	{ 1, { XDP("1", EITHER) } },
@@ -232,6 +259,8 @@ struct bpf_object {
 static struct elf_target resolved[NR_PROGS_MAX];
 static __u64 resolved_offsets[NR_PROGS_MAX][NR_OFFSETS];
 static __u32 nr_resolved;
+/* And for each usdt program, its sites, in the same order. */
+static struct usdt_site resolved_sites[NR_PROGS_MAX][NR_OFFSETS];
 
 struct bpf_program *bpf_object__next_program(const struct bpf_object *obj,
 					     struct bpf_program *prev)
@@ -395,6 +424,114 @@ void elf_target_free(struct elf_target *target)
 	memset(target, 0, sizeof(*target));
 }
 
+/* A site's spec: up to USDT_NR_ARGS args the reader takes for machine. */
+static void usdt_spec_any(__u16 machine, struct usdt_spec *spec)
+{
+	__u32 i;
+
+	__CPROVER_assume(spec->nr_args <= USDT_NR_ARGS);
+	for (i = 0; i < spec->nr_args; i++) {
+		struct upatch_usdt_arg raw;
+		struct usdt_arg *a = &spec->args[i];
+
+		__CPROVER_assume(usdt_arg_valid(machine, &raw));
+		a->type = raw.type;
+		a->size = raw.size;
+		a->is_signed = raw.is_signed;
+		a->scale_shift = raw.scale_shift;
+		a->reg = raw.reg;
+		a->idx_reg = raw.idx_reg;
+		a->val_off = (__s64)le64_to_cpu(raw.val_off);
+	}
+}
+
+/*
+ * What util/usdt.c gives: an errno, or NR_OFFSETS sites at strictly rising
+ * offsets, each with any semaphore and a spec for the binary's machine,
+ * and a build ID of the length the shape names.
+ */
+int usdt_target_resolve(const char *path, const char *provider, const char *name,
+			struct usdt_target *out)
+{
+	const struct shape *shape = uprobe_shape(nr_resolved);
+	__u8 build_id[UPATCH_BUILD_ID_MAX];
+	const char *rest;
+	__u32 i;
+	int err;
+
+	__CPROVER_assert(shape && kind_is_usdt(shape->kind), "resolved for a usdt program only");
+	rest = str_after_prefix(shape->target, provider);
+	__CPROVER_assert(!strcmp(path, UPROBE_PATH) && provider[0] && rest && rest[0] == ':' &&
+			 !strcmp(rest + 1, name), "the binary and probe the section names");
+	memset(out, 0, sizeof(*out));
+	if (shape->no_binary) {
+		__CPROVER_assume(err < 0 && err >= -4095);
+		return err;
+	}
+	out->sites = xcalloc(NR_OFFSETS, sizeof(*out->sites));
+	if (!out->sites)
+		return -ENOMEM;
+	out->sites_cap = NR_OFFSETS;
+	out->nr_sites = NR_OFFSETS;
+	for (i = 0; i < NR_OFFSETS; i++) {
+		struct usdt_site site;
+
+		usdt_spec_any(shape->machine, &site.spec);
+		__CPROVER_assume(!i || out->sites[i - 1].offset < site.offset);
+		out->sites[i] = site;
+		resolved_sites[nr_resolved][i] = site;
+		resolved_offsets[nr_resolved][i] = site.offset;
+	}
+	for (i = 0; i < shape->build_id_len; i++)
+		out->build_id[i] = build_id[i];
+	out->build_id_len = shape->build_id_len;
+	out->machine = shape->machine;
+	memcpy(resolved[nr_resolved].build_id, out->build_id, sizeof(out->build_id));
+	resolved[nr_resolved].build_id_len = out->build_id_len;
+	resolved[nr_resolved].nr_offsets = NR_OFFSETS;
+	nr_resolved++;
+	return 0;
+}
+
+void usdt_target_free(struct usdt_target *target)
+{
+	xfree(target->sites, (size_t)target->sites_cap * sizeof(*target->sites));
+	memset(target, 0, sizeof(*target));
+}
+
+/* Whether site j of the nth target is the first with its spec, in writing order. */
+static bool usdt_spec_first(__u32 nth, __u32 j)
+{
+	__u32 k, l;
+
+	for (k = 0; k <= nth; k++) {
+		if (!kind_is_usdt(uprobe_shape(k)->kind))
+			continue;
+		for (l = 0; l < NR_OFFSETS && (k < nth || l < j); l++)
+			if (usdt_spec_equal(&resolved_sites[k][l].spec,
+					    &resolved_sites[nth][j].spec))
+				return false;
+	}
+	return true;
+}
+
+/* The UPUS block: its header, each distinct spec once, and each target's sites. */
+static __u32 usdt_block_len(void)
+{
+	__u32 len = 24, nr_targets = 0, i, j;
+
+	for (i = 0; i < nr_resolved; i++) {
+		if (!kind_is_usdt(uprobe_shape(i)->kind))
+			continue;
+		nr_targets++;
+		len += 8 + 16 * NR_OFFSETS;
+		for (j = 0; j < NR_OFFSETS; j++)
+			if (usdt_spec_first(i, j))
+				len += 8 + 16 * resolved_sites[i][j].spec.nr_args;
+	}
+	return nr_targets ? len : 0;
+}
+
 /* prefix and then, where it goes there, any TAIL bytes and a NUL. */
 static void text(char *dst, const char *prefix, bool tail)
 {
@@ -427,10 +564,10 @@ static __u32 table_len(void)
 		if (!kind_has_uprobe_target(shape->kind))
 			continue;
 		len += 16 + strlen(UPROBE_PATH) + shape->build_id_len +
-		       8 * (kind_is_uprobe_multi(shape->kind) ? NR_OFFSETS : 1);
+		       8 * (kind_is_uprobe_single(shape->kind) ? 1 : NR_OFFSETS);
 		nr_uprobes++;
 	}
-	return len + (nr_uprobes ? 16 : 0) + (nr_kprobes ? 16 : 0);
+	return len + (nr_uprobes ? 16 : 0) + (nr_kprobes ? 16 : 0) + usdt_block_len();
 }
 
 #if defined(KPROBE_OBJECTS) && LEN == 14
@@ -511,7 +648,7 @@ static __u8 *constant_uprobe_block(__u8 *cursor, __u32 nr_targets)
 
 		if (!kind_has_uprobe_target(shape->kind))
 			continue;
-		nr_offsets = kind_is_uprobe_multi(shape->kind) ? NR_OFFSETS : 1;
+		nr_offsets = kind_is_uprobe_single(shape->kind) ? 1 : NR_OFFSETS;
 		memcpy(&record, cursor, sizeof(record));
 		constant_u32(&record.prog_idx, i);
 		constant_u32(&record.path_len, strlen(UPROBE_PATH));
@@ -599,9 +736,26 @@ static void uprobe_target(const struct prog_spec *s,
 		__CPROVER_assert(s->uprobe_offsets[i] ==
 				 resolved_offsets[nth][i],
 				 "the offsets resolved");
-	__CPROVER_assert(kind_is_uprobe_multi(s->kind) ||
+	__CPROVER_assert(!kind_is_uprobe_single(s->kind) ||
 			 s->uprobe_offsets[0] <= UINT32_MAX,
 			 "a function below 4 GiB");
+}
+
+/* Each site's spec and semaphore, as the resolver found them. */
+static void usdt_sites(const struct prog_spec *s, const struct shape *shape, __u32 nth)
+{
+	__u32 i;
+
+	__CPROVER_assert(s->usdt_machine == shape->machine, "the machine of the binary");
+	for (i = 0; i < s->nr_uprobe_offsets; i++) {
+		__CPROVER_assert(s->usdt_spec_ids[i] < s->nr_usdt_specs &&
+				 usdt_spec_equal(&s->usdt_specs[s->usdt_spec_ids[i]],
+						 &resolved_sites[nth][i].spec),
+				 "the spec of each site");
+		__CPROVER_assert(s->usdt_ref_ctr_offsets[i] ==
+				 resolved_sites[nth][i].ref_ctr_offset,
+				 "the semaphore of each site");
+	}
 }
 
 /* The names of syms, in its order, each NUL-terminated in the record. */
@@ -648,6 +802,8 @@ static void read_back(const struct prog_spec *s, const char *sec,
 				 "the target and offset the section names");
 	if (kind_has_uprobe_target(s->kind))
 		uprobe_target(s, shape, nth_uprobe);
+	if (kind_is_usdt(s->kind))
+		usdt_sites(s, shape, nth_uprobe);
 	if (kind_is_kprobe_multi(s->kind))
 		kprobe_syms(s, shape->syms);
 }
@@ -678,6 +834,14 @@ void harness(void)
 	text(obj.maps[2].name, SERIAL_MAP_NAME, false);
 	if (!has_output)
 		obj.maps[2].name[0] = '\0';
+#if defined(USDT_OBJECTS)
+	/* libbpf's spec map, as usdt.bpf.h declares it. */
+	text(obj.maps[0].name, USDT_SPECS_MAP, false);
+	obj.maps[0].type = BPF_MAP_TYPE_ARRAY;
+	obj.maps[0].key_size = sizeof(__u32);
+	obj.maps[0].value_size = USDT_BPF_SPEC_SIZE;
+	obj.maps[0].max_entries = 256;
+#endif
 	ret = build_prog_metadata(&obj, nr_maps, NR_PROGS, NULL, &md, &len);
 	__CPROVER_assert(verdict != TAKEN || !ret, "taken");
 	__CPROVER_assert(verdict != REFUSED || ret, "refused");

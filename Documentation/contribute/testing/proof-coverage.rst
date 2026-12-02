@@ -1476,6 +1476,20 @@ upatch format, metadata, and writers
      - The reader takes the block and reads back each record's path,
        build ID and offsets for the program it names, a function's offset
        below 4 GiB; a refusal leaves nothing written and nothing allocated
+   * - ``upatch-writer-usdt``
+     - The usdt entries, their uprobe target records and the usdt spec
+       block of ``build_prog_metadata()``; the note reader modelled
+     - 15 objects from a table: ``usdt`` and ``usdt.s`` at the path
+       ``/x`` for a binary of each machine, two usdt programs, one behind
+       a uprobe, with two sites each at rising offsets, any semaphore and
+       any spec of up to two args the reader takes for the machine; the
+       sections the writer must refuse, a probe without a provider or a
+       name, a relative path, binaries of two machines, and a reader that
+       fails
+     - A table of the length the format gives, each distinct spec once;
+       the reader takes it and reads back the machine, each site's offset,
+       semaphore and spec; a refusal leaves nothing written and nothing
+       allocated
    * - ``serializer-chunk``
      - ``serial_chunk_validate()``
      - Every chunk

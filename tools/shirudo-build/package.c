@@ -44,6 +44,7 @@
 #include "upatch.h"
 #include "upatch_rodata.h"
 #include "uprobe-source.h"
+#include "usdt-build.h"
 
 /*
  * A detached CMS over an ML-DSA-87 signature is about 5 KiB (4627-byte
@@ -485,6 +486,27 @@ static const char *uprobe_section_target(const char *sec, __u32 *kind)
 	return NULL;
 }
 
+/* The target of a usdt or usdt.s section, NULL for another or an empty one. */
+static const char *usdt_section_target(const char *sec)
+{
+	const char *target;
+
+	target = str_after_prefix(sec, "usdt/");
+	if (!target)
+		target = str_after_prefix(sec, "usdt.s/");
+	return target && *target ? target : NULL;
+}
+
+static bool unsupported_usdt_section(const char *sec)
+{
+	if (sec && sec[0] == '?')
+		sec++;
+	if (!sec || usdt_section_target(sec))
+		return false;
+	return strcmp(sec, "usdt") == 0 || str_has_prefix(sec, "usdt/") ||
+	       str_has_prefix(sec, "usdt.");
+}
+
 static bool unsupported_uprobe_section(const char *sec)
 {
 	__u32 kind;
@@ -600,6 +622,9 @@ static __u32 attach_kind_from_section(const char *sec,
 	*target = kprobe_multi_section_target(sec, &kind);
 	if (*target)
 		return kind;
+	*target = usdt_section_target(sec);
+	if (*target)
+		return UPATCH_ATTACH_USDT;
 	if (strcmp(sec, "cgroup_skb/ingress") == 0)
 		return UPATCH_ATTACH_CGROUP_SKB_INGRESS;
 	if (strcmp(sec, "cgroup_skb/egress") == 0)
@@ -1402,6 +1427,7 @@ static int build_prog_metadata(struct bpf_object *obj, __u32 nr_maps,
 	struct build_uprobe_target *uprobe_targets = NULL;
 	struct build_kprobe_target *kprobe_targets = NULL;
 	char (*seen_maps)[UPATCH_PROG_MAP_MAX] = NULL;
+	struct build_usdt usdt = {};
 	struct upatch_prog_metadata *md;
 	struct uprobe_read rd;
 	struct bpf_program *p;
@@ -1447,6 +1473,11 @@ static int build_prog_metadata(struct bpf_object *obj, __u32 nr_maps,
 	}
 	kprobe_targets = xcalloc(nr_progs, sizeof(*kprobe_targets));
 	if (!kprobe_targets) {
+		err = -ENOMEM;
+		goto err_free;
+	}
+	usdt.targets = xcalloc(nr_progs, sizeof(*usdt.targets));
+	if (!usdt.targets) {
 		err = -ENOMEM;
 		goto err_free;
 	}
@@ -1542,6 +1573,12 @@ static int build_prog_metadata(struct bpf_object *obj, __u32 nr_maps,
 			err = -EOPNOTSUPP;
 			goto err_free;
 		}
+		if (unsupported_usdt_section(sec)) {
+			pr_err("%s: unsupported usdt section '%s'; use usdt[.s]//absolute/path:provider:name",
+			       build_cmd, sec);
+			err = -EOPNOTSUPP;
+			goto err_free;
+		}
 		if (unsupported_sk_skb_section(sec)) {
 			pr_err("%s: unsupported sk_skb section '%s'; supported network packet sections are cgroup_skb/ingress, cgroup_skb/egress, and netfilter",
 			       build_cmd, sec);
@@ -1569,7 +1606,7 @@ static int build_prog_metadata(struct bpf_object *obj, __u32 nr_maps,
 		kind = attach_kind_from_section(sec, &target);
 		if (kind == UPATCH_ATTACH_RAW_TRACEPOINT &&
 		    !default_attach_section(sec)) {
-			pr_err("%s: unsupported section '%s'; supported are fentry, fexit, fmod_ret, lsm, tp_btf, kprobe, kretprobe, kprobe.multi, kretprobe.multi, uprobe[.s], uretprobe[.s], uprobe.multi[.s], uretprobe.multi[.s], cgroup_skb, netfilter and xdp/<mask>",
+			pr_err("%s: unsupported section '%s'; supported are fentry, fexit, fmod_ret, lsm, tp_btf, kprobe, kretprobe, kprobe.multi, kretprobe.multi, uprobe[.s], uretprobe[.s], uprobe.multi[.s], uretprobe.multi[.s], usdt[.s], cgroup_skb, netfilter and xdp/<mask>",
 			       build_cmd, sec);
 			err = -EOPNOTSUPP;
 			goto err_free;
@@ -1649,6 +1686,23 @@ static int build_prog_metadata(struct bpf_object *obj, __u32 nr_maps,
 			uprobe_read_close(&rd);
 			if (err)
 				goto err_free;
+		} else if (kind_is_usdt(kind)) {
+			struct build_uprobe_target *ut = &uprobe_targets[nr_uprobe_targets];
+
+			err = split_uprobe_target(target, &ut->path, &ut->path_len,
+						  md->progs[i].target, sizeof(md->progs[i].target));
+			if (err) {
+				pr_err("%s: invalid usdt section '%s'; expected usdt[.s]//absolute/path:provider:name",
+				       build_cmd, sec);
+				err = -EINVAL;
+				goto err_free;
+			}
+			ut->prog_idx = i;
+			nr_uprobe_targets++;
+			err = resolve_usdt(sec, ut->path, md->progs[i].target, uprobe_src, i,
+					   &ut->elf, &usdt);
+			if (err)
+				goto err_free;
 		} else if (kind_is_kprobe_multi(kind)) {
 			struct build_kprobe_target *kt = &kprobe_targets[nr_kprobe_targets];
 
@@ -1691,6 +1745,11 @@ static int build_prog_metadata(struct bpf_object *obj, __u32 nr_maps,
 		i++;
 	}
 
+	if (usdt.nr_targets) {
+		err = usdt_specs_map_check(obj, usdt.nr_specs);
+		if (err)
+			goto err_free;
+	}
 	len = base_len;
 	if (nr_uprobe_targets &&
 	    check_add_overflow(len, uprobe_targets_block_len(uprobe_targets, nr_uprobe_targets),
@@ -1701,6 +1760,11 @@ static int build_prog_metadata(struct bpf_object *obj, __u32 nr_maps,
 	if (nr_kprobe_targets &&
 	    check_add_overflow(len, kprobe_targets_block_len(kprobe_targets, nr_kprobe_targets),
 			       &len)) {
+		err = -EOVERFLOW;
+		goto err_free;
+	}
+	if (usdt.nr_targets &&
+	    check_add_overflow(len, usdt_specs_block_len(&usdt), &len)) {
 		err = -EOVERFLOW;
 		goto err_free;
 	}
@@ -1723,7 +1787,9 @@ static int build_prog_metadata(struct bpf_object *obj, __u32 nr_maps,
 		if (nr_uprobe_targets)
 			cursor = write_uprobe_targets(cursor, uprobe_targets, nr_uprobe_targets);
 		if (nr_kprobe_targets)
-			write_kprobe_targets(cursor, kprobe_targets, nr_kprobe_targets);
+			cursor = write_kprobe_targets(cursor, kprobe_targets, nr_kprobe_targets);
+		if (usdt.nr_targets)
+			write_usdt_specs(cursor, &usdt);
 	}
 
 	*out = md;
@@ -1731,12 +1797,14 @@ static int build_prog_metadata(struct bpf_object *obj, __u32 nr_maps,
 	xfree(seen_maps, (size_t)nr_progs * sizeof(*seen_maps));
 	free_uprobe_targets(uprobe_targets, nr_uprobe_targets, nr_progs);
 	free_kprobe_targets(kprobe_targets, nr_kprobe_targets, nr_progs);
+	free_build_usdt(&usdt, nr_progs);
 	return 0;
 
 err_free:
 	xfree(seen_maps, (size_t)nr_progs * sizeof(*seen_maps));
 	free_uprobe_targets(uprobe_targets, nr_uprobe_targets, nr_progs);
 	free_kprobe_targets(kprobe_targets, nr_kprobe_targets, nr_progs);
+	free_build_usdt(&usdt, nr_progs);
 	xfree(md, base_len);
 	return err;
 }
@@ -1910,6 +1978,9 @@ static int finalize_object(struct bpf_object *obj, const char *out_path,
 					  &attach_meta, &attach_meta_len);
 		if (!err && uprobe_src && uprobe_src->one_upatch)
 			err = uprobe_source_check_used(uprobe_src, "build");
+		if (err)
+			goto out;
+		err = usdt_maps_rdonly(obj);
 		if (err)
 			goto out;
 

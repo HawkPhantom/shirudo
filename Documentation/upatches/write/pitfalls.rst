@@ -58,9 +58,17 @@ for, and a count it keeps is a lower bound. ``lsm``, ``xdp``,
 ``shirudo status`` shows, in its ``MISSED`` column and ``missed_runs``,
 the sum of what the kernel counts for each upatch: every program's
 ``recursion_misses`` and every kprobe link's own counter, and ``shirudo
-upatch get`` shows it per program. For a uprobe kind it shows ``none``
-and ``null``, as the kernel counts none of the runs it skips, and the sum
-leaves out what the kernel does not count for the others either.
+upatch get`` shows it per program. For a uprobe kind, ``usdt`` among
+them, it shows ``none`` and ``null``, as the kernel counts none of the
+runs it skips, and the sum leaves out what the kernel does not count for
+the others either.
+
+A ``usdt`` program sees only the probes of the binary its section names:
+a process that runs another copy of it, a statically linked build or a
+library the binary loads is not probed. A probe with a semaphore runs the
+code that prepares its arguments only while the semaphore is above zero,
+which the kernel keeps while the upatch is loaded, so an application that
+reads its own semaphore behaves differently while it is.
 
 Enforce in lsm programs
 -----------------------

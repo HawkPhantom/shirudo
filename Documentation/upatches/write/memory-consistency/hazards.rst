@@ -89,7 +89,7 @@ between on the CPU under each model:
      - Yes
      - Yes
    * - ``lsm``, ``uprobe``, ``uretprobe``, ``uprobe.multi``,
-       ``uretprobe.multi``
+       ``uretprobe.multi``, ``usdt``
      - No
      - No
      - Yes
@@ -101,7 +101,7 @@ between on the CPU under each model:
      - Yes
    * - ``lsm.s``, ``fentry.s``, ``fexit.s``, ``fmod_ret.s``,
        ``uprobe.s``, ``uretprobe.s``, ``uprobe.multi.s``,
-       ``uretprobe.multi.s``
+       ``uretprobe.multi.s``, ``usdt.s``
      - Of the same program for ``fentry.s``, ``fexit.s`` and
        ``fmod_ret.s``; no for the others
      - Yes

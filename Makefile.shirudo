@@ -346,7 +346,7 @@ BUILTIN_SRCS := \
 # compile rule adds it to the include path so <bpf/...> resolves) and
 # installed for shirudo build on operator hosts.
 BPF_VENDOR_HEADERS := bpf_helpers bpf_helper_defs bpf_tracing \
-                      bpf_core_read bpf_endian
+                      bpf_core_read bpf_endian usdt.bpf
 BPF_LIBBPF_HEADERS := $(addprefix $(LIBBPF_DIR)/,\
                                   $(addsuffix .h,$(BPF_VENDOR_HEADERS)))
 BPF_LIB_HEADERS    := bpf/lib/misc.h \
