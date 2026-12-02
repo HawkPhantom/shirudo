@@ -447,7 +447,8 @@ Each program entry is 160 bytes:
        ``kretprobe``, the function or the ``0x`` file offset as written for
        ``uprobe`` and ``uretprobe``, the function glob for ``uprobe.multi``
        and ``uretprobe.multi`` (no ``,`` or ``|``). Empty for every other
-       kind and role.
+       kind and role, ``kprobe.multi`` and ``kretprobe.multi`` included,
+       whose names are in the ``UPKS`` record.
    * - +144
      - 16
      - ``map``
@@ -521,6 +522,12 @@ Each program entry is 160 bytes:
      - ``uretprobe/<absolute-path>:<function>``,
        ``uretprobe/<absolute-path>:0x<file-offset>``, and their
        ``uretprobe.s`` forms
+   * - 12
+     - kprobe.multi
+     - ``kprobe.multi/<symbol>[,<symbol>...]``
+   * - 13
+     - kretprobe.multi
+     - ``kretprobe.multi/<symbol>[,<symbol>...]``
 
 :doc:`/upatches/write/attach-kinds` describes how the target attaches each kind.
 XDP retains the 160-byte entry and UPGM version 1; readers that do not
@@ -530,8 +537,10 @@ and a table whose XDP entries share a class.
 :doc:`/upatches/write/attach-kinds` says how a device is classified.
 
 When any entry has kind 7, 9, 10 or 11, one ``UPUT`` block follows the
-program entries and ends the section. Without such an entry the section
-ends after the program entries.
+program entries. When any entry has kind 12 or 13, one ``UPKS`` block
+follows, after the ``UPUT`` block where there is one. The last block
+ends the section, and without either the section ends after the program
+entries.
 
 .. list-table::
    :header-rows: 1
@@ -592,6 +601,61 @@ variable parts:
      - offsets
      - ``nr_offsets`` little-endian ``u64`` ELF file offsets, strictly
        increasing.
+
+The ``UPKS`` block names the kernel functions of the kprobe multi
+programs:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 8 6 20 66
+
+   * - Offset
+     - Size
+     - Field
+     - Value
+   * - +0
+     - 4
+     - ``magic``
+     - ``0x534b5055``, the bytes ``UPKS``.
+   * - +4
+     - 4
+     - ``version``
+     - ``1``.
+   * - +8
+     - 4
+     - ``nr_targets``
+     - Number of target records, equal to the number of kind 12 and 13
+       entries.
+   * - +12
+     - 4
+     - ``reserved``
+     - 0.
+
+Each target record is a 12-byte head followed, without padding, by its
+names:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 14 20 66
+
+   * - Offset
+     - Field
+     - Value
+   * - +0
+     - ``prog_idx``
+     - Index of a kind 12 or 13 program entry. Each such entry has
+       exactly one record.
+   * - +4
+     - ``nr_syms``
+     - Number of names, 1 to 1048576.
+   * - +8
+     - ``syms_len``
+     - Length of the names that follow.
+   * - +12
+     - names
+     - ``nr_syms`` NUL-terminated names in strictly ascending byte order,
+       which fill ``syms_len`` bytes exactly. A name is 1 to 511 printable
+       ASCII bytes without a space, ``,``, ``*``, ``?`` or ``|``.
 
 DCDB section
 ~~~~~~~~~~~~
@@ -912,6 +976,9 @@ Versioning
      - 1
      - Load refused (``EOPNOTSUPP``).
    * - ``UPUT``
+     - 1
+     - Load refused.
+   * - ``UPKS``
      - 1
      - Load refused.
    * - ``DCDB``
