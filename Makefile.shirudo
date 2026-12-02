@@ -76,6 +76,10 @@ SHIRUDO_VMLINUX_PATH ?= $(sharedir)/shirudo/vmlinux.h
 SHIRUDO_BACKEND_DIR ?= $(sharedir)/shirudo/backend
 # The clang shirudo-build runs, as it never searches PATH.
 SHIRUDO_CLANG_PATH ?= /usr/bin/clang
+# The build host's multiarch include directory, where Debian keeps the
+# <asm/*.h> that <linux/errno.h> includes; clang does not search it for
+# -target bpf. Empty on a distribution without one.
+SHIRUDO_BPF_SYS_INCDIR ?= $(patsubst %/asm,%,$(wildcard /usr/include/$(shell uname -m)-linux-gnu/asm))
 
 # A warning fails the build, ours and that of the vendored libbpf and
 # the BPF objects alike; WERROR=0 lets a compiler newer than the tree
@@ -458,6 +462,10 @@ endif
 FORCE_VMLINUX_BTF:
 
 # ----- phase 3: compile rules -------------------------------------
+
+ifneq ($(SHIRUDO_BPF_SYS_INCDIR),)
+tools/shirudo-build/compile.o: CFLAGS += -DBPF_SYS_INCDIR='"$(SHIRUDO_BPF_SYS_INCDIR)"'
+endif
 
 %.o: %.c
 	@printf '  CC      $@\n'
