@@ -205,6 +205,7 @@ struct upatch_decoder_blob {
 #define UPATCH_KPROBE_TARGET_VERSION	1u
 #define UPATCH_KPROBE_SYM_MAX		512u		/* KSYM_NAME_LEN */
 #define UPATCH_KPROBE_SYMS_MAX		(1u << 20)	/* MAX_KPROBE_MULTI_CNT */
+#define UPATCH_USDT_ARGS_MAX		12u		/* BPF_USDT_MAX_ARG_CNT */
 
 enum upatch_attach_kind {
 	UPATCH_ATTACH_RAW_TRACEPOINT = 0,

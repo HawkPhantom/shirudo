@@ -2151,6 +2151,12 @@ a proof covers.
        unit cases run it on every truncation and every byte flip of a
        jar, and the ``jar`` fuzz target covers it; no proof harness is
        written for it yet
+   * - :src:`util/usdt.c`
+     - The builder's reader of the USDT notes of a binary the operator
+       names, which libelf walks. The ``usdt`` unit cases run its
+       argument parser on each operand form of each architecture and
+       its note walk on a binary they write; no harness is written for
+       it yet
    * - :src:`builtin-attest.c`, :src:`builtin-build.c`,
        :src:`builtin-config.c`, :src:`builtin-genkey.c`,
        :src:`builtin-image.c`, :src:`builtin-init.c`,
