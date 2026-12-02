@@ -162,6 +162,198 @@ static void kprobe_multi_block_is_exact(void)
 	EXPECT_EQ(parse_one(buf, len), -EINVAL);
 }
 
+/*
+ * One usdt program at /b with two sites, 0x10 and 0x20, the first taking
+ * spec 1 and a semaphore at 0x3000, the second spec 0; spec 0 has no
+ * args and spec 1 reads x86-64's rdi.
+ */
+struct usdt_md {
+	__u8	buf[1024];
+	__u32	len;
+	__u32	block;		/* where the UPUS block starts */
+	__u32	arg;		/* where the arg of spec 1 starts */
+	__u32	site;		/* where the first site starts */
+};
+
+static void put(struct usdt_md *md, const void *p, size_t n)
+{
+	memcpy(md->buf + md->len, p, n);
+	md->len += (__u32)n;
+}
+
+static void one_usdt(struct usdt_md *md)
+{
+	struct upatch_uprobe_targets uput = {
+		.magic = cpu_to_le32(UPATCH_UPROBE_TARGET_MAGIC),
+		.version = cpu_to_le32(UPATCH_UPROBE_TARGET_VERSION),
+		.nr_targets = cpu_to_le32(1),
+	};
+	struct upatch_uprobe_target record = {
+		.path_len = cpu_to_le32(2),
+		.build_id_len = cpu_to_le32(1),
+		.nr_offsets = cpu_to_le32(2),
+	};
+	struct upatch_usdt_specs header = {
+		.magic = cpu_to_le32(UPATCH_USDT_MAGIC),
+		.version = cpu_to_le32(UPATCH_USDT_VERSION),
+		.machine = cpu_to_le32(USDT_EM_X86_64),
+		.nr_specs = cpu_to_le32(2),
+		.nr_targets = cpu_to_le32(1),
+	};
+	struct upatch_usdt_spec none = {}, one = { .nr_args = cpu_to_le32(1) };
+	struct upatch_usdt_arg rdi = {
+		.type = USDT_ARG_REG, .size = 8, .reg = USDT_X86_RDI,
+	};
+	struct upatch_usdt_target target = { .nr_sites = cpu_to_le32(2) };
+	struct upatch_usdt_site first = {
+		.spec_id = cpu_to_le32(1), .ref_ctr_offset = cpu_to_le64(0x3000),
+	};
+	struct upatch_usdt_site second = {};
+	__le64 off0 = cpu_to_le64(0x10), off1 = cpu_to_le64(0x20);
+	struct upatch_prog_entry prog;
+
+	memset(md, 0, sizeof(*md));
+	one_raw_tracepoint(md->buf, 0);
+	memcpy(&prog, md->buf + sizeof(struct upatch_prog_metadata), sizeof(prog));
+	prog.kind = cpu_to_le32(UPATCH_ATTACH_USDT);
+	memcpy(prog.target, "app:req", sizeof("app:req"));
+	memcpy(md->buf + sizeof(struct upatch_prog_metadata), &prog, sizeof(prog));
+	md->len = ONE_PROG_LEN;
+	put(md, &uput, sizeof(uput));
+	put(md, &record, sizeof(record));
+	put(md, "/b", 2);
+	put(md, "\xab", 1);
+	put(md, &off0, sizeof(off0));
+	put(md, &off1, sizeof(off1));
+	md->block = md->len;
+	put(md, &header, sizeof(header));
+	put(md, &none, sizeof(none));
+	put(md, &one, sizeof(one));
+	md->arg = md->len;
+	put(md, &rdi, sizeof(rdi));
+	put(md, &target, sizeof(target));
+	md->site = md->len;
+	put(md, &first, sizeof(first));
+	put(md, &second, sizeof(second));
+}
+
+static void set_prog(struct usdt_md *md, __u32 kind, __u64 offset)
+{
+	struct upatch_prog_entry prog;
+
+	memcpy(&prog, md->buf + sizeof(struct upatch_prog_metadata), sizeof(prog));
+	prog.kind = cpu_to_le32(kind);
+	prog.offset = cpu_to_le64(offset);
+	memcpy(md->buf + sizeof(struct upatch_prog_metadata), &prog, sizeof(prog));
+}
+
+static void usdt_specs_and_sites_are_parsed(void)
+{
+	struct prog_spec *specs = NULL;
+	struct usdt_md md;
+
+	one_usdt(&md);
+	ASSERT_EQ(prog_specs_parse(md.buf, md.len, 0, 1, &specs), 0);
+	EXPECT_UEQ(specs[0].kind, UPATCH_ATTACH_USDT);
+	EXPECT_STREQ(specs[0].target, "app:req");
+	EXPECT_STREQ(specs[0].uprobe_path, "/b");
+	ASSERT_UEQ(specs[0].nr_uprobe_offsets, 2);
+	EXPECT_UEQ(specs[0].usdt_machine, USDT_EM_X86_64);
+	ASSERT_UEQ(specs[0].nr_usdt_specs, 2);
+	EXPECT_UEQ(specs[0].usdt_specs[0].nr_args, 0);
+	ASSERT_UEQ(specs[0].usdt_specs[1].nr_args, 1);
+	EXPECT_UEQ(specs[0].usdt_specs[1].args[0].type, USDT_ARG_REG);
+	EXPECT_UEQ(specs[0].usdt_specs[1].args[0].reg, USDT_X86_RDI);
+	EXPECT_UEQ(specs[0].usdt_specs[1].args[0].size, 8);
+	EXPECT_UEQ(specs[0].usdt_spec_ids[0], 1);
+	EXPECT_UEQ(specs[0].usdt_ref_ctr_offsets[0], 0x3000);
+	EXPECT_UEQ(specs[0].usdt_spec_ids[1], 0);
+	EXPECT_UEQ(specs[0].usdt_ref_ctr_offsets[1], 0);
+	prog_specs_free(specs, 1);
+}
+
+static void usdt_block_is_exact(void)
+{
+	struct usdt_md md;
+
+	one_usdt(&md);
+	EXPECT_EQ(parse_one(md.buf, md.len), 0);
+	EXPECT_EQ(parse_one(md.buf, md.block), -EINVAL);
+	EXPECT_EQ(parse_one(md.buf, md.len - 1), -EINVAL);
+	EXPECT_EQ(parse_one(md.buf, md.len + 1), -EINVAL);
+}
+
+/* Each field of the block, changed, refuses the whole metadata. */
+static void usdt_block_refuses_what_it_does_not_know(void)
+{
+	enum { BLOCK, ARG, SITE };
+	static const struct {
+		size_t	off;
+		int	from;
+		__u8	value;
+	} edits[] = {
+		{ offsetof(struct upatch_usdt_specs, magic), BLOCK, 0 },
+		{ offsetof(struct upatch_usdt_specs, version), BLOCK, 2 },
+		{ offsetof(struct upatch_usdt_specs, machine), BLOCK, 40 },	/* EM_ARM */
+		{ offsetof(struct upatch_usdt_specs, nr_specs), BLOCK, 0 },
+		{ offsetof(struct upatch_usdt_specs, nr_targets), BLOCK, 2 },
+		{ offsetof(struct upatch_usdt_specs, reserved), BLOCK, 1 },
+		{ offsetof(struct upatch_usdt_arg, type), ARG, 4 },
+		{ offsetof(struct upatch_usdt_arg, size), ARG, 3 },
+		{ offsetof(struct upatch_usdt_arg, is_signed), ARG, 2 },
+		{ offsetof(struct upatch_usdt_arg, scale_shift), ARG, 1 },
+		{ offsetof(struct upatch_usdt_arg, reg), ARG, USDT_X86_NR_REGS },
+		{ offsetof(struct upatch_usdt_arg, idx_reg), ARG, 1 },
+		{ offsetof(struct upatch_usdt_arg, reserved), ARG, 1 },
+		{ offsetof(struct upatch_usdt_arg, val_off), ARG, 1 },
+		{ offsetof(struct upatch_usdt_site, spec_id), SITE, 2 },
+		{ offsetof(struct upatch_usdt_site, reserved), SITE, 1 },
+	};
+	struct usdt_md md;
+	size_t i;
+
+	for (i = 0; i < ARRAY_SIZE(edits); i++) {
+		__u32 base;
+
+		one_usdt(&md);
+		base = edits[i].from == BLOCK ? md.block : edits[i].from == ARG ? md.arg : md.site;
+		md.buf[base + edits[i].off] = edits[i].value;
+		EXPECT_EQ(parse_one(md.buf, md.len), -EINVAL);
+	}
+}
+
+/* Only x86-64 has a scaled index. */
+static void usdt_scaled_index_is_x86_alone(void)
+{
+	struct upatch_usdt_arg sib = {
+		.type = USDT_ARG_SIB, .size = 8, .scale_shift = 3,
+		.reg = USDT_X86_RBP, .idx_reg = USDT_X86_RAX,
+	};
+	struct usdt_md md;
+
+	one_usdt(&md);
+	memcpy(md.buf + md.arg, &sib, sizeof(sib));
+	EXPECT_EQ(parse_one(md.buf, md.len), 0);
+	md.buf[md.block + offsetof(struct upatch_usdt_specs, machine)] = (__u8)USDT_EM_AARCH64;
+	EXPECT_EQ(parse_one(md.buf, md.len), -EINVAL);
+}
+
+/* A UPUS block is there for usdt programs, and always with one. */
+static void usdt_block_belongs_to_usdt_programs(void)
+{
+	struct usdt_md md;
+
+	one_usdt(&md);
+	set_prog(&md, UPATCH_ATTACH_UPROBE_MULTI, 0);
+	EXPECT_EQ(parse_one(md.buf, md.len), -EINVAL);
+	EXPECT_EQ(parse_one(md.buf, md.block), 0);
+
+	one_usdt(&md);
+	EXPECT_EQ(parse_one(md.buf, md.block), -EINVAL);
+	set_prog(&md, UPATCH_ATTACH_USDT, 1);
+	EXPECT_EQ(parse_one(md.buf, md.len), -EINVAL);
+}
+
 static bool path_valid(const char *path)
 {
 	return policy_path_valid(path, strlen(path) + 1);
@@ -563,6 +755,11 @@ static const struct unit_case cases[] = {
 	UNIT_CASE(kprobe_multi_names_are_parsed_in_order),
 	UNIT_CASE(kprobe_multi_refuses_a_malformed_list),
 	UNIT_CASE(kprobe_multi_block_is_exact),
+	UNIT_CASE(usdt_specs_and_sites_are_parsed),
+	UNIT_CASE(usdt_block_is_exact),
+	UNIT_CASE(usdt_block_refuses_what_it_does_not_know),
+	UNIT_CASE(usdt_scaled_index_is_x86_alone),
+	UNIT_CASE(usdt_block_belongs_to_usdt_programs),
 	UNIT_CASE(policy_path_takes_a_wildcard_in_its_last_component),
 	UNIT_CASE(policy_path_ends_within_its_field_and_its_limit),
 	UNIT_CASE(policy_path_pattern_is_the_last_component_with_a_wildcard),
