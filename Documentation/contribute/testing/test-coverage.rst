@@ -1038,12 +1038,13 @@ signed config image.
        the refusal of ``secp256r1`` alone, and that the name's address is
        not covered
    * - ``t8006-otel-transport``
-     - OTLP environment variables, headers and limits
+     - OTLP environment variables, headers and limits, the tenant token
+       as a bearer token
    * - ``t8007-keepalive-fixtures``
      - Every digest, root, set hash, mask and tree key of the keepalive
        fixtures recomputes from their example tree
    * - ``t8101-map-export-all``
-     - ``upatch map --all`` and JSON lines
+     - ``upatch map --all`` and JSON lines, the tenant token one map sends
    * - ``t8102-otel-backend``
      - The map-export service and timer with decoders
    * - ``t8103-otel-serialized-metric``

@@ -5,7 +5,8 @@
 # t8006 -- where an OTLP export goes and how, as the environment says: the
 # endpoint, header, protocol, compression and timeout variables, a
 # signal-specific one over the generic one, an empty one as unset, and the
-# default; what is refused before any request is sent; and the bound on a
+# default; the tenant token as a bearer token; what is refused before any
+# request is sent; and the bound on a
 # collector's response. TLS material is t8105's, on the target, where a
 # collector can offer the hybrid ML-KEM groups.
 
@@ -121,6 +122,20 @@ test_expect_success 'signal headers replace the generic ones, trimmed and decode
 	[ -z "$(meta headers.x-generic)" ] &&
 	[ "$(meta headers.content-type)" = application/json ] &&
 	[ "$(meta headers.user-agent)" = "shirudo OTel-OTLP-Exporter-C/1" ]
+'
+
+test_expect_success 'the tenant token goes as a bearer token, and no other Authorization beside it' '
+	mock success &&
+	SHIRUDO_TEST_TENANT_TOKEN=YWNtZS10ZW5hbnQtdG9rZW4tMDE \
+	OTEL_EXPORTER_OTLP_HEADERS=X-Fleet=eu \
+	OTEL_EXPORTER_OTLP_ENDPOINT="http://127.0.0.1:$port" \
+		"$H" send-log-env 0 && wait "$server" &&
+	[ "$(meta headers.authorization)" = "Bearer YWNtZS10ZW5hbnQtdG9rZW4tMDE" ] &&
+	[ "$(meta headers.x-fleet)" = eu ] &&
+	refused SHIRUDO_TEST_TENANT_TOKEN=YWNtZS10ZW5hbnQtdG9rZW4tMDE \
+		OTEL_EXPORTER_OTLP_HEADERS=authorization=Bearer%20other &&
+	refused SHIRUDO_TEST_TENANT_TOKEN="YWNtZS10ZW5hbnQ dG9rZW4tMDE" &&
+	refused SHIRUDO_TEST_TENANT_TOKEN=short
 '
 
 test_expect_success 'malformed, reserved and oversized headers are refused before any request' '

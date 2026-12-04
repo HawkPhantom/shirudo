@@ -10,6 +10,8 @@
 
 #include <shirudo/misc.h>
 
+#include "config.h"
+#include "tenant.h"
 #include "upatch_maps.h"
 
 enum otel_signal {
@@ -28,12 +30,29 @@ enum otel_mode {
 struct otel_opts {
 	const char	*endpoint;
 	const char	*tenant_id;
+	/*
+	 * Sent as "Authorization: Bearer", by which the backend files what
+	 * is sent under the tenant; an Authorization header of
+	 * OTEL_EXPORTER_OTLP_HEADERS beside it is refused.
+	 */
+	const char	*tenant_token;
 	const char	*s3_uri;
 	bool		allow_insecure;
 	__u32		retries;
 	__u32		log_record_max_bytes;
 	__u32		otlp_max_bytes;
 };
+
+/*
+ * The token tenant.token_file names, read as attest enroll reads it, or
+ * an empty token when the setting is empty. Prints why it cannot be read,
+ * after who.
+ */
+int otel_tenant_token_load(const struct config *cfg, const char *who,
+			   char token[TENANT_TOKEN_SIZE]) __must_check;
+
+/* For __cleanup: wipes a token otel_tenant_token_load() read. */
+void otel_tenant_token_wipe(void *token);
 
 int upatch_maps_otel_classify(const struct map_view *v,
 			      enum otel_signal *signal,

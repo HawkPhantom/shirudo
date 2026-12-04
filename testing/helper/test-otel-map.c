@@ -291,6 +291,9 @@ static int send_log_limits(const char *url, __u32 retries, __u32 record_max,
 		.retries = retries,
 		.log_record_max_bytes = record_max,
 		.otlp_max_bytes = request_max,
+		/* What tenant.token_file would give, for t8006. */
+		.tenant_token = use_environment ?
+			getenv("SHIRUDO_TEST_TENANT_TOKEN") : NULL,
 	};
 	struct fixture f;
 	char decoder_path[128] = {};
@@ -642,15 +645,31 @@ static int security_check(void)
 		.endpoint = "http://collector.example",
 		.retries = 0,
 	};
+	static const char *const endpoints[] = {
+		"http://collector.example", "https://collector.example",
+	};
 	struct fixture f;
-	int ret;
+	int ret, failed = 0;
+	size_t i;
 
 	if (fixture_init(&f, BPF_MAP_TYPE_PERCPU_ARRAY, false, true))
 		return 1;
 	ret = upatch_maps_otel_send(&f.view, OTEL_FORCE_LOG,
 				    &opts);
+	failed += ret != -EPERM;
+	/*
+	 * --otel-insecure allows both, but not with the tenant token, which
+	 * is refused before anything is sent.
+	 */
+	opts.allow_insecure = true;
+	opts.tenant_token = "YWNtZS10ZW5hbnQtdG9rZW4tMDE";
+	for (i = 0; i < ARRAY_SIZE(endpoints); i++) {
+		opts.endpoint = endpoints[i];
+		ret = upatch_maps_otel_send(&f.view, OTEL_FORCE_LOG, &opts);
+		failed += ret != -EPERM;
+	}
 	fixture_destroy(&f);
-	return ret != -EPERM;
+	return failed != 0;
 }
 
 int main(int argc, char **argv)

@@ -38,6 +38,7 @@
 #include "crypto.h"
 #include "curl.h"
 #include "hex.h"
+#include "image_config.h"
 #include "json.h"
 #include "log.h"
 #include "malloc.h"
@@ -83,6 +84,8 @@ struct otel_state {
 	long timeout_ms;
 	bool gzip;
 	bool insecure_tls;
+	/* http:// to a host other than loopback, by --otel-insecure. */
+	bool cleartext_remote;
 	bool s3_reference;
 	struct curl_slist *headers;
 };
@@ -722,6 +725,7 @@ static int validate_endpoint_security(struct otel_state *st)
 			ret = -EPERM;
 			goto out;
 		}
+		st->cleartext_remote = !loopback_host(host);
 		if (st->opts.allow_insecure)
 			fprintf(stderr, "WARNING: --otel-insecure sends OTLP data to "
 				"http://%s without encryption; data and credentials "
@@ -880,6 +884,8 @@ static int add_configured_headers(struct otel_state *st, const char *input)
 			p[-1] = '\0';
 		tenant = str_equals_nocase(name, "x-tenant-id");
 		if (!header_name_ok(name) || reserved_header(name) ||
+		    (st->opts.tenant_token &&
+		     str_equals_nocase(name, "authorization")) ||
 		    percent_decode(value) != 0 || !header_value_ok(value)) {
 			ret = -EINVAL;
 			break;
@@ -912,6 +918,47 @@ static int add_configured_headers(struct otel_state *st, const char *input)
 	return ret;
 }
 
+static int add_tenant_token(struct otel_state *st, const char *token)
+{
+	char line[sizeof("Authorization: Bearer ") + TENANT_TOKEN_MAX] __sensitive;
+	int ret;
+
+	if (!tenant_token_valid(token, strlen(token)))
+		return -EINVAL;
+	ret = strsprintf(line, sizeof(line), "Authorization: Bearer %s",
+			 token) < 0 ? -E2BIG : append_header(st, line);
+	memzero_explicit(line, sizeof(line));
+	return ret;
+}
+
+int otel_tenant_token_load(const struct config *cfg, const char *who,
+			   char token[TENANT_TOKEN_SIZE])
+{
+	const char *path = cfg->tenant_token_file;
+	int ret;
+
+	memzero_explicit(token, TENANT_TOKEN_SIZE);
+	if (!cfg->tenant_valid) {
+		pr_err("%s: the tenant settings are invalid; see shirudo config",
+		       who);
+		return -EINVAL;
+	}
+	if (!path[0])
+		return 0;
+	ret = tenant_token_read(path, token);
+	if (ret)
+		pr_err("%s: tenant.token_file %s cannot be read%s: %s", who,
+		       path, image_config_active() ? " from the config image" : "",
+		       ret == -EINVAL ? "it holds no tenant token" :
+		       strerror(-ret));
+	return ret;
+}
+
+void otel_tenant_token_wipe(void *token)
+{
+	memzero_explicit(token, TENANT_TOKEN_SIZE);
+}
+
 static int configure_state(struct otel_state *st, const char *spec,
 			   bool spec_is_base)
 {
@@ -940,6 +987,16 @@ static int configure_state(struct otel_state *st, const char *spec,
 	ret = validate_endpoint_security(st);
 	if (ret)
 		return ret;
+	/*
+	 * The token is a secret every node of the tenant holds: whoever reads
+	 * it asks the tree service and files telemetry as the tenant.
+	 */
+	if (st->opts.tenant_token &&
+	    (st->cleartext_remote || st->insecure_tls)) {
+		pr_err("otel: the tenant token is not sent to %s without TLS that verifies the collector; drop map_export.otel_insecure and --otel-insecure",
+		       st->host);
+		return -EPERM;
+	}
 	ret = append_header(st, "Content-Type: application/json");
 	if (ret)
 		return ret;
@@ -949,6 +1006,8 @@ static int configure_state(struct otel_state *st, const char *spec,
 			return ret;
 	}
 	ret = add_configured_headers(st, headers);
+	if (!ret && st->opts.tenant_token)
+		ret = add_tenant_token(st, st->opts.tenant_token);
 	if (ret || !st->opts.tenant_id)
 		return ret;
 	if (!tenant_id_valid(st->opts.tenant_id))

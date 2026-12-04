@@ -4574,9 +4574,22 @@ static int export_one_map(const char *upatch, const char *map,
 	return ret;
 }
 
+/* Sends the tenant token, when tenant.token_file names one, with an export. */
+static int map_tenant_token(const struct config *cfg,
+			    char token[TENANT_TOKEN_SIZE],
+			    struct otel_opts *opts)
+{
+	if (otel_tenant_token_load(cfg, "upatch map", token))
+		return 1;
+	opts->tenant_token = token[0] ? token : NULL;
+	return 0;
+}
+
 static int cmd_upatch_map(int argc, const char **argv)
 {
 	struct config export_cfg __cleanup(config_clear) = {};
+	char tenant_token[TENANT_TOKEN_SIZE] __sensitive
+		__cleanup(otel_tenant_token_wipe) = {};
 	struct map_summary *list = NULL;
 	struct otel_opts otel_opts = {
 		.retries = 3,
@@ -4686,6 +4699,9 @@ static int cmd_upatch_map(int argc, const char **argv)
 				export_cfg.map_export_otlp_max_bytes;
 			if (!otel_opts.s3_uri && export_cfg.map_export_s3_uri[0])
 				otel_opts.s3_uri = export_cfg.map_export_s3_uri;
+			if (map_tenant_token(&export_cfg, tenant_token,
+					     &otel_opts))
+				return 1;
 		}
 	}
 
@@ -4707,6 +4723,19 @@ static int cmd_upatch_map(int argc, const char **argv)
 		if (!upatch_name_valid(upatch)) {
 			opt_usage(&p, "invalid upatch name '%s'", upatch);
 			return EXIT_USAGE;
+		}
+		/* --all loaded the configuration above; one map loads it here. */
+		if (otel) {
+			int err = config_load(&export_cfg);
+
+			if (err) {
+				pr_err("upatch map: load export configuration: %s",
+				       strerror(-err));
+				return 1;
+			}
+			if (map_tenant_token(&export_cfg, tenant_token,
+					     &otel_opts))
+				return 1;
 		}
 		return export_one_map(upatch, map, json_output, json_path, otel,
 				      &otel_opts, show_full, peek,

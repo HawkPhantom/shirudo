@@ -1343,7 +1343,8 @@ static int status_parse_args(struct status_args *a, int argc,
 }
 
 /* 0, or the exit status for a configuration that cannot be used. */
-static int status_otel_load(struct config *cfg, struct otel_opts *opts)
+static int status_otel_load(struct config *cfg, struct otel_opts *opts,
+			    char token[TENANT_TOKEN_SIZE])
 {
 	int err = config_load(cfg);
 
@@ -1362,6 +1363,11 @@ static int status_otel_load(struct config *cfg, struct otel_opts *opts)
 	opts->allow_insecure = cfg->map_export_otel_insecure;
 	opts->retries = cfg->map_export_otel_retries;
 	opts->otlp_max_bytes = cfg->map_export_otlp_max_bytes;
+	if (!status_otel_endpoint_configured(cfg))
+		return 0;
+	if (otel_tenant_token_load(cfg, "status", token))
+		return 1;
+	opts->tenant_token = token[0] ? token : NULL;
 	return 0;
 }
 
@@ -2269,6 +2275,8 @@ int cmd_status(int argc, const char **argv)
 {
 	struct config otel_cfg __cleanup(config_clear) = {};
 	bool otel_endpoint_configured = false;
+	char tenant_token[TENANT_TOKEN_SIZE] __sensitive
+		__cleanup(otel_tenant_token_wipe) = {};
 	struct otel_opts otel_opts = {};
 	struct status_args a = {};
 	struct status_view v = {};
@@ -2278,7 +2286,7 @@ int cmd_status(int argc, const char **argv)
 	if (ret)
 		return ret == OPT_DONE ? 0 : EXIT_USAGE;
 	if (a.otel) {
-		ret = status_otel_load(&otel_cfg, &otel_opts);
+		ret = status_otel_load(&otel_cfg, &otel_opts, tenant_token);
 		if (ret)
 			return ret;
 		otel_endpoint_configured =

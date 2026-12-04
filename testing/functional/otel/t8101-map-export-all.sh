@@ -100,4 +100,50 @@ test_expect_success '--all auto exports mixed metric and log maps' '
 	python3 "$WORK/check-otel.py" "$WORK/otel.meta"
 '
 
+# One map sends the tenant token too. config-enroll-local names a token
+# file, config-otel none; the sink keeps each request's Authorization.
+cat >"$WORK/auth.py" <<'PY'
+import http.server, os, pathlib, sys
+port_file, auth_file = map(pathlib.Path, sys.argv[1:3])
+class Handler(http.server.BaseHTTPRequestHandler):
+    def do_POST(self):
+        self.rfile.read(int(self.headers.get("Content-Length", "0")))
+        auth_file.write_text(self.headers.get("Authorization", "none"))
+        body = b"{}"; self.send_response(200)
+        self.send_header("Content-Length", str(len(body))); self.end_headers()
+        self.wfile.write(body); self.server.done = True
+    def log_message(self, *args): pass
+server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+server.done = False; server.timeout = 5; port_file.write_text(str(server.server_port))
+while not server.done: server.handle_request()
+PY
+
+# export_one <config image>: send the map first once, its Authorization
+# header to $WORK/auth.
+export_one() {
+	rm -f "$WORK/auth.port" "$WORK/auth" &&
+	"$SHIRUDO_BIN" image update "$SHIRUDO_TEST_KEY_FIXTURES/$1" >/dev/null &&
+	{ python3 "$WORK/auth.py" "$WORK/auth.port" "$WORK/auth" & SERVER=$!; } &&
+	i=0 && while test ! -s "$WORK/auth.port" && test "$i" -lt 100; do i=$((i+1)); sleep .02; done &&
+	"$SHIRUDO_BIN" upatch map "$NAME" first --otel \
+		--otel-endpoint="http://127.0.0.1:$(cat "$WORK/auth.port")/base"
+	status=$?
+	kill "$SERVER" >/dev/null 2>&1 || true; wait "$SERVER" 2>/dev/null || true; SERVER=""
+	return "$status"
+}
+
+test_expect_success 'one map is sent with the tenant token tenant.token_file names' '
+	export_one config-enroll-local &&
+	python3 - "$WORK/auth" <<'\''PY'\''
+import re, sys
+auth = open(sys.argv[1]).read()
+assert re.fullmatch(r"Bearer [A-Za-z0-9._~+/-]{22,256}=*", auth), auth
+PY
+'
+
+test_expect_success 'one map is sent without a token when no token file is set' '
+	export_one config-otel &&
+	test "$(cat "$WORK/auth")" = none
+'
+
 test_done

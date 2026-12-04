@@ -75,7 +75,10 @@ is configured: ``map_export.otel_endpoint``, else
 below, has the TPM's attestation key quote the SHA-256 of the body, and
 sends one OTLP log record named ``shirudo.keepalive`` with the body as a
 string and the quote as its one attribute, ``shirudo.quote``
-(:doc:`/reference/formats/keepalive`). The attestation key is the one
+(:doc:`/reference/formats/keepalive`). When ``tenant.token_file`` names
+a file, the request carries its tenant token as ``Authorization:
+Bearer``, for a backend that checks it.
+``status`` reads the token only when an endpoint is set. The attestation key is the one
 :doc:`attest` uses, created for the quote and flushed after it. When no
 TPM answers or the quote fails, ``status`` sends nothing, says why on
 standard error and exits 1: a keepalive without a quote is worth nothing
@@ -174,8 +177,11 @@ reads ``.status`` and the conditions from the JSON document.
      - The report was produced.
    * - 1
      - With ``--check``: the verdict is ``tampered``. With ``--otel``:
-       the configuration cannot be loaded, the body cannot be built, no
-       TPM answered, the quote failed or the OTLP request failed.
+       the configuration cannot be loaded, the tenant settings are
+       invalid, an endpoint is set and the tenant token cannot be read
+       or would go out without TLS that verifies the collector, the body
+       cannot be built, no TPM answered, the quote failed or the OTLP
+       request failed.
        With ``--json``: the document does not fit the output buffer.
        With ``--keepalive``: the body cannot be built. Also an allocation
        failure.

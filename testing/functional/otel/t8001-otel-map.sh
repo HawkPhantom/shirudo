@@ -195,7 +195,7 @@ assert d["resourceMetrics"][0]["scopeMetrics"][0]["metrics"][0]["gauge"]["dataPo
 '\''
 '
 
-test_expect_success 'remote cleartext requires explicit insecure override' '
+test_expect_success 'remote cleartext needs the insecure override and never carries the token' '
 	"$H" security
 '
 

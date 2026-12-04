@@ -163,7 +163,10 @@ The config image accepts these keys:
    * - ``map_export.otel_insecure``
      - ``true`` allows ``http://`` to any host and turns off certificate
        and host name checks for ``https://``. The command prints a
-       warning each time. Default: ``false``.
+       warning each time. With ``tenant.token_file`` set, an export
+       that would use either fails: the tenant token is never sent where
+       it can be read or to a collector nothing verified. Default:
+       ``false``.
    * - ``map_export.otel_retries``
      - Retries after a failed request, 0 to 10. Default: 3.
    * - ``map_export.json_path``
@@ -205,7 +208,9 @@ configuration. systemd reads them for both services from
    ``Content-Length``, ``Host`` and ``User-Agent``.
    ``OTEL_EXPORTER_OTLP_CERTIFICATE`` names the CA bundle that signed
    the collector's certificate. ``<token>`` is your collector's ingest
-   token.
+   token. With ``tenant.token_file`` set in ``shirudo.conf``, the
+   target sends the tenant token as the ``Authorization`` header
+   instead, and refuses an ``authorization`` pair here.
 
 #. Make the file readable by root alone:
 
@@ -248,11 +253,13 @@ Set up the collector
 
 The target speaks OTLP/HTTP with JSON bodies and nothing else:
 ``POST <base>/v1/logs`` and ``POST <base>/v1/metrics`` with
-``Content-Type: application/json``, optional ``Content-Encoding: gzip``
-and ``X-Tenant-ID``. It uses TLS 1.3 with the hybrid key exchange groups
-``SecP384r1MLKEM1024``, ``X25519MLKEM768`` and ``SecP256r1MLKEM768``
-only. A collector that offers no hybrid group is refused, unless its
-exact DNS name is in ``tls.classical_hosts`` in the runtime image's
+``Content-Type: application/json``, optional ``Content-Encoding: gzip``,
+``X-Tenant-ID``, and ``Authorization: Bearer`` with the tenant token
+when ``tenant.token_file`` names one. It uses TLS 1.3 with the hybrid
+key exchange groups ``SecP384r1MLKEM1024``, ``X25519MLKEM768`` and
+``SecP256r1MLKEM768`` only. A collector that offers no hybrid group is
+refused, unless its exact DNS name is in ``tls.classical_hosts`` in the
+runtime image's
 ``etc/shirudo/shirudo.conf``, which takes a new runtime image and a
 reboot.
 

@@ -271,7 +271,9 @@ Settings
      - Sent as the ``X-Tenant-ID`` header.
    * - ``map_export.otel_insecure``
      - ``true`` allows ``http`` to any host and turns off certificate and
-       host name verification for ``https``.
+       host name verification for ``https``. An OTLP export that would
+       use either with ``tenant.token_file`` set fails instead of
+       sending the token.
    * - ``map_export.otel_retries``
      - Further attempts after a failed OTLP or S3 request.
    * - ``map_export.s3_uri``
@@ -301,7 +303,9 @@ Settings
    * - ``tenant.token_file``
      - File of the tenant token, the secret the backend's services know
        the target's tenant by. ``attest enroll`` sends it with its
-       request, and sends none while this is unset. The file holds 22 to 256 characters of ``A-Z``,
+       request, and ``status --otel`` and ``upatch map --otel`` send it
+       as ``Authorization: Bearer``. Each sends none while this is unset.
+       The file holds 22 to 256 characters of ``A-Z``,
        ``a-z``, ``0-9``, ``-``, ``.``, ``_``, ``~``, ``+``, ``/`` and
        ``=``, and one newline may end it. With a config image active the
        file is read from the image as ``enroll.ca_file`` is. Anyone who
@@ -311,7 +315,7 @@ Settings
        ``/run/shirudo/config/``. Give the file mode ``0600`` in the
        image's source tree, and serve the image to the tenant's own
        targets only. Without a config image it must be a file nobody but
-       its owner can read. Empty sends no token.
+       its owner can read.
 
 On a target, the effective settings combine the files as follows:
 
@@ -363,8 +367,9 @@ How each reader treats a bad value:
        with status 1.
    * - Unknown ``tenant.*`` key, or a ``tenant.token_file`` that is not
        an absolute path
-     - Warning. The config image is refused, ``attest enroll`` refuses
-       to run, and ``shirudo config`` exits with status 1.
+     - Warning. The config image is refused, ``attest enroll`` and an
+       OTLP export of ``status`` or ``upatch map`` refuse to run, and
+       ``shirudo config`` exits with status 1.
    * - Unknown ``tls.*`` key, or an invalid ``tls.classical_hosts``
      - Warning. No host may use classical key exchange. ``shirudo
        config`` exits with status 1.
