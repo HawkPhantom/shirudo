@@ -77,7 +77,8 @@ Query
 .. code-block:: json
 
    {"schema": "shirudo.tree.query/1",
-    "ak_name": "000b..."}
+    "ak_name": "000b...",
+    "tenant_token": "YWNtZS10ZW5hbnQtdG9rZW4tMDE"}
 
 .. list-table::
    :header-rows: 1
@@ -89,10 +90,16 @@ Query
      - ``shirudo.tree.query/1``
    * - ``ak_name``
      - The name of the target's attestation key.
+   * - ``tenant_token``
+     - The token of the target's tenant, from the file
+       ``tenant.token_file`` names: 22 to 256 characters of the token68
+       alphabet of RFC 9110.
 
-The target writes the members in this order, in at most 512 bytes. The
-query proves no key: the target does not show that it holds the key it
-names.
+The target writes the members in this order, in at most 512 bytes, and
+asks no service without a token: the sync then fails under
+``assignment_identity``. The query proves no key: the target does not
+show that it holds the key it names, and every config image of a tenant
+holds the tenant's token.
 
 Assignment
 ----------

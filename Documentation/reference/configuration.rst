@@ -298,6 +298,8 @@ Settings
        the target's tenant by. ``attest enroll`` sends it with its
        request, and ``status --otel`` and ``upatch map --otel`` send it
        as ``Authorization: Bearer``. Each sends none while this is unset.
+       ``bpm tree sync`` sends it with its query of a tree service and
+       refuses to ask one without it.
        The file holds 22 to 256 characters of ``A-Z``,
        ``a-z``, ``0-9``, ``-``, ``.``, ``_``, ``~``, ``+``, ``/`` and
        ``=``, and one newline may end it. With a config image active the
@@ -360,9 +362,10 @@ How each reader treats a bad value:
        with status 1.
    * - Unknown ``tenant.*`` key, or a ``tenant.token_file`` that is not
        an absolute path
-     - Warning. The config image is refused, ``attest enroll`` and an
-       OTLP export of ``status`` or ``upatch map`` refuse to run, and
-       ``shirudo config`` exits with status 1.
+     - Warning. The config image is refused, ``attest enroll``, a
+       ``bpm tree sync`` that asks a tree service and an OTLP export of
+       ``status`` or ``upatch map`` refuse to run, and ``shirudo
+       config`` exits with status 1.
    * - Unknown ``tls.*`` key, or an invalid ``tls.classical_hosts``
      - Warning. No host may use classical key exchange. ``shirudo
        config`` exits with status 1.

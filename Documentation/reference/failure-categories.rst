@@ -657,8 +657,9 @@ rc=<rc> (<strerror>)`` and exits 1:
        both trees. Nothing is recorded or applied.
    * - ``assignment_identity``
      - The subscription names a tree service and the name of the
-       target's attestation key cannot be read from the TPM. Nothing is
-       asked or applied.
+       target's attestation key cannot be read from the TPM, or
+       ``tenant.token_file`` is unset, invalid or cannot be read, which
+       a line before it names. Nothing is asked or applied.
    * - ``assignment_fetch``
      - The tree service cannot be reached (``EHOSTUNREACH``,
        ``ETIMEDOUT``), answered with more than 4 KiB (``EFBIG``) or with

@@ -41,6 +41,7 @@
 #include "util/bpm_tree.h"
 #include "util/bpm_source_config.h"
 #include "util/chain.h"
+#include "util/config.h"
 #include "util/crypto.h"
 #include "util/eventlog.h"
 #include "util/format.h"
@@ -61,6 +62,7 @@
 #include "util/measured.h"
 #include "util/paths.h"
 #include "util/seal.h"
+#include "util/tenant.h"
 #include "util/tpm.h"
 #include "util/tree_service.h"
 #include "util/upatch.h"
@@ -3829,25 +3831,69 @@ static int tree_node_name(__u8 ak_name[TPM_NAME_LEN])
 	return ret;
 }
 
+/*
+ * The token of this node's tenant, from the file tenant.token_file of
+ * shirudo.conf names: a tree service answers a node only with it.
+ */
+static int tree_tenant_token(char token[TENANT_TOKEN_SIZE])
+{
+	struct config cfg __cleanup(config_clear);
+	int ret;
+
+	ret = config_load(&cfg);
+	if (ret) {
+		pr_err("bpm tree sync: settings: %s", strerror(-ret));
+		return ret;
+	}
+	if (!cfg.tenant_valid || !cfg.tenant_token_file[0]) {
+		pr_err("bpm tree sync: tenant.token_file is %s; a tree service answers a node only with its tenant's token",
+		       cfg.tenant_valid ? "not set" : "invalid");
+		return -EINVAL;
+	}
+	ret = tenant_token_read(cfg.tenant_token_file, token);
+	if (ret)
+		pr_err("bpm tree sync: tenant.token_file %s cannot be read%s: %s",
+		       cfg.tenant_token_file,
+		       image_config_active() ? " from the config image" : "",
+		       ret == -EINVAL ? "it holds no tenant token" :
+		       strerror(-ret));
+	return ret;
+}
+
+/* The query of this node: the name of its key and its tenant's token. */
+static int tree_query(char query[TREE_QUERY_MAX], size_t *len)
+{
+	char token[TENANT_TOKEN_SIZE] __sensitive;
+	__u8 ak_name[TPM_NAME_LEN];
+	int ret;
+
+	ret = tree_node_name(ak_name);
+	if (!ret)
+		ret = tree_tenant_token(token);
+	if (!ret)
+		ret = tree_query_emit(ak_name, token, query, TREE_QUERY_MAX,
+				      len);
+	memzero_explicit(token, sizeof(token));
+	return ret;
+}
+
 /* One query of the service at url: its answer, parsed. */
 static int tree_assignment_query(const char *url, struct tls_ca *ca,
 				 struct tree_assignment *out)
 {
 	struct http_reply reply = {};
-	__u8 ak_name[TPM_NAME_LEN];
-	char query[TREE_QUERY_MAX];
+	char query[TREE_QUERY_MAX] __sensitive;
 	size_t len;
 	int ret;
 
-	ret = tree_node_name(ak_name);
+	ret = tree_query(query, &len);
 	if (ret) {
+		tls_ca_cleanup(ca);
 		tree_sync_report_error("assignment_identity", NULL, ret);
 		return ret;
 	}
-	ret = tree_query_emit(ak_name, query, sizeof(query), &len);
-	if (!ret)
-		ret = http_post_json(url, ca, query, len, TREE_ASSIGNMENT_MAX,
-				     &reply);
+	ret = http_post_json(url, ca, query, len, TREE_ASSIGNMENT_MAX, &reply);
+	memzero_explicit(query, sizeof(query));
 	tls_ca_cleanup(ca);
 	if (!ret && reply.status != 200) {
 		pr_err("bpm tree sync: %s answered HTTP %d", url, reply.status);

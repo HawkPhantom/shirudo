@@ -9,6 +9,7 @@
 #include "tree_service.h"
 #include "unit.h"
 
+#define TOKEN	"YWNtZS10ZW5hbnQtdG9rZW4tMDE"
 #define AK_HEX	\
 	"000b1111111111111111111111111111111111111111111111111111111111111111"
 #define DIGEST	\
@@ -71,21 +72,29 @@ static void url_is_https_with_the_query_path(void)
 			 sizeof(tight)), -ENAMETOOLONG);
 }
 
-static void query_names_the_attestation_key(void)
+static void query_names_the_attestation_key_and_the_tenant(void)
 {
-	char buf[TREE_QUERY_MAX], small[16];
+	char buf[TREE_QUERY_MAX], small[16], longest[TENANT_TOKEN_SIZE];
 	__u8 ak[TPM_NAME_LEN];
 	size_t len = 0;
 
 	memset(ak, 0x11, sizeof(ak));
 	ak[0] = 0x00;
 	ak[1] = 0x0b;
-	ASSERT_EQ(tree_query_emit(ak, buf, sizeof(buf), &len), 0);
+	ASSERT_EQ(tree_query_emit(ak, TOKEN, buf, sizeof(buf), &len), 0);
 	ASSERT_TRUE(len < sizeof(buf));
 	buf[len] = '\0';
 	EXPECT_STREQ(buf, "{\"schema\":\"shirudo.tree.query/1\",\"ak_name\":\""
-		     AK_HEX "\"}");
-	EXPECT_NE(tree_query_emit(ak, small, sizeof(small), &len), 0);
+		     AK_HEX "\",\"tenant_token\":\"" TOKEN "\"}");
+	EXPECT_NE(tree_query_emit(ak, TOKEN, small, sizeof(small), &len), 0);
+	EXPECT_EQ(tree_query_emit(ak, "", buf, sizeof(buf), &len), -EINVAL);
+	EXPECT_EQ(tree_query_emit(ak, "YWNtZS10ZW5hbnQ\"dG9rZW4tMDE", buf,
+				  sizeof(buf), &len), -EINVAL);
+
+	/* The longest token fits. */
+	memset(longest, 'A', TENANT_TOKEN_MAX);
+	longest[TENANT_TOKEN_MAX] = '\0';
+	EXPECT_EQ(tree_query_emit(ak, longest, buf, sizeof(buf), &len), 0);
 }
 
 static void assignment_names_a_tree_and_where_it_is(void)
@@ -186,7 +195,7 @@ static void assignment_past_its_size_is_refused(void)
 static const struct unit_case cases[] = {
 	UNIT_CASE(endpoint_names_a_service_by_its_scheme),
 	UNIT_CASE(url_is_https_with_the_query_path),
-	UNIT_CASE(query_names_the_attestation_key),
+	UNIT_CASE(query_names_the_attestation_key_and_the_tenant),
 	UNIT_CASE(assignment_names_a_tree_and_where_it_is),
 	UNIT_CASE(unassigned_names_nothing),
 	UNIT_CASE(assignment_is_whole_or_refused),

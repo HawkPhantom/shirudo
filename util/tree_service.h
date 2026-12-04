@@ -16,11 +16,12 @@
 #include <shirudo/types.h>
 
 #include "bpm_oci.h"
+#include "tenant.h"
 #include "tpm.h"
 
 #define TREE_SERVICE_SCHEME	"shirudo://"
 #define TREE_SERVICE_URL_MAX	1024
-#define TREE_QUERY_MAX		256
+#define TREE_QUERY_MAX		512
 /* The largest assignment a node reads; a service writes far less. */
 #define TREE_ASSIGNMENT_MAX	4096
 
@@ -45,9 +46,12 @@ bool tree_service_named(const char *endpoint);
 int tree_service_url(const char *endpoint, char *url, size_t size)
 	__must_check;
 
-/* The query of the node whose attestation key has the name ak_name. */
-int tree_query_emit(const __u8 ak_name[TPM_NAME_LEN], char *buf, size_t cap,
-		    size_t *len) __must_check;
+/*
+ * The query of the node whose attestation key has the name ak_name, with
+ * the token of its tenant. -EINVAL for a token that is not one.
+ */
+int tree_query_emit(const __u8 ak_name[TPM_NAME_LEN], const char *tenant_token,
+		    char *buf, size_t cap, size_t *len) __must_check;
 
 /*
  * The assignment in a service's answer. -EINVAL for what is no whole

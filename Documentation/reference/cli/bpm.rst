@@ -204,7 +204,10 @@ once, without reading its options.
    it cannot join the tree named.
 
    With a tree service, it first sends the name of the target's
-   attestation key to the service and reads the tree ID, the repository
+   attestation key and the token of its tenant, which
+   ``tenant.token_file`` of ``shirudo.conf`` names
+   (:doc:`/reference/configuration`), to the service and reads the tree
+   ID, the repository
    and the reference from the answer
    (:doc:`/reference/formats/tree-service`). They take the place of the
    file's from there on, with one difference: the target leaves its

@@ -65,16 +65,19 @@ int tree_service_url(const char *endpoint, char *url, size_t size)
 	return 0;
 }
 
-int tree_query_emit(const __u8 ak_name[TPM_NAME_LEN], char *buf, size_t cap,
-		    size_t *len)
+int tree_query_emit(const __u8 ak_name[TPM_NAME_LEN], const char *tenant_token,
+		    char *buf, size_t cap, size_t *len)
 {
 	struct json_emit e = { .buf = buf, .cap = cap };
 	char hex[2 * TPM_NAME_LEN + 1];
 
+	if (!tenant_token_valid(tenant_token, strlen(tenant_token)))
+		return -EINVAL;
 	hex_encode(ak_name, TPM_NAME_LEN, hex);
 	json_obj_open(&e);
 	json_kv_string(&e, "schema", SCHEMA_QUERY);
 	json_kv_string(&e, "ak_name", hex);
+	json_kv_string(&e, "tenant_token", tenant_token);
 	json_obj_close(&e);
 	if (e.err)
 		return e.err;
