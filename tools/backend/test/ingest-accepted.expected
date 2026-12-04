@@ -8,6 +8,7 @@ quote:           q1
 ak_name:         000baa
 reset_count:     7
 clock:           60000
+tenant:          
 schema:          shirudo.keepalive/1
 boot_id:         168d20a1-5011-4e1b-9924-d8b73c85aa4e
 version_id:      d6d918ad22ff597579e6678bef75adca84d30f9661e0b7bbdbf534eebc138c1f
@@ -40,6 +41,7 @@ quote:           q2
 ak_name:         000bbb
 reset_count:     2
 clock:           500
+tenant:          
 schema:          shirudo.keepalive/1
 boot_id:         9a6f14ea-0cc2-45e1-8e23-7b887120cf54
 version_id:      d6d918ad22ff597579e6678bef75adca84d30f9661e0b7bbdbf534eebc138c1f

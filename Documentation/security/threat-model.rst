@@ -1957,6 +1957,10 @@ R17 Telemetry has no proof of origin
    turns certificate verification off. Root can withhold, drain or
    forge telemetry. Only ``attest verify`` is evidence.
 
+   The example backend files a keepalive under the tenant its key
+   enrolled into, and under none for a key that has not enrolled. Only
+   the quote ties a record to its key, and so to its tenant.
+
 R18 BPF outside the gates
    ``lsm/bpf`` and ``lsm/bpf_prog_load`` admit every call whose
    ``kernel`` argument is set. That includes in-kernel light skeletons

@@ -1,0 +1,6 @@
+keepalive
+acme	acme	1
+globex	globex	2
+not-enrolled		3
+rejected
+acme-clock-range	clock_range	acme	4

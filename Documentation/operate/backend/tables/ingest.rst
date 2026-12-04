@@ -9,10 +9,13 @@ Ingest
 ======
 
 Keepalives enter otel.otel_logs, where checked_mv verifies each record's
-TPM quote and routes it to the audit store or reject log. Metrics enter
-the type-specific tables under otel directly.
+TPM quote, gives it the tenant its key enrolled into and routes it to the
+audit store or reject log. Metrics enter the type-specific tables under
+otel directly.
 
-Schema: :src:`tools/backend/sql/10-ingest.sql`
+Schema: :src:`tools/backend/sql/10-ingest.sql`, and checked_mv in
+:src:`tools/backend/sql/25-checked.sql`, after the reference tables it
+reads.
 
 Views, functions and jobs
 -------------------------
@@ -22,7 +25,8 @@ Views, functions and jobs
 
    Splits the quote with a regex, calls tpm_quote_check(attest, sig, ak,
    sha256(body)) once per record and writes the parsed JSON answer to
-   checked.
+   checked, with the tenant its key enrolled into in enrollments, or
+   none for a key that has not enrolled.
 
 ``shirudo.keepalive_mv``
    materialized view, on insert.
@@ -241,7 +245,7 @@ shirudo.checked
    One row per keepalive, accepted or not, with the checker's answer and
    every body field split into its own column. The body fields and
    order_key/reject are DEFAULT expressions, so a test can insert just the
-   first eleven columns and get the same row a real record would.
+   first twelve columns and get the same row a real record would.
 
    - order_key = reset_count << 40 \| clock. That leaves 24 bits for
      reset_count and 40 for clock; a record outside that range is rejected
@@ -265,6 +269,8 @@ shirudo.checked
       nodes.
    :reset_count: TPM reset counter from the quote.
    :clock: TPM clock from the quote.
+   :tenant: The tenant the record is filed under, as checked_mv decides. Empty
+      for a key in no tenant; a test inserting here leaves it empty.
    :schema: Body schema. Must be shirudo.keepalive/1 or 1.x, else the record is
       rejected as schema.
    :boot_id: Identifies the boot that sent the record. Tamper baselines in
@@ -339,6 +345,8 @@ shirudo.keepalive
    :ak_name: Name of the TPM attestation key. This is the node's identity
       everywhere in the schema.
    :reset_count: TPM reset counter from the quote. First half of the ordering.
+   :tenant: The tenant the record is filed under: the one its key enrolled into,
+      empty for a key that has not enrolled.
    :clock: TPM clock from the quote. Second half of the ordering.
    :schema: Body schema. Must be shirudo.keepalive/1 or 1.x, else the record is
       rejected as schema.
@@ -400,6 +408,7 @@ shirudo.rejected
       order_key.
    :host_name: Claimed host name.
    :ak_name: Key name, when the checker got far enough to read one.
+   :tenant: The tenant the key enrolled into, empty when it has none.
    :reset_count: From the quote, if parsed.
    :clock: From the quote, if parsed.
    :quote: As sent, ZSTD(1).

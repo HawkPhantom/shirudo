@@ -47,7 +47,7 @@ ENGINE = ReplacingMergeTree(order_key)
 ORDER BY ak_name;
 
 CREATE MATERIALIZED VIEW IF NOT EXISTS shirudo.keepalive_latest_mv TO shirudo.keepalive_latest AS
-SELECT * EXCEPT (ok, reason, ak_public, quote, reject)
+SELECT * EXCEPT (ok, reason, ak_public, tenant, quote, reject)
 FROM shirudo.checked
 WHERE reject = '';
 

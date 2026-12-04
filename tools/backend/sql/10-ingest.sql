@@ -2,9 +2,10 @@
 -- Copyright (c) 2026 Authors of shirudo
 --
 -- Ingest: a keepalive enters at otel.otel_logs, is checked once by
--- tpm_quote_check on its way into shirudo.checked and from there lands
--- either in shirudo.keepalive or in shirudo.rejected. Neither otel_logs
--- nor checked stores a row; both only feed the views behind them.
+-- tpm_quote_check on its way into shirudo.checked (shirudo.checked_mv, in
+-- 25-checked.sql) and from there lands either in shirudo.keepalive or in
+-- shirudo.rejected. Neither otel_logs nor checked stores a row; both only
+-- feed the views behind them.
 
 -- The columns the collector's ClickHouse exporter inserts.
 CREATE TABLE IF NOT EXISTS otel.otel_logs
@@ -29,10 +30,11 @@ CREATE TABLE IF NOT EXISTS otel.otel_logs
 ENGINE = Null;
 
 -- One row per keepalive, accepted or not. A writer gives the columns up
--- to clock; the others are read from the body, so that a test which
+-- to tenant; the others are read from the body, so that a test which
 -- inserts here gets the same rows as a record that came through
--- checked_mv. reject is empty for an accepted record and otherwise the
--- reason it lands in shirudo.rejected under.
+-- checked_mv. tenant is the tenant the record is filed under, as
+-- checked_mv decides. reject is empty for an accepted record and
+-- otherwise the reason it lands in shirudo.rejected under.
 CREATE TABLE IF NOT EXISTS shirudo.checked
 (
     received DateTime64(3) DEFAULT now64(3),
@@ -46,6 +48,7 @@ CREATE TABLE IF NOT EXISTS shirudo.checked
     ak_public String,
     reset_count UInt64,
     clock UInt64,
+    tenant String DEFAULT '',
 
     schema String DEFAULT JSONExtractString(body, 'schema'),
     boot_id String DEFAULT JSONExtractString(body, 'boot_id'),
@@ -81,33 +84,6 @@ CREATE TABLE IF NOT EXISTS shirudo.checked
 )
 ENGINE = Null;
 
--- tpm_quote_check answers with one JSON line per record, which the
--- outer query takes apart. The subquery keeps it at one call per record.
-CREATE MATERIALIZED VIEW IF NOT EXISTS shirudo.checked_mv TO shirudo.checked AS
-SELECT
-    time,
-    host_name,
-    quote,
-    body,
-    JSONExtractUInt(answer, 'ok') = 1 AS ok,
-    JSONExtractString(answer, 'reason') AS reason,
-    JSONExtractString(answer, 'ak_name') AS ak_name,
-    JSONExtractString(answer, 'ak_public') AS ak_public,
-    JSONExtractUInt(answer, 'reset_count') AS reset_count,
-    JSONExtractUInt(answer, 'clock') AS clock
-FROM
-(
-    SELECT
-        Timestamp AS time,
-        ResourceAttributes['host.name'] AS host_name,
-        LogAttributes['shirudo.quote'] AS quote,
-        Body AS body,
-        extractGroups(quote, '^attest=([A-Za-z0-9+/=]+);sig=([A-Za-z0-9+/=]+);ak=([A-Za-z0-9+/=]+)$') AS field,
-        tpm_quote_check(field[1], field[2], field[3], lower(hex(SHA256(body)))) AS answer
-    FROM otel.otel_logs
-    WHERE EventName = 'shirudo.keepalive'
-);
-
 -- Every accepted record, kept for audit: no check reads this table. A
 -- record sent twice has the same key and collapses into one row. The TTL
 -- here is the default of shirudo.settings; sql/apply-retention.sh sets
@@ -122,6 +98,7 @@ CREATE TABLE IF NOT EXISTS shirudo.keepalive
     ak_name String,
     reset_count UInt32,
     clock UInt64,
+    tenant LowCardinality(String),
     schema LowCardinality(String),
     boot_id String,
     version_id String,
@@ -156,13 +133,15 @@ WHERE reject = '';
 
 -- What was refused and why: bad_signature, body_mismatch and malformed
 -- from the checker, schema for a body of an unknown major version and
--- clock_range for counters order_key cannot hold.
+-- clock_range for counters order_key cannot hold. tenant is the tenant
+-- the key enrolled into, empty when it has none.
 CREATE TABLE IF NOT EXISTS shirudo.rejected
 (
     received DateTime64(3),
     reason LowCardinality(String),
     host_name String,
     ak_name String,
+    tenant LowCardinality(String),
     reset_count UInt64,
     clock UInt64,
     quote String CODEC(ZSTD(1)),
@@ -178,6 +157,7 @@ SELECT
     reject AS reason,
     host_name,
     ak_name,
+    tenant,
     reset_count,
     clock,
     quote,
