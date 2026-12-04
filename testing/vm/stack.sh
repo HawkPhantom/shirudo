@@ -101,6 +101,9 @@ enroll)
 	client="docker exec -i $STACK_NAME-clickhouse clickhouse-client"
 	printf '$ cat %s\n' "$file"
 	cat "$file"
+	tenant=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["tenant"])' "$file")
+	printf "\$ CLICKHOUSE_CLIENT='%s' tools/backend/jobs/tenants-put %s\n" "$client" "$tenant"
+	CLICKHOUSE_CLIENT=$client tools/backend/jobs/tenants-put "$tenant"
 	printf "\$ CLICKHOUSE_CLIENT='%s' tools/backend/jobs/enroll-put %s\n" "$client" "$file"
 	CLICKHOUSE_CLIENT=$client tools/backend/jobs/enroll-put "$file"
 	[ $# -gt 0 ] || exit 0

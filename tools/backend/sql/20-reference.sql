@@ -185,15 +185,18 @@ ORDER BY tenant;
 
 -- The attestation keys a builder created in a TPM, as jobs/enroll-put
 -- loads its records: the key's name, the endorsement key's name the
--- builder saw beside it, and the node_id it gave the node, empty when it
--- gave none. A key's binding is written once; the job raises the key's
--- trust in shirudo.nodes to enrolled and names its node there.
+-- builder saw beside it, the node_id it gave the node, empty when it gave
+-- none, and the tenant the node belongs to, one of shirudo.tenants. A
+-- key's binding is written once; the job raises the key's trust in
+-- shirudo.nodes to enrolled and names its node there. The tenant is the
+-- one place a node's tenant comes from.
 CREATE TABLE IF NOT EXISTS shirudo.enrollments
 (
     ak_name String,
     ek_name String,
     node_id String,
     source String,
+    tenant String,
     put_at DateTime64(3) DEFAULT now64(3)
 )
 ENGINE = ReplacingMergeTree(put_at)

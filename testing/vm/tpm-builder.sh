@@ -69,7 +69,7 @@ tpm2_flushcontext -t
 tpm2_createek -c - -G ecc384 -u ek.pub >/dev/null
 printf 'ak-name %s\nek-name %s\n' "$(name ak.pub)" "$(name_sha384 ek.pub)" >"$names"
 # node_id is a VM name, which needs no JSON escape.
-printf '{"source": "test-vm", "nodes": [{"ak_name": "%s", "ek_name": "%s", "node_id": "%s"}]}\n' \
+printf '{"source": "test-vm", "tenant": "acme", "nodes": [{"ak_name": "%s", "ek_name": "%s", "node_id": "%s"}]}\n' \
 	"$(name ak.pub)" "$(name_sha384 ek.pub)" "$node_id" >"$enroll"
 
 # The certificate goes where a TPM's maker puts it, the P-384 index of the TCG

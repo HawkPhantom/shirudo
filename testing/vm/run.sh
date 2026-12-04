@@ -548,7 +548,7 @@ merge_enroll_files()
 import json, sys
 nodes = [n for path in sys.argv[2:] for n in json.load(open(path))["nodes"]]
 with open(sys.argv[1], "w") as f:
-    f.write('{"source": "test-vm", "nodes": [\n')
+    f.write('{"source": "test-vm", "tenant": "acme", "nodes": [\n')
     f.write(",\n".join(" " + json.dumps(n) for n in nodes))
     f.write("\n]}\n")
 PY

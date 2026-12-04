@@ -8,10 +8,12 @@
 #
 #   jobs/enroll-put [--check] <bindings.json>|-
 #
-# The file names the builder and, per key, its ak_name, and the ek_name
-# and node_id the builder gave it, each optional. A key is bound once: a
-# binding the backend already holds is enrolled again, which changes
-# nothing, and one that differs from it refuses the file. The node_id
+# The file names the builder, the tenant its keys enroll into and, per
+# key, its ak_name, and the ek_name and node_id the builder gave it, each
+# optional. The tenant must be one shirudo.tenants holds. A key is
+# bound once, in one tenant: a binding the backend already holds is
+# enrolled again, which changes nothing, and one that differs from it
+# refuses the file. The node_id
 # names the node in shirudo.nodes until the operator renames it.
 # --check reads and checks the file against the bindings loaded, and
 # loads nothing.
@@ -31,7 +33,7 @@ prog=enroll-put
 # shellcheck source=tools/backend/jobs/job.sh
 . "$here/job.sh"
 check=0
-columns='ak_name String, ek_name String, node_id String, source String, new UInt8'
+columns='ak_name String, ek_name String, node_id String, source String, tenant String, new UInt8'
 
 usage()
 {
@@ -53,11 +55,12 @@ else
 	cp "$1" "$work/bindings.json" 2>/dev/null || die "cannot read $1, nothing loaded"
 fi
 
-client --query 'SELECT ak_name, ek_name, node_id FROM shirudo.enrollments FINAL
+client --query 'SELECT ak_name, ek_name, node_id, tenant FROM shirudo.enrollments FINAL
 	FORMAT JSONEachRow' </dev/null >"$work/enrolled.jsonl" ||
 	die 'cannot read shirudo.enrollments, nothing loaded'
 python3 "$here/enroll-rows.py" "$work/bindings.json" "$work/enrolled.jsonl" \
-	"$work/rows.jsonl" >"$work/summary" || exit 1
+	"$work/rows.jsonl" "$work/tenant" >"$work/summary" || exit 1
+tenant_known "$(cat "$work/tenant")"
 [ "$check" -eq 0 ] || { cat "$work/summary"; exit 0; }
 
 # nodes first: its rows can go in again unchanged, so a load stopped
@@ -70,8 +73,8 @@ if [ -s "$work/rows.jsonl" ]; then
 			'enrolled'
 		FROM input('$columns') GROUP BY ak_name FORMAT JSONEachRow" \
 		<"$work/rows.jsonl" || die 'cannot insert into shirudo.nodes, nothing loaded'
-	client --query "INSERT INTO shirudo.enrollments (ak_name, ek_name, node_id, source)
-		SELECT ak_name, ek_name, node_id, source
+	client --query "INSERT INTO shirudo.enrollments (ak_name, ek_name, node_id, source, tenant)
+		SELECT ak_name, ek_name, node_id, source, tenant
 		FROM input('$columns') WHERE new FORMAT JSONEachRow" \
 		<"$work/rows.jsonl" ||
 		die 'the keys are enrolled, but their bindings are not recorded; run it again'

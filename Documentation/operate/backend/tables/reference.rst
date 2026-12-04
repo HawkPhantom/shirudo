@@ -306,14 +306,17 @@ shirudo.enrollments
    :bytes: 2.5e+06
 
    The attestation keys a builder created in a TPM, as it recorded them:
-   what enrolled each key, where nodes only keeps that it is.
+   what enrolled each key and into which tenant, where nodes only keeps
+   that it is.
 
-   - Read with FINAL. A key's binding is written once; enroll-put refuses
-     another.
+   - Read with FINAL. A key's binding is written once; enroll-put
+     refuses another, in another tenant too.
+   - tenant is where a node's tenant comes from.
    - The row may come before the node's first record.
 
    :ak_name: The attestation key's name.
    :ek_name: The endorsement key's name the builder saw beside it, empty when it gave none. Nothing checks against it; attest verify --ek-name does.
    :node_id: The name the builder gave the node, empty when it gave none.
    :source: The builder, as the file named it.
+   :tenant: The tenant the node belongs to.
    :put_at: When enroll-put loaded it.

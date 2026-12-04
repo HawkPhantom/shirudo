@@ -9,4 +9,4 @@
 
 SELECT right(ak_name, 4), argMinMerge(node_id), max(trust), min(first_seen) FROM shirudo.nodes
 GROUP BY ak_name ORDER BY ak_name;
-SELECT right(ak_name, 4), right(ek_name, 4), node_id, source FROM shirudo.enrollments FINAL ORDER BY ak_name;
+SELECT right(ak_name, 4), right(ek_name, 4), node_id, source, tenant FROM shirudo.enrollments FINAL ORDER BY ak_name;

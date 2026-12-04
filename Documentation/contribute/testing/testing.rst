@@ -917,8 +917,8 @@ which is also its host name, and the ``version_id`` of the bundle's
 shirudo, the build the VM boots, in ``shirudo-build`` beside it.
 ``make vm-enroll`` gathers the ``enroll.json`` of every VM under
 ``build/test-vm/vms/`` into ``build/test-vm/enroll.json`` and loads it
-into the stack's backend with one ``enroll-put``, so that the VMs read
-``enrolled``, then allows their builds with
+into the stack's backend with one ``enroll-put``, after adding its
+tenant with ``tenants-put``, so that the VMs read ``enrolled``, then allows their builds with
 :src:`tools/put-shirudo-build`, so that check 3 does not fail them as
 ``(not expected)``. It prints the file and each command before it runs
 it:
@@ -927,13 +927,16 @@ it:
 
    $ make vm-enroll
    $ cat build/test-vm/enroll.json
-   {"source": "test-vm", "nodes": [
+   {"source": "test-vm", "tenant": "acme", "nodes": [
     {"ak_name": "000b…", "ek_name": "000b…", "node_id": "interactive-Xa3k9q"},
     {"ak_name": "000b…", "ek_name": "000b…", "node_id": "interactive-pL2m7c"}
    ]}
+   $ CLICKHOUSE_CLIENT='docker exec -i shirudo-dev-clickhouse clickhouse-client' tools/backend/jobs/tenants-put acme
+   tenants-put: acme: already known
+   tenants-put: added tenants: 0
    $ CLICKHOUSE_CLIENT='docker exec -i shirudo-dev-clickhouse clickhouse-client' tools/backend/jobs/enroll-put build/test-vm/enroll.json
-   enroll-put: 000b… (ek_name 000b…, node_id interactive-Xa3k9q): already enrolled
-   enroll-put: 000b… (ek_name 000b…, node_id interactive-pL2m7c): enrolled
+   enroll-put: 000b… (ek_name 000b…, node_id interactive-Xa3k9q, tenant acme): already enrolled
+   enroll-put: 000b… (ek_name 000b…, node_id interactive-pL2m7c, tenant acme): enrolled
    enroll-put: loaded bindings: 2
    $ CLICKHOUSE_CLIENT='docker exec -i shirudo-dev-clickhouse clickhouse-client' tools/put-shirudo-build --note 'test-vm build' 6e52d48e…
    put-shirudo-build: 6e52d48e…: allowed

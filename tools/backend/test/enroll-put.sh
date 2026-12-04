@@ -4,13 +4,14 @@
 #
 # jobs/enroll-put: a builder's file enrolls a key the backend has seen,
 # naming its node, and one it has not; the same file again changes
-# nothing; a file that binds an enrolled key otherwise is refused whole;
-# --check loads nothing; a rename after the enrollment wins over the
+# nothing; a file that binds an enrolled key otherwise, or in another
+# tenant, is refused whole, and so is one whose tenant the backend does
+# not know; --check loads nothing; a rename after the enrollment wins over the
 # builder's name. Then what it refuses, each with a message and nothing
-# loaded: a file that is not JSON or not of the form, a name that is not
-# a TPM name, a SHA-384 name for anything but an endorsement key, a key
-# bound twice, a node_id with a control character, a missing file and
-# wrong usage.
+# loaded: a file that is not JSON or not of the form, a tenant that is
+# not a tenant's name, a name that is not a TPM name, a SHA-384 name for
+# anything but an endorsement key, a key bound twice, a node_id with a
+# control character, a missing file and wrong usage.
 
 set -eu
 
@@ -45,7 +46,7 @@ refused()
 }
 
 cat >"$work/first.json" <<BINDINGS
-{"source": "vm-host-1", "nodes": [
+{"source": "vm-host-1", "tenant": "acme", "nodes": [
  {"ak_name": "$a", "ek_name": "$e", "node_id": "edge-01"},
  {"ak_name": "$b"}
 ]}
@@ -54,13 +55,18 @@ run 'first put' "$job" "$work/first.json"
 run 'again' "$job" - <"$work/first.json"
 
 cat >"$work/other.json" <<BINDINGS
-{"source": "vm-host-2", "nodes": [
+{"source": "vm-host-2", "tenant": "acme", "nodes": [
  {"ak_name": "$c", "node_id": "edge-03"},
  {"ak_name": "$a", "ek_name": "$e", "node_id": "edge-09"}
 ]}
 BINDINGS
 run 'rebound' "$job" "$work/other.json"
-printf '{"source": "vm-host-2", "nodes": [{"ak_name": "%s", "ek_name": "%s"}]}\n' \
+sed 's/"acme"/"other"/; s/edge-09/edge-01/' "$work/other.json" >"$work/tenant.json"
+run 'other tenant' "$job" "$work/tenant.json"
+printf '{"source": "vm-host-3", "tenant": "initech", "nodes": [{"ak_name": "%s"}]}\n' \
+	"$c" >"$work/unknown.json"
+run 'unknown tenant' "$job" "$work/unknown.json"
+printf '{"source": "vm-host-2", "tenant": "acme", "nodes": [{"ak_name": "%s", "ek_name": "%s"}]}\n' \
 	"$c" "$f" >"$work/check.json"
 run 'check' "$job" --check "$work/check.json"
 
@@ -70,15 +76,17 @@ $CLICKHOUSE_CLIENT --query "INSERT INTO shirudo.nodes (ak_name, node_id)
 
 refused 'not json' '{"nodes": ['
 refused 'no source' '{"nodes": []}'
-refused 'source empty' '{"source": "", "nodes": []}'
-refused 'no ak' '{"source": "s", "nodes": [{"node_id": "x"}]}'
-refused 'short ak' '{"source": "s", "nodes": [{"ak_name": "000b01"}]}'
-refused 'upper ak' "{\"source\": \"s\", \"nodes\": [{\"ak_name\": \"000B${a#000b}\"}]}"
-refused 'bad ek' "{\"source\": \"s\", \"nodes\": [{\"ak_name\": \"$c\", \"ek_name\": \"\"}]}"
-refused 'short ek on P-384' "{\"source\": \"s\", \"nodes\": [{\"ak_name\": \"$c\", \"ek_name\": \"000c${f#000b}\"}]}"
-refused 'ak with a SHA-384 name' "{\"source\": \"s\", \"nodes\": [{\"ak_name\": \"$e\"}]}"
-refused 'unknown key' "{\"source\": \"s\", \"nodes\": [{\"ak_name\": \"$c\", \"trust\": \"enrolled\"}]}"
-refused 'bound twice' "{\"source\": \"s\", \"nodes\": [{\"ak_name\": \"$c\"}, {\"ak_name\": \"$c\"}]}"
-refused 'control in node_id' "{\"source\": \"s\", \"nodes\": [{\"ak_name\": \"$c\", \"node_id\": \"a\\u0007\"}]}"
+refused 'no tenant' '{"source": "s", "nodes": []}'
+refused 'tenant upper' '{"source": "s", "tenant": "Acme", "nodes": []}'
+refused 'source empty' '{"source": "", "tenant": "acme", "nodes": []}'
+refused 'no ak' '{"source": "s", "tenant": "acme", "nodes": [{"node_id": "x"}]}'
+refused 'short ak' '{"source": "s", "tenant": "acme", "nodes": [{"ak_name": "000b01"}]}'
+refused 'upper ak' "{\"source\": \"s\", \"tenant\": \"acme\", \"nodes\": [{\"ak_name\": \"000B${a#000b}\"}]}"
+refused 'bad ek' "{\"source\": \"s\", \"tenant\": \"acme\", \"nodes\": [{\"ak_name\": \"$c\", \"ek_name\": \"\"}]}"
+refused 'short ek on P-384' "{\"source\": \"s\", \"tenant\": \"acme\", \"nodes\": [{\"ak_name\": \"$c\", \"ek_name\": \"000c${f#000b}\"}]}"
+refused 'ak with a SHA-384 name' "{\"source\": \"s\", \"tenant\": \"acme\", \"nodes\": [{\"ak_name\": \"$e\"}]}"
+refused 'unknown key' "{\"source\": \"s\", \"tenant\": \"acme\", \"nodes\": [{\"ak_name\": \"$c\", \"trust\": \"enrolled\"}]}"
+refused 'bound twice' "{\"source\": \"s\", \"tenant\": \"acme\", \"nodes\": [{\"ak_name\": \"$c\"}, {\"ak_name\": \"$c\"}]}"
+refused 'control in node_id' "{\"source\": \"s\", \"tenant\": \"acme\", \"nodes\": [{\"ak_name\": \"$c\", \"node_id\": \"a\\u0007\"}]}"
 (cd "$work" && run 'no file' "$job" none.json)
 run 'no argument' "$job"

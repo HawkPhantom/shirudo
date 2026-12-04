@@ -124,9 +124,12 @@ Enroll the target
 
       operator$ make vm-enroll VM_NAME=quickstart
       $ cat build/test-vm/vms/quickstart/enroll.json
-      {"source": "test-vm", "nodes": [{"ak_name": "000bebe494caa030f6f3651feedcf666333f0ada84fe125c60e8cf13ce4530c224bc", "ek_name": "000cda3069fd5200cce9a7aa438cd7e3897e8fdcc40f0fb20c11de27f0a03c54bb8693f9c4de4d12f108be8623cb21ddb077", "node_id": "quickstart"}]}
+      {"source": "test-vm", "tenant": "acme", "nodes": [{"ak_name": "000bebe494caa030f6f3651feedcf666333f0ada84fe125c60e8cf13ce4530c224bc", "ek_name": "000cda3069fd5200cce9a7aa438cd7e3897e8fdcc40f0fb20c11de27f0a03c54bb8693f9c4de4d12f108be8623cb21ddb077", "node_id": "quickstart"}]}
+      $ CLICKHOUSE_CLIENT='docker exec -i shirudo-dev-clickhouse clickhouse-client' tools/backend/jobs/tenants-put acme
+      tenants-put: acme: added
+      tenants-put: added tenants: 1
       $ CLICKHOUSE_CLIENT='docker exec -i shirudo-dev-clickhouse clickhouse-client' tools/backend/jobs/enroll-put build/test-vm/vms/quickstart/enroll.json
-      enroll-put: 000bebe494caa030f6f3651feedcf666333f0ada84fe125c60e8cf13ce4530c224bc (ek_name 000cda3069fd5200cce9a7aa438cd7e3897e8fdcc40f0fb20c11de27f0a03c54bb8693f9c4de4d12f108be8623cb21ddb077, node_id quickstart): enrolled
+      enroll-put: 000bebe494caa030f6f3651feedcf666333f0ada84fe125c60e8cf13ce4530c224bc (ek_name 000cda3069fd5200cce9a7aa438cd7e3897e8fdcc40f0fb20c11de27f0a03c54bb8693f9c4de4d12f108be8623cb21ddb077, node_id quickstart, tenant acme): enrolled
       enroll-put: loaded bindings: 1
       $ CLICKHOUSE_CLIENT='docker exec -i shirudo-dev-clickhouse clickhouse-client' tools/put-shirudo-build --note 'test-vm build' 63e9e2307180cdc1cf8995f4a0a725dc1fba3d94b2294e1e972e1a7de45e342c
       put-shirudo-build: 63e9e2307180cdc1cf8995f4a0a725dc1fba3d94b2294e1e972e1a7de45e342c: allowed
@@ -135,7 +138,9 @@ Enroll the target
    signed its quote is enrolled. ``make vm`` recorded the names of the
    attestation and endorsement keys when it created the VM's TPM, as the
    builder of a real target does, and ``make vm-enroll`` loads that
-   record with :doc:`/operate/backend/enroll-put`. It also tells the
+   record with :doc:`/operate/backend/enroll-put`, after adding the
+   record's tenant, ``acme`` for every test VM, with
+   :doc:`/operate/backend/tenants-put`. It also tells the
    backend which build of shirudo to expect. Your names and build
    differ. :doc:`attest-target` enrolls a key from the target itself,
    through credential activation.

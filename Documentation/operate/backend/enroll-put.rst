@@ -14,7 +14,8 @@ lives in a TPM. When a builder you trust created the key, as
 records", :src:`tools/backend/jobs/enroll-put` loads the builder's
 records into the backend: it raises each key's ``trust`` in
 ``shirudo.nodes`` to ``enrolled``, names its node, and keeps the binding
-in ``shirudo.enrollments``. It is POSIX shell around
+in ``shirudo.enrollments`` with the tenant the node belongs to. It is
+POSIX shell around
 ``clickhouse-client``, with :src:`tools/backend/jobs/enroll-rows.py` to
 read the file, so the host that runs it needs ``python3`` and
 ``clickhouse-client``.
@@ -26,7 +27,7 @@ the key. Take the names from the builder, never from the node.
 
    .. code-block:: json
 
-      {"source": "vm-host-1", "nodes": [
+      {"source": "vm-host-1", "tenant": "acme", "nodes": [
         {"ak_name": "000b5df9f114316811380fc4fcba38a6d03d306cb68efed75bc004f1bf8de9f75e78",
          "ek_name": "000c8c1f6e0d2a9b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4cd",
          "node_id": "edge-01"},
@@ -34,7 +35,8 @@ the key. Take the names from the builder, never from the node.
       ]}
 
    ``source`` names the builder, as you want to find it again: a host, a
-   pipeline, a batch.
+   pipeline, a batch. ``tenant`` names the tenant every node of the file
+   belongs to, one the backend knows (:doc:`tenants-put`).
 
 2. Check it against the bindings already loaded, which loads nothing:
 
@@ -47,8 +49,8 @@ the key. Take the names from the builder, never from the node.
    .. code-block:: console
 
       $ jobs/enroll-put bindings.json
-      enroll-put: 000b5df9…9f75e78 (ek_name 000c8c1f…a3b4cd, node_id edge-01): enrolled
-      enroll-put: 000b0e4c…5b7d9f1e3a (ek_name none, node_id none): enrolled
+      enroll-put: 000b5df9…9f75e78 (ek_name 000c8c1f…a3b4cd, node_id edge-01, tenant acme): enrolled
+      enroll-put: 000b0e4c…5b7d9f1e3a (ek_name none, node_id none, tenant acme): enrolled
       enroll-put: loaded bindings: 2
 
    The job prints each name whole; they are shortened here.
@@ -67,9 +69,9 @@ signed the records, not that what they say is true: only
 A key is bound once. The same binding loaded again, from a builder that
 sends its whole inventory each time, changes nothing and prints
 ``already enrolled``. A binding that gives an enrolled key another
-``ek_name`` or ``node_id`` refuses the whole file: the builder saw one
-TPM create the key, and a second answer means one of the two records is
-wrong.
+``ek_name``, ``node_id`` or ``tenant`` refuses the whole file: the
+builder saw one TPM create the key, and a second answer means one of the
+two records is wrong. A key does not move between tenants.
 
 The ``node_id`` names the node in ``shirudo.nodes`` in place of the host
 name its first record claimed, and is the name ``labels-put`` and xtop
@@ -85,8 +87,9 @@ The job refuses the whole file, with status 1 and a message naming the
 binding, when:
 
 - it is not UTF-8 JSON, or not an object whose keys are ``source``, 1
-  to 255 characters with no control character, and ``nodes``, an array;
-  or an object has a key twice;
+  to 255 characters with no control character, ``tenant``, a lowercase
+  letter or digit and up to 62 of ``a-z``, ``0-9``, ``.``, ``_`` and
+  ``-``, and ``nodes``, an array; or an object has a key twice;
 - a binding is not an object with ``ak_name`` and, optionally,
   ``ek_name`` and ``node_id``; or has another key;
 - an ``ak_name`` is not a TPM name of SHA-256, ``000b`` and 64
@@ -94,7 +97,8 @@ binding, when:
   96 lowercase hex digits, or of SHA-256 for an RSA endorsement key, or
   a ``node_id`` is not 1 to 255 characters with no control character;
 - two bindings name the same ``ak_name``;
-- a binding differs from the one loaded for its key.
+- a binding differs from the one loaded for its key;
+- ``shirudo.tenants`` does not hold the ``tenant``.
 
 Exit status
 -----------
@@ -109,5 +113,5 @@ Connection
 
 As :src:`tools/backend/jobs/tree-ingest`, the job runs
 ``clickhouse-client`` or the command ``CLICKHOUSE_CLIENT`` names. Its user
-needs ``SELECT`` and ``INSERT`` on ``shirudo.enrollments`` and ``INSERT``
-on ``shirudo.nodes``.
+needs ``SELECT`` and ``INSERT`` on ``shirudo.enrollments``, ``INSERT``
+on ``shirudo.nodes`` and ``SELECT`` on ``shirudo.tenants``.

@@ -166,6 +166,7 @@ test_expect_success 'node B keeps the attestation key its builder recorded' '
 '
 
 test_expect_success 'the operator enrolls node B from its builder'\''s records' '
+	"$BACKEND/jobs/tenants-put" acme >&2 &&
 	"$BACKEND/jobs/enroll-put" "$NODES_DIR/node-b/enroll.json" >&2 &&
 	test "$(ch "SELECT ek_name FROM shirudo.enrollments FINAL
 		WHERE ak_name = '\''$(node_builder_name b ak)'\''")" = "$(node_builder_name b ek)"

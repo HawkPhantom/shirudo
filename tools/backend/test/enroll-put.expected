@@ -1,19 +1,27 @@
-enroll-put: 000baaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa (ek_name 000ceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, node_id edge-01): enrolled
-enroll-put: 000bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb (ek_name none, node_id none): enrolled
+enroll-put: 000baaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa (ek_name 000ceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, node_id edge-01, tenant acme): enrolled
+enroll-put: 000bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb (ek_name none, node_id none, tenant acme): enrolled
 enroll-put: loaded bindings: 2
 first put: status 0
-enroll-put: 000baaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa (ek_name 000ceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, node_id edge-01): already enrolled
-enroll-put: 000bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb (ek_name none, node_id none): already enrolled
+enroll-put: 000baaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa (ek_name 000ceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, node_id edge-01, tenant acme): already enrolled
+enroll-put: 000bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb (ek_name none, node_id none, tenant acme): already enrolled
 enroll-put: loaded bindings: 0
 again: status 0
-enroll-put: 000baaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa is enrolled with ek_name 000ceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, node_id edge-01, not ek_name 000ceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, node_id edge-09, nothing loaded
+enroll-put: 000baaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa is enrolled with ek_name 000ceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, node_id edge-01, tenant acme, not ek_name 000ceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, node_id edge-09, tenant acme, nothing loaded
 rebound: status 1
-enroll-put: 000bcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc (ek_name 000bffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff, node_id none): enrolled
+enroll-put: 000baaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa is enrolled with ek_name 000ceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, node_id edge-01, tenant acme, not ek_name 000ceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, node_id edge-01, tenant other, nothing loaded
+other tenant: status 1
+enroll-put: the tenant initech is not known; add it with tenants-put, nothing loaded
+unknown tenant: status 1
+enroll-put: 000bcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc (ek_name 000bffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff, node_id none, tenant acme): enrolled
 check: status 0
 enroll-put: the file is not a JSON value, nothing loaded
 not json: status 1
-enroll-put: the file is not an object whose keys are "source" and "nodes", nothing loaded
+enroll-put: the file is not an object whose keys are "source", "tenant" and "nodes", nothing loaded
 no source: status 1
+enroll-put: the file is not an object whose keys are "source", "tenant" and "nodes", nothing loaded
+no tenant: status 1
+enroll-put: tenant is not a lowercase letter or digit and up to 62 of a-z, 0-9, ., _ and -, nothing loaded
+tenant upper: status 1
 enroll-put: source is not 1 to 255 characters with no control character, nothing loaded
 source empty: status 1
 enroll-put: binding 1 has no ak_name, nothing loaded
@@ -40,5 +48,5 @@ usage: enroll-put [--check] <bindings.json>|-
 no argument: status 2
 aaaa	edge-01	enrolled	2026-11-01 10:00:00.000
 bbbb	core-01	enrolled	\N
-aaaa	eeee	edge-01	vm-host-1
-bbbb			vm-host-1
+aaaa	eeee	edge-01	vm-host-1	acme
+bbbb			vm-host-1	acme

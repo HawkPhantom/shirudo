@@ -356,13 +356,14 @@ one QEMU's or libvirt's swtpm will use.
 
 8. If you run the keepalive backend, enroll the key from the builder's
    names with :doc:`/operate/backend/enroll-put`, which also names the
-   node and keeps the binding. It can run before the target first boots;
-   its first keepalive joins it:
+   node, files it under its tenant and keeps the binding. The tenant is
+   one you added with :doc:`/operate/backend/tenants-put`. It can run
+   before the target first boots; its first keepalive joins it:
 
    .. code-block:: console
 
-      operator$ printf '{"source": "%s", "nodes": [{"ak_name": "%s", "ek_name": "%s", "node_id": "%s"}]}' \
-          <builder> <ak-name> <ek-name> <node-id> | tools/backend/jobs/enroll-put -
+      operator$ printf '{"source": "%s", "tenant": "%s", "nodes": [{"ak_name": "%s", "ek_name": "%s", "node_id": "%s"}]}' \
+          <builder> <tenant> <ak-name> <ek-name> <node-id> | tools/backend/jobs/enroll-put -
 
 9. Verify every evidence document with the recorded names, as
    `Verify evidence`_ shows. There is no credential to expect:
