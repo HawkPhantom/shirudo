@@ -163,6 +163,16 @@ test_expect_success 'without a service the command fails as unreachable' '
 	enroll_fails enroll_unreachable
 '
 
+test_expect_success 'a token file that holds no token exits 3' '
+	"$SHIRUDO_BIN" image update "$FIXTURES/config-enroll-badtoken" >/dev/null &&
+	status=0 &&
+	{ enroll 2>"$W/err" || status=$?; } &&
+	"$SHIRUDO_BIN" image update "$FIXTURES/config-enroll-local" >/dev/null &&
+	test "$status" = 3 &&
+	grep -q "it holds no tenant token" "$W/err" &&
+	[ ! -e "$MARKER" ]
+'
+
 test_expect_success 'an asset tag that is no instance ID is refused before any request' '
 	mock_start enroll &&
 	printf "not-an-instance\n" >"$W/tag" &&
@@ -186,15 +196,17 @@ test_expect_success 'a request outside the policy is refused as policy' '
 	test "$(received answer)" = 0
 '
 
-test_expect_success 'the request names the attestation key and the instance' '
+test_expect_success 'the request names the attestation key, the instance and a tenant token' '
 	python3 - "$W/log/1-request.json" "$AK" "$INSTANCE" <<-\PY
-	import json, sys
+	import json, re, sys
 	request = json.load(open(sys.argv[1]))
 	assert request["schema"] == "shirudo.enroll.request/1", request
 	assert request["provider"] == "aws", request
 	assert request["ak_name"] == sys.argv[2], request
 	assert request["instance"] == {"id": sys.argv[3]}, request
 	assert "ek" not in request and "ek_certificate" not in request, request
+	token = request["tenant_token"]
+	assert re.fullmatch(r"[A-Za-z0-9._~+/-]{22,256}=*", token), request
 	PY
 '
 

@@ -745,10 +745,10 @@ records are.
      - string
      - ``not_configured`` when ``enroll.url`` is unset or the
        ``enroll.*`` settings are invalid; ``enrolled`` when the record
-       names the configured service and the attestation key of this
-       TPM; ``unconfirmed`` when it names the configured service and
-       the TPM does not answer for its attestation key;
-       ``not_enrolled`` otherwise.
+       names the configured service, the configured tenant token and
+       the attestation key of this TPM; ``unconfirmed`` when it names
+       the first two and the TPM does not answer for its attestation
+       key; ``not_enrolled`` otherwise.
    * - ``node_id``
      - string
      - With ``enrolled`` only. The name the service gave the node, with

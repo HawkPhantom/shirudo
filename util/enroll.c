@@ -12,6 +12,7 @@
 
 #include <shirudo/string.h>
 
+#include "chain.h"
 #include "crypto.h"
 #include "enroll.h"
 #include "hex.h"
@@ -122,7 +123,10 @@ int enroll_request_emit(const struct enroll_identity *id, char **out,
 			size_t *len, size_t *cap)
 {
 	struct json_emit e = { .cap = ENROLL_REQUEST_MAX + 1 };
+	size_t token_len = strlen(id->tenant_token);
 
+	if (token_len && !tenant_token_valid(id->tenant_token, token_len))
+		return -EINVAL;
 	e.buf = xmalloc(e.cap);
 	if (!e.buf)
 		return -ENOMEM;
@@ -130,6 +134,8 @@ int enroll_request_emit(const struct enroll_identity *id, char **out,
 	json_kv_string(&e, "schema", SCHEMA_REQUEST);
 	json_kv_string(&e, "provider", id->aws ? "aws" : "tpm");
 	kv_hex(&e, "ak_name", id->ak_name, sizeof(id->ak_name));
+	if (id->tenant_token[0])
+		json_kv_string(&e, "tenant_token", id->tenant_token);
 	if (id->aws) {
 		json_obj_open_key(&e, "instance");
 		json_kv_string(&e, "id", id->instance_id);
@@ -280,9 +286,22 @@ static bool line_valid(const char *line, size_t max)
 	return i <= max;
 }
 
+/*
+ * A digest under a tag of its own, so that the marker, which anyone
+ * reads, never holds the plain SHA-256 a backend may keep of the token.
+ */
+int enroll_tenant_digest(const char *token,
+			 __u8 digest[ENROLL_TENANT_DIGEST_LEN])
+{
+	static const char tag[] = "shirudo-enroll-tenant";
+
+	return sha256_2(tag, sizeof(tag), token, strlen(token), digest);
+}
+
 int enroll_marker_emit(const struct enroll_marker *marker, char *out,
 		       size_t cap, size_t *len)
 {
+	char tenant_digest[2 * ENROLL_TENANT_DIGEST_LEN + 1];
 	char ak_name[2 * TPM_NAME_LEN + 1];
 	int n;
 
@@ -291,8 +310,10 @@ int enroll_marker_emit(const struct enroll_marker *marker, char *out,
 	    !line_valid(marker->url, ENROLL_URL_MAX - 1))
 		return -EINVAL;
 	hex_encode(marker->ak_name, sizeof(marker->ak_name), ak_name);
-	n = strsprintf(out, cap, "%s\n%s\n%s\n", ak_name, marker->node_id,
-		       marker->url);
+	hex_encode(marker->tenant_digest, sizeof(marker->tenant_digest),
+		   tenant_digest);
+	n = strsprintf(out, cap, "%s\n%s\n%s\n%s\n", ak_name, marker->node_id,
+		       marker->url, tenant_digest);
 	if (n < 0)
 		return -EINVAL;
 	*len = (size_t)n;
@@ -318,6 +339,7 @@ static int marker_line(const char **text, size_t *len, char *out, size_t cap)
 int enroll_marker_parse(const char *text, size_t len,
 			struct enroll_marker *out)
 {
+	char tenant_digest[2 * ENROLL_TENANT_DIGEST_LEN + 1];
 	char ak_name[2 * TPM_NAME_LEN + 1];
 	struct enroll_marker parsed = {};
 
@@ -325,8 +347,12 @@ int enroll_marker_parse(const char *text, size_t len,
 	if (len > ENROLL_MARKER_MAX ||
 	    marker_line(&text, &len, ak_name, sizeof(ak_name)) ||
 	    marker_line(&text, &len, parsed.node_id, sizeof(parsed.node_id)) ||
-	    marker_line(&text, &len, parsed.url, sizeof(parsed.url)) || len ||
+	    marker_line(&text, &len, parsed.url, sizeof(parsed.url)) ||
+	    marker_line(&text, &len, tenant_digest, sizeof(tenant_digest)) ||
+	    len ||
 	    hex_decode(ak_name, parsed.ak_name, sizeof(parsed.ak_name)) ||
+	    hex_decode(tenant_digest, parsed.tenant_digest,
+		       sizeof(parsed.tenant_digest)) ||
 	    !parsed.node_id[0] || !parsed.url[0] ||
 	    !line_valid(parsed.node_id, ENROLL_NODE_ID_MAX) ||
 	    !line_valid(parsed.url, ENROLL_URL_MAX - 1))

@@ -222,11 +222,11 @@ the one unit that retries itself, where the others run from a timer:
   cannot be reached, systemd starts it again after 10 seconds, then
   after longer delays up to one minute, with no limit on how often.
 - When the service refuses, the exchange breaks (``enroll_refused``,
-  ``enroll_protocol``) or the ``enroll.*`` settings are invalid, the
-  command exits 3 and the unit stays ``failed``: a retry would get the
-  same answer. Once the service or
-  the config changed, ``systemctl restart shirudo-enroll.service``
-  tries again.
+  ``enroll_protocol``), the ``enroll.*`` or ``tenant.*`` settings are
+  invalid or the token file holds no token, the command exits 3 and the
+  unit stays ``failed``: a retry would get the same answer. Once the
+  service or the config changed, ``systemctl restart
+  shirudo-enroll.service`` tries again.
 - ``Type=exec`` ends the start job as soon as the command runs, so a
   service that cannot be reached delays neither ``multi-user.target``
   nor a unit ordered after this one.

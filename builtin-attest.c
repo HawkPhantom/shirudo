@@ -42,6 +42,7 @@
 #include "util/options.h"
 #include "util/paths.h"
 #include "util/seal.h"
+#include "util/tenant.h"
 #include "util/upatch.h"
 
 #define EVIDENCE_MAX		JSON_MAX_BYTES
@@ -1378,19 +1379,27 @@ static int enroll_answer(struct enroll_service *service,
 	return ret;
 }
 
-/* Whether the marker says this key is enrolled with this service. */
+/*
+ * Whether the marker says this key is enrolled with this service, into
+ * the tenant of this token: a target moved to another tenant enrolls
+ * again.
+ */
 static bool enroll_recorded(const struct config *cfg,
-			    const struct enroll_identity *id)
+			    const struct enroll_identity *id,
+			    const __u8 tenant_digest[ENROLL_TENANT_DIGEST_LEN])
 {
 	struct enroll_marker marker;
 
 	return !enroll_marker_read(&marker) &&
 	       !memcmp(marker.ak_name, id->ak_name, sizeof(id->ak_name)) &&
-	       !strcmp(marker.url, cfg->enroll_url);
+	       !strcmp(marker.url, cfg->enroll_url) &&
+	       !memneq_explicit(marker.tenant_digest, tenant_digest,
+				sizeof(marker.tenant_digest));
 }
 
 static int enroll_record(const struct config *cfg,
-			 const struct enroll_result *result)
+			 const struct enroll_result *result,
+			 const __u8 tenant_digest[ENROLL_TENANT_DIGEST_LEN])
 {
 	struct enroll_marker marker = {};
 	char text[ENROLL_MARKER_MAX + 1];
@@ -1400,6 +1409,8 @@ static int enroll_record(const struct config *cfg,
 	memcpy(marker.ak_name, result->ak_name, sizeof(marker.ak_name));
 	memcpy(marker.node_id, result->node_id, sizeof(marker.node_id));
 	memcpy(marker.url, cfg->enroll_url, sizeof(marker.url));
+	memcpy(marker.tenant_digest, tenant_digest,
+	       sizeof(marker.tenant_digest));
 	ret = enroll_marker_emit(&marker, text, sizeof(text), &len);
 	if (!ret)
 		ret = seal_write_file(ENROLL_MARKER_PATH, text, len, 0644);
@@ -1447,11 +1458,35 @@ static int enroll_authority_read(const struct config *cfg, struct cert *cert)
 }
 
 /*
- * The exit status of a failed enrollment. A refusal, a broken exchange
- * and invalid settings come back the same until the operator changes
- * something, so they exit with ENROLL_EXIT_FINAL, which
- * shirudo-enroll.service does not restart on; a TPM that is not ready or
- * a service that does not answer can pass on the next try.
+ * The token tenant.token_file names, read as enroll.ca_file is, or
+ * none when it is unset: whether a key enrolls without one is the
+ * service's to decide.
+ */
+static int enroll_tenant_read(const struct config *cfg,
+			      struct enroll_identity *id)
+{
+	const char *path = cfg->tenant_token_file;
+	int ret;
+
+	if (!path[0])
+		return 0;
+	ret = tenant_token_read(path, id->tenant_token);
+	if (ret)
+		pr_err("attest enroll: tenant.token_file %s cannot be read%s: %s",
+		       path,
+		       image_config_active() ? " from the config image" : "",
+		       ret == -EINVAL ? "it holds no tenant token" :
+		       strerror(-ret));
+	return ret;
+}
+
+/*
+ * The exit status of a failed enrollment. A refusal, a broken exchange,
+ * invalid settings and a token file that holds no token come back the
+ * same until the operator changes something, so they exit with
+ * ENROLL_EXIT_FINAL, which shirudo-enroll.service does not restart on; a
+ * TPM that is not ready or a service that does not answer can pass on the
+ * next try.
  */
 #define ENROLL_EXIT_FINAL	3
 
@@ -1461,39 +1496,72 @@ static int enroll_exit(int failure)
 	       ENROLL_EXIT_FINAL : 1;
 }
 
-static int enroll(const struct config *cfg, bool force)
+/* The exchange with the service, with the token id holds. */
+static int enroll_exchange(const struct config *cfg,
+			   const struct enroll_identity *id,
+			   struct enroll_result *result)
 {
-	static struct enroll_identity id;
 	struct enroll_service service = { .cfg = cfg };
-	struct enroll_result result;
 	struct cert authority = {};
 	int ret;
 
-	if (enroll_ak(&id))
-		return 1;
-	if (!force && enroll_recorded(cfg, &id))
-		return 0;
-	ret = enroll_identify(cfg, &id);
-	if (ret)
-		return enroll_exit(ret);
 	if (enroll_authority_read(cfg, &authority))
 		return 1;
 	service.ca.cert = &authority;
-	ret = enroll_once(&service, &id, &result);
+	ret = enroll_once(&service, id, result);
 	if (ret == ENROLL_AGAIN)
-		ret = enroll_once(&service, &id, &result);
+		ret = enroll_once(&service, id, result);
 	tls_ca_cleanup(&service.ca);
 	cert_free(&authority);
 	if (ret == ENROLL_AGAIN)
 		ret = enroll_fail(ENROLL_UNREACHABLE,
 				  "the service lost the session twice");
+	return ret ? enroll_exit(ret) : 0;
+}
+
+/* Enrolls with the token id holds, unless the marker says it is enrolled. */
+static int enroll_with_token(const struct config *cfg,
+			     struct enroll_identity *id, bool force)
+{
+	__u8 tenant_digest[ENROLL_TENANT_DIGEST_LEN];
+	struct enroll_result result;
+	int ret;
+
+	if (enroll_tenant_digest(id->tenant_token, tenant_digest))
+		return 1;
+	if (!force && enroll_recorded(cfg, id, tenant_digest))
+		return 0;
+	ret = enroll_identify(cfg, id);
 	if (ret)
 		return enroll_exit(ret);
-	if (enroll_record(cfg, &result))
+	ret = enroll_exchange(cfg, id, &result);
+	if (ret)
+		return ret;
+	if (enroll_record(cfg, &result, tenant_digest))
 		return 1;
 	text_sanitize(result.node_id, strlen(result.node_id), false);
 	pr_info("attest enroll: enrolled as %s", result.node_id);
 	return 0;
+}
+
+static int enroll(const struct config *cfg, bool force)
+{
+	static struct enroll_identity id;
+	int ret;
+
+	if (enroll_ak(&id)) {
+		ret = 1;
+	} else {
+		ret = enroll_tenant_read(cfg, &id);
+		if (ret == -EINVAL)
+			ret = ENROLL_EXIT_FINAL;
+		else if (ret)
+			ret = 1;
+		else
+			ret = enroll_with_token(cfg, &id, force);
+	}
+	memzero_explicit(&id, sizeof(id));
+	return ret;
 }
 
 static int cmd_attest_enroll(int argc, const char **argv)
@@ -1529,6 +1597,10 @@ static int cmd_attest_enroll(int argc, const char **argv)
 	}
 	if (!cfg.enroll_url[0])
 		return 0;
+	if (!cfg.tenant_valid) {
+		pr_err("attest enroll: the tenant settings are invalid; see shirudo config");
+		return ENROLL_EXIT_FINAL;
+	}
 	return enroll(&cfg, force);
 }
 

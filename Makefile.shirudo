@@ -1448,8 +1448,8 @@ $(FUZZ_OUT)/fuzz-attest-report: testing/fuzz/fuzz-attest-report.c \
                                util/initrd.c util/io.c util/keyring.c \
                                util/keys.c util/measured.c util/nv_writer.c \
                                util/options.c util/paths.c util/similar.c \
-                               util/timefmt.c util/tls_openssl.c util/tpm.c \
-                               util/tpm_wire.c \
+                               util/tenant.c util/timefmt.c \
+                               util/tls_openssl.c util/tpm.c util/tpm_wire.c \
                                util/upatch.c util/version_id.c $(FUZZ_SEAL) \
                                $(LIBBPF_A)
 $(FUZZ_OUT)/fuzz-attest-report: FUZZ_CFLAGS += $(TSS2_CFLAGS) $(LIBELF_CFLAGS)

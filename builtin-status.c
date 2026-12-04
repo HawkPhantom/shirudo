@@ -1514,6 +1514,27 @@ static enum enrollment_state enroll_marker_state(const struct enroll_marker *mar
 	       ENROLLMENT_NOT_ENROLLED : ENROLLMENT_ENROLLED;
 }
 
+/*
+ * Whether marker names the token tenant.token_file holds, or no token
+ * when it is unset. For another token, or none that can be read,
+ * attest enroll enrolls again.
+ */
+static bool enroll_marker_of_this_token(const struct config *cfg,
+					const struct enroll_marker *marker)
+{
+	char token[TENANT_TOKEN_SIZE] __sensitive = {};
+	__u8 digest[ENROLL_TENANT_DIGEST_LEN];
+	bool same;
+
+	same = cfg->tenant_valid &&
+	       (!cfg->tenant_token_file[0] ||
+		!tenant_token_read(cfg->tenant_token_file, token)) &&
+	       !enroll_tenant_digest(token, digest) &&
+	       !memneq_explicit(marker->tenant_digest, digest, sizeof(digest));
+	memzero_explicit(token, sizeof(token));
+	return same;
+}
+
 static void status_read_enrollment(struct status_enrollment *enrollment)
 {
 	struct config cfg __cleanup(config_clear);
@@ -1523,7 +1544,8 @@ static void status_read_enrollment(struct status_enrollment *enrollment)
 		return;
 	enrollment->state = ENROLLMENT_NOT_ENROLLED;
 	if (!enroll_marker_read(&enrollment->marker) &&
-	    !strcmp(enrollment->marker.url, cfg.enroll_url))
+	    !strcmp(enrollment->marker.url, cfg.enroll_url) &&
+	    enroll_marker_of_this_token(&cfg, &enrollment->marker))
 		enrollment->state = enroll_marker_state(&enrollment->marker);
 }
 

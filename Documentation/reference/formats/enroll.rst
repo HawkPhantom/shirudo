@@ -90,6 +90,7 @@ Request
    {"schema": "shirudo.enroll.request/1",
     "provider": "aws",
     "ak_name": "000b...",
+    "tenant_token": "YWNtZS10ZW5hbnQtdG9rZW4tMDE",
     "instance": {"id": "i-0af01c0123456789a"}}
 
 .. code-block:: json
@@ -97,6 +98,7 @@ Request
    {"schema": "shirudo.enroll.request/1",
     "provider": "tpm",
     "ak_name": "000b...",
+    "tenant_token": "YWNtZS10ZW5hbnQtdG9rZW4tMDE",
     "ek": {"type": "ecc-p384", "public": "0023...", "name": "000c..."},
     "ek_certificate": "MIIC..."}
 
@@ -112,6 +114,11 @@ Request
      - ``aws`` or ``tpm``, from ``enroll.provider``.
    * - ``ak_name``
      - The name of the target's attestation key, 68 hex digits.
+   * - ``tenant_token``
+     - The token of the tenant the target enrolls into, from the file
+       ``tenant.token_file`` names: 22 to 256 characters of the token68
+       alphabet of RFC 9110. Absent while that setting is unset; a
+       service decides whether it enrolls a key without a token.
    * - ``instance.id``
      - With ``aws`` only. The EC2 instance ID, ``i-`` and 8 to 17 hex
        digits.
@@ -234,8 +241,9 @@ Result
      - Meaning
    * - ``policy``
      - The service's policy does not allow the instance or the
-       endorsement key, or the endorsement certificate does not chain
-       to the service's issuers.
+       endorsement key, no tenant has the token, the instance or the
+       endorsement key is not the token's tenant's, or the endorsement
+       certificate does not chain to the service's issuers.
    * - ``verify``
      - The answer does not verify: its nonce or its attestation key is
        not the session's, the credential is not the one the challenge

@@ -15,6 +15,7 @@
 #include "config.h"
 #include "json.h"
 #include "paths.h"
+#include "tenant.h"
 #include "tpm.h"
 
 #define ENROLL_INSTANCE_ID_PATH	"/sys/devices/virtual/dmi/id/board_asset_tag"
@@ -24,10 +25,12 @@
 #define ENROLL_SESSION_MAX	1024
 #define ENROLL_NODE_ID_MAX	255
 #define ENROLL_EK_CERT_MAX	4096
+#define ENROLL_TENANT_DIGEST_LEN	32
 
 #define ENROLL_MARKER_PATH	VAR_LIB "/enrolled"
 #define ENROLL_MARKER_MAX	\
-	(2 * TPM_NAME_LEN + 1 + ENROLL_NODE_ID_MAX + 1 + ENROLL_URL_MAX)
+	(2 * TPM_NAME_LEN + 1 + ENROLL_NODE_ID_MAX + 1 + ENROLL_URL_MAX + \
+	 2 * ENROLL_TENANT_DIGEST_LEN + 1)
 
 #define ENROLL_REQUEST_MAX	(8 * 1024)
 #define ENROLL_CHALLENGE_MAX	(ATTEST_CHALLENGE_MAX + 3 * 1024)
@@ -43,6 +46,8 @@
 struct enroll_identity {
 	bool		aws;
 	__u8		ak_name[TPM_NAME_LEN];
+	/* Empty sends none. */
+	char		tenant_token[TENANT_TOKEN_SIZE] __sensitive;
 	/* aws */
 	char		instance_id[ENROLL_INSTANCE_ID_SIZE];
 	/* tpm */
@@ -112,19 +117,26 @@ const char *enroll_reason_name(enum enroll_reason reason);
 
 /*
  * What a service enrolled this target as, kept in ENROLL_MARKER_PATH as
- * three lines: the attestation key's name in hex, the node ID and the
- * service's URL. It is what the service said, and proves nothing.
+ * four lines: the attestation key's name in hex, the node ID, the
+ * service's URL and, in hex, the digest of the tenant token the target
+ * enrolled with, or of the empty token when it sent none. It is what
+ * the service said, and proves nothing.
  */
 struct enroll_marker {
 	__u8	ak_name[TPM_NAME_LEN];
 	char	node_id[ENROLL_NODE_ID_MAX + 1];
 	char	url[ENROLL_URL_MAX];
+	__u8	tenant_digest[ENROLL_TENANT_DIGEST_LEN];
 };
+
+/* What the marker keeps of the tenant token. */
+int enroll_tenant_digest(const char *token,
+			 __u8 digest[ENROLL_TENANT_DIGEST_LEN]);
 
 /* The marker's text in out, unterminated; -EINVAL for a line it cannot hold. */
 int enroll_marker_emit(const struct enroll_marker *marker, char *out,
 		       size_t cap, size_t *len) __must_check;
-/* -EINVAL for anything but the three lines, each in its form. */
+/* -EINVAL for anything but the four lines, each in its form. */
 int enroll_marker_parse(const char *text, size_t len,
 			struct enroll_marker *out) __must_check;
 /* The marker of this target: 0, -ENOENT without one, or why it does not read. */

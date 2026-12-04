@@ -131,7 +131,8 @@ for name in config-boot-keys config-live-new-key config-live-revoke-a config-rsa
 	config-tree-java-deleted config-tree-segments config-tree-segments-other \
 	config-tree-segments-none \
 	config-otel config-jsonl config-jsonl-bad config-interrupted config-end2end \
-	config-edge config-core config-enroll-local config-local-stack \
+	config-edge config-core config-enroll-local config-enroll-badtoken \
+	config-local-stack \
 	config-builtin config-untrusted; do
 	[ "$name" != config-builtin ] || [ -n "$builtin_key" ] || continue
 	case $name in
@@ -174,6 +175,18 @@ for name in config-boot-keys config-live-new-key config-live-revoke-a config-rsa
 		cp "$templates/enroll-local.conf" "$root/etc/shirudo/shirudo.conf"
 		cp "$output/public/enroll-ca.pem" "$root/etc/shirudo/enroll-ca.pem"
 		chmod 0644 "$root/etc/shirudo/enroll-ca.pem"
+		# A token of the image's own: enroll-mock.py takes any.
+		openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n' \
+			>"$root/etc/shirudo/tenant-token"
+		chmod 0600 "$root/etc/shirudo/tenant-token"
+		;;
+	config-enroll-badtoken)
+		# A token one character short of the shortest one.
+		cp "$templates/enroll-local.conf" "$root/etc/shirudo/shirudo.conf"
+		cp "$output/public/enroll-ca.pem" "$root/etc/shirudo/enroll-ca.pem"
+		chmod 0644 "$root/etc/shirudo/enroll-ca.pem"
+		printf 'abcdefghijklmnopqrstu\n' >"$root/etc/shirudo/tenant-token"
+		chmod 0600 "$root/etc/shirudo/tenant-token"
 		;;
 	config-jsonl|config-jsonl-bad)
 		cp "$templates/${name#config-}.conf" "$root/etc/shirudo/shirudo.conf"

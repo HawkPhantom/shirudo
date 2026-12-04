@@ -2177,7 +2177,13 @@ R26 An enrollment service is trusted with enrollment
    genuine TPM, and the service's own records that the machine is the
    operator's, so a wrong record enrolls a wrong machine. On the
    ``aws`` provider the EC2 API vouches for the key, and whoever can
-   launch an instance the service accepts can enroll it. Detection: the
+   launch an instance the service accepts can enroll it.
+
+   A node can name its tenant with the tenant's token, which every
+   target of the tenant holds in its config image, so whoever reads one
+   image holds it. A service that enrolls a key into the tenant a token
+   names, without checking that the machine is that tenant's, lets a
+   token that leaks bring a machine into the tenant. Detection: the
    service's records and its log.
 
 R27 Self-enrollment takes input from the network with seal authority

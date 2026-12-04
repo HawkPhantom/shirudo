@@ -57,8 +57,9 @@ each field and :doc:`/reference/formats/status-json` the JSON document.
 
 With ``enroll.url`` set, the summary has an ``Enrollment:`` line:
 ``enrolled as <node>, as reported by <url>`` when
-``/var/lib/shirudo/enrolled`` names the configured enrollment service
-and the attestation key of this TPM, ``not enrolled`` otherwise. A
+``/var/lib/shirudo/enrolled`` names the configured enrollment service,
+the tenant token ``tenant.token_file`` holds, or none while it is
+unset, and the attestation key of this TPM, ``not enrolled`` otherwise, as when the token cannot be read. A
 record that came with a disk image or outlived its TPM names another
 key and counts as not enrolled. When the TPM does not answer for its
 attestation key, the line reads ``unconfirmed, the TPM did not answer

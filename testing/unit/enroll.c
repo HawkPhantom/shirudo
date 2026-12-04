@@ -6,6 +6,7 @@
 
 #include <shirudo/string.h>
 
+#include "chain.h"
 #include "enroll.h"
 #include "malloc.h"
 #include "unit.h"
@@ -82,7 +83,18 @@ static void request_names_the_instance_or_the_endorsement_key(void)
 	EXPECT_TRUE(span_find(doc, len, "\"provider\":\"aws\""));
 	EXPECT_TRUE(span_find(doc, len, "\"instance\":{\"id\":\"i-0af01c01\"}"));
 	EXPECT_TRUE(!span_find(doc, len, "\"ek\""));
+	EXPECT_TRUE(!span_find(doc, len, "\"tenant_token\""));
 	xfree(doc, cap);
+
+	strscpy_literal(id.tenant_token, "YWNtZS10ZW5hbnQtdG9rZW4tMDE");
+	ASSERT_EQ(enroll_request_emit(&id, &doc, &len, &cap), 0);
+	EXPECT_TRUE(span_find(doc, len,
+			      "\"tenant_token\":\"YWNtZS10ZW5hbnQtdG9rZW4tMDE\""));
+	xfree(doc, cap);
+	strscpy_literal(id.tenant_token, "YWNtZS10ZW5hbnQ\"dG9rZW4tMDE");
+	EXPECT_EQ(enroll_request_emit(&id, &doc, &len, &cap), -EINVAL);
+	memset(id.tenant_token, 'A', TENANT_TOKEN_MAX);
+	id.tenant_token[TENANT_TOKEN_MAX] = '\0';
 
 	id.aws = false;
 	id.ek_rsa = true;
@@ -344,7 +356,23 @@ static void result_out_of_form_is_refused_whole(void)
 		  -EINVAL);
 }
 
-static void marker_is_three_lines_and_reads_back(void)
+static void tenant_digest_is_tagged(void)
+{
+	static const char token[] = "YWNtZS10ZW5hbnQtdG9rZW4tMDE";
+	__u8 a[ENROLL_TENANT_DIGEST_LEN], b[ENROLL_TENANT_DIGEST_LEN];
+	__u8 plain[ENROLL_TENANT_DIGEST_LEN];
+
+	ASSERT_EQ(enroll_tenant_digest(token, a), 0);
+	ASSERT_EQ(enroll_tenant_digest(token, b), 0);
+	EXPECT_MEMEQ(a, b, sizeof(a));
+	ASSERT_EQ(enroll_tenant_digest("YWNtZS10ZW5hbnQtdG9rZW4tMDI", b), 0);
+	EXPECT_TRUE(memcmp(a, b, sizeof(a)) != 0);
+	/* Never the plain SHA-256 a backend may keep of the token. */
+	ASSERT_EQ(sha256_2(token, sizeof(token) - 1, NULL, 0, plain), 0);
+	EXPECT_TRUE(memcmp(a, plain, sizeof(a)) != 0);
+}
+
+static void marker_is_four_lines_and_reads_back(void)
 {
 	struct enroll_marker marker = {}, read;
 	char text[ENROLL_MARKER_MAX + 1];
@@ -353,14 +381,21 @@ static void marker_is_three_lines_and_reads_back(void)
 	memset(marker.ak_name, 0x11, sizeof(marker.ak_name));
 	strscpy_literal(marker.node_id, "rack3 node07");
 	strscpy_literal(marker.url, "https://enroll.example:8443");
+	memset(marker.tenant_digest, 0x22, sizeof(marker.tenant_digest));
 	ASSERT_EQ(enroll_marker_emit(&marker, text, sizeof(text), &len), 0);
-	EXPECT_EQ(len, 2U * TPM_NAME_LEN + 1 + 12 + 1 + 27 + 1);
+	EXPECT_EQ(len, 2U * TPM_NAME_LEN + 1 + 12 + 1 + 27 + 1 +
+		       2U * ENROLL_TENANT_DIGEST_LEN + 1);
 	EXPECT_EQ(text[len - 1], '\n');
 	ASSERT_EQ(enroll_marker_parse(text, len, &read), 0);
 	EXPECT_MEMEQ(read.ak_name, marker.ak_name, sizeof(marker.ak_name));
 	EXPECT_STREQ(read.node_id, "rack3 node07");
 	EXPECT_STREQ(read.url, "https://enroll.example:8443");
+	EXPECT_MEMEQ(read.tenant_digest, marker.tenant_digest,
+		     sizeof(marker.tenant_digest));
 
+	EXPECT_EQ(enroll_marker_parse(text,
+				      len - 2 * ENROLL_TENANT_DIGEST_LEN - 1,
+				      &read), -EINVAL);
 	EXPECT_EQ(enroll_marker_parse(text, len - 1, &read), -EINVAL);
 	EXPECT_EQ(read.url[0], '\0');
 	text[len] = '\n';
@@ -388,7 +423,8 @@ static const struct unit_case cases[] = {
 	UNIT_CASE(answer_takes_the_largest_evidence),
 	UNIT_CASE(result_is_enrolled_or_refused_with_a_reason),
 	UNIT_CASE(result_out_of_form_is_refused_whole),
-	UNIT_CASE(marker_is_three_lines_and_reads_back),
+	UNIT_CASE(tenant_digest_is_tagged),
+	UNIT_CASE(marker_is_four_lines_and_reads_back),
 	{}
 };
 

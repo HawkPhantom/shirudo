@@ -8,8 +8,8 @@ usage: enroll-mock.py <mode> <port> <port-file> <log-dir> <challenge.json>
 
 Speaks the protocol of Documentation/reference/formats/enroll.rst over
 HTTPS on 127.0.0.1:<port> for the aws provider, writes <port-file> once
-bound and serves until killed. It admits the instance <instance> and
-enrolls its key as <node-id>.
+bound and serves until killed. It admits the instance <instance> with
+any tenant token or none and enrolls its key as <node-id>.
 
 It runs no shirudo command: on a target every one waits for the config
 operation lock, which attest enroll holds while it waits for this
@@ -95,7 +95,8 @@ def enroll(raw):
     if (request is None or request.get("schema") != REQUEST_SCHEMA or
             request.get("provider") != "aws" or
             not isinstance(request.get("ak_name"), str) or
-            not NAME.match(request["ak_name"])):
+            not NAME.match(request["ak_name"]) or
+            not isinstance(request.get("tenant_token", ""), str)):
         return 400, b"malformed request"
     ak_name = request["ak_name"]
     if (mode == "policy" or request.get("instance") != {"id": instance} or

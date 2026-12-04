@@ -511,8 +511,9 @@ signed config image.
        body altered by one byte is ``body_mismatch``
    * - ``t4105-attest-enroll``
      - ``attest enroll`` with the ``aws`` provider against
-       :src:`testing/helper/enroll-mock.py`: no service,
-       an asset tag that is no instance ID, a service under another
+       :src:`testing/helper/enroll-mock.py`: no service, a token file
+       that holds no token, which exits 3, an asset tag that is no
+       instance ID, a service under another
        authority, a refusal by policy, the request it sends, a challenge
        past its limit, a rebound key, an answer that activates the
        credential under ``attest verify`` and fails under another, a
