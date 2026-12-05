@@ -28,50 +28,64 @@ INNER JOIN
     GROUP BY ak_name
 ) AS n ON n.ak_name = k.ak_name;
 
+-- Every node the backend knows, with its node_id and its tenant: the
+-- tenant its key enrolled into, empty for a key that has not enrolled.
+-- config_root is that of the newest record, empty for a node without
+-- one.
+CREATE VIEW IF NOT EXISTS shirudo.node_tenants AS
+SELECT n.ak_name AS ak_name, n.node_id AS node_id,
+       e.tenant AS tenant,
+       ifNull(r.config_root, '') AS config_root
+FROM
+(
+    SELECT ak_name, argMinMerge(node_id) AS node_id
+    FROM shirudo.nodes
+    GROUP BY ak_name
+) AS n
+LEFT JOIN
+(
+    SELECT ak_name, tenant
+    FROM shirudo.enrollments FINAL
+) AS e ON e.ak_name = n.ak_name
+LEFT JOIN
+(
+    SELECT k.ak_name AS ak_name, k.config_root AS config_root
+    FROM shirudo.keepalive_latest AS k FINAL
+) AS r ON r.ak_name = n.ak_name;
+
 -- Every label of every node, one row per set it comes from: the set put
 -- under the node's ak_name, the one under its node_id, and the one under
--- the config_root of its newest record. rank orders them by how specific
--- the name is, the ak_name highest.
+-- the config_root of its newest record, each in the node's tenant. rank
+-- orders them by how specific the name is, the ak_name highest.
 CREATE VIEW IF NOT EXISTS shirudo.node_label_items AS
 WITH
 sets AS
 (
-    SELECT toString(by) AS by, node, CAST(labels, 'Array(Tuple(String, String))') AS items
+    SELECT tenant, toString(by) AS by, node, CAST(labels, 'Array(Tuple(String, String))') AS items
     FROM shirudo.label_sets FINAL
-),
-named AS
-(
-    SELECT n.ak_name AS ak_name, n.node_id AS node_id, ifNull(r.config_root, '') AS config_root
-    FROM
-    (
-        SELECT ak_name, argMinMerge(node_id) AS node_id
-        FROM shirudo.nodes
-        GROUP BY ak_name
-    ) AS n
-    LEFT JOIN
-    (
-        SELECT k.ak_name AS ak_name, k.config_root AS config_root
-        FROM shirudo.keepalive_latest AS k FINAL
-    ) AS r ON r.ak_name = n.ak_name
 ),
 found AS
 (
-    SELECT n.ak_name AS ak_name, n.node_id AS node_id, s.by AS by, s.items AS items
-    FROM named AS n
-    INNER JOIN (SELECT * FROM sets WHERE by = 'ak_name') AS s ON s.node = n.ak_name
+    SELECT n.ak_name AS ak_name, n.node_id AS node_id, n.tenant AS tenant, s.by AS by, s.items AS items
+    FROM shirudo.node_tenants AS n
+    INNER JOIN (SELECT * FROM sets WHERE by = 'ak_name') AS s
+        ON s.tenant = n.tenant AND s.node = n.ak_name
     UNION ALL
-    SELECT n.ak_name, n.node_id, s.by, s.items
-    FROM named AS n
-    INNER JOIN (SELECT * FROM sets WHERE by = 'node_id') AS s ON s.node = n.node_id
+    SELECT n.ak_name, n.node_id, n.tenant, s.by, s.items
+    FROM shirudo.node_tenants AS n
+    INNER JOIN (SELECT * FROM sets WHERE by = 'node_id') AS s
+        ON s.tenant = n.tenant AND s.node = n.node_id
     UNION ALL
-    SELECT n.ak_name, n.node_id, s.by, s.items
-    FROM named AS n
-    INNER JOIN (SELECT * FROM sets WHERE by = 'config_root') AS s ON s.node = n.config_root
+    SELECT n.ak_name, n.node_id, n.tenant, s.by, s.items
+    FROM shirudo.node_tenants AS n
+    INNER JOIN (SELECT * FROM sets WHERE by = 'config_root') AS s
+        ON s.tenant = n.tenant AND s.node = n.config_root
     WHERE n.config_root != ''
 )
 SELECT
     f.ak_name AS ak_name,
     f.node_id AS node_id,
+    f.tenant AS tenant,
     f.by AS by,
     multiIf(f.by = 'ak_name', 3, f.by = 'node_id', 2, 1) AS rank,
     item.1 AS key,
@@ -117,15 +131,11 @@ merged AS
 SELECT
     n.ak_name AS ak_name,
     n.node_id AS node_id,
+    n.tenant AS tenant,
     m.labels AS labels,
     m.sources AS sources,
     m.conflicts AS conflicts
-FROM
-(
-    SELECT ak_name, argMinMerge(node_id) AS node_id
-    FROM shirudo.nodes
-    GROUP BY ak_name
-) AS n
+FROM shirudo.node_tenants AS n
 LEFT JOIN merged AS m ON m.ak_name = n.ak_name;
 
 -- The keys whose sets give a node different values: the value that won,
@@ -134,6 +144,7 @@ CREATE VIEW IF NOT EXISTS shirudo.label_conflicts AS
 SELECT
     i.ak_name AS ak_name,
     any(i.node_id) AS node_id,
+    any(i.tenant) AS tenant,
     i.key AS key,
     argMax(i.value, i.rank) AS value,
     argMax(i.by, i.rank) AS by,

@@ -23,13 +23,13 @@ matches: tree sync on the node reads its own ``node.labels``, and nothing
 the job loads reaches a node. Load them from the same source as the
 config images, after each change, or the two drift apart.
 
-1. Write the sets, each named by a node's ``node_id`` or ``ak_name``, or
-   by the ``config_root`` of a config image, for every node that booted
-   it:
+1. Write the sets of one tenant, each named by a node's ``node_id`` or
+   ``ak_name``, or by the ``config_root`` of a config image, for every
+   node of the tenant that booted it:
 
    .. code-block:: json
 
-      {"nodes": [
+      {"tenant": "acme", "nodes": [
         {"config_root": "6d5ed552f448a1c07e3b9d24f5a86c1e0b7d93f2c4e5a6b7180c9d2e3f4a5b6c",
          "labels": {"role": "edge"}},
         {"node_id": "edge-01", "labels": {"role": "edge", "site": "fra"}},
@@ -50,17 +50,22 @@ config images, after each change, or the two drift apart.
       labels-put: config_root 6d5ed552f448a1c07e3b9d24f5a86c1e0b7d93f2c4e5a6b7180c9d2e3f4a5b6c: 1 label
       labels-put: node_id edge-01: 2 labels
       labels-put: ak_name 000b9d72e08380a1: 1 label
-      labels-put: loaded sets: 3
+      labels-put: loaded sets: 3, tenant acme
 
 ``-`` in place of the file reads standard input.
 
 What a set does
 ---------------
 
-A set replaces the whole set stored under its name: a label it leaves out
-is gone. An empty set, ``"labels": {}``, clears it. A node the file does
-not name keeps its labels. The file is loaded in one insert, whole or
-not at all.
+A set replaces the whole set stored under its tenant and name: a label
+it leaves out is gone. An empty set, ``"labels": {}``, clears it. A node
+the file does not name keeps its labels. The file is loaded in one
+insert, whole or not at all.
+
+A set reaches only the nodes of its tenant: those whose key enrolled
+into it (:doc:`enroll-put`). Two tenants can put sets under the same ``node_id`` or
+``config_root``, and each reaches its own nodes. A node of no tenant
+takes no set.
 
 A node's labels are the union of the sets put under its ``ak_name``, its
 ``node_id`` and the ``config_root`` its newest keepalive reports, as the
@@ -77,8 +82,9 @@ and the key is a conflict:
 
 The view ``shirudo.label_conflicts`` has one row per node and key in
 conflict, with the value the node took, the name it came from and every
-value given; query it to report them. After every load the job names each
-one on standard error, whether or not the file caused it:
+value given; query it to report them. After every load the job names
+each one of the tenant's nodes on standard error, whether or not the
+file caused it:
 
 .. code-block:: none
 
@@ -104,8 +110,11 @@ A label is one ``node.labels`` could hold, so that a set copied from that
 file loads as it is and a selector's key and value can match it. The job
 refuses the whole file, with status 1 and a message naming the set, when:
 
-- it is not UTF-8 JSON, or not an object whose one key is ``nodes``, an
-  array; or an object has a key twice;
+- it is not UTF-8 JSON, or not an object whose keys are ``tenant`` and
+  ``nodes``, an array; or an object has a key twice;
+- ``tenant`` is not a lowercase letter or digit followed by up to 62 of
+  ``a-z``, ``0-9``, ``.``, ``_`` and ``-``, or one ``shirudo.tenants``
+  does not hold (:doc:`tenants-put`);
 - a set is not an object with ``labels`` and exactly one of ``node_id``,
   1 to 255 characters with no control character, ``ak_name``, 1 to 255
   lowercase hex digits, and ``config_root``, 64 lowercase hex digits; or
@@ -129,4 +138,5 @@ Connection
 As :src:`tools/backend/jobs/tree-ingest`, the job runs
 ``clickhouse-client`` or the command ``CLICKHOUSE_CLIENT`` names. Its user
 needs ``SELECT`` and ``INSERT`` on ``shirudo.label_sets`` and ``SELECT``
-on the views ``shirudo.label_conflicts`` reads.
+on ``shirudo.tenants`` and on the views ``shirudo.label_conflicts``
+reads.

@@ -25,9 +25,12 @@ follows. The objects that do it are in :src:`tools/backend/sql/40-status.sql`, a
    * - ``shirudo.latest``
      - view
      - The newest record of every node, from ``keepalive_latest``, with the node's ``node_id`` and ``trust``.
+   * - ``shirudo.node_tenants``
+     - view
+     - Every node with its ``node_id``, its tenant and the ``config_root`` of its newest record. The tenant is the one its key enrolled into, or for a key that has not, the one its newest record was filed under.
    * - ``shirudo.node_label_items``
      - view
-     - Every label of every node, one row per set it comes from, see :doc:`labels-put`.
+     - Every label of every node, one row per set its tenant put, see :doc:`labels-put`.
    * - ``shirudo.node_labels``
      - view
      - The labels of every node: the union of its sets, the most specific name's value where they disagree.

@@ -20,7 +20,7 @@ shirudo	keepalive_latest_mv	MaterializedView
 shirudo	keepalive_mv	MaterializedView	
 shirudo	kernel_vulns	ReplacingMergeTree	vuln_id, introduced
 shirudo	label_conflicts	View	
-shirudo	label_sets	ReplacingMergeTree	by, node
+shirudo	label_sets	ReplacingMergeTree	tenant, by, node
 shirudo	latest	View	
 shirudo	node_label_items	View	
 shirudo	node_labels	View	
@@ -30,6 +30,7 @@ shirudo	node_sets	ReplacingMergeTree	ak_name, tree_id, id
 shirudo	node_sets_mv	MaterializedView	
 shirudo	node_status	MergeTree	tenant, node_id, ak_name
 shirudo	node_status_mv	MaterializedView	
+shirudo	node_tenants	View	
 shirudo	node_vulns	MergeTree	tenant, node_id, ak_name, vuln_id, package
 shirudo	node_vulns_mv	MaterializedView	
 shirudo	nodes	AggregatingMergeTree	ak_name

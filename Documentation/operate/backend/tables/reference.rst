@@ -232,8 +232,9 @@ shirudo.label_sets
    :reference: 10,000 rows ≈ 2 MB
    :bytes: 2e+06
 
-   The labels the operator gives a node out of band, one set per node_id,
-   ak_name or config_root. Not what the node's node.labels holds: tree
+   The labels the operator gives a node out of band, one set per tenant
+   and node_id, ak_name or config_root. A set reaches only the nodes of
+   its tenant, as node_tenants gives it. Not what the node's node.labels holds: tree
    sync matches selectors against that file, and nothing here reaches the
    node; a set by config_root is the one place they can agree.
 
@@ -242,6 +243,7 @@ shirudo.label_sets
    - An empty map clears the set. A node's labels are the union of its
      sets in node_labels; label_conflicts lists the keys they disagree on.
 
+   :tenant: The tenant the file named; the first key of the sort.
    :by: Whether node names a node_id, an ak_name, or the config_root of the nodes that booted that config image.
    :node: The node_id, ak_name or config_root.
    :labels: The whole set, key to value.

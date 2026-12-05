@@ -5,16 +5,16 @@
 # jobs/labels-rows.py -- the part of jobs/labels-put that shell does not
 # reach: reading and checking the label sets.
 #
-#   labels-rows.py <sets.json> <rows.jsonl> <put_at>
+#   labels-rows.py <sets.json> <rows.jsonl> <tenant> <put_at>
 #
-# Reads {"nodes": [{"node_id": <name>, "labels": {<key>: <value>, ...}},
-# {"ak_name": <key>, "labels": {...}}, {"config_root": <hash>, "labels":
-# {...}}, ...]} and writes one row of
+# Reads {"tenant": <tenant>, "nodes": [{"node_id": <name>, "labels":
+# {<key>: <value>, ...}}, {"ak_name": <key>, "labels": {...}},
+# {"config_root": <hash>, "labels": {...}}, ...]} and writes one row of
 # shirudo.label_sets per set, in ClickHouse's JSONEachRow format, with
-# put_at, milliseconds since the epoch, on every row. Prints a line per
-# set. A label is one that etc/shirudo/node.labels could hold, so that a
-# set copied from that file loads as it is and a selector's key and value
-# can match it.
+# the tenant and put_at, milliseconds since the epoch, on every row, and
+# the tenant alone to <tenant>. Prints a line per set. A label is one
+# that etc/shirudo/node.labels could hold, so that a set copied from that
+# file loads as it is and a selector's key and value can match it.
 #
 # Exit status: 0; 1 when the file is refused, named on standard error,
 # with nothing written; 2 for wrong usage.
@@ -23,7 +23,7 @@ import json
 import re
 import sys
 
-from common import Refused, parse_json, printable
+from common import TENANT, TENANT_FORM, Refused, parse_json, printable
 
 PROG = "labels-put"
 # As TREE_MAX_LABELS and TREE_STRING_MAX of util/bpm_tree.h.
@@ -84,8 +84,12 @@ def node_of(n, entry):
 
 
 def sets_of(doc):
-    if type(doc) is not dict or set(doc) != {"nodes"}:
-        raise Refused('the file is not an object whose one key is "nodes"')
+    if type(doc) is not dict or set(doc) != {"tenant", "nodes"}:
+        raise Refused('the file is not an object whose keys are "tenant"'
+                      ' and "nodes"')
+    tenant = doc["tenant"]
+    if type(tenant) is not str or not TENANT.fullmatch(tenant):
+        raise Refused("tenant is not " + TENANT_FORM)
     if type(doc["nodes"]) is not list:
         raise Refused("nodes is not an array")
     out, seen = [], set()
@@ -103,7 +107,7 @@ def sets_of(doc):
         for key, value in labels.items():
             check_label(where, key, value)
         out.append((by, node, labels))
-    return out
+    return tenant, out
 
 
 def count_of(n):
@@ -113,14 +117,14 @@ def count_of(n):
 
 
 def main():
-    if len(sys.argv) != 4 or not sys.argv[3].isdigit():
-        print("usage: labels-rows.py <sets.json> <rows.jsonl> <put_at>",
-              file=sys.stderr)
+    if len(sys.argv) != 5 or not sys.argv[4].isdigit():
+        print("usage: labels-rows.py <sets.json> <rows.jsonl> <tenant>"
+              " <put_at>", file=sys.stderr)
         return 2
-    path, rows, put_at = sys.argv[1], sys.argv[2], int(sys.argv[3])
+    path, rows, put_at = sys.argv[1], sys.argv[2], int(sys.argv[4])
     try:
         with open(path, "rb") as f:
-            sets = sets_of(parse_json(f.read(), "the file"))
+            tenant, sets = sets_of(parse_json(f.read(), "the file"))
     except Refused as reason:
         print("%s: %s, nothing loaded" % (PROG, reason), file=sys.stderr)
         return 1
@@ -130,10 +134,12 @@ def main():
         return 1
     with open(rows, "w", encoding="utf-8") as f:
         for by, node, labels in sets:
-            f.write(json.dumps({"by": by, "node": node, "labels": labels,
-                                "put_at": put_at / 1000},
+            f.write(json.dumps({"tenant": tenant, "by": by, "node": node,
+                                "labels": labels, "put_at": put_at / 1000},
                                ensure_ascii=False, separators=(",", ":")))
             f.write("\n")
+    with open(sys.argv[3], "w", encoding="ascii") as f:
+        f.write(tenant + "\n")
     for by, node, labels in sets:
         print("%s: %s %s: %s" % (PROG, by, printable(node),
                                  count_of(len(labels))))

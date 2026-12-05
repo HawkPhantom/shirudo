@@ -2,13 +2,13 @@ labels-put: node_id edge-01: 2 labels
 labels-put: node_id edge-02: 2 labels
 labels-put: ak_name 000b03: 1 label
 labels-put: config_root c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1: 2 labels
-labels-put: loaded sets: 4
+labels-put: loaded sets: 4, tenant acme
 labels-put: conflict: edge-01 (000b01): role=edge from node_id over lab from config_root
 labels-put: conflict: edge-02 (000b02): role=edge from node_id over lab from config_root
 first put: status 0
 labels-put: node_id edge-02: cleared
 labels-put: ak_name 000b01: 3 labels
-labels-put: loaded sets: 2
+labels-put: loaded sets: 2, tenant acme
 labels-put: conflict: edge-01 (000b01): role=edge from ak_name over lab from config_root
 second put: status 0
 labels-put: node_id edge-01: 2 labels
@@ -16,11 +16,23 @@ labels-put: node_id edge-02: 2 labels
 labels-put: ak_name 000b03: 1 label
 labels-put: config_root c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1: 2 labels
 check: status 0
+labels-put: node_id edge-01: 1 label
+labels-put: config_root c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1: 1 label
+labels-put: loaded sets: 2, tenant globex
+another tenant: status 0
 labels-put: the file is not a JSON value, nothing loaded
 not json: status 1
-labels-put: the file is not an object whose one key is "nodes", nothing loaded
+labels-put: the file is not an object whose keys are "tenant" and "nodes", nothing loaded
 not the form: status 1
-labels-put: the file is not an object whose one key is "nodes", nothing loaded
+labels-put: the file is not an object whose keys are "tenant" and "nodes", nothing loaded
+no tenant: status 1
+labels-put: tenant is not a lowercase letter or digit and up to 62 of a-z, 0-9, ., _ and -, nothing loaded
+tenant not a name: status 1
+labels-put: tenant is not a lowercase letter or digit and up to 62 of a-z, 0-9, ., _ and -, nothing loaded
+tenant not text: status 1
+labels-put: the tenant initech is not known; add it with tenants-put, nothing loaded
+unknown tenant: status 1
+labels-put: the file is not an object whose keys are "tenant" and "nodes", nothing loaded
 another top key: status 1
 labels-put: set 1 does not name its node by exactly one of node_id, ak_name and config_root, nothing loaded
 both names: status 1
@@ -52,10 +64,11 @@ labels-put: cannot read none.json, nothing loaded
 no file: status 1
 usage: labels-put [--check] <sets.json>|-
 no argument: status 2
-core-01	000b03	{'role':'core'}	{'role':'ak_name'}	0
-edge-01	000b01	{'image':'base','rack':'r 7','role':'edge','site':'fra'}	{'image':'config_root','rack':'ak_name','role':'ak_name','site':'ak_name'}	1
-edge-02	000b02	{'image':'base','role':'lab'}	{'image':'config_root','role':'config_root'}	0
-lab-01	000b04	{'image':'base','role':'lab'}	{'image':'config_root','role':'config_root'}	0
-edge-01	000b01	role	edge	ak_name	[(3,'ak_name','edge'),(2,'node_id','edge'),(1,'config_root','lab')]
-items	12
-sets	6
+acme	core-01	000b03	{'role':'core'}	{'role':'ak_name'}	0
+acme	edge-01	000b01	{'image':'base','rack':'r 7','role':'edge','site':'fra'}	{'image':'config_root','rack':'ak_name','role':'ak_name','site':'ak_name'}	1
+acme	edge-02	000b02	{'image':'base','role':'lab'}	{'image':'config_root','role':'config_root'}	0
+acme	lab-01	000b04	{'image':'base','role':'lab'}	{'image':'config_root','role':'config_root'}	0
+globex	edge-01	000b05	{'role':'web','site':'nyc'}	{'role':'config_root','site':'node_id'}	0
+acme	edge-01	000b01	role	edge	ak_name	[(3,'ak_name','edge'),(2,'node_id','edge'),(1,'config_root','lab')]
+items	14
+sets	8

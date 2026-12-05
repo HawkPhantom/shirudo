@@ -30,17 +30,26 @@ Views, functions and jobs
    keepalive_latest FINAL joined to nodes: the newest record of every node
    with its tenant, node_id and trust.
 
+``shirudo.node_tenants``
+   view.
+
+   nodes joined to enrollments and keepalive_latest: every node with its
+   node_id, its tenant and the config_root of its newest record. The
+   tenant is the one its key enrolled into, empty for a key that has not
+   enrolled.
+
 ``shirudo.node_label_items``
    view.
 
-   label_sets FINAL joined to nodes and keepalive_latest: one row per
-   node, set and label, from the sets put under the node's ak_name, its
+   label_sets FINAL joined to node_tenants: one row per node, set and
+   label, from the sets the node's tenant put under its ak_name, its
    node_id and the config_root of its newest record, with rank 3, 2 and 1.
 
 ``shirudo.node_labels``
    view.
 
-   node_label_items per node: labels, the union of its sets, where a key
+   node_label_items per node, with its tenant: labels, the union of its
+   sets, where a key
    in several takes the value of the highest rank; sources, per key, the
    name that value was put under; conflicts, how many keys the sets gave
    different values.
@@ -48,8 +57,8 @@ Views, functions and jobs
 ``shirudo.label_conflicts``
    view.
 
-   node_label_items per node and key whose sets give different values:
-   the value of the highest rank, by, its name, and given, every
+   node_label_items per node and key whose sets give different values,
+   with the node's tenant: the value of the highest rank, by, its name, and given, every
    (rank, by, value), highest first.
 
 ``shirudo.history_conflicts``

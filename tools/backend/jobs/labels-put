@@ -7,15 +7,16 @@
 #
 #   jobs/labels-put [--check] <sets.json>|-
 #
-# The file names each node by node_id or by ak_name, or every node booted
-# from a config image by its config_root, and gives the whole set of
-# labels, which replaces the one stored under that name; an empty set
-# clears it. Nodes the file does not name keep theirs. The file is
-# loaded whole or not at all. --check reads and checks it, and loads
+# The file names a tenant, one shirudo.tenants holds, and, in it, each
+# node by node_id or by ak_name, or every node booted from a config image
+# by its config_root, and gives the whole set of labels, which replaces
+# the one stored under that tenant and name; an empty set clears it. A
+# set reaches only the nodes of its tenant. Nodes the file does not name keep theirs. The file
+# is loaded whole or not at all. --check reads and checks it, and loads
 # nothing. A node's labels are the union of its sets; once loaded, every
-# key whose sets give a node different values is named on standard error,
-# as shirudo.label_conflicts has it, and the most specific name's value
-# is the one the node takes.
+# key whose sets give a node of the tenant different values is named on
+# standard error, as shirudo.label_conflicts has it, and the most
+# specific name's value is the one the node takes.
 #
 #   CLICKHOUSE_CLIENT  the client command and its options, split at
 #                      spaces. Default: clickhouse-client, which reads
@@ -55,7 +56,9 @@ else
 fi
 
 if [ "$check" -eq 1 ]; then
-	python3 "$here/labels-rows.py" "$work/sets.json" "$work/rows.jsonl" 0
+	python3 "$here/labels-rows.py" "$work/sets.json" "$work/rows.jsonl" \
+		"$work/tenant" 0 || exit 1
+	tenant_known "$(cat "$work/tenant")"
 	exit
 fi
 
@@ -65,22 +68,26 @@ put_at=$(client --query 'SELECT toUnixTimestamp64Milli(greatest(now64(3),
 	(SELECT max(put_at) FROM shirudo.label_sets) + toIntervalMillisecond(1)))' \
 	</dev/null) || die 'cannot read shirudo.label_sets, nothing loaded'
 python3 "$here/labels-rows.py" "$work/sets.json" "$work/rows.jsonl" \
-	"$put_at" >"$work/summary" || exit 1
+	"$work/tenant" "$put_at" >"$work/summary" || exit 1
+tenant=$(cat "$work/tenant")
+tenant_known "$tenant"
 # One insert, one block: the sets land together or not at all.
 if [ -s "$work/rows.jsonl" ]; then
 	client --query 'INSERT INTO shirudo.label_sets FORMAT JSONEachRow' \
 		<"$work/rows.jsonl" || die 'cannot insert into shirudo.label_sets, nothing loaded'
 fi
 cat "$work/summary"
-printf 'labels-put: loaded sets: %d\n' "$(wc -l <"$work/rows.jsonl")"
+printf 'labels-put: loaded sets: %d, tenant %s\n' \
+	"$(wc -l <"$work/rows.jsonl")" "$tenant"
 
 # The sets are in; a conflict is the operator's to resolve, not a failed
-# load.
-client --query "SELECT concat('labels-put: conflict: ', node_id, ' (', ak_name, '): ',
+# load. Another tenant's conflicts are not this file's to report.
+client --param_tenant="$tenant" --query "SELECT concat('labels-put: conflict: ', node_id, ' (', ak_name, '): ',
 	key, '=', value, ' from ', by, ' over ',
 	arrayStringConcat(arrayMap(x -> concat(x.3, ' from ', x.2),
 		arrayFilter(x -> x.3 != value, given)), ', '))
-	FROM shirudo.label_conflicts ORDER BY node_id, ak_name, key FORMAT TSVRaw" \
+	FROM shirudo.label_conflicts WHERE tenant = {tenant:String}
+	ORDER BY node_id, ak_name, key FORMAT TSVRaw" \
 	</dev/null >"$work/conflicts" ||
 	die 'the sets are loaded, but shirudo.label_conflicts cannot be read'
 cat "$work/conflicts" >&2
