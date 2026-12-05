@@ -2,10 +2,17 @@
 # Copyright (c) 2026 Authors of shirudo
 #
 # jobs/common.py -- what the *-rows.py scripts of the jobs share: JSON
-# read strictly, text made safe for a message, and rows written in
-# ClickHouse's JSONEachRow format.
+# read strictly, text made safe for a message, a tenant's name, and rows
+# written in ClickHouse's JSONEachRow format.
 
 import json
+import re
+
+# A tenant's name, as tenant_valid() of job.sh takes it, and how a
+# refusal describes it.
+TENANT = re.compile(r"[a-z0-9][a-z0-9._-]{0,62}")
+TENANT_FORM = ("a lowercase letter or digit and up to 62 of a-z, 0-9, ., _"
+               " and -")
 
 
 class Refused(Exception):

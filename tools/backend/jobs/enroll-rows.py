@@ -25,7 +25,7 @@ import json
 import re
 import sys
 
-from common import Refused, parse_json, printable
+from common import TENANT, TENANT_FORM, Refused, parse_json, printable
 
 PROG = "enroll-put"
 # The attestation key's name is 000b, TPM_ALG_SHA256, and the SHA-256
@@ -38,8 +38,6 @@ TPM_NAMES = {
                 "000c and 96 or 000b and 64"),
 }
 TEXT = re.compile(r"[^\x00-\x1f\x7f]{1,255}")
-# A tenant's name, as the services take it.
-TENANT = re.compile(r"[a-z0-9][a-z0-9._-]{0,62}")
 KEYS = {"ak_name", "ek_name", "node_id"}
 
 
@@ -85,8 +83,7 @@ def bindings_of(doc):
                       " character")
     tenant = doc["tenant"]
     if type(tenant) is not str or not TENANT.fullmatch(tenant):
-        raise Refused("tenant is not a lowercase letter or digit and up to"
-                      " 62 of a-z, 0-9, ., _ and -")
+        raise Refused("tenant is not " + TENANT_FORM)
     if type(doc["nodes"]) is not list:
         raise Refused("nodes is not an array")
     out, seen = [], set()
