@@ -1358,8 +1358,6 @@ static int status_otel_load(struct config *cfg, struct otel_opts *opts,
 	}
 	opts->endpoint = cfg->map_export_otel_endpoint[0] ?
 		cfg->map_export_otel_endpoint : NULL;
-	opts->tenant_id = cfg->map_export_tenant_id[0] ?
-		cfg->map_export_tenant_id : NULL;
 	opts->allow_insecure = cfg->map_export_otel_insecure;
 	opts->retries = cfg->map_export_otel_retries;
 	opts->otlp_max_bytes = cfg->map_export_otlp_max_bytes;

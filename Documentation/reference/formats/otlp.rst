@@ -52,7 +52,7 @@ Transport
      - ``Content-Type: application/json``,
        ``Content-Encoding: gzip`` when compression is on,
        ``User-Agent: shirudo OTel-OTLP-Exporter-C/1``, the configured
-       headers, ``X-Tenant-ID``, and ``Authorization: Bearer <token>``
+       headers and ``Authorization: Bearer <token>``
        with the token of the file ``tenant.token_file`` names, when it
        names one.
    * - Compression
@@ -155,9 +155,7 @@ services read them from ``/etc/shirudo/map-export.env``.
        9110), a value that holds a control character other than tab
        before or after decoding, ``%00`` included, and the names
        ``Content-Type``, ``Content-Encoding``, ``Content-Length``,
-       ``Host`` and ``User-Agent``. One ``X-Tenant-ID`` is allowed and
-       must be a valid tenant id. A tenant id from the command line or
-       the config replaces it. ``Authorization`` is refused when
+       ``Host`` and ``User-Agent``. ``Authorization`` is refused when
        ``tenant.token_file`` names a file.
    * - ``OTEL_EXPORTER_OTLP_CERTIFICATE``
      - CA bundle for the collector's certificate.
@@ -166,10 +164,6 @@ services read them from ``/etc/shirudo/map-export.env``.
      - Client certificate and key for mutual TLS. Both or neither.
    * - ``OTEL_EXPORTER_OTLP_TIMEOUT``
      - Milliseconds, 1 to 120000.
-
-A tenant id, from ``--tenant-id=<id>`` or ``map_export.tenant_id``, is 1
-to 128 characters from ``A-Z``, ``a-z``, ``0-9``, ``.``, ``_`` and
-``-``. shirudo sends it as ``X-Tenant-ID``.
 
 .. _otlp-resource-scope:
 

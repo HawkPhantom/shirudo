@@ -187,7 +187,7 @@ identify your hosts and your infrastructure:
    * - Certificate SHA-256 values and fingerprints
      - ``status.json`` and the eventlog in it
      - Your signing keys
-   * - Registry hosts and repositories, OTLP endpoint, S3 URI, tenant ID
+   * - Registry hosts and repositories, OTLP endpoint, S3 URI
      - The journal of the bpm and export units, ``shirudo config``
      - Your infrastructure
    * - Addresses, user names, paths

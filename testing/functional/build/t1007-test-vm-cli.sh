@@ -559,7 +559,6 @@ test_expect_success 'make -C testing vm and test-vm share named mode support' '
 	grep -Fq "VMS_DIR=\"\${VM_ROOT}/vms\"" vm/run.sh &&
 	grep -Fq "mktemp -d \"\${VMS_DIR}/\${VM_MODE}\${VM_SUITE:+-\$VM_SUITE}-XXXXXX\"" \
 		vm/run.sh &&
-	grep -q "VM_TENANT" vm/run.sh &&
 	grep -q "while :; do sleep 3600; done" vm/run.sh
 '
 
@@ -785,25 +784,23 @@ test_expect_success 'test-vm supports secure and explicit insecure map-export mo
 	grep -q "map_export.otel_endpoint = \$endpoint" vm/guest.sh &&
 	grep -q "map_export.otel_insecure = \$insecure" vm/guest.sh &&
 	grep -q "OTEL_EXPORTER_OTLP_CERTIFICATE=/etc/shirudo/otel/ca.pem" \
-		vm/guest.sh &&
-	grep -q "map_export.tenant_id = \$tenant_id" vm/guest.sh
+		vm/guest.sh
 '
 
 test_expect_success 'test-vm rejects incomplete map-export bridge settings' '
 	printf kernel >"$WORK/map-export-kernel" &&
 	! TEST_VM_WORK_DIR="$WORK/incomplete-map-export" \
 		TEST_VM_KERNEL="$WORK/map-export-kernel" \
-		TEST_VM_MAP_EXPORT_ENDPOINT=http://otel.test:4318 \
 		TEST_VM_MAP_EXPORT_INSECURE=true "$RUNNER" \
 		>"$WORK/incomplete-map-export.out" 2>&1 &&
-	grep -q "must be set together" "$WORK/incomplete-map-export.out"
+	grep -q "require TEST_VM_MAP_EXPORT_ENDPOINT" \
+		"$WORK/incomplete-map-export.out"
 '
 
 test_expect_success 'test-vm accepts secure HTTPS export without insecure setting' '
 	! TEST_VM_WORK_DIR="$WORK/secure-map-export" \
 		TEST_VM_KERNEL="$WORK/map-export-kernel" \
-		TEST_VM_MAP_EXPORT_ENDPOINT=https://otel.test:4318 \
-		TEST_VM_MAP_EXPORT_TENANT_ID=tenant-test "$RUNNER" \
+		TEST_VM_MAP_EXPORT_ENDPOINT=https://otel.test:4318 "$RUNNER" \
 		>"$WORK/secure-map-export.out" 2>&1 &&
 	! grep -q "must be exactly true" "$WORK/secure-map-export.out" &&
 	! grep -q "must be true or false" "$WORK/secure-map-export.out"
@@ -812,8 +809,7 @@ test_expect_success 'test-vm accepts secure HTTPS export without insecure settin
 test_expect_success 'test-vm rejects cleartext export without explicit insecure setting' '
 	! TEST_VM_WORK_DIR="$WORK/cleartext-map-export" \
 		TEST_VM_KERNEL="$WORK/map-export-kernel" \
-		TEST_VM_MAP_EXPORT_ENDPOINT=http://otel.test:4318 \
-		TEST_VM_MAP_EXPORT_TENANT_ID=tenant-test "$RUNNER" \
+		TEST_VM_MAP_EXPORT_ENDPOINT=http://otel.test:4318 "$RUNNER" \
 		>"$WORK/cleartext-map-export.out" 2>&1 &&
 	grep -q "HTTP map-export endpoints require TEST_VM_MAP_EXPORT_INSECURE=true" \
 		"$WORK/cleartext-map-export.out"
@@ -823,7 +819,6 @@ test_expect_success 'test-vm validates a custom OTEL CA file before boot' '
 	! TEST_VM_WORK_DIR="$WORK/missing-map-export-ca" \
 		TEST_VM_KERNEL="$WORK/map-export-kernel" \
 		TEST_VM_MAP_EXPORT_ENDPOINT=https://otel.test:4318 \
-		TEST_VM_MAP_EXPORT_TENANT_ID=tenant-test \
 		TEST_VM_MAP_EXPORT_CA="$WORK/no-ca.pem" "$RUNNER" \
 		>"$WORK/missing-map-export-ca.out" 2>&1 &&
 	grep -q "TEST_VM_MAP_EXPORT_CA is not a readable regular file" \

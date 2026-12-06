@@ -187,11 +187,6 @@ Settings
      - ``http`` or ``https`` URL, at most 2047 bytes, or empty
      - Empty
      - Config image
-   * - ``map_export.tenant_id``
-     - 1 to 128 characters from ``A-Z``, ``a-z``, ``0-9``, ``.``,
-       ``_``, ``-``, or empty
-     - Empty
-     - Config image
    * - ``map_export.otel_insecure``
      - ``true`` or ``false``
      - ``false``
@@ -267,8 +262,6 @@ Settings
        and without ``--otel``, ``upatch map --all`` sends no OTLP. Plain
        ``http`` is accepted for ``localhost``, ``127.0.0.1`` and
        ``[::1]`` only, unless ``map_export.otel_insecure`` is ``true``.
-   * - ``map_export.tenant_id``
-     - Sent as the ``X-Tenant-ID`` header.
    * - ``map_export.otel_insecure``
      - ``true`` allows ``http`` to any host and turns off certificate and
        host name verification for ``https``. An OTLP export that would

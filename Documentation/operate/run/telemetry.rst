@@ -114,10 +114,8 @@ The destination belongs in the signed config image, in
    .. code-block:: text
 
       map_export.otel_endpoint = https://<collector-host>:4318
-      map_export.tenant_id = <tenant>
 
-   ``<collector-host>`` is the collector's DNS name. ``<tenant>`` is an
-   optional label that the target sends as the ``X-Tenant-ID`` header.
+   ``<collector-host>`` is the collector's DNS name.
 
 #. Build, sign and activate the config, as described in
    :ref:`deliver-packages-config-update`.
@@ -131,7 +129,6 @@ The destination belongs in the signed config image, in
       ...
       map_export.json_path =
       map_export.otel_endpoint =
-      map_export.tenant_id = config-boot-keys
       map_export.otel_insecure = false
       map_export.otel_retries = 3
       map_export.s3_uri =
@@ -156,10 +153,6 @@ The config image accepts these keys:
        ``/v1/metrics``. ``http://`` is allowed only to ``localhost``,
        ``127.0.0.1`` and ``[::1]``, and a URL with a user name or
        password is refused. Default: empty.
-   * - ``map_export.tenant_id``
-     - Value of the ``X-Tenant-ID`` header, 1 to 128 characters from
-       ``A-Z``, ``a-z``, ``0-9``, ``.``, ``_`` and ``-``. Default: empty,
-       no header.
    * - ``map_export.otel_insecure``
      - ``true`` allows ``http://`` to any host and turns off certificate
        and host name checks for ``https://``. The command prints a
@@ -254,9 +247,9 @@ Set up the collector
 The target speaks OTLP/HTTP with JSON bodies and nothing else:
 ``POST <base>/v1/logs`` and ``POST <base>/v1/metrics`` with
 ``Content-Type: application/json``, optional ``Content-Encoding: gzip``,
-``X-Tenant-ID``, and ``Authorization: Bearer`` with the tenant token
-when ``tenant.token_file`` names one. It uses TLS 1.3 with the hybrid
-key exchange groups ``SecP384r1MLKEM1024``, ``X25519MLKEM768`` and
+and ``Authorization: Bearer`` with the tenant token when
+``tenant.token_file`` names one. It uses TLS 1.3 with the hybrid key
+exchange groups ``SecP384r1MLKEM1024``, ``X25519MLKEM768`` and
 ``SecP256r1MLKEM768`` only. A collector that offers no hybrid group is
 refused, unless its exact DNS name is in ``tls.classical_hosts`` in the
 runtime image's
@@ -299,6 +292,13 @@ reboot.
 #. Restart the collector. Keep the keepalive body a string on its way
    to storage: a processor that parses it into a structure or rewrites
    it breaks the quote.
+
+The target names no tenant to route by: a header it sends, from its
+config or from ``/etc/shirudo/map-export.env``, says what root on the
+target chose. Route by a credential the backend checks instead, the
+tenant token or a client certificate, or by the key that signed the
+record: the example backend files each keepalive under the tenant its
+attestation key enrolled into (:doc:`/operate/backend/index`).
 
 Any HTTPS server that accepts those two requests works as a destination.
 It answers ``200`` to accept. A ``200`` whose ``partialSuccess`` reports

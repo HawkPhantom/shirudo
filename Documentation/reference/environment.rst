@@ -171,8 +171,7 @@ per-signal variable takes precedence over the generic one. See
      - Comma-separated ``name=value`` pairs, values percent-decoded.
        ``Content-Type``, ``Content-Encoding``, ``Content-Length``,
        ``Host`` and ``User-Agent`` are refused, and ``Authorization``
-       when ``tenant.token_file`` names a file. An ``X-Tenant-ID`` pair
-       yields to ``map_export.tenant_id`` and ``--tenant-id``.
+       when ``tenant.token_file`` names a file.
    * - ``OTEL_EXPORTER_OTLP_[<SIGNAL>_]CERTIFICATE``
      - CA file for the collector's certificate.
    * - ``OTEL_EXPORTER_OTLP_[<SIGNAL>_]CLIENT_CERTIFICATE``,

@@ -340,7 +340,6 @@ enum upatch_map_opt {
 	UPATCH_MAP_PEEK,
 	UPATCH_MAP_OTEL,
 	UPATCH_MAP_OTEL_ENDPOINT,
-	UPATCH_MAP_TENANT_ID,
 	UPATCH_MAP_OTEL_INSECURE,
 	UPATCH_MAP_OTEL_RETRIES,
 	UPATCH_MAP_S3_URI,
@@ -359,8 +358,6 @@ static const struct opt_spec upatch_map_opts[] = {
 		"export maps through signed decoders or automatic classification" },
 	[UPATCH_MAP_OTEL_ENDPOINT] = { "--otel-endpoint", 0, 0, "<url>",
 		"OTLP base URL (signal path is appended)" },
-	[UPATCH_MAP_TENANT_ID] = { "--tenant-id", 0, 0, "<id>",
-		"add X-Tenant-ID to OTLP requests" },
 	[UPATCH_MAP_OTEL_INSECURE] = { "--otel-insecure", 0, 0, NULL,
 		"allow cleartext remote OTLP or disable HTTPS verification" },
 	[UPATCH_MAP_OTEL_RETRIES] = { "--otel-retries", 0, 0, "<0-10>",
@@ -4625,13 +4622,6 @@ static int cmd_upatch_map(int argc, const char **argv)
 		case UPATCH_MAP_OTEL_ENDPOINT:
 			otel_opts.endpoint = p.value;
 			break;
-		case UPATCH_MAP_TENANT_ID:
-			if (!tenant_id_valid(p.value)) {
-				opt_usage(&p, "--tenant-id takes 1..128 characters using A-Z, a-z, 0-9, '.', '_', or '-'");
-				return EXIT_USAGE;
-			}
-			otel_opts.tenant_id = p.value;
-			break;
 		case UPATCH_MAP_OTEL_INSECURE:
 			otel_opts.allow_insecure = true;
 			break;
@@ -4683,10 +4673,6 @@ static int cmd_upatch_map(int argc, const char **argv)
 			    export_cfg.map_export_otel_endpoint[0])
 				otel_opts.endpoint =
 					export_cfg.map_export_otel_endpoint;
-			if (!otel_opts.tenant_id &&
-			    export_cfg.map_export_tenant_id[0])
-				otel_opts.tenant_id =
-					export_cfg.map_export_tenant_id;
 			if (!opt_given(&p, UPATCH_MAP_OTEL_INSECURE))
 				otel_opts.allow_insecure =
 					export_cfg.map_export_otel_insecure;
@@ -4705,7 +4691,7 @@ static int cmd_upatch_map(int argc, const char **argv)
 		}
 	}
 
-	if ((otel_opts.endpoint || otel_opts.tenant_id || otel_opts.s3_uri ||
+	if ((otel_opts.endpoint || otel_opts.s3_uri ||
 	     opt_given(&p, UPATCH_MAP_OTEL_INSECURE) ||
 	     opt_given(&p, UPATCH_MAP_OTEL_RETRIES)) && !otel) {
 		opt_usage(&p, "OTLP options require --otel");

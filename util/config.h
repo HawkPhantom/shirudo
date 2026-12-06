@@ -14,7 +14,6 @@
 #include <shirudo/compiler.h>
 #include <shirudo/misc.h>
 
-#include "tenant_id.h"
 
 #define OWNER_AUTH_MAX	256
 #define TPM_TCTI_MAX	256
@@ -49,7 +48,6 @@ struct config {
 	bool		map_export_valid;
 	char		map_export_json_path[MAP_EXPORT_PATH_MAX];
 	char		map_export_otel_endpoint[MAP_EXPORT_ENDPOINT_MAX];
-	char		map_export_tenant_id[TENANT_ID_MAX + 1];
 	bool		map_export_otel_insecure;
 	__u32		map_export_otel_retries;
 	char		map_export_s3_uri[MAP_EXPORT_URI_MAX];

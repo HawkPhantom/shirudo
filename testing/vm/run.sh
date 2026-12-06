@@ -15,8 +15,7 @@
 #
 # VM_MODE=test|serve|interactive|node selects the mode. VM_NAME optionally
 # selects a stable state directory; if omitted, a unique name is allocated
-# atomically. VM_TENANT is used as the map-export tenant when OTEL export is
-# enabled. VM_VERBOSE=1 streams the QEMU output of a VM that runs tests to
+# atomically. VM_VERBOSE=1 streams the QEMU output of a VM that runs tests to
 # the terminal as well as the console log.
 #
 # TEST_VM_SERVE_COMMAND names a program a serve-mode VM runs on the host,
@@ -103,7 +102,6 @@ VM_INITRD_MODULES="${TEST_VM_INITRD_MODULES:-base systemd systemd-initrd dracut-
 INITRD=""
 VM_VERBOSE="${VM_VERBOSE:-0}"
 VM_NAME_REQUEST="${VM_NAME:-}"
-VM_TENANT="${VM_TENANT:-}"
 VM_SSH_COMMAND="${VM_SSH_COMMAND:-}"
 SSH_PORT_REQUEST="${TEST_VM_SSH_PORT:-}"
 PRIVATE_DIR="${TEST_VM_PRIVATE_DIR:-}"
@@ -117,7 +115,6 @@ else
 	KERNEL_ARTIFACT_DIR="$KERNEL_ARTIFACT_INPUT"
 fi
 MAP_EXPORT_ENDPOINT="${TEST_VM_MAP_EXPORT_ENDPOINT:-}"
-LEGACY_MAP_EXPORT_TENANT_ID="${TEST_VM_MAP_EXPORT_TENANT_ID:-}"
 MAP_EXPORT_INSECURE="${TEST_VM_MAP_EXPORT_INSECURE:-}"
 MAP_EXPORT_CA="${TEST_VM_MAP_EXPORT_CA:-}"
 OCI_CA="${TEST_VM_OCI_CA:-}"
@@ -128,7 +125,6 @@ BPM_OCI_INDEX_REPOSITORY="${TEST_VM_BPM_OCI_INDEX_REPOSITORY:-}"
 BPM_OCI_INDEX_CERT="${TEST_VM_BPM_OCI_INDEX_CERT:-}"
 BPM_OCI_SOURCE="default"
 BPM_OCI_ENDPOINT=""
-MAP_EXPORT_TENANT_ID=""
 MAP_EXPORT_ENABLED=0
 RUN_DIR=""
 SSH_DIR=""
@@ -269,23 +265,12 @@ validate_map_export()
 {
 	local configured=0
 
-	if [[ -n "$VM_TENANT" && -n "$LEGACY_MAP_EXPORT_TENANT_ID" &&
-	      "$VM_TENANT" != "$LEGACY_MAP_EXPORT_TENANT_ID" ]]; then
-		die "VM_TENANT and TEST_VM_MAP_EXPORT_TENANT_ID conflict"
-	fi
-	if [[ -z "$VM_TENANT" ]]; then
-		VM_TENANT="$LEGACY_MAP_EXPORT_TENANT_ID"
-	fi
-	MAP_EXPORT_TENANT_ID="$VM_TENANT"
-
 	[[ -n "$MAP_EXPORT_ENDPOINT" ]] && configured=$((configured + 1))
 	[[ -n "$MAP_EXPORT_INSECURE" ]] && configured=$((configured + 1))
 	[[ -n "$MAP_EXPORT_CA" ]] && configured=$((configured + 1))
 	if (( configured == 0 )); then
 		return
 	fi
-	[[ -n "$MAP_EXPORT_TENANT_ID" ]] ||
-		die "TEST_VM_MAP_EXPORT_ENDPOINT and VM_TENANT must be set together"
 	[[ -n "$MAP_EXPORT_ENDPOINT" ]] ||
 		die "TEST_VM_MAP_EXPORT_CA and TEST_VM_MAP_EXPORT_INSECURE require TEST_VM_MAP_EXPORT_ENDPOINT"
 	if [[ -z "$MAP_EXPORT_INSECURE" ]]; then
@@ -315,8 +300,6 @@ validate_map_export()
 		die "TEST_VM_MAP_EXPORT_ENDPOINT is too long"
 	[[ "$MAP_EXPORT_ENDPOINT" != *[[:space:]]* ]] ||
 		die "TEST_VM_MAP_EXPORT_ENDPOINT must not contain whitespace"
-	[[ "$MAP_EXPORT_TENANT_ID" =~ ^[A-Za-z0-9._-]{1,128}$ ]] ||
-		die "VM_TENANT must contain 1..128 characters from A-Z, a-z, 0-9, '.', '_', '-'"
 	MAP_EXPORT_ENABLED=1
 }
 
@@ -1905,8 +1888,6 @@ if [[ "$MAP_EXPORT_ENABLED" -eq 1 ]]; then
 	{
 		printf '      export TEST_VM_MAP_EXPORT_ENDPOINT=%q\n' \
 			"$MAP_EXPORT_ENDPOINT"
-		printf '      export TEST_VM_MAP_EXPORT_TENANT_ID=%q\n' \
-			"$MAP_EXPORT_TENANT_ID"
 		printf '      export TEST_VM_MAP_EXPORT_INSECURE=%q\n' \
 			"$MAP_EXPORT_INSECURE"
 		if [[ -n "$OTEL_CA_DIR" ]]; then

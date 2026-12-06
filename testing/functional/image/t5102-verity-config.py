@@ -115,8 +115,7 @@ def snapshot(label):
                      if (IMAGES / (name + ".roothash")).exists() and
                      root(name) == status["root_hash"]), None)
     require(selected is not None, f"unexpected current root: {status}")
-    tenant = "tenant-config-0000" if selected == "config-otel" else selected
-    require(f"map_export.tenant_id = {tenant}\n" in effects["settings"],
+    require(f"# config image {selected}\n" in effects["settings"],
             "mounted settings do not match the selected root")
     nonce = secrets.token_hex(32)
     evidence = json.loads(run(label + "-evidence", "attest",

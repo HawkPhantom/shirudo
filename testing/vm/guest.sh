@@ -194,15 +194,13 @@ configure_bpm_tree()
 configure_map_export()
 {
 	local endpoint="${TEST_VM_MAP_EXPORT_ENDPOINT:-}"
-	local tenant_id="${TEST_VM_MAP_EXPORT_TENANT_ID:-}"
 	local insecure="${TEST_VM_MAP_EXPORT_INSECURE:-}"
 	local ca_file="${TEST_VM_MAP_EXPORT_CA:-}"
 
-	if [[ -z "$endpoint" && -z "$tenant_id" && -z "$insecure" &&
-	      -z "$ca_file" ]]; then
+	if [[ -z "$endpoint" && -z "$insecure" && -z "$ca_file" ]]; then
 		return 0
 	fi
-	[[ -n "$endpoint" && -n "$tenant_id" &&
+	[[ -n "$endpoint" &&
 	   ("$insecure" == "true" || "$insecure" == "false") ]] || {
 		log "invalid map-export bridge settings"
 		return 1
@@ -244,7 +242,6 @@ configure_map_export()
 	printf '%s\n' \
 		"map_export.otel_endpoint = $endpoint" \
 		"map_export.otel_insecure = $insecure" \
-		"map_export.tenant_id = $tenant_id" \
 		>/etc/shirudo/shirudo.conf
 }
 

@@ -29,7 +29,6 @@ enum otel_mode {
 
 struct otel_opts {
 	const char	*endpoint;
-	const char	*tenant_id;
 	/*
 	 * Sent as "Authorization: Bearer", by which the backend files what
 	 * is sent under the tenant; an Authorization header of

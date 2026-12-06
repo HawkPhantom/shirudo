@@ -122,7 +122,6 @@ int cmd_config(int argc, const char **argv)
 	printf("map_export.json_path = %s\n", cfg.map_export_json_path);
 	printf("map_export.otel_endpoint = %s\n",
 	       cfg.map_export_otel_endpoint);
-	printf("map_export.tenant_id = %s\n", cfg.map_export_tenant_id);
 	printf("map_export.otel_insecure = %s\n",
 	       cfg.map_export_otel_insecure ? "true" : "false");
 	printf("map_export.otel_retries = %u\n",

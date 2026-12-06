@@ -141,7 +141,6 @@ The command prints:
    # /etc/shirudo/map-export.env for the systemd service.
    map_export.json_path =
    map_export.otel_endpoint =
-   map_export.tenant_id = config-boot-keys
    map_export.otel_insecure = false
    map_export.otel_retries = 3
    map_export.s3_uri =

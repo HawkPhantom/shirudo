@@ -88,7 +88,7 @@ malformed UTF-8, is not sent either; the body ``status`` builds is never
 one.
 
 The keepalive uses ``map_export.otel_endpoint``,
-``map_export.tenant_id``, ``map_export.otel_insecure``,
+``map_export.otel_insecure``,
 ``map_export.otel_retries`` and ``map_export.otlp_max_bytes``.
 ``status --otel`` exits ``1`` when the export fails and ``2`` when the
 ``map_export.*`` settings are invalid.

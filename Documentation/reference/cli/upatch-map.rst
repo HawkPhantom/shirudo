@@ -21,9 +21,8 @@ Usage
 
    shirudo upatch map [<upatch>] [--json | --json=<path>]
    shirudo upatch map <upatch> <map> [--json | --json=<path>] [--show-full] [--peek]
-                      [--otel [--otel-endpoint=<url>] [--tenant-id=<id>]
-                              [--otel-insecure] [--otel-retries=<retries>]
-                              [--s3-uri=<uri>]]
+                      [--otel [--otel-endpoint=<url>] [--otel-insecure]
+                              [--otel-retries=<retries>] [--s3-uri=<uri>]]
    shirudo upatch map --all [--json | --json=<path>] [--show-full] [--peek]
                       [--otel [<otlp-options>]]
 
@@ -124,10 +123,6 @@ Options
      - ``map_export.otel_endpoint`` with ``--all``, else the
        ``OTEL_EXPORTER_OTLP_*`` variables, else ``http://localhost:4318``
      - OTLP base URL. The signal path is appended.
-   * - ``--tenant-id``
-     - ``<id>``, 1 to 128 of ``A-Z a-z 0-9 . _ -``
-     - ``map_export.tenant_id`` with ``--all``
-     - Send an ``X-Tenant-ID`` header.
    * - ``--otel-insecure``
      - none
      - ``map_export.otel_insecure`` with ``--all``
@@ -201,7 +196,7 @@ Send one map to a collector:
 
 .. code-block:: console
 
-   target# shirudo upatch map kernel-obs exec --otel --otel-endpoint=https://collector.example:4318 --tenant-id=fleet-eu-1
+   target# shirudo upatch map kernel-obs exec --otel --otel-endpoint=https://collector.example:4318
 
 Related
 -------

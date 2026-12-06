@@ -182,7 +182,7 @@ def snapshot(label):
     status = json.loads(config.run(label + "-status", "image", "status", "--json"))
     require(status["consistent"] and not status["pending"] and
             status["root_hash"] == ROOT and status["pcr"] == 14, status)
-    require("map_export.tenant_id = config-boot-keys\n" in effects["settings"],
+    require("# config image config-boot-keys\n" in effects["settings"],
             "selected CONFIG does not contain the boot-key fixture settings")
     nonce = secrets.token_hex(32)
     evidence = json.loads(config.run(label + "-evidence", "attest",

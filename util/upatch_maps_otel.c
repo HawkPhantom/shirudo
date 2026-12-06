@@ -43,7 +43,6 @@
 #include "log.h"
 #include "malloc.h"
 #include "paths.h"
-#include "tenant_id.h"
 #include "upatch_decode.h"
 #include "upatch_maps_otel.h"
 #include "version.h"
@@ -846,7 +845,6 @@ static bool header_value_ok(const char *s)
 static int add_configured_headers(struct otel_state *st, const char *input)
 {
 	size_t total = input ? strlen(input) : 0, pair_len;
-	bool tenant_seen = false;
 	char *copy, *pair;
 	int ret = 0;
 
@@ -859,8 +857,6 @@ static int add_configured_headers(struct otel_state *st, const char *input)
 		return -ENOMEM;
 	for_each_token(pair, pair_len, copy, total, ",") {
 		char *name, *value, *line, *eq;
-		const char *header;
-		bool tenant;
 		size_t n;
 
 		pair[pair_len] = '\0';
@@ -882,7 +878,6 @@ static int add_configured_headers(struct otel_state *st, const char *input)
 		for (char *p = value + strlen(value);
 		     p > value && isspace((__u8)p[-1]); p--)
 			p[-1] = '\0';
-		tenant = str_equals_nocase(name, "x-tenant-id");
 		if (!header_name_ok(name) || reserved_header(name) ||
 		    (st->opts.tenant_token &&
 		     str_equals_nocase(name, "authorization")) ||
@@ -890,23 +885,13 @@ static int add_configured_headers(struct otel_state *st, const char *input)
 			ret = -EINVAL;
 			break;
 		}
-		if (tenant) {
-			if (st->opts.tenant_id)
-				continue;
-			if (tenant_seen || !tenant_id_valid(value)) {
-				ret = -EINVAL;
-				break;
-			}
-			tenant_seen = true;
-		}
-		header = tenant ? "X-Tenant-ID" : name;
-		n = strlen(header) + strlen(value) + 3;
+		n = strlen(name) + strlen(value) + 3;
 		line = xmalloc(n);
 		if (!line) {
 			ret = -ENOMEM;
 			break;
 		}
-		ret = strsprintf(line, n, "%s: %s", header, value) < 0 ? -E2BIG :
+		ret = strsprintf(line, n, "%s: %s", name, value) < 0 ? -E2BIG :
 		     append_header(st, line);
 		memzero_explicit(line, n);
 		xfree(line, n);
@@ -1008,18 +993,7 @@ static int configure_state(struct otel_state *st, const char *spec,
 	ret = add_configured_headers(st, headers);
 	if (!ret && st->opts.tenant_token)
 		ret = add_tenant_token(st, st->opts.tenant_token);
-	if (ret || !st->opts.tenant_id)
-		return ret;
-	if (!tenant_id_valid(st->opts.tenant_id))
-		return -EINVAL;
-	{
-		char line[sizeof("X-Tenant-ID: ") + TENANT_ID_MAX];
-
-		if (strsprintf(line, sizeof(line), "X-Tenant-ID: %s",
-			       st->opts.tenant_id) < 0)
-			return -E2BIG;
-		return append_header(st, line);
-	}
+	return ret;
 }
 
 /* A reply of OTEL_RESPONSE_MAX bytes or more ends the transfer. */

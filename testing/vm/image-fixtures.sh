@@ -140,7 +140,7 @@ for name in config-boot-keys config-live-new-key config-live-revoke-a config-rsa
 	esac
 	root="$output/source/$name"
 	mkdir -p "$root/etc/shirudo" "$root/keys/trusted" "$root/keys/revoked"
-	sed "s/@tenant@/$name/g" "$templates/config.conf.in" \
+	sed "s/@name@/$name/g" "$templates/config.conf.in" \
 		>"$root/etc/shirudo/shirudo.conf"
 	case "$name" in
 	config-tree-*)
