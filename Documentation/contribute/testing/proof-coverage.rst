@@ -597,6 +597,19 @@ Package tree
        snapshot named only past base 0, by a ``sha256:`` digest and
        with ``TREE_MAX_LIVE_OPS`` operations at most, and operations
        that run from the base to the head
+   * - ``bpm-tree-merge``
+     - ``tree_merge_check()``, ``tree_merge_take_operation()``
+     - Up to two sources, or a count out of range, with tree IDs of one
+       byte, endpoints of one byte after ``oci://`` and any cursor, and
+       0 to 3 operations with any ``from``; every operation the parser
+       hands over, into a publication of one
+     - Keys accepted exactly with sources that are tree IDs of other
+       trees, each once, with an ``oci://`` endpoint and a cursor that
+       is 0 without a root and a manifest or above 0 with both, no copy
+       in a tree without sources, and in a merged tree every operation
+       the copy of one that lies as far below its source's cursor as
+       later operations copy that source; an operation kept exactly at
+       the publication's ``seq``, its ``from`` whole or absent
    * - ``bpm-tree-manifest``
      - ``bpm_tree_manifest()``, ``tree_manifest_canonical()``,
        ``bpm_tree_snapshot_manifest()`` and ``tree_snapshot_layer()``,

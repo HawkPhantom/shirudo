@@ -141,7 +141,7 @@ static void snapshot(const __u8 *data, size_t size)
 int LLVMFuzzerTestOneInput(const __u8 *data, size_t size)
 {
 	struct tree_publication pub;
-	struct tree_emit_extra extra = { emit_fixes, &pub };
+	struct tree_emit_extra extra = { .operation = emit_fixes, .ctx = &pub };
 
 	snapshot(data, size);
 	if (tree_parse((const char *)data, size, &pub))

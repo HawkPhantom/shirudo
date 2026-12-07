@@ -729,6 +729,8 @@ int tree_emit_publication(const struct tree_publication *pub,
 			json_str_value(&e, pub->accepts[i]);
 		json_arr_close(&e);
 	}
+	if (extra && extra->publication)
+		ret = extra->publication(&e, extra->ctx);
 	json_obj_open_key(&e, "base");
 	json_kv_int(&e, "seq", pub->base_seq);
 	if (pub->segment_manifest_digest[0])

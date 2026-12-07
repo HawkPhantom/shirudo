@@ -241,8 +241,9 @@ operation's ``fixes`` into the next generation from a second read of
 its own over the previous publication's bytes, with the JSON reader of
 :src:`util/json.c`, in the operator's helper. The shared emitter,
 ``tree_emit_publication()``, takes an optional callback that adds keys
-after an operation's ``artifact``, which the publisher passes and
-nothing else does.
+after an operation's ``artifact``, and one that adds keys to the
+publication before its ``base``, which the publisher passes and nothing
+else does.
 
 ``tree_parse()`` is the node's parser of registry input. A key it reads
 is a key a malformed document can make the node refuse, and ``fixes`` is

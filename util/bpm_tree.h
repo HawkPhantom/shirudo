@@ -170,13 +170,15 @@ void tree_publication_free(struct tree_publication *pub);
  * the publication document. The emitted document is xmalloc'd; release
  * it with xfree(out, out_len).
  *
- * extra, NULL for none, adds keys to the operation at index of
- * pub->operations after its artifact, outside the operation digest: the
- * publisher's fixes, which no node reads.
+ * extra, NULL for none, adds keys no node reads: operation, to the
+ * operation at index of pub->operations after its artifact, outside the
+ * operation digest, as the publisher's fixes, and publication, unless
+ * NULL, to the publication before its base, as a merged tree's sources.
  */
 struct tree_emit_extra {
 	int	(*operation)(struct json_emit *e, int index, void *ctx);
 	void	*ctx;
+	int	(*publication)(struct json_emit *e, void *ctx);
 };
 
 int tree_operation_digest(const struct tree_operation *op,

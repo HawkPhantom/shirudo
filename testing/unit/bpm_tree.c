@@ -175,7 +175,7 @@ static int emit_fixes(struct json_emit *e, int index, void *ctx)
 static void publication_carries_keys_outside_the_digest(void)
 {
 	struct tree_publication pub = { .schema = 1, .generation = 1 };
-	struct tree_emit_extra extra = { emit_fixes, NULL };
+	struct tree_emit_extra extra = { .operation = emit_fixes };
 	struct tree_publication back = {};
 	struct tree_operation *op = operation();
 	char *doc = NULL, again[72];
@@ -223,7 +223,7 @@ static int emit_malformed_fixes(struct json_emit *e, int index, void *ctx)
 
 static void publication_reads_past_malformed_fixes(void)
 {
-	struct tree_emit_extra extra = { emit_malformed_fixes, NULL };
+	struct tree_emit_extra extra = { .operation = emit_malformed_fixes };
 	struct tree_publication pub = { .schema = 1, .generation = 1 };
 	struct tree_publication back = {};
 	struct tree_operation *op = operation();

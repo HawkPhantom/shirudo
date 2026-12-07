@@ -1,0 +1,1 @@
+{"schema":1,"tree_id":"t","generation":1,"merge":{"sources":[{"tree_id":"a","endpoint":"oci://127.0.0.1:5532/ns/a","seq":0},{"tree_id":"b","endpoint":"oci://127.0.0.1:5532/ns/b","seq":0}]},"base":{"seq":0},"operations":[],"head":{"seq":0}}
