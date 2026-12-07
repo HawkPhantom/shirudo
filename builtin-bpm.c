@@ -2048,33 +2048,43 @@ static int tree_record_close(struct json_emit e, const __u8 chain[32])
 	return e.err;
 }
 
+/*
+ * Extend the register with event and append the record e holds, open at
+ * its end, to the eventlog. The record is written out before the extend,
+ * which nothing takes back, though it ends in the value the extend gives:
+ * ended here with a value of the same length, it ends with the real one
+ * the same way. A record that could fail after the extend would leave the
+ * register ahead of the log.
+ */
+static int tree_record_measure(const struct json_emit *e,
+			       const __u8 event[32])
+{
+	__u8 chain[32] = {};
+	int ret;
+
+	ret = tree_record_close(*e, chain);
+	if (!ret)
+		ret = chain_extend(event, chain);
+	if (ret)
+		return ret;
+	ret = tree_record_close(*e, chain);
+	return ret ? ret : eventlog_append(e->buf);
+}
+
 static int tree_measure_locked(const struct tree_operation *op,
 			       const __u8 operation_digest[32])
 {
-	__u8 event[32], chain[32] = {};
 	struct json_emit e;
 	char line[4096];
+	__u8 event[32];
 	int ret;
 
 	ret = chain_tree_event(op->seq, operation_digest, event);
 	if (ret)
 		return ret;
-	/*
-	 * The record is written out before the extend, which nothing takes
-	 * back, though it ends in the value the extend gives: ended here
-	 * with a value of the same length, it ends with the real one the
-	 * same way. A record that could fail after the extend would leave
-	 * the register ahead of the log.
-	 */
 	e = (struct json_emit){ .buf = line, .cap = sizeof(line) };
 	tree_record_open(&e, op, event);
-	ret = tree_record_close(e, chain);
-	if (!ret)
-		ret = chain_extend(event, chain);
-	if (ret)
-		return ret;
-	ret = tree_record_close(e, chain);
-	return ret ? ret : eventlog_append(line);
+	return tree_record_measure(&e, event);
 }
 
 static int tree_measure_operation(const struct tree_operation *op,
@@ -4356,7 +4366,7 @@ static int tree_leave_unload(void)
  */
 static int tree_leave_measure_locked(const struct tree_leaving *l)
 {
-	__u8 root[32], event[32], chain[32] = {};
+	__u8 root[32], event[32];
 	struct json_emit e;
 	char line[4096];
 	int ret;
@@ -4370,7 +4380,6 @@ static int tree_leave_measure_locked(const struct tree_leaving *l)
 	ret = chain_tree_leave_event(l->tree_id, l->last_seq, root, event);
 	if (ret)
 		return ret;
-	/* Written out before the extend, as tree_measure_locked() has it. */
 	e = (struct json_emit){ .buf = line, .cap = sizeof(line) };
 	eventlog_record_open(&e, "tree_leave", event);
 	json_obj_open_key(&e, "leave");
@@ -4378,13 +4387,7 @@ static int tree_leave_measure_locked(const struct tree_leaving *l)
 	json_kv_int(&e, "last_seq", l->last_seq);
 	json_kv_string(&e, "projection_root", l->projection_root);
 	json_obj_close(&e);
-	ret = tree_record_close(e, chain);
-	if (!ret)
-		ret = chain_extend(event, chain);
-	if (ret)
-		return ret;
-	ret = tree_record_close(e, chain);
-	return ret ? ret : eventlog_append(line);
+	return tree_record_measure(&e, event);
 }
 
 static int tree_leave_measure(const struct tree_leaving *l)
