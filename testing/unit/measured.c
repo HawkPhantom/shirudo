@@ -8,7 +8,7 @@
 #include "measured.h"
 #include "unit.h"
 
-#define BPF	UPATCH_TYPE_BPF
+#define BPF	UPATCH_TYPE_SIGNED_BPF
 #define JAVA	UPATCH_TYPE_JAVA
 #define PAYLOAD "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
 

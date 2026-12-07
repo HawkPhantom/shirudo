@@ -136,8 +136,8 @@ const __u8 *upatch_signed_unload_payload(const struct upatch *u);
 const void *upatch_signed_policy_labels(const struct upatch *u,
 					__u32 *len);
 /*
- * The payload type the signed sections carry, UPATCH_TYPE_BPF where they
- * carry none. A file opens only when it equals the header's type.
+ * The payload type the signed sections carry, or UPATCH_TYPE_SIGNED_BPF
+ * when there is no type section. It must match the header's type.
  */
 __u32 upatch_signed_type(const struct upatch *u);
 /* The agent .jar of a Java load, NULL where there is none. */

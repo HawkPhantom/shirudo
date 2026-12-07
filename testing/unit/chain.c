@@ -51,8 +51,8 @@ static void chain_events_hash_their_documented_input(void)
 static void upatch_tags_are_distinct(void)
 {
 	const char *const tags[] = {
-		chain_upatch_tag(UPATCH_TYPE_BPF, true),
-		chain_upatch_tag(UPATCH_TYPE_BPF, false),
+		chain_upatch_tag(UPATCH_TYPE_SIGNED_BPF, true),
+		chain_upatch_tag(UPATCH_TYPE_SIGNED_BPF, false),
 		chain_upatch_tag(UPATCH_TYPE_JAVA, true),
 		chain_upatch_tag(UPATCH_TYPE_JAVA, false),
 	};

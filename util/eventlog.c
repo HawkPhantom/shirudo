@@ -569,8 +569,8 @@ static const struct {
 	__u32		type;
 	bool		load;
 } upatch_records[] = {
-	{ "upatch_load",	"load",		UPATCH_TYPE_BPF,	true },
-	{ "upatch_unload",	"unload",	UPATCH_TYPE_BPF,	false },
+	{ "upatch_load",	"load",		UPATCH_TYPE_SIGNED_BPF,	true },
+	{ "upatch_unload",	"unload",	UPATCH_TYPE_SIGNED_BPF,	false },
 	{ "java_load",		"java-load",	UPATCH_TYPE_JAVA,	true },
 	{ "java_unload",	"java-unload",	UPATCH_TYPE_JAVA,	false },
 };

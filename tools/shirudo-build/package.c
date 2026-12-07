@@ -2194,7 +2194,7 @@ static int finalize_object(struct bpf_object *obj, const char *out_path,
 		goto out;
 	}
 
-	err = pack_header(&hdr, upatch_name, UPATCH_TYPE_BPF, flags,
+	err = pack_header(&hdr, upatch_name, UPATCH_TYPE_SIGNED_BPF, flags,
 			  sio.payload_sha256,
 			  loader_off, opts.insns_sz,
 			  sig_off, (__u32)sio.signature_sz,

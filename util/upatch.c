@@ -126,7 +126,7 @@ static int validate_bounds(const struct upatch_host_header *h,
 	if (h->signature_len == 0)
 		return -EINVAL;
 	switch (h->type) {
-	case UPATCH_TYPE_BPF:
+	case UPATCH_TYPE_SIGNED_BPF:
 		return validate_bpf_bounds(h, n);
 	case UPATCH_TYPE_JAVA:
 		return validate_java_bounds(h);
@@ -574,7 +574,7 @@ const char *upatch_type_str(const struct upatch *u)
 __u32 upatch_signed_type(const struct upatch *u)
 {
 	if (!u->map || !u->signed_type)
-		return UPATCH_TYPE_BPF;
+		return UPATCH_TYPE_SIGNED_BPF;
 	return get_le32(u->signed_type);
 }
 

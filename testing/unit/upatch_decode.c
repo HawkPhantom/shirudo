@@ -55,7 +55,7 @@ static void decode_named(const char *upatch, const char *decoder_upatch,
 	ASSERT_TRUE(strscpy(view.upatch, upatch, sizeof(view.upatch)) >= 0);
 	f.header.magic = cpu_to_le64(UPATCH_MAGIC);
 	f.header.version = cpu_to_le32(UPATCH_VERSION);
-	f.header.type = cpu_to_le32(UPATCH_TYPE_BPF);
+	f.header.type = cpu_to_le32(UPATCH_TYPE_SIGNED_BPF);
 	ASSERT_TRUE(strscpy(f.header.name, view.upatch,
 			    sizeof(f.header.name)) >= 0);
 	f.header.loader_insns_off = cpu_to_le32(offsetof(struct decoder_fixture, loader));

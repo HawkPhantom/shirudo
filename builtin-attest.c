@@ -291,7 +291,7 @@ static int member_add_spec(struct members *m, const char *spec)
 		hex_encode(payload, sizeof(payload), hex);
 		ret = measured_set_add(m->set, &m->n, ATTEST_MEMBERS_MAX, name,
 				       hex, java ? UPATCH_TYPE_JAVA :
-				       UPATCH_TYPE_BPF);
+				       UPATCH_TYPE_SIGNED_BPF);
 	}
 	if (ret)
 		pr_err("attest: --expect '%s': %s", spec,

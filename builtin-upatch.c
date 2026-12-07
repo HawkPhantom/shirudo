@@ -3592,7 +3592,7 @@ static void unload_unmeasured(const char *name, __u32 type)
 /* The rest are still undone when one fails; *ctx keeps the first error. */
 static int undo_unmeasured_pin(const char *name, void *ctx)
 {
-	int *failed = ctx, ret = undo_load(name, UPATCH_TYPE_BPF);
+	int *failed = ctx, ret = undo_load(name, UPATCH_TYPE_SIGNED_BPF);
 
 	if (ret) {
 		pr_err("upatch: %s is pinned without a record of this boot and could not be undone: %s; operator must reconcile",
@@ -4080,7 +4080,7 @@ static int cmd_upatch_unload(int argc, const char **argv, int fd)
 		err = upatch_archive_verify(name, payload, &archived);
 		if (!err) {
 			/* Only its own signed directive unloads a Java upatch. */
-			if (archived.hdr.type != UPATCH_TYPE_BPF)
+			if (archived.hdr.type != UPATCH_TYPE_SIGNED_BPF)
 				err = -ESTALE;
 			upatch_close(&archived);
 		}
@@ -4115,8 +4115,9 @@ static int cmd_upatch_unload(int argc, const char **argv, int fd)
 	 * fails after the event leaves a shield the register says is gone,
 	 * which the next status reports and the operator can repeat.
 	 */
-	err = upatch_chain_event_locked(UPATCH_TYPE_BPF, false, "unload", name,
-					payload, NULL, rep.chain_after, NULL);
+	err = upatch_chain_event_locked(UPATCH_TYPE_SIGNED_BPF, false, "unload",
+					name, payload, NULL, rep.chain_after,
+					NULL);
 	if (err) {
 		rep_fail(&rep, "tpm_extend", chain_event_category(err, false),
 			 err, "chain extend failed; nothing detached");

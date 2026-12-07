@@ -179,9 +179,10 @@ static void upatch_event(const char *tag)
 /* The tag each payload type and direction takes, as the model names it. */
 static void upatch_tags(void)
 {
-	__CPROVER_assert(!strcmp(chain_upatch_tag(UPATCH_TYPE_BPF, true),
+	__CPROVER_assert(!strcmp(chain_upatch_tag(UPATCH_TYPE_SIGNED_BPF, true),
 				 "shirudo-upatch") &&
-			 !strcmp(chain_upatch_tag(UPATCH_TYPE_BPF, false),
+			 !strcmp(chain_upatch_tag(UPATCH_TYPE_SIGNED_BPF,
+						  false),
 				 "shirudo-unload") &&
 			 !strcmp(chain_upatch_tag(UPATCH_TYPE_JAVA, true),
 				 "shirudo-java") &&

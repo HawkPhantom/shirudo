@@ -843,7 +843,7 @@ static int upatch_xdp_classes(const void *body, size_t len, __u32 *classes)
 	ret = upatch_open_memory(body, len, &u);
 	if (ret)
 		return ret;
-	if (upatch_signed_type(&u) != UPATCH_TYPE_BPF) {
+	if (upatch_signed_type(&u) != UPATCH_TYPE_SIGNED_BPF) {
 		*classes = 0;
 		upatch_close(&u);
 		return 0;

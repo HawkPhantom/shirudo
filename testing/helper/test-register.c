@@ -240,7 +240,7 @@ int main(int argc, char **argv)
 	if ((strcmp(argv[1], "load") == 0 ||
 	     strcmp(argv[1], "java-load") == 0) && argc == 4) {
 		__u32 type = argv[1][0] == 'j' ? UPATCH_TYPE_JAVA :
-						 UPATCH_TYPE_BPF;
+						 UPATCH_TYPE_SIGNED_BPF;
 		__u8 payload[32];
 
 		if (hex_decode(argv[3], payload, 32))

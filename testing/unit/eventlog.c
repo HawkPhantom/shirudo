@@ -252,7 +252,7 @@ static void upatch_records_name_type_and_direction(void)
 	__u32 type = 0;
 	bool load = false;
 
-	EXPECT_STREQ(eventlog_upatch_record(UPATCH_TYPE_BPF, true),
+	EXPECT_STREQ(eventlog_upatch_record(UPATCH_TYPE_SIGNED_BPF, true),
 		     "upatch_load");
 	EXPECT_STREQ(eventlog_upatch_record(UPATCH_TYPE_JAVA, false),
 		     "java_unload");
@@ -262,7 +262,7 @@ static void upatch_records_name_type_and_direction(void)
 	EXPECT_TRUE(load);
 	EXPECT_TRUE(eventlog_upatch_record_parse("upatch_unload", &type,
 						 &load));
-	EXPECT_UEQ(type, UPATCH_TYPE_BPF);
+	EXPECT_UEQ(type, UPATCH_TYPE_SIGNED_BPF);
 	EXPECT_FALSE(load);
 	EXPECT_FALSE(eventlog_upatch_record_parse("java_loa", &type, &load));
 	EXPECT_FALSE(eventlog_upatch_record_parse("upatch_load ", &type,

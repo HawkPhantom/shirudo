@@ -36,7 +36,7 @@ void harness(void)
 			 "a terminated name");
 	if (validate_bounds(&h, n))
 		return;
-	__CPROVER_assert(h.type == UPATCH_TYPE_BPF ||
+	__CPROVER_assert(h.type == UPATCH_TYPE_SIGNED_BPF ||
 			 h.type == UPATCH_TYPE_JAVA, "a known payload");
 	__CPROVER_assert(inside(h.loader_insns_off, h.loader_insns_len, n) &&
 			 inside(h.signature_off, h.signature_len, n) &&

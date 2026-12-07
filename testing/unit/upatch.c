@@ -468,7 +468,7 @@ static void java_header_needs_the_signed_type(void)
 	struct java_fixture f;
 	struct upatch u;
 
-	java_load(&f, UPATCH_TYPE_BPF);
+	java_load(&f, UPATCH_TYPE_SIGNED_BPF);
 	EXPECT_EQ(upatch_open_memory(&f, sizeof(f), &u), -EINVAL);
 	java_load(&f, UPATCH_TYPE_JAVA);
 	f.trailer.nr_sections = cpu_to_le32(2);
@@ -517,7 +517,7 @@ static void split_load(struct split_fixture *f, __u32 shift)
 	memset(f, 0, sizeof(*f));
 	f->header.magic = cpu_to_le64(UPATCH_MAGIC);
 	f->header.version = cpu_to_le32(UPATCH_VERSION);
-	f->header.type = cpu_to_le32(UPATCH_TYPE_BPF);
+	f->header.type = cpu_to_le32(UPATCH_TYPE_SIGNED_BPF);
 	memcpy(f->header.name, "fix", sizeof("fix"));
 	f->header.signature_off =
 		cpu_to_le32(offsetof(struct split_fixture, signature));

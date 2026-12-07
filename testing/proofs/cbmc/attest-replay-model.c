@@ -76,8 +76,8 @@ bool eventlog_upatch_record_parse(const char *record, __u32 *type,
 		__u32	type;
 		bool	load;
 	} records[] = {
-		{ "upatch_load",	UPATCH_TYPE_BPF,	true },
-		{ "upatch_unload",	UPATCH_TYPE_BPF,	false },
+		{ "upatch_load",	UPATCH_TYPE_SIGNED_BPF,	true },
+		{ "upatch_unload",	UPATCH_TYPE_SIGNED_BPF,	false },
 		{ "java_load",		UPATCH_TYPE_JAVA,	true },
 		{ "java_unload",	UPATCH_TYPE_JAVA,	false },
 	};
@@ -96,7 +96,7 @@ bool eventlog_upatch_record_parse(const char *record, __u32 *type,
 const char *chain_upatch_tag(__u32 type, bool load)
 {
 	switch (type) {
-	case UPATCH_TYPE_BPF:
+	case UPATCH_TYPE_SIGNED_BPF:
 		return load ? "shirudo-upatch" : "shirudo-unload";
 	case UPATCH_TYPE_JAVA:
 		return load ? "shirudo-java" : "shirudo-java-unload";

@@ -106,7 +106,7 @@ static int make_decoder(bool metric, bool counter, bool snapshot,
 
 	header.magic = cpu_to_le64(UPATCH_MAGIC);
 	header.version = cpu_to_le32(UPATCH_VERSION);
-	header.type = cpu_to_le32(UPATCH_TYPE_BPF);
+	header.type = cpu_to_le32(UPATCH_TYPE_SIGNED_BPF);
 	strncpy(header.name, "test-upatch", sizeof(header.name) - 1);
 	header.loader_insns_off = cpu_to_le32(loader_off);
 	header.loader_insns_len = cpu_to_le32(sizeof(struct bpf_insn));

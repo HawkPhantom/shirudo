@@ -366,7 +366,7 @@ void measured_upatch_of(struct measured_upatch *e, const struct upatch *u)
 int measured_member_type(const char *text, __u32 *type)
 {
 	if (!text[0]) {
-		*type = UPATCH_TYPE_BPF;
+		*type = UPATCH_TYPE_SIGNED_BPF;
 		return 0;
 	}
 	if (!strcmp(text, "java")) {

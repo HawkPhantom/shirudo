@@ -161,9 +161,9 @@ Header
    * - 352
      - 4
      - ``type``
-     - ``1`` (``UPATCH_TYPE_BPF``) or ``2`` (``UPATCH_TYPE_JAVA``), see
-       `Java payloads`_. Equal to the signed ``PTYP`` section, or 1 where
-       there is none.
+     - SignedBPF (``UPATCH_TYPE_SIGNED_BPF``) is ``1``.
+       Java (``UPATCH_TYPE_JAVA``) is ``2`` (see `Java payloads`_).
+       Equal to the signed ``PTYP`` section, or ``1`` if absent.
    * - 356
      - 4
      - ``reserved1``
