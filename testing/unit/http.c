@@ -46,10 +46,49 @@ static void reply_needs_room(void)
 	http_reply_free(&reply);
 }
 
+static void a_request_names_a_method_it_takes(void)
+{
+	struct http_request request = {
+		.method = "PATCH", .url = "https://127.0.0.1:1/v1/groups",
+	};
+	struct http_reply reply;
+
+	EXPECT_EQ(http_request(&request, REPLY_MAX, &reply), -EINVAL);
+	http_reply_free(&reply);
+	request.method = "GET";
+	request.url = "http://127.0.0.1:1/v1/groups";
+	EXPECT_EQ(http_request(&request, REPLY_MAX, &reply), -EPROTONOSUPPORT);
+	http_reply_free(&reply);
+}
+
+static void each_method_reaches_for_the_service(void)
+{
+	static const char *const methods[] = { "GET", "POST", "PUT", "DELETE" };
+	struct http_reply reply;
+	size_t i;
+
+	for (i = 0; i < ARRAY_SIZE(methods); i++) {
+		struct http_request request = {
+			.method = methods[i],
+			.url = "https://127.0.0.1:1/v1/groups/prod",
+			.bearer = "a.token.of-the-operator",
+			.body = i % 2 ? "{}" : NULL,
+			.len = i % 2 ? 2 : 0,
+		};
+
+		EXPECT_EQ(http_request(&request, REPLY_MAX, &reply),
+			  -EHOSTUNREACH);
+		EXPECT_EQ(reply.status, 0);
+		http_reply_free(&reply);
+	}
+}
+
 static const struct unit_case cases[] = {
 	UNIT_CASE(only_https_is_requested),
 	UNIT_CASE(closed_port_is_unreachable),
 	UNIT_CASE(reply_needs_room),
+	UNIT_CASE(a_request_names_a_method_it_takes),
+	UNIT_CASE(each_method_reaches_for_the_service),
 	{}
 };
 

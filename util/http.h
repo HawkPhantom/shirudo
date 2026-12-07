@@ -21,15 +21,33 @@ struct http_reply {
 };
 
 /*
- * POST the len bytes at body as application/json to url, under
- * tls_curl_policy() with ca as the extra trust anchor, or none when ca
- * is NULL. Only an https URL is requested and no redirect is followed.
- * 0 with the service's status and a body of at most max bytes, whatever
- * the status; -EPROTONOSUPPORT for a URL that is not https, -EFBIG for
- * a reply past max, -ETIMEDOUT, and -EHOSTUNREACH when the service did
- * not answer for another reason. The caller frees the reply with
+ * One request: method is GET, POST, PUT or DELETE; a body of len bytes
+ * goes as application/json and may be NULL for none; bearer, when set,
+ * goes as the Authorization header and is scrubbed from what libcurl
+ * holds of it. ca is the extra trust anchor, or NULL for none.
+ */
+struct http_request {
+	const char	*method;
+	const char	*url;
+	struct tls_ca	*ca;
+	const char	*bearer;
+	const char	*body;
+	size_t		len;
+};
+
+/*
+ * Send request under tls_curl_policy(). Only an https URL is requested
+ * and no redirect is followed. 0 with the service's status and a body
+ * of at most max bytes, whatever the status; -EINVAL for a method it
+ * does not take, -EPROTONOSUPPORT for a URL that is not https, -EFBIG
+ * for a reply past max, -ETIMEDOUT, and -EHOSTUNREACH when the service
+ * did not answer for another reason. The caller frees the reply with
  * http_reply_free(), after a failure too.
  */
+int http_request(const struct http_request *request, size_t max,
+		 struct http_reply *reply) __must_check;
+
+/* http_request() of a POST of the len bytes at body, without a bearer. */
 int http_post_json(const char *url, struct tls_ca *ca, const char *body,
 		   size_t len, size_t max, struct http_reply *reply)
 	__must_check;
