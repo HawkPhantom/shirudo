@@ -40,24 +40,11 @@ static char *trim(char *s)
 	return s;
 }
 
-static void map_export_bad(struct config *cfg, const char *key,
-			   const char *val, const char *reason)
+/* Warn of the value of key and mark its group of settings as unusable. */
+static void setting_bad(bool *valid, const char *key, const char *val,
+			const char *reason)
 {
-	cfg->map_export_valid = false;
-	pr_warn("config: %s: bad value '%s' (%s)", key, val, reason);
-}
-
-static void enroll_bad(struct config *cfg, const char *key,
-		       const char *val, const char *reason)
-{
-	cfg->enroll_valid = false;
-	pr_warn("config: %s: bad value '%s' (%s)", key, val, reason);
-}
-
-static void tenant_bad(struct config *cfg, const char *key,
-		       const char *val, const char *reason)
-{
-	cfg->tenant_valid = false;
+	*valid = false;
 	pr_warn("config: %s: bad value '%s' (%s)", key, val, reason);
 }
 
@@ -152,10 +139,10 @@ static void set_enroll_url(struct config *cfg, const char *key,
 			key);
 	} else if (!set_string(cfg->enroll_url, sizeof(cfg->enroll_url),
 			       val)) {
-		enroll_bad(cfg, key, val, "value too long");
+		setting_bad(&cfg->enroll_valid, key, val, "value too long");
 	} else if (val[0] &&
 		   (!str_skip_prefix(&host, "https://") || !host[0])) {
-		enroll_bad(cfg, key, val, "expected an https URL");
+		setting_bad(&cfg->enroll_valid, key, val, "expected an https URL");
 	} else {
 		return;
 	}
@@ -169,29 +156,29 @@ static void set_enroll(struct config *cfg, const char *key, const char *val)
 	} else if (!strcmp(key, "enroll.ca_file")) {
 		if (!set_string(cfg->enroll_ca_file,
 				sizeof(cfg->enroll_ca_file), val))
-			enroll_bad(cfg, key, val, "value too long");
+			setting_bad(&cfg->enroll_valid, key, val, "value too long");
 		else if (val[0] && val[0] != '/')
-			enroll_bad(cfg, key, val, "path must be absolute");
+			setting_bad(&cfg->enroll_valid, key, val, "path must be absolute");
 	} else if (!strcmp(key, "enroll.provider")) {
 		if (val[0] && !enroll_provider_known(val))
-			enroll_bad(cfg, key, val, "expected aws or tpm");
+			setting_bad(&cfg->enroll_valid, key, val, "expected aws or tpm");
 		else if (!set_string(cfg->enroll_provider,
 				     sizeof(cfg->enroll_provider), val))
-			enroll_bad(cfg, key, val, "value too long");
+			setting_bad(&cfg->enroll_valid, key, val, "value too long");
 	} else {
-		enroll_bad(cfg, key, val, "unknown key");
+		setting_bad(&cfg->enroll_valid, key, val, "unknown key");
 	}
 }
 
 static void set_tenant(struct config *cfg, const char *key, const char *val)
 {
 	if (strcmp(key, "tenant.token_file"))
-		tenant_bad(cfg, key, val, "unknown key");
+		setting_bad(&cfg->tenant_valid, key, val, "unknown key");
 	else if (!set_string(cfg->tenant_token_file,
 			     sizeof(cfg->tenant_token_file), val))
-		tenant_bad(cfg, key, val, "value too long");
+		setting_bad(&cfg->tenant_valid, key, val, "value too long");
 	else if (val[0] && val[0] != '/')
-		tenant_bad(cfg, key, val, "path must be absolute");
+		setting_bad(&cfg->tenant_valid, key, val, "path must be absolute");
 }
 
 static void config_defaults(struct config *cfg)
@@ -301,39 +288,39 @@ static int config_parse(struct config *cfg, FILE *f,
 		} else if (strcmp(key, "map_export.json_path") == 0) {
 			if (!set_string(cfg->map_export_json_path,
 					sizeof(cfg->map_export_json_path), val))
-				map_export_bad(cfg, key, val, "value too long");
+				setting_bad(&cfg->map_export_valid, key, val, "value too long");
 			else if (val[0] && val[0] != '/')
-				map_export_bad(cfg, key, val,
-					       "path must be absolute");
+				setting_bad(&cfg->map_export_valid, key, val,
+					    "path must be absolute");
 		} else if (strcmp(key, "map_export.otel_endpoint") == 0) {
 			if (!set_string(cfg->map_export_otel_endpoint,
 					sizeof(cfg->map_export_otel_endpoint), val))
-				map_export_bad(cfg, key, val, "value too long");
+				setting_bad(&cfg->map_export_valid, key, val, "value too long");
 		} else if (strcmp(key, "map_export.otel_insecure") == 0) {
 			if (!parse_bool(val,
 					&cfg->map_export_otel_insecure))
-				map_export_bad(cfg, key, val,
-					       "expected true or false");
+				setting_bad(&cfg->map_export_valid, key, val,
+					    "expected true or false");
 		} else if (strcmp(key, "map_export.otel_retries") == 0) {
 			__u64 v;
 
 			if (parse_u64(val, strlen(val), 10, &v))
-				map_export_bad(cfg, key, val,
-					       "expected 0..10");
+				setting_bad(&cfg->map_export_valid, key, val,
+					    "expected 0..10");
 			else
 				cfg->map_export_otel_retries =
 					(__u32)v;
 		} else if (strcmp(key, "map_export.s3_uri") == 0) {
 			if (!set_string(cfg->map_export_s3_uri,
 					sizeof(cfg->map_export_s3_uri), val))
-				map_export_bad(cfg, key, val, "value too long");
+				setting_bad(&cfg->map_export_valid, key, val, "value too long");
 		} else if (strcmp(key, "map_export.log_record_max_bytes") == 0 ||
 			   strcmp(key, "map_export.otlp_max_bytes") == 0) {
 			__u64 v;
 
 			if (parse_u64(val, strlen(val), JSON_MAX_BYTES,
 				      &v) || v == 0)
-				map_export_bad(cfg, key, val, "expected 1..8388608 bytes");
+				setting_bad(&cfg->map_export_valid, key, val, "expected 1..8388608 bytes");
 			else if (strcmp(key, "map_export.log_record_max_bytes") == 0)
 				cfg->map_export_log_record_max_bytes = (__u32)v;
 			else
@@ -347,7 +334,7 @@ static int config_parse(struct config *cfg, FILE *f,
 			continue;
 		} else {
 			if (str_has_prefix(key, "map_export.")) {
-				map_export_bad(cfg, key, val, "unknown key");
+				setting_bad(&cfg->map_export_valid, key, val, "unknown key");
 			} else if (str_has_prefix(key, "tls.")) {
 				cfg->tls_classical_hosts_valid = false;
 				pr_warn("config: %s: unknown TLS setting", key);
@@ -385,14 +372,14 @@ void config_clear(struct config *cfg)
 static int config_finish(struct config *cfg, int ret)
 {
 	if (cfg->map_export_s3_uri[0] && !cfg->map_export_otel_endpoint[0])
-		map_export_bad(cfg, "map_export.s3_uri", "",
-			       "requires map_export.otel_endpoint for its reference event");
+		setting_bad(&cfg->map_export_valid, "map_export.s3_uri", "",
+			    "requires map_export.otel_endpoint for its reference event");
 	if (cfg->map_export_log_record_max_bytes > cfg->map_export_otlp_max_bytes)
-		map_export_bad(cfg, "map_export.log_record_max_bytes", "",
-			       "must not exceed otlp_max_bytes");
+		setting_bad(&cfg->map_export_valid, "map_export.log_record_max_bytes", "",
+			    "must not exceed otlp_max_bytes");
 	if (cfg->enroll_url[0] && !cfg->enroll_provider[0])
-		enroll_bad(cfg, "enroll.url", cfg->enroll_url,
-			   "requires enroll.provider");
+		setting_bad(&cfg->enroll_valid, "enroll.url", cfg->enroll_url,
+			    "requires enroll.provider");
 	return ret;
 }
 
