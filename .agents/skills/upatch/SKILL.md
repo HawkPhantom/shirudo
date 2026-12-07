@@ -189,6 +189,9 @@ shirudo build --unload <name> --keys-dir <keys> -o <name>.unload.upatch \
 - A Java agent `.jar` signs the same way, `shirudo build <agent>.jar`,
   with no compiler, and its directive takes `--java` beside
   `--payload-sha256`; in a Beefile it is `type = "java"`.
+- `shirudo build --bpf <prog>.bpf.c` compiles and embeds the ELF bytes
+  in an unsigned `.upatch`. It also accepts a precompiled `.bpf.o`.
+  The signed upatch reader rejects these artifacts.
 
 ## Build a package
 

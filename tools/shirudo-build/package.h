@@ -27,6 +27,8 @@ int build_package_unload(const char *name,
 			 const char *cert_path);
 
 /* A Java agent jar, and the unload directive of a Java upatch. */
+int build_package_bpf_object(const char *obj_path, const char *out_upatch,
+			     const char *upatch_name);
 int build_package_java_load(const char *jar_path, const char *out_upatch,
 			    const char *upatch_name,
 			    const char *pkey_path, const char *cert_path);

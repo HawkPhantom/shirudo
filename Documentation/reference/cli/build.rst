@@ -8,13 +8,12 @@
 shirudo build
 =============
 
-Compile and sign a BPF program, or sign a Java agent ``.jar``, into a
-``.upatch`` artifact, or sign an unload directive for a loaded upatch.
+Write a ``.upatch`` containing a SignedBPF loader, a signed Java agent
+``.jar``, an unsigned BPF object, or a signed unload directive.
 
 Runs on: operator host, without the image gate. Requires: the
-``shirudo-build`` helper, the signing key and certificate, and for a
-``.bpf.c`` input clang 23 and a ``vmlinux.h``. Changes measured
-state: no.
+``shirudo-build`` helper, a key and certificate for signing, and clang
+23 and a ``vmlinux.h`` for a ``.bpf.c`` input. Changes measured state: no.
 
 Usage
 -----
@@ -26,7 +25,7 @@ Usage
                  [--key <signing-key>] [--cert <certificate>]
                  [--vmlinux <vmlinux-h>] [--extra-cflags <flags>]
                  [--sysroot <dir>] [--uprobe-file <path>=<file>]...
-                 [--emit-artifacts]
+                 [--emit-artifacts] [--bpf]
    shirudo build --unload <name> [-o <output> | --output <output>]
                  [--payload-sha256 <digest> [--java]]
                  [--keys-dir <dir> | --keys-dir=<dir>]
@@ -51,8 +50,9 @@ Description
 Building a upatch
 ~~~~~~~~~~~~~~~~~
 
-#. The helper resolves the signing key and the certificate: ``--key`` and
-   ``--cert``, else ``signing_key.pem`` and ``cert.der`` in the keys
+#. For signed artifacts, the helper resolves the signing key and
+   certificate from ``--key`` and ``--cert``, else ``signing_key.pem`` and
+   ``cert.der`` in the keys
    directory, which is ``--keys-dir``, else ``$SHIRUDO_KEYS_DIR``, else
    ``/var/lib/shirudo/keys``. The key must be a regular file with mode
    0600 and the certificate readable.
@@ -81,14 +81,21 @@ Building a upatch
    refused.
 #. It names the upatch: ``--name``, else the input file name without
    ``.bpf.c``, ``.bpf.o``, ``.o`` or ``.jar``.
-#. It generates the loader for the object, signs it with the key and
-   writes the artifact. The detached CMS signature covers the loader
+#. For SignedBPF, it generates the loader for the object, signs it with
+   the key and writes the artifact. The detached CMS signature covers the loader
    instructions and the loader's data, which hold the payload and the
    signed sections: the name, the attach metadata and any decoders (see
    :doc:`/reference/formats/upatch-format`).
 
 The helper prints ``wrote <output> (insns=<n> sig=<n> data=<n>
 sections=<n> maps=<n> progs=<n> decoders=<n> name=<name>)``.
+
+With ``--bpf``, the helper writes the ELF object directly into the
+container after its header. For example, to wrap a precompiled object:
+
+.. code-block:: sh
+
+   shirudo build --bpf basic.bpf.o -o basic.upatch
 
 Reading the binary of a uprobe
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -233,6 +240,13 @@ Options
      - off
      - Keep the compiled object as ``<output without .upatch>.o`` and
        print the emitted paths on standard output.
+   * - ``--bpf``
+     - none
+     - off
+     - Embed the compiled ``.bpf.c`` or the supplied ``.bpf.o`` as an
+       unsigned ELF object in a ``.upatch``. This mode needs no signing
+       key or certificate. It takes neither ``--sysroot`` nor
+       ``--uprobe-file``. See :doc:`/reference/formats/upatch-format`.
    * - ``--unload``
      - ``<name>``
      - none
@@ -267,7 +281,8 @@ Exit status
        missing, compilation failed, a ``.jar`` input is no zip archive,
        the ``--sysroot`` is no directory, a ``--uprobe-file`` names no
        regular file or a path no uprobe section probes, the binary of a
-       uprobe cannot be read, or packaging and signing failed.
+       uprobe cannot be read, the ``--bpf`` input does not produce a
+       relocatable BPF ELF object, or packaging or signing failed.
    * - 2
      - A usage error: an unknown option or one given twice, a value
        missing or empty, a second input, an input that is not
@@ -277,7 +292,9 @@ Exit status
        hexadecimal characters, a ``--uprobe-file`` that is not
        ``<path>=<file>`` with an absolute ``<path>``, or names a
        ``<path>`` twice or a 65th one, or ``--sysroot`` or
-       ``--uprobe-file`` with ``--unload`` or a ``.jar`` input. Also a usage error of ``image sign-root`` or ``upatch
+       ``--uprobe-file`` with ``--unload`` or a ``.jar`` input. The
+       ``--bpf`` option refuses ``.jar`` input, ``--unload``,
+       ``--sysroot`` and ``--uprobe-file``. Also a usage error of ``image sign-root`` or ``upatch
        rewrite-rodata``.
    * - 127
      - ``shirudo`` cannot execute the helper.
@@ -285,8 +302,8 @@ Exit status
 Files and environment
 ---------------------
 
-- Reads the key and certificate, ``vmlinux.h``, the binary of each
-  uprobe section (see `Reading the binary of a uprobe`_), and for
+- Reads the key and certificate for signing, ``vmlinux.h``, the binary
+  of each uprobe section (see `Reading the binary of a uprobe`_), and for
   ``--unload`` without a digest
   ``/var/lib/shirudo/upatches/<name>.upatch``
 - Writes the output, and ``/tmp/shirudo-build-*.bpf.o`` while it compiles

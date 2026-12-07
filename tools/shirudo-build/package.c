@@ -8,6 +8,7 @@
 #include <errno.h>
 #include <stdbool.h>
 #include <fcntl.h>
+#include <gelf.h>
 #include <limits.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -1994,7 +1995,7 @@ static int write_artifact(const char *out_path, const struct upatch_header *hdr,
 	err = write_complete(fd, hdr, sizeof(*hdr));
 	if (!err && insns_sz)
 		err = write_complete(fd, insns, insns_sz);
-	if (!err)
+	if (!err && sig_sz)
 		err = write_complete(fd, sig, sig_sz);
 	if (!err)
 		err = write_complete(fd, data, data_len);
@@ -2555,4 +2556,62 @@ int build_package_java_unload(const char *upatch_name,
 		return err;
 	return finalize_java(out_path, upatch_name, DIRECTIVE_UNLOAD, &unload,
 			     pkey_path, cert_path);
+}
+
+static bool is_bpf_object(__u8 *buf, size_t len)
+{
+	GElf_Ehdr header;
+	bool valid;
+	Elf *elf;
+
+	if (elf_version(EV_CURRENT) == EV_NONE)
+		return false;
+	elf = elf_memory((char *)buf, len);
+	if (!elf)
+		return false;
+	valid = gelf_getehdr(elf, &header) && header.e_machine == EM_BPF &&
+		header.e_type == ET_REL && gelf_getclass(elf) == ELFCLASS64;
+	elf_end(elf);
+	return valid;
+}
+
+int build_package_bpf_object(const char *obj_path, const char *out_path,
+			     const char *upatch_name)
+{
+	__u8 digest[UPATCH_PAYLOAD_HASH_LEN];
+	struct upatch_header hdr;
+	__u32 digest_len;
+	size_t len = 0;
+	__u8 *buf;
+	int err;
+
+	err = check_upatch_name(upatch_name);
+	if (err)
+		return err;
+	err = read_file(obj_path, UPATCH_FILE_MAX - sizeof(hdr), &buf, &len);
+	if (err) {
+		pr_err("read %s: %s", obj_path, strerror(-err));
+		return err;
+	}
+	if (!is_bpf_object(buf, len)) {
+		pr_err("%s is not a relocatable BPF ELF object", obj_path);
+		err = -EINVAL;
+		goto out;
+	}
+	if (EVP_Digest(buf, len, digest, &digest_len, EVP_sha256(), NULL) != 1 ||
+	    digest_len != sizeof(digest)) {
+		pr_err("build: cannot hash BPF object %s", obj_path);
+		err = -EIO;
+		goto out;
+	}
+	err = pack_header(&hdr, upatch_name, UPATCH_TYPE_BPF, 0, digest,
+			  0, 0, 0, 0, sizeof(hdr), (__u32)len, 0, 0, 0, 0);
+	if (!err)
+		err = write_artifact(out_path, &hdr, NULL, 0, NULL, 0, buf, len);
+	if (!err)
+		pr_info("wrote %s (bpf data=%zu name=%s)", out_path, len,
+			upatch_name);
+out:
+	xfree(buf, len + 1);
+	return err;
 }

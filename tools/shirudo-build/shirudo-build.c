@@ -47,6 +47,7 @@ enum build_opt {
 	BUILD_UNLOAD,
 	BUILD_PAYLOAD_SHA256,
 	BUILD_JAVA,
+	BUILD_BPF,
 	BUILD_EMIT_ARTIFACTS,
 	BUILD_SYSROOT,
 	BUILD_UPROBE_FILE,
@@ -79,6 +80,8 @@ static const struct opt_spec build_opts[] = {
 	[BUILD_JAVA] = { "--java", 0, 0, NULL,
 		"with --unload and --payload-sha256, sign the directive of a "
 		"Java upatch, which the archive tells otherwise" },
+	[BUILD_BPF] = { "--bpf", 0, 0, NULL,
+		"embed an unsigned BPF ELF object without a loader" },
 	[BUILD_EMIT_ARTIFACTS] = { "--emit-artifacts", 0, 0, NULL,
 		"keep the compiled .bpf.o beside the .upatch and print each "
 		"path written" },
@@ -111,6 +114,7 @@ static const struct help build_help = {
 		      "Examples:\n"
 		      "  shirudo build basic.bpf.c --keys-dir <keys-dir> "
 		      "-o basic.upatch\n"
+		      "  shirudo build --bpf basic.bpf.o -o basic.upatch\n"
 		      "  shirudo build uprobe.bpf.c --keys-dir <keys-dir> "
 		      "--sysroot <target-root>\n"
 		      "  shirudo build --unload basic --payload-sha256 "
@@ -216,7 +220,7 @@ static int build_upatch_main(int argc, const char **args,
 	char name_buf[256];
 	const char *bpf_o;
 	int emit_artifacts = 0;
-	bool java = false;
+	bool java = false, bpf = false;
 	int pkey_explicit = 0;
 	int cert_explicit = 0;
 	struct opt_parser p;
@@ -256,6 +260,9 @@ static int build_upatch_main(int argc, const char **args,
 			break;
 		case BUILD_JAVA:
 			java = true;
+			break;
+		case BUILD_BPF:
+			bpf = true;
 			break;
 		case BUILD_EMIT_ARTIFACTS:
 			emit_artifacts = 1;
@@ -306,13 +313,19 @@ static int build_upatch_main(int argc, const char **args,
 		opt_usage(&p, "--java takes --unload and --payload-sha256");
 		return EXIT_USAGE;
 	}
+	if (bpf && (unload_name ||
+		    name_has_suffix(input, strlen(input), ".jar") ||
+		    usrc->nr_files || usrc->sysroot)) {
+		opt_usage(&p, "--bpf takes a BPF input without --sysroot or --uprobe-file");
+		return EXIT_USAGE;
+	}
 	if ((usrc->nr_files || usrc->sysroot) &&
 	    (unload_name || name_has_suffix(input, strlen(input), ".jar"))) {
 		opt_usage(&p, "--sysroot and --uprobe-file go with a .bpf.c or .bpf.o input");
 		return EXIT_USAGE;
 	}
 
-	keys_dir = keys_dir_resolve(keys_dir_arg);
+	keys_dir = bpf ? NULL : keys_dir_resolve(keys_dir_arg);
 
 	if (keys_dir) {
 		if (!pkey_explicit) {
@@ -338,7 +351,7 @@ static int build_upatch_main(int argc, const char **args,
 		}
 	}
 
-	if (build_check_keys(pkey, cert))
+	if (!bpf && build_check_keys(pkey, cert))
 		return 1;
 
 	if (unload_name) {
@@ -479,9 +492,13 @@ static int build_upatch_main(int argc, const char **args,
 		return 2;
 	}
 
-	usrc->one_upatch = true;
-	ret = build_package_load(bpf_o, src_path, output, name,
-				 NULL, 0, usrc, pkey, cert);
+	if (bpf) {
+		ret = build_package_bpf_object(bpf_o, output, name);
+	} else {
+		usrc->one_upatch = true;
+		ret = build_package_load(bpf_o, src_path, output, name,
+					 NULL, 0, usrc, pkey, cert);
+	}
 
 	if (temp_bpf_o) {
 		unlink(temp_bpf_o);

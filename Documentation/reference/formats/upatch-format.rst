@@ -8,10 +8,9 @@
 .upatch format
 ==============
 
-A ``.upatch`` file is the signed container that :doc:`/reference/cli/build`
-writes and that :doc:`/reference/cli/upatch-load` and
-:doc:`/reference/cli/upatch-unload` consume. One layout serves both a load
-artifact and an unload directive. The structures are defined in
+A ``.upatch`` file is a container that :doc:`/reference/cli/build` writes.
+:doc:`/reference/cli/upatch-load` and :doc:`/reference/cli/upatch-unload`
+consume signed artifacts. The structures are defined in
 :src:`include/shirudo/upatch.h`. The writer is :src:`tools/shirudo-build/package.c`
 and the reader is :src:`util/upatch.c`.
 
@@ -105,7 +104,8 @@ Header
    * - 272
      - 32
      - ``payload_sha256``
-     - SHA-256 of ``loader_insns || data``, the bytes the signature covers.
+     - SHA-256 of ``loader_insns || data``. For a signed artifact these
+       are the bytes the signature covers.
    * - 304
      - 4
      - ``loader_insns_off``
@@ -121,7 +121,7 @@ Header
    * - 316
      - 4
      - ``signature_len``
-     - Non-zero.
+     - Non-zero for signed artifacts.
    * - 320
      - 4
      - ``reserved2``
@@ -163,11 +163,23 @@ Header
      - ``type``
      - SignedBPF (``UPATCH_TYPE_SIGNED_BPF``) is ``1``.
        Java (``UPATCH_TYPE_JAVA``) is ``2`` (see `Java payloads`_).
-       Equal to the signed ``PTYP`` section, or ``1`` if absent.
+       BPF (``UPATCH_TYPE_BPF``) is ``3`` (see `Unsigned BPF objects`_).
+       For signed artifacts, equal to the signed ``PTYP`` section, or
+       ``1`` if absent.
    * - 356
      - 4
      - ``reserved1``
      - 0.
+
+Unsigned BPF objects
+--------------------
+
+``shirudo build --bpf`` writes an artifact with the header followed by
+the relocatable BPF ELF object, byte for byte. ``data_off`` is ``360``
+and ``data_len`` is the size of the ELF object. ``payload_sha256`` is
+the digest of those ELF bytes. The flags, loader fields, signature
+offset and signature length are zero. The data contains only ELF bytes.
+The signed upatch reader rejects this format.
 
 Signature
 ---------
