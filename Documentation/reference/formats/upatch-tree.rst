@@ -199,6 +199,11 @@ one that holds none.
     "generation": <n>,
     "parent_manifest_digest": "sha256:<hex>",
     "accepts": ["<tree-id>", ...],
+    "merge": {"sources": [{"tree_id": "<tree-id>",
+                           "endpoint": "oci://<registry>/<repository>",
+                           "seq": <n>,
+                           "history_root": "<hex>",
+                           "manifest_digest": "sha256:<hex>"}, ...]},
     "base": {"seq": <b>,
              "segment_manifest_digest": "sha256:<hex>",
              "history_root": "<hex>",
@@ -233,6 +238,10 @@ one that holds none.
        that a tree service tells to follow this tree leaves the tree it
        follows only when that tree is in the list, see `Leaving a
        tree`_.
+   * - ``merge``
+     - Optional: the trees a merged tree takes its operations from, see
+       `Merged trees`_. The CMS signature covers it and the target never
+       reads it.
    * - ``base.seq``
      - Required. 0 for the first segment of the tree, otherwise the
        ``head.seq`` of the sealed segment before it.
@@ -461,6 +470,45 @@ publishes an operation with this selector:
 .. code-block:: json
 
    {"kconfig": {"CONFIG_XFS_FS": ["m", "y"]}, "kernel_release_prefix": ["7.4"]}
+
+Merged trees
+------------
+
+A merged tree takes its operations from other trees, its sources,
+instead of from packages. It is a tree like any other to a target: it
+has its own ``tree_id``, sequence numbers, segments and signature, and
+``tree sync``, the measurement register and attestation treat it as
+they treat every tree. ``merge`` is a key of the publisher: the target's
+parser skips it, so a malformed one never makes a node refuse the
+publication.
+
+``bpm tree create --merge-from <repository>#<tree-id>`` writes
+``merge.sources`` and every later generation carries it:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 28 72
+
+   * - Key
+     - Value
+   * - ``tree_id``
+     - The source's tree ID, another than the merged tree's, named once.
+       At most 16 sources.
+   * - ``endpoint``
+     - ``oci://<registry>/<repository>`` the source is published at,
+       under the reference of the merged tree.
+   * - ``seq``
+     - The cursor: the ``seq`` of the last operation of the source the
+       merged tree holds a copy of, 0 before the first.
+   * - ``history_root``
+     - 64 hex digits: the source's history root at ``seq``. Absent at 0.
+   * - ``manifest_digest``
+     - Digest of the source's publication manifest the cursor was read
+       from. Absent at 0.
+
+A source is signed by the key that signs the merged tree, and may be a
+merged tree itself, up to 8 deep. No tree merges itself through its
+sources. ``bpm tree append`` refuses a merged tree.
 
 Target acceptance
 -----------------
@@ -953,6 +1001,8 @@ Limits
      - 4,096, in a snapshot and in the tree a generation leaves
    * - Values per selector list
      - 16, of fewer than 256 bytes
+   * - Sources of a merged tree
+     - 16, merged trees among them up to 8 deep
    * - ``kconfig`` and ``labels`` keys
      - 64 each
    * - Walk of a node that has processed an operation,

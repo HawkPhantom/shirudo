@@ -235,7 +235,9 @@ shirudo bpm tree show oci://<registry>/<repository> --cert <keys>/cert.der [--re
 append` adds a load or delete operation to a signed upatch tree that
 targets sync, and starts the tree where there is none; `tree create`
 publishes one without operations, for a tree targets follow before its
-first. `Documentation/reference/cli/bpm.rst` lists their options.
+first, and with `--merge-from <repository>#<tree-id>` a merged tree,
+which takes its operations from the trees named and which `tree append`
+refuses. `Documentation/reference/cli/bpm.rst` lists their options.
 It refuses an `add` whose XDP programs select a device class another
 upatch of the tree selects on the same nodes, in any segment: give each
 class to one upatch, or the two entries selectors that exclude each

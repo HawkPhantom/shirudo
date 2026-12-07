@@ -305,6 +305,28 @@ the value as the next argument or after ``=``:
      - none
      - The ID of a tree whose nodes may leave it for this one, as for
        ``tree append``. Repeatable, up to 16 trees.
+   * - ``--merge-from``
+     - none
+     - ``<repository>#<tree-id>``: a tree whose operations this one
+       takes, which makes it a merged tree
+       (:doc:`/reference/formats/upatch-tree`). Repeatable, up to 16
+       trees.
+
+With ``--merge-from`` the first generation names its sources in
+``merge``, each with a cursor at 0. Every source is read at
+``--reference`` and has to hold the tree named, in a publication the
+signing certificate verifies: a merged tree copies only what its own
+key signed. A source that is missing, holds another tree or does not
+verify is refused with ``bpm tree create: cannot read tree <id> at
+<repository>:<reference> with the certificate of tree <id>`` or ``bpm
+tree create: <repository>:<reference> holds tree <id>, not <id>``. A
+source may be a merged tree itself, up to 8 deep. One that merges the
+new tree, directly or through its own sources, is refused with ``bpm
+tree create: tree <id> merges tree <id>, which would merge it in
+turn``, as is the tree itself with ``tree <id> cannot merge itself`` and
+a tree named twice. ``tree append`` refuses a merged tree with ``bpm
+tree append: <id> is a merged tree, which takes its operations from the
+trees it merges; append to one of them``.
 
 A reference that holds a publication is refused with ``bpm tree create:
 <repository>:<reference> already holds tree <id>``. One whose

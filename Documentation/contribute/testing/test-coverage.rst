@@ -975,6 +975,15 @@ signed config image.
        registry; another reference of the repository takes a tree of its
        own; ``bpm tree append`` extends the tree from sequence number 1
        and carries its ``accepts`` list
+   * - ``t7015-bpm-tree-merge``
+     - ``bpm tree create --merge-from`` publishes a merged tree whose
+       first generation names its sources, each with a cursor at 0, a
+       merged tree among them; refuses a source that is not
+       ``<repository>#<tree-id>``, one named twice, the tree itself, a
+       source the reference does not hold, one that holds another tree
+       or that another key signed, and one that merges the new tree in
+       turn, at any depth, each without writing to the registry; ``bpm
+       tree append`` refuses a merged tree and still extends its sources
    * - ``t7101-bpm-tree``
      - Tree sync with a selector
    * - ``t7102-bpm-tree-sequential``
@@ -1699,7 +1708,7 @@ Coverage by area
        ``bpm_oci``, ``bpm_package``
    * - upatch tree
      - ``t3011``, ``t5004``, ``t7005``, ``t7007``, ``t7008``, ``t7009``,
-       ``t7101``, ``t7102``, ``t7103``, ``t7104``, ``t7105``, ``t7106``,
+       ``t7015``, ``t7101``, ``t7102``, ``t7103``, ``t7104``, ``t7105``, ``t7106``,
        ``t7107``, ``t7108``, ``t7109``, ``t7110``, ``t7113``,
        ``t9105``, ``t9109``, ``t9110``, ``t9111``, ``t9121``,
        ``t9122``.
