@@ -1754,6 +1754,39 @@ static int tree_append_read_merge(struct tree_append *ta)
 	return ret;
 }
 
+/*
+ * The publication the reference holds is the tree the operator named and
+ * verifies under the key about to extend it; its merge keys are read.
+ */
+static int tree_append_own_head(struct tree_append *ta)
+{
+	int ret;
+
+	if (strcmp(ta->pub.tree_id, ta->tree_id)) {
+		publish_err("%s: %s:%s holds tree %s, not %s; refusing to extend another tree",
+			    ta->cmd, ta->repo_ref, ta->reference, ta->pub.tree_id,
+			    ta->tree_id);
+		return -EINVAL;
+	}
+	ret = tree_publication_verify(&ta->pub, NULL);
+	if (ret) {
+		publish_err("%s: the publication at %s:%s does not verify",
+			    ta->cmd, ta->repo_ref, ta->reference);
+		return ret;
+	}
+	return tree_append_read_merge(ta);
+}
+
+static int tree_append_next_generation(struct tree_append *ta)
+{
+	if (check_add_overflow(ta->pub.generation, 1, &ta->pub.generation) ||
+	    ta->pub.generation == INT64_MAX) {
+		publish_err("%s: the tree's generation is exhausted", ta->cmd);
+		return -EOVERFLOW;
+	}
+	return 0;
+}
+
 static int tree_append_seal_if_full(struct tree_append *ta)
 {
 	if (ta->pub.n_operations >= ta->segment_ops ||
@@ -1803,19 +1836,7 @@ static int tree_append_extend(struct tree_append *ta)
 			    ta->repo_ref, ta->reference, ta->pub.tree_id);
 		return -EINVAL;
 	}
-	if (strcmp(ta->pub.tree_id, ta->tree_id)) {
-		publish_err("bpm tree append: %s:%s holds tree %s, not %s; refusing to extend another tree",
-			    ta->repo_ref, ta->reference, ta->pub.tree_id,
-			    ta->tree_id);
-		return -EINVAL;
-	}
-	ret = tree_publication_verify(&ta->pub, NULL);
-	if (ret) {
-		publish_err("bpm tree append: the publication at %s:%s does not verify",
-			    ta->repo_ref, ta->reference);
-		return ret;
-	}
-	ret = tree_append_read_merge(ta);
+	ret = tree_append_own_head(ta);
 	if (ret)
 		return ret;
 	if (ta->merge->n_sources) {
@@ -1824,14 +1845,7 @@ static int tree_append_extend(struct tree_append *ta)
 		return -EINVAL;
 	}
 	ret = tree_append_seal_if_full(ta);
-	if (ret)
-		return ret;
-	if (check_add_overflow(ta->pub.generation, 1, &ta->pub.generation) ||
-	    ta->pub.generation == INT64_MAX) {
-		publish_err("bpm tree append: the tree's generation is exhausted");
-		return -EOVERFLOW;
-	}
-	return 0;
+	return ret ? ret : tree_append_next_generation(ta);
 }
 
 /*
@@ -3405,19 +3419,7 @@ static int tree_merge_head(struct tree_append *ta)
 	ret = tree_append_expect_parent(ta, true);
 	if (ret)
 		return ret;
-	if (strcmp(ta->pub.tree_id, ta->tree_id)) {
-		publish_err("bpm tree merge: %s:%s holds tree %s, not %s; refusing to extend another tree",
-			    ta->repo_ref, ta->reference, ta->pub.tree_id,
-			    ta->tree_id);
-		return -EINVAL;
-	}
-	ret = tree_publication_verify(&ta->pub, NULL);
-	if (ret) {
-		publish_err("bpm tree merge: the publication at %s:%s does not verify",
-			    ta->repo_ref, ta->reference);
-		return ret;
-	}
-	ret = tree_append_read_merge(ta);
+	ret = tree_append_own_head(ta);
 	if (ret)
 		return ret;
 	if (!ta->merge->n_sources) {
@@ -3442,11 +3444,9 @@ static int tree_merge_next_generation(struct tree_append *ta)
 		if (!ta->from)
 			return -ENOMEM;
 	}
-	if (check_add_overflow(ta->pub.generation, 1, &ta->pub.generation) ||
-	    ta->pub.generation == INT64_MAX) {
-		publish_err("bpm tree merge: the tree's generation is exhausted");
-		return -EOVERFLOW;
-	}
+	ret = tree_append_next_generation(ta);
+	if (ret)
+		return ret;
 	ta->pub.schema = 1;
 	bpm_copy_string(ta->pub.parent_manifest_digest,
 			sizeof(ta->pub.parent_manifest_digest), ta->parent);
