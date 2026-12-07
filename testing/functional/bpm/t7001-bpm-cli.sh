@@ -33,13 +33,14 @@ test_expect_success 'target bpm does not list operator-only commands' '
 	! $SHIRUDO bpm --list-cmds | grep -qx push &&
 	! $SHIRUDO bpm --list-cmds | grep -qx build &&
 	! $SHIRUDO bpm tree --list-cmds | grep -qx append &&
+	! $SHIRUDO bpm tree --list-cmds | grep -qx merge &&
 	! $SHIRUDO bpm tree --list-cmds | grep -qx show &&
 	! $SHIRUDO bpm config --list-cmds | grep -qx update
 '
 
 test_expect_success 'operator-only commands exit 127 without the helper' '
-	for cmd in "push x y" build "tree append x y" "tree show x" \
-		"config update"
+	for cmd in "push x y" build "tree append x y" "tree merge x" \
+		"tree show x" "config update"
 	do
 		rc=0
 		$SHIRUDO bpm $cmd >/dev/null 2>&1 || rc=$?

@@ -226,6 +226,7 @@ the `.rodata` a rodata entry wrote, the quickest check of a generator.
 shirudo bpm push <name>-<version>.bee oci://<registry>/<namespace>/<repo> --keys-dir <keys>
 shirudo bpm tree create oci://<registry>/<repository> --tree-id <id> [<create-options>]
 shirudo bpm tree append <name>-<version>.bee oci://<registry>/<repository> [<append-options>]
+shirudo bpm tree merge oci://<registry>/<repository> --tree-id <id> [<merge-options>]
 shirudo bpm tree show oci://<registry>/<repository> --cert <keys>/cert.der [--reference <ref>] [--walk]
 ```
 
@@ -237,7 +238,9 @@ targets sync, and starts the tree where there is none; `tree create`
 publishes one without operations, for a tree targets follow before its
 first, and with `--merge-from <repository>#<tree-id>` a merged tree,
 which takes its operations from the trees named and which `tree append`
-refuses. `Documentation/reference/cli/bpm.rst` lists their options.
+refuses: `tree merge` copies into it what its sources published since
+the last run, and fails while two sources hold one upatch name live.
+`Documentation/reference/cli/bpm.rst` lists their options.
 It refuses an `add` whose XDP programs select a device class another
 upatch of the tree selects on the same nodes, in any segment: give each
 class to one upatch, or the two entries selectors that exclude each

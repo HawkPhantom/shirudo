@@ -2574,6 +2574,8 @@ static const struct help bpm_operator_help = {
 		   "[options]\n"
 		   "       shirudo bpm tree append <package> <repository> "
 		   "[options]\n"
+		   "       shirudo bpm tree merge <repository> --tree-id <id> "
+		   "[options]\n"
 		   "       shirudo bpm tree show <repository> --cert <cert.der> "
 		   "[options]",
 	.summary = "The bpm commands of the operator host, which the "
@@ -2619,6 +2621,8 @@ int build_bpm(int argc, const char **argv)
 	if (!strcmp(argv[1], "tree")) {
 		if (argc >= 3 && !strcmp(argv[2], "create"))
 			build_cmd = "bpm tree create";
+		else if (argc >= 3 && !strcmp(argv[2], "merge"))
+			build_cmd = "bpm tree merge";
 		else if (argc >= 3 && !strcmp(argv[2], "show"))
 			build_cmd = "bpm tree show";
 		else

@@ -1324,6 +1324,20 @@ operation's ``fixes``, which the backend reads and the operation digest
 does not cover, the target's parser skips: a malformed one cannot make
 it refuse a publication.
 
+A merged tree is a signed tree like any other to the target: its
+operations are copies ``bpm tree merge`` makes of the operations of its
+source trees, and the target verifies the copy, never the source. The
+publisher of a merged tree therefore signs what its sources published.
+It reads every source with the certificate of the merged tree, so it
+copies only what its own key signed, and it reads the sources and their
+cursors from the merged tree's signed publication, never from the
+registry's listing. A registry that serves another history of a source
+is refused by the history root the merged tree recorded at its cursor,
+and one that serves an older publication of a source can withhold
+operations from the merged tree, as it can from a node (R8), and no
+more. The ``merge`` and ``from`` keys are the publisher's and the
+backend's: the target's parser skips them as it skips ``fixes``.
+
 The transport is TLS 1.3 only, with the hybrid groups
 ``SecP384r1MLKEM1024``, ``X25519MLKEM768`` and ``SecP256r1MLKEM768``
 and certificate verification. ``tls.classical_hosts`` in the runtime

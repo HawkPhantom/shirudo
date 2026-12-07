@@ -3838,6 +3838,7 @@ static const struct help_item bpm_tree_subcmds[] = {
 	{ "sync", "apply the configured tree (target)" },
 	{ "create", "publish a tree without operations (operator)" },
 	{ "append", "publish a package's tree entries (operator)" },
+	{ "merge", "copy what a merged tree's sources published (operator)" },
 	{ "show", "print a verified publication (operator)" },
 };
 
@@ -3848,8 +3849,8 @@ static const struct help_item bpm_tree_target_subcmds[] = {
 static const struct help bpm_tree_help = {
 	.usage	    = "shirudo bpm tree <subcommand> [<args>...]",
 	.summary    = "Apply the signed upatch tree on a target, or publish "
-		      "and read it on the\noperator host. create, append and "
-		      "show run in the shirudo-build helper.",
+		      "and read it on the\noperator host. create, append, "
+		      "merge and show run in the shirudo-build\nhelper.",
 	.sections   = (const struct help_section[]) {
 		HELP_ITEMS("subcommands:", bpm_tree_subcmds),
 	},
@@ -5068,7 +5069,7 @@ static int bpm_tree_cmd(int argc, const char **argv)
 		return EXIT_USAGE;
 	argv[2] = sub;
 	if (!strcmp(sub, "create") || !strcmp(sub, "append") ||
-	    !strcmp(sub, "show"))
+	    !strcmp(sub, "merge") || !strcmp(sub, "show"))
 		return bpm_exec_operator("tree", argc, argv);
 	OPT_INIT(&p, "bpm tree sync", bpm_tree_sync_opts, &bpm_tree_sync_help,
 		 argc, argv, 3);

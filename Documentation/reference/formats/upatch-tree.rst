@@ -338,6 +338,8 @@ node cannot load a second upatch under a name already loaded.
                  "layer_digest": "sha256:<hex>",
                  "payload_sha256": "sha256:<hex>"},
     "fixes": ["<advisory-id>", ...],
+    "from": {"tree_id": "<tree-id>", "seq": <n>,
+             "operation_digest": "sha256:<hex>"},
     "operation_digest": "sha256:<hex>"}
 
 .. list-table::
@@ -376,6 +378,11 @@ node cannot load a second upatch under a name already loaded.
        empty, carries every earlier operation's list into the next
        generation unchanged, and refuses to append to a publication whose
        list breaks these rules.
+   * - ``from``
+     - In a merged tree, on every operation: the operation of a source
+       this one is a copy of, see `Merged trees`_. The CMS signature
+       covers it, the operation digest does not, and the target never
+       reads it.
    * - ``operation_digest``
      - ``sha256:`` and the SHA-256 of the canonical operation, see
        `Operation digest`_.
@@ -426,7 +433,7 @@ Operation digest
 ----------------
 
 ``operation_digest`` is the SHA-256 of the compact JSON of the operation
-without ``operation_digest`` and ``fixes``, in this form:
+without ``operation_digest``, ``fixes`` and ``from``, in this form:
 
 - Keys in the order ``seq``, ``op``, ``id``, ``selector``, ``artifact``.
 - ``selector`` keys in byte order: ``architecture``, ``kconfig``,
@@ -509,6 +516,46 @@ publication.
 A source is signed by the key that signs the merged tree, and may be a
 merged tree itself, up to 8 deep. No tree merges itself through its
 sources. ``bpm tree append`` refuses a merged tree.
+
+``bpm tree merge`` appends the operations. Each is a copy of one
+operation of a source: the same ``op``, ``id``, ``selector``,
+``artifact`` and ``fixes``, with the merged tree's next ``seq`` and the
+``operation_digest`` that follows from it. ``artifact.repository`` still
+names the source's repository, where the target fetches the artifact.
+``from`` names the original:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 28 72
+
+   * - Key
+     - Value
+   * - ``tree_id``
+     - A tree of ``merge.sources``.
+   * - ``seq``
+     - The ``seq`` of the operation in that source.
+   * - ``operation_digest``
+     - Its ``operation_digest`` there.
+
+A publication of a merged tree keeps these rules, and ``bpm tree merge``
+refuses to extend one that does not:
+
+- Every operation has a ``from``, and no operation of another tree has
+  one.
+- The copies of one source appear in the source's order without a gap:
+  each ``from.seq`` is one more than that of the copy before it of the
+  same source in the publication.
+- The last copy of a source in a publication is the source's cursor,
+  ``merge.sources[].seq``.
+- An upatch name is held by one source at a time: while an ``add`` of a
+  name may still be loaded, no other source's ``add`` or ``delete`` of
+  that name is copied.
+
+A run finds the operation after a cursor by walking the source back
+from its publication through its sealed segments, under the limits of
+`Walk`_, and refuses a source whose history root at the cursor is not
+``history_root``: that source was rewritten below what the merged tree
+copied. A merged tree lags its sources until the next run.
 
 Target acceptance
 -----------------

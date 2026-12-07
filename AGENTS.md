@@ -70,7 +70,7 @@ what is present on the machine, never by separate builds:
 - the *operator* holds the private ML-DSA-87 signing key and produces
   signed `.upatch` artifacts (`shirudo build`, `shirudo bpm build`), and
   publishes packages and trees (`shirudo bpm push`, `shirudo bpm tree
-  create`, `shirudo bpm tree append`);
+  create`, `shirudo bpm tree append`, `shirudo bpm tree merge`);
 - the *target* holds only the public certificate in a sealed kernel
   keyring plus a per-boot TPM2 measurement register bound from the
   initrd under PCRs 9 and 11 and anchored in PCR 9, verifies every

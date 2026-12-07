@@ -33,6 +33,7 @@ Usage
    shirudo bpm tree sync [--dry-run] [--report <path>]
    shirudo bpm tree create oci://<registry>/<repository> --tree-id <id> [<create-options>]
    shirudo bpm tree append <package> oci://<registry>/<repository> [<append-options>]
+   shirudo bpm tree merge oci://<registry>/<repository> --tree-id <id> [<merge-options>]
    shirudo bpm tree show oci://<registry>/<repository> --cert <cert.der>
                          [--reference <ref>] [--walk]
    shirudo bpm key (add | fingerprint) <cert.der|package>
@@ -86,7 +87,7 @@ Usage
      - target
      - yes
      - yes
-   * - ``tree create``, ``tree append``, ``tree show``
+   * - ``tree create``, ``tree append``, ``tree merge``, ``tree show``
      - operator host, helper
      - no
      - no
@@ -326,7 +327,7 @@ tree create: tree <id> merges tree <id>, which would merge it in
 turn``, as is the tree itself with ``tree <id> cannot merge itself`` and
 a tree named twice. ``tree append`` refuses a merged tree with ``bpm
 tree append: <id> is a merged tree, which takes its operations from the
-trees it merges; append to one of them``.
+trees it merges; append to one of them``, and `tree merge`_ copies them.
 
 A reference that holds a publication is refused with ``bpm tree create:
 <repository>:<reference> already holds tree <id>``. One whose
@@ -564,6 +565,82 @@ published, when the existing publication holds a ``fixes`` list
 the publication at <repository>:<reference> has a fixes list bpm tree
 append would not write, so it cannot carry it into the next
 generation``.
+
+tree merge
+----------
+
+``tree merge`` copies into the merged tree at
+``<repository>:<reference>`` the operations its sources published since
+the last run, signs the next generation and prints
+``oci://<registry>/<repository>:<reference> <digest>``. With nothing
+new it publishes nothing, prints nothing and exits 0.
+:doc:`/reference/formats/upatch-tree` has the keys it writes. Its
+options take the value as the next argument or after ``=``:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 20 30 50
+
+   * - Option
+     - Default
+     - Description
+   * - ``--keys-dir``
+     - ``$SHIRUDO_KEYS_DIR``, else ``/var/lib/shirudo/keys``
+     - Keys directory.
+   * - ``--key``, ``--cert``
+     - from the keys directory
+     - Signing key and certificate.
+   * - ``--previous-cert``
+     - ``--cert``
+     - Certificate the merged tree and its sources were signed with so
+       far.
+   * - ``--tree-id``
+     - none
+     - Required. The merged tree's ID, which the reference has to hold.
+   * - ``--parent-digest``
+     - none
+     - The manifest digest the reference has to hold, as for ``tree
+       append``.
+   * - ``--reference``
+     - ``stable``
+     - Tag of the merged tree and of every source.
+   * - ``--segment-ops``
+     - ``64``
+     - Operations a segment holds before the run seals it, 1 to 512, as
+       for ``tree append``.
+
+The run reads the sources from the ``merge`` key of the tree's own
+publication, and each source with the certificate of the merged tree. It
+takes them in the order the tree names them. For each it walks back from
+the source's publication to the operation after the cursor, checks that
+the source's history root at the cursor is the one the tree recorded,
+and copies every later operation: the same ``op``, ``id``, ``selector``,
+``artifact`` and ``fixes``, the merged tree's next ``seq``, a digest of
+its own and a ``from`` that names the source's operation. The artifact
+stays in the source's repository. An ``add`` passes the XDP device
+class check of ``tree append`` against the merged tree.
+
+One source holds an upatch name at a time. An ``add`` or a ``delete``
+of a name whose ``add`` from another source may still be loaded stops
+that source, and the run goes on with the others, whose deletes may
+release the name. When no source can go on the run fails with ``bpm
+tree merge: tree <id> publishes an add of <name> at seq <n>, and tree
+<id> holds <name> live, at seq <n> of tree <id>; one source holds an
+upatch name at a time: nothing more of tree <id> is copied until tree
+<id> deletes <name>`` and publishes nothing, the copies it made before
+included. The tree that holds the name has to delete it; the merge
+then copies the delete and the other tree's operations after it.
+
+A generation holds one segment, so a run that fills one, 512
+operations, publishes it and goes on with another generation: a name
+held by two sources then refuses the generation it would land in and
+leaves the ones before it published.
+
+The run also fails, with nothing published, on a reference that holds
+no publication, another tree or a tree that merges none, on a source it
+cannot read or verify, on one that ends before its cursor (``the source
+was replaced``) and on one whose history root at the cursor is another
+(``the source was rewritten``).
 
 tree show
 ---------
