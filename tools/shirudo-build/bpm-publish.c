@@ -3314,7 +3314,7 @@ static int tree_merge_copy_segment(struct tree_append *ta,
 	struct tree_merge_source *s = &ta->merge->sources[source];
 	const struct tree_publication *segment = &r->segment;
 	__u8 root[32];
-	int ret;
+	int ret, err;
 
 	ret = tree_merge_same_history(ta, s, segment);
 	for (int i = 0; !ret && i < segment->n_operations; i++) {
@@ -3329,9 +3329,18 @@ static int tree_merge_copy_segment(struct tree_append *ta,
 			s->seq = src->seq;
 	}
 	/* The copies before a refused one stay, with the cursor at the last. */
-	if ((ret && ret != -EEXIST) || !s->seq ||
-	    tree_history_at(segment, s->seq, root))
+	if ((ret && ret != -EEXIST) || !s->seq)
 		return ret;
+	/*
+	 * A cursor signed beside the root of an earlier one reads as a
+	 * rewritten source to every later merge.
+	 */
+	err = tree_history_at(segment, s->seq, root);
+	if (err) {
+		pr_err("bpm tree merge: cannot compute the history of tree %s at seq %lld: %s",
+		       s->tree_id, (long long)s->seq, strerror(-err));
+		return err;
+	}
 	hex_encode(root, sizeof(root), s->history_root);
 	bpm_copy_string(s->manifest_digest, sizeof(s->manifest_digest),
 			r->head);
