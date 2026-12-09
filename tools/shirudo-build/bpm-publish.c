@@ -3175,7 +3175,8 @@ static int tree_merge_read_segment(const struct tree_append *ta,
 				       digest, BPM_MAX_DIGEST);
 	if (ret)
 		return ret;
-	memset(r->fixes, 0, TREE_MAX_OPS * sizeof(*r->fixes));
+	for (int i = 0; i < TREE_MAX_OPS; i++)
+		r->fixes[i] = (struct bpm_fixes){};
 	ret = tree_read_fixes(&document, pub, r->fixes);
 	bpm_buffer_free(&document);
 	if (ret)
