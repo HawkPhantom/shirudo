@@ -736,13 +736,15 @@ int tree_left_add(struct tree_left *left, const struct tree_leaving *l)
 	struct tree_left_mark *mark;
 
 	if (i < 0) {
+		struct tree_left_mark added = {};
+
 		if (left->n == TREE_LEFT_MAX)
 			return -ENOSPC;
-		i = left->n++;
-		left->marks[i] = (struct tree_left_mark){};
-		if (strscpy(left->marks[i].tree_id, l->tree_id,
-			    sizeof(left->marks[i].tree_id)) < 0)
+		if (strscpy(added.tree_id, l->tree_id,
+			    sizeof(added.tree_id)) < 0)
 			return -EINVAL;
+		i = left->n++;
+		left->marks[i] = added;
 	}
 	mark = &left->marks[i];
 	mark->generation = max(mark->generation, l->generation);
