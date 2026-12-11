@@ -1520,8 +1520,9 @@ static enum enrollment_state enroll_marker_state(const struct enroll_marker *mar
 
 /*
  * Whether marker names the token tenant.token_file holds, or no token
- * when it is unset. For another token, or none that can be read,
- * attest enroll enrolls again.
+ * while it is unset: for another token attest enroll enrolls again. A
+ * file that cannot be read, as the secret it is by anyone but root,
+ * leaves the marker as it reads; one that holds no token does not.
  */
 static bool enroll_marker_of_this_token(const struct config *cfg,
 					const struct enroll_marker *marker)
@@ -1529,11 +1530,16 @@ static bool enroll_marker_of_this_token(const struct config *cfg,
 	char token[TENANT_TOKEN_SIZE] __sensitive = {};
 	__u8 digest[ENROLL_TENANT_DIGEST_LEN];
 	bool same;
+	int ret;
 
-	same = cfg->tenant_valid &&
-	       (!cfg->tenant_token_file[0] ||
-		!tenant_token_read(cfg->tenant_token_file, token)) &&
-	       !enroll_tenant_digest(token, digest) &&
+	if (!cfg->tenant_valid)
+		return false;
+	if (cfg->tenant_token_file[0]) {
+		ret = tenant_token_read(cfg->tenant_token_file, token);
+		if (ret)
+			return ret != -EINVAL;
+	}
+	same = !enroll_tenant_digest(token, digest) &&
 	       !memneq_explicit(marker->tenant_digest, digest, sizeof(digest));
 	memzero_explicit(token, sizeof(token));
 	return same;

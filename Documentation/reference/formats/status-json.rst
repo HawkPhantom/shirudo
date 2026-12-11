@@ -746,9 +746,12 @@ records are.
      - ``not_configured`` when ``enroll.url`` is unset or the
        ``enroll.*`` settings are invalid; ``enrolled`` when the record
        names the configured service, the configured tenant token and
-       the attestation key of this TPM; ``unconfirmed`` when it names
-       the first two and the TPM does not answer for its attestation
-       key; ``not_enrolled`` otherwise.
+       the attestation key of this TPM, where a token file that cannot
+       be opened or read, as by a user other than root, leaves the
+       record as it reads and counts as named; ``unconfirmed`` when it
+       names the first two and the TPM does not answer for its
+       attestation key; ``not_enrolled`` otherwise, as for a token file
+       that holds another token or no valid one.
    * - ``node_id``
      - string
      - With ``enrolled`` only. The name the service gave the node, with
