@@ -381,6 +381,15 @@ int cert_not_before(const struct cert *cert, char out[11])
 	return asn1_date(X509_get0_notBefore(cert->impl), out);
 }
 
+static bool asn1_string_empty(const ASN1_STRING *str)
+{
+#if OPENSSL_VERSION_PREREQ(4, 1)
+	return !ASN1_STRING_get_length(str);
+#else
+	return ASN1_STRING_length(str) <= 0;
+#endif
+}
+
 static bool cms_has_signers(CMS_ContentInfo *cms)
 {
 	const struct stack_st_CMS_SignerInfo *signers = CMS_get0_SignerInfos(cms);
@@ -394,7 +403,7 @@ static bool cms_has_signers(CMS_ContentInfo *cms)
 		X509_NAME *issuer = NULL;
 
 		if (!CMS_SignerInfo_get0_signer_id(si, &key, &issuer, &serial) ||
-		    (key ? ASN1_STRING_length(key) <= 0 : !issuer || !serial))
+		    (key ? asn1_string_empty(key) : !issuer || !serial))
 			return false;
 	}
 	return count > 0;
