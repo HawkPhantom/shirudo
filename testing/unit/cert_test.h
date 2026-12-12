@@ -46,6 +46,19 @@ static inline EVP_PKEY *test_key(const char *algorithm)
 	return EVP_PKEY_Q_keygen(NULL, NULL, algorithm);
 }
 
+/* OpenSSL 4.0 returns a certificate's own name const, so set a copy. */
+static inline bool test_set_subject(X509 *x509, const char *cn)
+{
+	X509_NAME *name = X509_NAME_new();
+	bool ok = name &&
+		  X509_NAME_add_entry_by_txt(name, "CN", MBSTRING_ASC,
+					     (const __u8 *)cn, -1, -1, 0) &&
+		  X509_set_subject_name(x509, name);
+
+	X509_NAME_free(name);
+	return ok;
+}
+
 /*
  * A key of algorithm and its certificate, signed with md by issuer, or
  * by the key itself where issuer is NULL. ca marks a certificate that
@@ -56,9 +69,7 @@ static inline bool test_signer_issue(struct test_signer *s,
 				     const struct test_signer *issuer,
 				     const EVP_MD *md, bool ca)
 {
-	const __u8 *cn = (const __u8 *)(issuer ? "issued" : algorithm);
 	BASIC_CONSTRAINTS may_issue = { .ca = 0xff };
-	X509_NAME *name;
 	int len;
 
 	*s = (struct test_signer){};
@@ -66,13 +77,12 @@ static inline bool test_signer_issue(struct test_signer *s,
 	s->x509 = X509_new();
 	if (!s->key || !s->x509)
 		goto fail;
-	name = X509_get_subject_name(s->x509);
 	if (!X509_set_version(s->x509, X509_VERSION_3) ||
 	    !ASN1_INTEGER_set(X509_get_serialNumber(s->x509), 1) ||
-	    !X509_NAME_add_entry_by_txt(name, "CN", MBSTRING_ASC, cn, -1, -1,
-					0) ||
-	    !X509_set_issuer_name(s->x509, issuer ?
-				  X509_get_subject_name(issuer->x509) : name) ||
+	    !test_set_subject(s->x509, issuer ? "issued" : algorithm) ||
+	    !X509_set_issuer_name(s->x509,
+				  X509_get_subject_name(issuer ? issuer->x509 :
+							s->x509)) ||
 	    !X509_gmtime_adj(X509_getm_notBefore(s->x509), 0) ||
 	    !X509_gmtime_adj(X509_getm_notAfter(s->x509), 86400) ||
 	    !X509_set_pubkey(s->x509, s->key) ||
