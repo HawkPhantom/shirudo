@@ -115,16 +115,50 @@ static bool enroll_provider_known(const char *val)
 	return !strcmp(val, "aws") || !strcmp(val, "tpm");
 }
 
-static void set_enroll(struct config *cfg, const char *key, const char *val)
+/*
+ * A user name or password in the URL would reach the journal with every
+ * message that names the URL, so it is refused, and neither the warning
+ * nor the setting keeps it.
+ */
+static bool enroll_url_has_userinfo(const char *host)
 {
+	for (; *host && *host != '/' && *host != '?' && *host != '#'; host++) {
+		if (*host == '@')
+			return true;
+	}
+	return false;
+}
+
+/*
+ * The user information is looked for first, in a URL of any scheme, so
+ * that the warnings below never print it. A refused URL is not kept.
+ */
+static void set_enroll_url(struct config *cfg, const char *key,
+			   const char *val)
+{
+	const char *scheme_end = span_find(val, strlen(val), "://");
 	const char *host = val;
 
+	if (enroll_url_has_userinfo(scheme_end ? scheme_end + 3 : val)) {
+		cfg->enroll_valid = false;
+		pr_warn("config: %s: a URL with a user name or password before its host is refused",
+			key);
+	} else if (!set_string(cfg->enroll_url, sizeof(cfg->enroll_url),
+			       val)) {
+		enroll_bad(cfg, key, val, "value too long");
+	} else if (val[0] &&
+		   (!str_skip_prefix(&host, "https://") || !host[0])) {
+		enroll_bad(cfg, key, val, "expected an https URL");
+	} else {
+		return;
+	}
+	memzero_explicit(cfg->enroll_url, sizeof(cfg->enroll_url));
+}
+
+static void set_enroll(struct config *cfg, const char *key, const char *val)
+{
 	if (!strcmp(key, "enroll.url")) {
-		if (!set_string(cfg->enroll_url, sizeof(cfg->enroll_url), val))
-			enroll_bad(cfg, key, val, "value too long");
-		else if (val[0] &&
-			 (!str_skip_prefix(&host, "https://") || !host[0]))
-			enroll_bad(cfg, key, val, "expected an https URL");
+		set_enroll_url(cfg, key, val);
 	} else if (!strcmp(key, "enroll.ca_file")) {
 		if (!set_string(cfg->enroll_ca_file,
 				sizeof(cfg->enroll_ca_file), val))

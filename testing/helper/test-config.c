@@ -123,6 +123,15 @@ static int check_enroll_invalid(const char *path, const char *input)
 	       cfg.enroll_valid || !cfg.map_export_valid;
 }
 
+/* A URL with user information is refused and not kept. */
+static int check_enroll_userinfo(const char *path, const char *input)
+{
+	struct config cfg;
+
+	return check_enroll_invalid(path, input) ||
+	       config_load_path(&cfg, path) != 0 || cfg.enroll_url[0];
+}
+
 /* A bad eventlog.max_bytes is ignored, leaving the default of 0. */
 static int check_max_bytes(const char *path, const char *value,
 			   __u64 expected)
@@ -173,6 +182,18 @@ int main(void)
 		"enroll.url = http://enroll.example\nenroll.provider = aws\n");
 	failed += check_enroll_invalid(path,
 		"enroll.url = https://\nenroll.provider = aws\n");
+	failed += check_enroll_userinfo(path,
+		"enroll.url = https://svc:pass@enroll.example\n"
+		"enroll.provider = aws\n");
+	failed += check_enroll_userinfo(path,
+		"enroll.url = https://svc@enroll.example/v1\n"
+		"enroll.provider = aws\n");
+	failed += check_enroll_userinfo(path,
+		"enroll.url = http://svc:pass@enroll.example\n"
+		"enroll.provider = aws\n");
+	failed += check_enroll_userinfo(path,
+		"enroll.url = svc:pass@enroll.example\n"
+		"enroll.provider = aws\n");
 	failed += check_enroll_invalid(path, "enroll.provider = gcp\n");
 	failed += check_enroll_invalid(path, "enroll.provider = AWS\n");
 	failed += check_enroll_invalid(path, "enroll.ca_file = ca.pem\n");

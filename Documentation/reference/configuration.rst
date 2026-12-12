@@ -213,7 +213,8 @@ Settings
      - ``4194304``
      - Config image
    * - ``enroll.url``
-     - ``https`` URL, at most 2047 bytes, or empty
+     - ``https`` URL without a user name or password, at most 2047
+       bytes, or empty
      - Empty
      - Config image
    * - ``enroll.provider``
