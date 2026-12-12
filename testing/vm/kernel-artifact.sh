@@ -36,6 +36,8 @@ KERNEL_REPOSITORY=shirudo-dev/shirudo
 # A directory named from where the caller stands.
 [ "${1:-}" != stage ] || [ $# -ne 2 ] || staged_from=$(realpath -- "$2")
 cd "$(dirname "$0")/../.."
+# shellcheck source=testing/vm/arch.sh
+. testing/vm/arch.sh
 
 kernel=artifacts/bpf-next-kernel-debs
 
@@ -198,10 +200,16 @@ run_id() {
 	printf '%s\n' "$id"
 }
 
+# Staging with VM=0 takes the BTF alone, which is outside the packages.
+require_dpkg_deb() {
+	[ "${VM:-1}" != 0 ] || return 0
+	command -v dpkg-deb >/dev/null 2>&1 && return 0
+	echo "dpkg-deb is required; install it with: $(test_vm_install_cmd dpkg)" >&2
+	return 1
+}
+
 download_ci_artifact() {
 	id=$(run_id) || return 1
-	# shellcheck source=testing/vm/arch.sh
-	. testing/vm/arch.sh
 	[ "$TEST_VM_ARCH_SUPPORTED" = 1 ] || {
 		echo "no CI kernel artifact for $TEST_VM_ARCH" >&2
 		return 1
@@ -238,6 +246,7 @@ download_ci_artifact() {
 }
 
 fetch() {
+	require_dpkg_deb || return 1
 	download_ci_artifact || return 1
 	stage_kernel_ci_artifact "$download" "$TEST_VM_ARCH_DEB" || return 1
 	if [ "${VM:-1}" = 0 ] && [ -s "$kernel/$kernel_image_name.sha256sum" ]; then
@@ -262,6 +271,7 @@ download)
 	;;
 stage)
 	[ $# -eq 2 ] || usage
+	require_dpkg_deb
 	stage_kernel_ci_artifact "$staged_from"
 	;;
 run-id)

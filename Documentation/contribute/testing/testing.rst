@@ -727,8 +727,8 @@ Boot an interactive VM
 
       target# shirudo-runtime status
 
-4. Attach to the serial console when SSH does not answer. ``Ctrl-]``
-   detaches:
+4. Attach to the serial console when SSH does not answer, which needs
+   ``socat``. ``Ctrl-]`` detaches:
 
    .. code-block:: console
 

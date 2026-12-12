@@ -411,6 +411,7 @@ print_dependency_install_command()
 	printf '  %s\n' "$(test_vm_install_cmd "$@")"
 }
 
+# check_host_dependencies COMMAND:DEB-PACKAGE:RPM-PACKAGE...
 check_host_dependencies()
 {
 	local command_name
@@ -422,7 +423,7 @@ check_host_dependencies()
 	local -a missing_packages=()
 	local -A package_seen=()
 
-	for requirement in "${HOST_DEPENDENCIES[@]}"; do
+	for requirement in "$@"; do
 		IFS=: read -r command_name deb_package rpm_package <<<"$requirement"
 		package="$(test_vm_pkg "$deb_package" "$rpm_package")"
 		if ! have_command "$command_name"; then
@@ -799,14 +800,6 @@ stop_pid_file()
 	rm -f -- "$pidfile"
 }
 
-check_access_dependency()
-{
-	local command_name="$1"
-
-	command -v "$command_name" >/dev/null 2>&1 ||
-		die "missing host command: $command_name"
-}
-
 select_named_run_dir()
 {
 	[[ -n "$VM_NAME_REQUEST" ]] ||
@@ -869,7 +862,7 @@ require_running_vm()
 run_console()
 {
 	require_running_vm
-	check_access_dependency socat
+	check_host_dependencies socat:socat:socat
 	[[ -S "$RUN_DIR/console.sock" ]] ||
 		die "VM '$VM_NAME' has no serial console socket"
 	log "attaching to VM console: $VM_NAME (Ctrl-] detaches)"
@@ -977,7 +970,7 @@ run_ssh()
 		VM_NAME_REQUEST="$VM_NAME"
 	fi
 	require_running_vm
-	check_access_dependency ssh
+	check_host_dependencies ssh:openssh-client:openssh-clients
 	SSH_DIR="${RUN_DIR}/ssh"
 	SSH_KEY="$SSH_DIR/id_ed25519"
 	[[ ! -s "$RUN_DIR/ssh.key" ]] || SSH_KEY="$(<"$RUN_DIR/ssh.key")"
@@ -1690,7 +1683,7 @@ if vm_has_builder; then
 	HOST_DEPENDENCIES+=("tpm2_createprimary:tpm2-tools:tpm2-tools"
 		"swtpm_ioctl:swtpm-tools:swtpm-tools" "openssl:openssl:openssl")
 fi
-check_host_dependencies
+check_host_dependencies "${HOST_DEPENDENCIES[@]}"
 # tpm2-tools load tpm2-tss's swtpm TCTI only when tpm-builder.sh runs. grep
 # reads all of ldconfig's output, which pipefail would otherwise fail on
 # SIGPIPE.

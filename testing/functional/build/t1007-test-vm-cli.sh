@@ -141,6 +141,13 @@ test_expect_success 'test-vm prints pacman package names on an Arch host' '
 		"$WORK/missing-pacman.out"
 '
 
+test_expect_success 'a kernel fetch without dpkg-deb stops before the download' '
+	! VM=1 PATH="$WORK/fake-bin" TEST_VM_ARCH=x86_64 TEST_VM_HOST_PKG=pacman /bin/sh \
+		vm/kernel-artifact.sh fetch >"$WORK/fetch.out" 2>&1 &&
+	grep -q "dpkg-deb is required; install it with: sudo pacman -S --needed dpkg" \
+		"$WORK/fetch.out"
+'
+
 test_expect_success 'TEST_VM_QEMU names another emulator' '
 	mkdir "$WORK/kvm-bin" &&
 	ln -s /bin/bash "$WORK/kvm-bin/bash" &&
@@ -670,6 +677,8 @@ test_expect_success 'named VM console and SSH access helpers are wired up' '
 	grep -q "^vm-ssh:" ../testing/Makefile &&
 	grep -q "testing/vm/run.sh --console" ../testing/Makefile &&
 	grep -q "testing/vm/run.sh --ssh" ../testing/Makefile &&
+	grep -q "check_host_dependencies socat:socat:socat" vm/run.sh &&
+	grep -q "check_host_dependencies ssh:openssh-client:openssh-clients" vm/run.sh &&
 	grep -q "VM_SSH_COMMAND" vm/run.sh &&
 	grep -q "TEST_VM_SSH_PORT" vm/run.sh &&
 	grep -q "hostfwd=tcp:127.0.0.1" vm/run.sh &&
