@@ -87,6 +87,9 @@ Files
    * - :src:`tools/put-shirudo-build`
      - Allows builds of shirudo, by ``version_id`` or binary, in
        ``shirudo.expected_builds`` (:doc:`maintain`).
+   * - :src:`tools/backend/jobs/tenants-put`
+     - Adds the tenants the backend files rows under
+       (:doc:`tenants-put`).
    * - :src:`tools/backend/jobs/enroll-put`
      - Enrolls the attestation keys a builder created in TPMs, from its
        records (:doc:`enroll-put`).
@@ -121,6 +124,7 @@ Files
    sbom-scan
    sbom-put
    labels-put
+   tenants-put
    enroll-put
    shields-put
    maintain

@@ -1,0 +1,63 @@
+#!/bin/sh
+# SPDX-License-Identifier: BSD-2-Clause
+# Copyright (c) 2026 Authors of shirudo
+#
+# jobs/tenants-put -- add tenants to shirudo.tenants, the tenants the
+# backend knows.
+#
+#   jobs/tenants-put <tenant>...
+#
+# The jobs that file rows under a tenant, enroll-put, labels-put,
+# tree-ingest and sbom-put, refuse one this table does not hold, so a
+# misspelled name cannot start a tenant that no node reads. A tenant is
+# a lowercase letter or digit and up to 62 of a-z, 0-9, ., _ and -. A
+# tenant already known stays as it is. Nothing removes a tenant: the
+# rows filed under it stay.
+#
+#   CLICKHOUSE_CLIENT  the client command and its options, split at
+#                      spaces. Default: clickhouse-client, which reads
+#                      CLICKHOUSE_HOST, CLICKHOUSE_USER and
+#                      CLICKHOUSE_PASSWORD itself.
+#
+# Exit status: 0 when every tenant named is known; 1 when a name is
+# refused or the load fails, with nothing added; 2 for wrong usage.
+
+set -eu
+
+here=$(cd "$(dirname "$0")" && pwd)
+prog=tenants-put
+# shellcheck source=tools/backend/jobs/job.sh
+. "$here/job.sh"
+
+usage()
+{
+	printf '%s\n' 'usage: tenants-put <tenant>...' >&2
+	exit 2
+}
+
+[ $# -gt 0 ] || usage
+for tenant in "$@"; do
+	case "$tenant" in
+	-*) usage ;;
+	esac
+	tenant_valid "$tenant" ||
+		die "$tenant is not a lowercase letter or digit and up to 62 of a-z, 0-9, ., _ and -, nothing added"
+done
+
+make_work
+client --query 'SELECT tenant FROM shirudo.tenants FINAL' </dev/null \
+	>"$work/known" || die 'cannot read shirudo.tenants, nothing added'
+true >"$work/rows.jsonl"
+true >"$work/summary"
+for tenant in "$@"; do
+	if grep -qxF -e "$tenant" "$work/known"; then
+		printf 'tenants-put: %s: already known\n' "$tenant" >>"$work/summary"
+		continue
+	fi
+	printf '%s\n' "$tenant" >>"$work/known"
+	printf '{"tenant":"%s"}\n' "$tenant" >>"$work/rows.jsonl"
+	printf 'tenants-put: %s: added\n' "$tenant" >>"$work/summary"
+done
+insert tenants "$work/rows.jsonl"
+cat "$work/summary"
+printf 'tenants-put: added tenants: %d\n' "$(wc -l <"$work/rows.jsonl")"

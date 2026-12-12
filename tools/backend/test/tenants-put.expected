@@ -1,0 +1,31 @@
+tenants-put: acme: added
+tenants-put: globex: added
+tenants-put: added tenants: 2
+first put: status 0
+tenants-put: acme: already known
+tenants-put: globex: already known
+tenants-put: added tenants: 0
+again: status 0
+tenants-put: acme: already known
+tenants-put: initech: added
+tenants-put: initech: already known
+tenants-put: added tenants: 1
+a known and a new one twice: status 0
+tenants-put: Acme is not a lowercase letter or digit and up to 62 of a-z, 0-9, ., _ and -, nothing added
+uppercase: status 1
+tenants-put: ac me is not a lowercase letter or digit and up to 62 of a-z, 0-9, ., _ and -, nothing added
+a space: status 1
+tenants-put: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa is not a lowercase letter or digit and up to 62 of a-z, 0-9, ., _ and -, nothing added
+too long: status 1
+tenants-put: .acme is not a lowercase letter or digit and up to 62 of a-z, 0-9, ., _ and -, nothing added
+a leading dot: status 1
+tenants-put: Umbrella is not a lowercase letter or digit and up to 62 of a-z, 0-9, ., _ and -, nothing added
+a refused one beside a good one: status 1
+usage: tenants-put <tenant>...
+an option: status 2
+usage: tenants-put <tenant>...
+no argument: status 2
+acme
+globex
+initech
+3

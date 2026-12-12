@@ -10,8 +10,8 @@ Reference
 
 What the checks compare a record against, and what the operator says of a
 node. nodes fills itself from accepted records; tree-ingest loads the tree
-tables; labels-put loads label_sets; enroll-put loads enrollments and
-raises trust in nodes; the operator writes builds, manual fixes and
+tables; labels-put loads label_sets; tenants-put adds tenants;
+enroll-put loads enrollments and raises trust in nodes; the operator writes builds, manual fixes and
 settings.
 
 Schema: :src:`tools/backend/sql/20-reference.sql`
@@ -36,6 +36,12 @@ Views, functions and jobs
 
    Checks a file of label sets and loads it into label_sets in one insert,
    all or nothing, each row with one put_at later than any before.
+
+``jobs/tenants-put``
+   external job.
+
+   Adds the tenants it is given to tenants, each once. The jobs that
+   file rows under a tenant refuse one tenants does not hold.
 
 ``jobs/enroll-put``
    external job.
@@ -268,6 +274,25 @@ shirudo.shield_catalog
    :selector: The entry's selector as compact JSON.
    :description: The package's description.
    :put_at: When shields-put loaded it; the version ReplacingMergeTree keeps the newest of.
+
+shirudo.tenants
+---------------
+
+.. clickhouse-table:: shirudo.tenants
+   :kind: ref
+   :written-by: jobs/tenants-put
+   :row-size: ~40 B (estimate: a tenant's name).
+   :scale: One row per tenant. No TTL.
+   :reference: 1,000 rows ≈ 40 kB
+   :bytes: 4.0e+04
+
+   The tenants the backend knows. enroll-put, labels-put, tree-ingest
+   and sbom-put refuse a tenant this table does not hold.
+
+   - Read with FINAL. Nothing removes a tenant.
+
+   :tenant: The tenant's name.
+   :put_at: When tenants-put added it.
 
 shirudo.enrollments
 -------------------

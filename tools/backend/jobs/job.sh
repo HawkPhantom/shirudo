@@ -45,3 +45,25 @@ insert()
 	client --query "INSERT INTO shirudo.$1 FORMAT JSONEachRow" <"$2" ||
 		die "cannot insert into shirudo.$1"
 }
+
+# tenant_valid <name>: whether the name is a tenant's, a lowercase
+# letter or digit and up to 62 of a-z, 0-9, ., _ and -.
+tenant_valid()
+{
+	case $1 in
+	*'
+'*) return 1 ;;
+	esac
+	printf '%s\n' "$1" | LC_ALL=C grep -Eqx '[a-z0-9][a-z0-9._-]{0,62}'
+}
+
+# tenant_known <tenant>: end the job unless shirudo.tenants holds the
+# tenant, with nothing loaded.
+tenant_known()
+{
+	known=$(client --param_tenant="$1" --query 'SELECT count()
+		FROM shirudo.tenants FINAL WHERE tenant = {tenant:String}' </dev/null) ||
+		die 'cannot read shirudo.tenants, nothing loaded'
+	[ "$known" -gt 0 ] ||
+		die "the tenant $1 is not known; add it with tenants-put, nothing loaded"
+}

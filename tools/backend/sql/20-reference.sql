@@ -172,6 +172,17 @@ INSERT INTO shirudo.settings (stale_seconds, stuck_seconds, window, keepalive_re
 SELECT 600, 3600, 512, 3600, 2592000, 172800
 WHERE (SELECT count() FROM shirudo.settings) = 0;
 
+-- The tenants the backend knows, as jobs/tenants-put adds them. The
+-- jobs that file rows under a tenant refuse one this table does not
+-- hold. Nothing removes a tenant.
+CREATE TABLE IF NOT EXISTS shirudo.tenants
+(
+    tenant String,
+    put_at DateTime64(3) DEFAULT now64(3)
+)
+ENGINE = ReplacingMergeTree(put_at)
+ORDER BY tenant;
+
 -- The attestation keys a builder created in a TPM, as jobs/enroll-put
 -- loads its records: the key's name, the endorsement key's name the
 -- builder saw beside it, and the node_id it gave the node, empty when it
