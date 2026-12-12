@@ -7,17 +7,19 @@
 # matcher's JSON.
 #
 #   sbom-rows.py files
-#   sbom-rows.py images <store directory> <work directory>
+#   sbom-rows.py images <store directory> <work directory> <tenant, - or *>
 #   sbom-rows.py rows <work directory> <scanned_at>
-#   sbom-rows.py put <directory> <image_id> <image_version> <image_root or ->
-#                    <built_at> <sbom>
+#   sbom-rows.py put <directory> <tenant or -> <image_id> <image_version>
+#                    <image_root or -> <built_at> <sbom>
 #   sbom-rows.py stored <image.json> <sbom_sha256>
 #
 # files prints the names of the objects an image directory may hold that
 # the job reads, one per line.
 #
-# images finds every <image_id>/<image_version>/<image_root or ->/image.json
-# under the store and decides the state of each image. It copies every
+# images finds every <tenant or ->/<image_id>/<image_version>/<image_root
+# or ->/image.json under the store, "-" standing for no tenant as for no
+# root, or only those of one tenant when given one other than "*", and
+# decides the state of each image. It copies every
 # SBOM it accepts into the work directory, where the matcher reads it,
 # and writes there images.json, what the next step needs, and
 # images.tsv: per image its number, state, SBOM copy ("-" for none) and
@@ -29,8 +31,8 @@
 # seconds since the epoch, on every row, and summary, one line per image
 # loaded.
 #
-# put checks an image's key and build time and its CycloneDX SBOM as
-# images would, and writes into the directory, which must be empty, the
+# put checks an image's tenant, key and build time and its CycloneDX SBOM
+# as images would, and writes into the directory, which must be empty, the
 # image.json and sbom.cdx.json that make the image's directory in the
 # store. It prints the image's path in the store, the SHA-256 of the
 # SBOM and the number of its components, separated by tabs.
@@ -50,7 +52,8 @@ import os
 import re
 import sys
 
-from common import Refused, parse_json, printable, write_rows
+from common import (TENANT, TENANT_FORM, Refused, parse_json, printable,
+                    write_rows)
 
 PROG = "sbom-scan"
 SEGMENT = re.compile(r"[A-Za-z0-9_~+-][A-Za-z0-9._~+-]{0,254}")
@@ -125,12 +128,15 @@ def epoch(built_at):
     return seconds
 
 
-def read_image_json(path, image_id, image_version, image_root):
+def read_image_json(path, tenant, image_id, image_version, image_root):
     """The format, SBOM hash and build time image.json names."""
     with open(path, "rb") as f:
         meta = parse_json(f.read(), "image.json")
     if type(meta) is not dict:
         raise Refused("image.json is not an object")
+    # An image.json without a tenant is of an image of no tenant.
+    if meta.get("tenant", "") != tenant:
+        raise Refused("tenant of image.json is not the one of its path")
     for key, expected in (("image_id", image_id),
                           ("image_version", image_version),
                           ("image_root", image_root)):
@@ -152,9 +158,11 @@ def read_image_json(path, image_id, image_version, image_root):
 
 def image(store, work, n, directory):
     """The row of one image, its state, and the SBOM copy when it is ok."""
-    image_id, image_version, root = directory.split("/")
+    owner, image_id, image_version, root = directory.split("/")
+    tenant = "" if owner == "-" else owner
     image_root = "" if root == "-" else root
     row = {
+        "tenant": tenant,
         "image_id": image_id,
         "image_version": image_version,
         "image_root": image_root,
@@ -163,11 +171,11 @@ def image(store, work, n, directory):
         "state": "parse_error",
         "built_at": 0,
     }
-    where = os.path.join(store, image_id, image_version, root)
+    where = os.path.join(store, owner, image_id, image_version, root)
     try:
         sbom_format, sbom_sha256, built_at = read_image_json(
-            os.path.join(where, "image.json"), image_id, image_version,
-            image_root)
+            os.path.join(where, "image.json"), tenant, image_id,
+            image_version, image_root)
     except Refused as reason:
         return row, "-", str(reason), 0
     row["sbom_format"] = sbom_format
@@ -199,8 +207,9 @@ def image(store, work, n, directory):
     return row, copy, "", len(components)
 
 
-def image_directories(store):
-    """The image directories under the store; other image.json are named."""
+def image_directories(store, only):
+    """The image directories under the store, of the tenant only unless it
+    is "*"; other image.json are named."""
     found = []
     left_out = False
     for top, dirs, files in os.walk(store):
@@ -209,24 +218,28 @@ def image_directories(store):
             continue
         path = os.path.relpath(os.path.join(top, "image.json"), store)
         parts = path.split(os.sep)
-        if (len(parts) == 4 and SEGMENT.fullmatch(parts[0])
-                and SEGMENT.fullmatch(parts[1])
-                and (parts[2] == "-" or HEX64.fullmatch(parts[2]))):
-            found.append("/".join(parts[:3]))
+        if only != "*" and parts[0] != only:
             continue
-        print("%s: %s is not <image_id>/<image_version>/<image_root or ->"
-              "/image.json, left out" % (PROG, printable(path)),
-              file=sys.stderr)
+        if (len(parts) == 5
+                and (parts[0] == "-" or TENANT.fullmatch(parts[0]))
+                and SEGMENT.fullmatch(parts[1])
+                and SEGMENT.fullmatch(parts[2])
+                and (parts[3] == "-" or HEX64.fullmatch(parts[3]))):
+            found.append("/".join(parts[:4]))
+            continue
+        print("%s: %s is not <tenant or ->/<image_id>/<image_version>/"
+              "<image_root or ->/image.json, left out"
+              % (PROG, printable(path)), file=sys.stderr)
         left_out = True
     return sorted(found), left_out
 
 
-def images_main(store, work):
+def images_main(store, work, only):
     if not os.path.isdir(store):
         print("%s: no store directory %s" % (PROG, printable(store)),
               file=sys.stderr)
         return 1
-    directories, left_out = image_directories(store)
+    directories, left_out = image_directories(store, only)
     images = []
     with open(os.path.join(work, "images.tsv"), "w", encoding="utf-8") as tsv:
         for n, directory in enumerate(directories, 1):
@@ -323,8 +336,10 @@ def rows_main(work, scanned_at):
     vuln_rows = []
     summary = []
     left_out = False
-    # sbom_vulns is keyed by the SBOM, not the image: images built from
-    # the same packages share one SBOM, whose findings a node reads once.
+    # sbom_vulns is keyed by the tenant and the SBOM, not the image:
+    # images of a tenant built from the same packages share one SBOM,
+    # whose findings a node reads once. Another tenant's image of the same
+    # SBOM has findings of its own, which only that tenant's nodes read.
     loaded_by = {}
     for image in images:
         row = dict(image["row"], db_version="", scanned_at=scanned_at)
@@ -351,14 +366,15 @@ def rows_main(work, scanned_at):
             directory, image["components"], len(found))
         if kernel:
             line += ", of kernel packages left out: %d" % kernel
-        if row["sbom_sha256"] in loaded_by:
-            summary.append("%s, the SBOM of %s" % (
-                line, loaded_by[row["sbom_sha256"]]))
+        key = (row["tenant"], row["sbom_sha256"])
+        if key in loaded_by:
+            summary.append("%s, the SBOM of %s" % (line, loaded_by[key]))
             continue
-        loaded_by[row["sbom_sha256"]] = directory
+        loaded_by[key] = directory
         summary.append(line)
         for vuln_id, package, installed, fixed, severity in found:
             vuln_rows.append({
+                "tenant": row["tenant"],
                 "sbom_sha256": row["sbom_sha256"],
                 "vuln_id": vuln_id,
                 "package": package,
@@ -378,9 +394,12 @@ def rows_main(work, scanned_at):
     return LEFT_OUT if left_out else 0
 
 
-def put_main(directory, image_id, image_version, root, built_at, sbom):
+def put_main(directory, owner, image_id, image_version, root, built_at,
+             sbom):
     """Stage the image.json and SBOM of one image for the store."""
     try:
+        if owner != "-" and not TENANT.fullmatch(owner):
+            raise Refused("the tenant is not " + TENANT_FORM)
         if not SEGMENT.fullmatch(image_id):
             raise Refused("the image id is not 1 to 255 of [A-Za-z0-9._~+-]"
                           " that do not start with a dot")
@@ -406,6 +425,7 @@ def put_main(directory, image_id, image_version, root, built_at, sbom):
         return 1
     sbom_sha256 = hashlib.sha256(data).hexdigest()
     meta = {
+        "tenant": "" if owner == "-" else owner,
         "image_id": image_id,
         "image_version": image_version,
         "image_root": "" if root == "-" else root,
@@ -419,8 +439,8 @@ def put_main(directory, image_id, image_version, root, built_at, sbom):
               encoding="ascii") as f:
         json.dump(meta, f, separators=(",", ":"))
         f.write("\n")
-    print("%s/%s/%s\t%s\t%d" % (image_id, image_version, root, sbom_sha256,
-                                len(components)))
+    print("%s/%s/%s/%s\t%s\t%d" % (owner, image_id, image_version, root,
+                                   sbom_sha256, len(components)))
     return 0
 
 
@@ -446,18 +466,18 @@ def main():
         for name, _ in FORMATS.values():
             print(name)
         return 0
-    if len(args) == 3 and args[0] == "images":
-        return images_main(args[1], args[2])
+    if len(args) == 4 and args[0] == "images":
+        return images_main(args[1], args[2], args[3])
     if len(args) == 3 and args[0] == "rows":
         return rows_main(args[1], args[2])
-    if len(args) == 7 and args[0] == "put":
+    if len(args) == 8 and args[0] == "put":
         PROG = "sbom-put"
         return put_main(*args[1:])
     if len(args) == 3 and args[0] == "stored":
         return stored_main(args[1], args[2])
-    print("usage: sbom-rows.py files | images <store> <work> | "
-          "rows <work> <scanned_at> | put <directory> <image_id> "
-          "<image_version> <image_root or -> <built_at> <sbom> | "
+    print("usage: sbom-rows.py files | images <store> <work> <tenant> | "
+          "rows <work> <scanned_at> | put <directory> <tenant or -> "
+          "<image_id> <image_version> <image_root or -> <built_at> <sbom> | "
           "stored <image.json> <sbom_sha256>", file=sys.stderr)
     return 2
 

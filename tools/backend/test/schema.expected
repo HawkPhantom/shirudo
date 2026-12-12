@@ -37,8 +37,8 @@ shirudo	nodes	AggregatingMergeTree	ak_name
 shirudo	nodes_mv	MaterializedView	
 shirudo	rejected	MergeTree	received
 shirudo	rejected_mv	MaterializedView	
-shirudo	sbom_images	ReplacingMergeTree	image_id, image_version, image_root
-shirudo	sbom_vulns	MergeTree	sbom_sha256, vuln_id, package
+shirudo	sbom_images	ReplacingMergeTree	tenant, image_id, image_version, image_root
+shirudo	sbom_vulns	MergeTree	tenant, sbom_sha256, vuln_id, package
 shirudo	settings	ReplacingMergeTree	id
 shirudo	shield_catalog	ReplacingMergeTree	reference, id
 shirudo	tenants	ReplacingMergeTree	tenant
@@ -51,8 +51,8 @@ keepalive_latest	ReplacingMergeTree(order_key) ORDER BY ak_name SETTINGS index_g
 node_ops	ReplacingMergeTree ORDER BY (tenant, ak_name, tree_id, seq) SETTINGS deduplicate_merge_projection_mode = \'rebuild\', index_granularity = 8192
 node_sets	ReplacingMergeTree(last_seq) ORDER BY (tenant, ak_name, tree_id, id) SETTINGS index_granularity = 8192
 rejected	MergeTree ORDER BY received TTL toDateTime(received) + toIntervalDay(7) SETTINGS index_granularity = 8192
-sbom_images	ReplacingMergeTree(scanned_at) ORDER BY (image_id, image_version, image_root) SETTINGS index_granularity = 8192
-sbom_vulns	MergeTree ORDER BY (sbom_sha256, vuln_id, package) TTL scanned_at + toIntervalDay(7) SETTINGS index_granularity = 8192
+sbom_images	ReplacingMergeTree(scanned_at) ORDER BY (tenant, image_id, image_version, image_root) SETTINGS index_granularity = 8192
+sbom_vulns	MergeTree ORDER BY (tenant, sbom_sha256, vuln_id, package) TTL scanned_at + toIntervalDay(7) SETTINGS index_granularity = 8192
 ak_name	String
 ak_public	SimpleAggregateFunction(max, String)
 node_id	AggregateFunction(argMin, String, DateTime64(3))

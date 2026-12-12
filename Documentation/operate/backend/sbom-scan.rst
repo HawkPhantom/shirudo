@@ -21,7 +21,7 @@ a store in S3, the AWS command line ``aws``.
 
    $ trivy image --download-db-only --cache-dir /var/cache/trivy
    $ jobs/sbom-scan --store s3://fleet-sboms --cache-dir /var/cache/trivy
-   $ jobs/sbom-scan --store file:///srv/sboms --cache-dir /var/cache/trivy
+   $ jobs/sbom-scan --store file:///srv/sboms --tenant acme --cache-dir /var/cache/trivy
 
 What it reads
 -------------
@@ -31,25 +31,32 @@ changes, itself or through :doc:`sbom-put`; this job never writes it:
 
 .. code-block:: none
 
-   <store>/<image_id>/<image_version>/<image_root or ->/image.json
-   <store>/<image_id>/<image_version>/<image_root or ->/sbom.cdx.json
+   <store>/<tenant or ->/<image_id>/<image_version>/<image_root or ->/image.json
+   <store>/<tenant or ->/<image_id>/<image_version>/<image_root or ->/sbom.cdx.json
 
 with an ``image.json`` like
 
 .. code-block:: json
 
-   {"image_id": "fleet-os", "image_version": "2026.11.1",
+   {"tenant": "acme", "image_id": "fleet-os", "image_version": "2026.11.1",
     "image_root": "a3c3f1b0e4c2d7f09e3b6b2a8b1d5e7c4f6a9d0b2c8e1f3a5b7d9c0e2f4a6b8c",
     "sbom_format": "cyclonedx-json",
     "sbom_sha256": "<64 lowercase hex digits, the SHA-256 of sbom.cdx.json>",
     "built_at": "2026-11-02T08:00:00Z"}
 
-The path is the image's key, the same as the keepalive's ``image_id``,
-``image_version`` and ``image_root``: a rebuild that keeps its version
-has another root and is another image, and an image built without verity
-has ``-`` in the path and an empty ``image_root``. ``image_id`` and
-``image_version`` are 1 to 255 characters of ``[A-Za-z0-9._~+-]`` that
-do not start with a dot, and the root is 64 lowercase hex digits. An
+The path is the tenant the image is stored for and the image's key, the
+same as the keepalive's ``image_id``, ``image_version`` and
+``image_root``: a rebuild that keeps its version has another root and is
+another image, and an image built without verity has ``-`` in the path
+and an empty ``image_root``. An image of no tenant has ``-`` for its
+tenant and an ``image.json`` without ``tenant``, or with an empty one.
+The same key under two tenants is two images, and a node reads only
+those of its own tenant: one tenant's SBOM never says what another
+tenant's nodes run. The tenant is a name as :doc:`tenants-put` loads it,
+``image_id`` and ``image_version`` are 1 to 255 characters of
+``[A-Za-z0-9._~+-]`` that do not start with a dot, and the root is 64
+lowercase hex digits. With ``--tenant <tenant>`` the job reads only that
+tenant's images, ``--tenant -`` only those of no tenant. An
 ``image.json`` anywhere else in the store is named on standard error and
 left out. ``built_at`` is UTC in exactly that form. ``sbom_format``
 names the format of the SBOM and so its file: ``cyclonedx-json``, in
@@ -67,7 +74,7 @@ The first row that applies:
    * - ``state``
      - When
    * - ``parse_error``
-     - ``image.json`` is not a JSON object, lacks one of the keys above, has one in another form, or names another image than its path. ``sbom_format`` is then ``cyclonedx-json`` and ``built_at`` 0.
+     - ``image.json`` is not a JSON object, lacks one of the keys above, has one in another form, or names another tenant or image than its path. ``sbom_format`` is then ``cyclonedx-json`` and ``built_at`` 0.
    * - ``unsupported_format``
      - ``sbom_format`` names a format the job has no reader for. The job never guesses one from the file.
    * - ``missing``
@@ -101,6 +108,8 @@ with ``--cache-dir`` when it is given. Every vulnerability in the
 
    * - ``sbom_vulns``
      - From
+   * - ``tenant``
+     - The image's tenant, empty for none
    * - ``vuln_id``
      - ``VulnerabilityID``
    * - ``package``
@@ -115,8 +124,9 @@ with ``--cache-dir`` when it is given. Every vulnerability in the
 Findings of the kernel's packages, ``linux-image-*``, ``kernel`` and
 ``kernel-core``, are left out, since the node may run another kernel
 than the image installs, and a row the report gives twice is written
-once. Images whose SBOMs are the same bytes share their findings: the
-job writes them once per run, for the first of those images, and names
+once. Images of one tenant whose SBOMs are the same bytes share their
+findings: the job writes them once per run, for the first of those
+images, and names
 that image on the line of each other one. A report that is not in that
 form is refused. Trivy is this job's choice, not the tables': another
 matcher takes the place of the command and of that mapping. The job
@@ -126,7 +136,7 @@ reads further options from its own ``TRIVY_*`` environment variables.
 What it writes
 --------------
 
-Every run scans every image again. All rows of a run carry one
+Every run scans every image it reads again. All rows of a run carry one
 ``scanned_at``, later than that of any scan before it, and the job
 inserts the findings before the rows of ``sbom_images``, which make a
 node read them. The last scan of an image is the one ``node_vulns``
@@ -156,8 +166,9 @@ the objects it reads, every one of them for every run, with the
 credentials and region of AWS's own environment and configuration;
 ``S3_CLIENT`` names another command with its options, split at spaces,
 for example ``aws --endpoint-url https://s3.example.com`` for an S3
-store not at AWS. ``SBOM_STORE``, ``TRIVY`` and ``TRIVY_CACHE_DIR``
-stand in for ``--store``, ``--trivy`` and ``--cache-dir``.
+store not at AWS; with ``--tenant`` only the objects under that
+tenant. ``SBOM_STORE``, ``TRIVY`` and ``TRIVY_CACHE_DIR`` stand in for
+``--store``, ``--trivy`` and ``--cache-dir``.
 
 When to run it
 --------------

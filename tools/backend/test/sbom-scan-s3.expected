@@ -1,9 +1,9 @@
-stub-aws: s3 cp --recursive --only-show-errors s3://fleet-images/sboms <directory> --exclude * --include */image.json --include */sbom.cdx.json
-sbom-scan: fleet-os/2026.11.1/a3c3f1b0e4c2d7f09e3b6b2a8b1d5e7c4f6a9d0b2c8e1f3a5b7d9c0e2f4a6b8c: ok, components: 4, findings: 2, of kernel packages left out: 3
-sbom-scan: fleet-os/2026.11.6/-: ok, components: 2, findings: 0
+stub-aws: s3 cp --recursive --only-show-errors s3://fleet-images/sboms <directory> --exclude * --include */*/image.json --include */*/sbom.cdx.json
+sbom-scan: -/fleet-os/2026.11.1/a3c3f1b0e4c2d7f09e3b6b2a8b1d5e7c4f6a9d0b2c8e1f3a5b7d9c0e2f4a6b8c: ok, components: 4, findings: 2, of kernel packages left out: 3
+sbom-scan: -/fleet-os/2026.11.6/-: ok, components: 2, findings: 0
 sbom-scan: loaded images: 2, findings: 2
 rows: 2
-stub-aws: s3 cp --recursive --only-show-errors s3://fleet-images/sboms <directory> --exclude * --include */image.json --include */sbom.cdx.json
+stub-aws: s3 cp --recursive --only-show-errors s3://fleet-images/sboms <directory> --exclude * --include */*/image.json --include */*/sbom.cdx.json
 sbom-scan: cannot copy s3://fleet-images/sboms, nothing loaded
 copy fails: status 1
 sbom-scan: cannot list the objects to copy, nothing loaded
@@ -12,7 +12,7 @@ sbom-scan: the store https://registry.example.com/sboms is neither file://<direc
 https store: status 1
 sbom-scan: the store s3:// is neither file://<directory> nor s3://<bucket>
 empty s3 store: status 1
-usage: sbom-scan [--store <url>] [--trivy <path>] [--cache-dir <dir>]
+usage: sbom-scan [--store <url>] [--tenant <tenant>|-] [--trivy <path>] [--cache-dir <dir>]
 no store: status 2
 sbom-scan: no store directory no-such-store
 no directory: status 1

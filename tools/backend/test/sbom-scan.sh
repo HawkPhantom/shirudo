@@ -31,8 +31,8 @@ STUB_TRIVY_FAIL=67b15da716e8b47de1b70e10b04e6629f0582be47137b363211ec699d42ea537
 printf 'first run: status %d\n' "$status"
 cat "$STUB_TRIVY_LOG"
 
-mkdir -p "$work/store/fleet-os/2026.11.1"
-cp -R "$test/sbom-store/fleet-os/2026.11.1/$root" "$work/store/fleet-os/2026.11.1/"
+mkdir -p "$work/store/-/fleet-os/2026.11.1"
+cp -R "$test/sbom-store/-/fleet-os/2026.11.1/$root" "$work/store/-/fleet-os/2026.11.1/"
 : >"$STUB_TRIVY_LOG"
 TRIVY=$test/stub-trivy.sh SBOM_STORE=file://$work/store \
 	"$job" --cache-dir /var/cache/trivy-test 2>&1

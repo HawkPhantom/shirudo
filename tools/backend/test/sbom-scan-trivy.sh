@@ -28,8 +28,8 @@ fi
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-mkdir -p "$work/store/fleet-os/2026.11.1"
-cp -R "$test/sbom-store/fleet-os/2026.11.1/$root" "$work/store/fleet-os/2026.11.1/"
+mkdir -p "$work/store/-/fleet-os/2026.11.1"
+cp -R "$test/sbom-store/-/fleet-os/2026.11.1/$root" "$work/store/-/fleet-os/2026.11.1/"
 
 "$job" --store "file://$work/store" --cache-dir "$SBOM_TRIVY_CACHE" >"$work/out" 2>&1 || {
 	cat "$work/out"

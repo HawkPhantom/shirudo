@@ -12,9 +12,12 @@
 -- image_root is empty for an image built without verity and sbom_sha256
 -- is empty unless state is ok. sbom_format is the value of image.json,
 -- cyclonedx-json when it names none. Only an image whose state is ok has
--- findings in sbom_vulns.
+-- findings in sbom_vulns. tenant is the tenant the image was stored for,
+-- empty for none: an image is a tenant's, the same image_id of two
+-- tenants is two images, and a node reads only those of its own tenant.
 CREATE TABLE IF NOT EXISTS shirudo.sbom_images
 (
+    tenant String,
     image_id String,
     image_version String,
     image_root String,
@@ -27,14 +30,16 @@ CREATE TABLE IF NOT EXISTS shirudo.sbom_images
     scanned_at DateTime
 )
 ENGINE = ReplacingMergeTree(scanned_at)
-ORDER BY (image_id, image_version, image_root);
+ORDER BY (tenant, image_id, image_version, image_root);
 
 -- The findings of every scan of an SBOM. scanned_at is that of the scan,
 -- as sbom_images has it: the findings of an image are the rows of its
 -- newest scan, and those of older scans leave with the TTL. fixed is
--- empty while no fixed version exists.
+-- empty while no fixed version exists. tenant is that of the images the
+-- SBOM belongs to: two tenants' images of one SBOM have findings each.
 CREATE TABLE IF NOT EXISTS shirudo.sbom_vulns
 (
+    tenant String,
     sbom_sha256 String,
     vuln_id String,
     package String,
@@ -44,7 +49,7 @@ CREATE TABLE IF NOT EXISTS shirudo.sbom_vulns
     scanned_at DateTime
 )
 ENGINE = MergeTree
-ORDER BY (sbom_sha256, vuln_id, package)
+ORDER BY (tenant, sbom_sha256, vuln_id, package)
 TTL scanned_at + INTERVAL 7 DAY;
 
 -- Kernel advisories, one row per affected range of releases: from
@@ -178,10 +183,11 @@ WITH
     -- The SBOM of each node's image: the one with the node's own root
     -- when there is one, else the newest build of that id and version
     -- that has one: a build whose scan failed does not hide an older
-    -- build's findings.
+    -- build's findings. Only the images of the node's tenant count.
     img AS
     (
-        SELECT n.ak_name AS ak_name, i.sbom_sha256 AS sbom_sha256, i.scanned_at AS scanned_at,
+        SELECT n.ak_name AS ak_name, n.tenant AS tenant, i.sbom_sha256 AS sbom_sha256,
+               i.scanned_at AS scanned_at,
                multiIf(n.image_id = '', 'no_image',
                        i.image_id = '' OR i.state != 'ok' OR i.sbom_sha256 = '', 'no_sbom',
                        n.image_root != '' AND n.image_root = i.image_root, 'verified',
@@ -191,7 +197,7 @@ WITH
                    AND dateDiff('second', i.scanned_at, now()) > sbom_stale_after AS sbom_stale
         FROM node AS n
         LEFT JOIN shirudo.sbom_images AS i FINAL
-            ON i.image_id = n.image_id AND i.image_version = n.image_version
+            ON i.tenant = n.tenant AND i.image_id = n.image_id AND i.image_version = n.image_version
         ORDER BY n.ak_name, i.image_root = n.image_root DESC,
                  i.state = 'ok' AND i.sbom_sha256 != '' DESC, i.built_at DESC, i.image_root
         LIMIT 1 BY n.ak_name
@@ -215,7 +221,7 @@ WITH
                v.package AS package, v.installed AS installed, v.fixed AS fixed
         FROM img AS g
         INNER JOIN shirudo.sbom_vulns AS v
-            ON v.sbom_sha256 = g.sbom_sha256 AND v.scanned_at = g.scanned_at
+            ON v.tenant = g.tenant AND v.sbom_sha256 = g.sbom_sha256 AND v.scanned_at = g.scanned_at
         WHERE g.binding IN ('verified', 'declared', 'root_mismatch')
               AND NOT match(v.package, '^(linux-image-|kernel$|kernel-core$)')
         UNION ALL

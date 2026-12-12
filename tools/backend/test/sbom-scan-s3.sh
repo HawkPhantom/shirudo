@@ -18,10 +18,10 @@ unset SBOM_STORE TRIVY TRIVY_CACHE_DIR S3_CLIENT
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-images=$work/s3/fleet-images/sboms/fleet-os
+images=$work/s3/fleet-images/sboms/-/fleet-os
 mkdir -p "$images/2026.11.1" "$images/2026.11.6"
-cp -R "$test/sbom-store/fleet-os/2026.11.1/$root" "$images/2026.11.1/"
-cp -R "$test/sbom-store/fleet-os/2026.11.6/-" "$images/2026.11.6/"
+cp -R "$test/sbom-store/-/fleet-os/2026.11.1/$root" "$images/2026.11.1/"
+cp -R "$test/sbom-store/-/fleet-os/2026.11.6/-" "$images/2026.11.6/"
 echo 'not read' >"$images/2026.11.6/-/build.log"
 
 export STUB_S3_ROOT="$work/s3" S3_CLIENT="$test/stub-aws.sh"

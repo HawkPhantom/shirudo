@@ -5,11 +5,14 @@
 # jobs/sbom-scan -- scan the SBOM of every image in the SBOM store and
 # load the outcome into shirudo.sbom_images and shirudo.sbom_vulns.
 #
-#   jobs/sbom-scan [--store <url>] [--trivy <path>] [--cache-dir <dir>]
+#   jobs/sbom-scan [--store <url>] [--tenant <tenant>|-] [--trivy <path>]
+#                  [--cache-dir <dir>]
 #
 # The store is file://<directory> or s3://<bucket>[/<prefix>], holding
-# <image_id>/<image_version>/<image_root or ->/image.json and the SBOM
-# beside it. Every run scans every image again, with Trivy as the matcher
+# <tenant or ->/<image_id>/<image_version>/<image_root or ->/image.json
+# and the SBOM beside it, "-" for an image of no tenant. With --tenant,
+# only the images of that tenant are scanned, "-" those of none. Every
+# run scans every image it reads again, with Trivy as the matcher
 # and an advisory database it does not update: update it before the run.
 #
 #   SBOM_STORE         the store, in place of --store.
@@ -34,6 +37,7 @@ prog=sbom-scan
 # shellcheck source=tools/backend/jobs/job.sh
 . "$here/job.sh"
 store=${SBOM_STORE:-}
+only='*'
 trivy=${TRIVY:-trivy}
 cache=${TRIVY_CACHE_DIR:-}
 incomplete=0
@@ -41,7 +45,7 @@ incomplete=0
 usage()
 {
 	printf '%s\n' \
-		'usage: sbom-scan [--store <url>] [--trivy <path>] [--cache-dir <dir>]' >&2
+		'usage: sbom-scan [--store <url>] [--tenant <tenant>|-] [--trivy <path>] [--cache-dir <dir>]' >&2
 	exit 2
 }
 
@@ -73,10 +77,11 @@ matcher()
 
 while [ $# -gt 0 ]; do
 	case "$1" in
-	--store|--trivy|--cache-dir)
+	--store|--tenant|--trivy|--cache-dir)
 		[ $# -ge 2 ] || usage
 		case "$1" in
 		--store) store=$2 ;;
+		--tenant) only=$2 ;;
 		--trivy) trivy=$2 ;;
 		--cache-dir) cache=$2 ;;
 		esac
@@ -85,7 +90,7 @@ while [ $# -gt 0 ]; do
 		usage ;;
 	esac
 done
-[ -n "$store" ] || usage
+[ -n "$store" ] && [ -n "$only" ] || usage
 
 make_work
 
@@ -100,7 +105,7 @@ s3://?*)
 	[ -n "$names" ] || die "no object to copy is known, nothing loaded"
 	set --
 	for name in $names; do
-		set -- "$@" --include "*/$name"
+		set -- "$@" --include "$only/*/$name"
 	done
 	directory=$work/store
 	mkdir "$directory"
@@ -111,7 +116,7 @@ s3://?*)
 	die "the store $store is neither file://<directory> nor s3://<bucket>" ;;
 esac
 
-step images "$directory" "$work"
+step images "$directory" "$work" "$only"
 
 if cut -f 2 "$work/images.tsv" | grep -qx ok; then
 	matcher version >"$work/version.json" ||

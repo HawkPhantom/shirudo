@@ -1964,7 +1964,10 @@ R17 Telemetry has no proof of origin
    of one tenant's nodes do not make another tenant's node an outlier. A
    tree is loaded for one tenant, and the checks and ``node_vulns`` hold
    a node only against its own tenant's tree, so another tenant's
-   publication under the same ``tree_id`` moves neither.
+   publication under the same ``tree_id`` moves neither. An image's SBOM
+   is stored for one tenant, and ``node_vulns`` reads a node's packages
+   only from its own tenant's SBOMs, so another tenant's SBOM under the
+   same image key says nothing of the node.
 
 R18 BPF outside the gates
    ``lsm/bpf`` and ``lsm/bpf_prog_load`` admit every call whose

@@ -45,6 +45,12 @@
 -- 0606 with the add at 3 coming, which carries 0101 and drops 0606, so
 -- 0101 reads true and 0606 false.
 --
+-- tenant: an image is its tenant's. tenant-globex runs fleet-os
+-- 2026.11.6, whose SBOM globex stored with a finding of its own, and
+-- reads that finding where the nodes of no tenant on the same image read
+-- none; tenant-acme runs fleet-os 2026.11.1, which only the nodes of no
+-- tenant have an SBOM of, and is no_sbom.
+--
 -- Last, the nodes that are shielded now and about to lose it, and those
 -- shielded now with an add coming, with whether it keeps the shield.
 
@@ -109,6 +115,10 @@ SELECT 'fleet-os', '2026.11.6', '66666666666666666666666666666666666666666666666
 SELECT 'fleet-os', '2026.11.7', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'cyclonedx-json', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'ok', '2026-11-08 08:00:00', '2', at FROM scan UNION ALL
 SELECT 'fleet-os', '2026.11.7', 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 'cyclonedx-json', 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 'ok', '2026-11-09 08:00:00', '2', at FROM scan UNION ALL
 SELECT 'fleet-os', '2026.11.7', 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd', 'cyclonedx-json', '', 'missing', '2026-11-10 08:00:00', '2', at FROM scan;
+INSERT INTO shirudo.sbom_images (tenant, image_id, image_version, image_root, sbom_format, sbom_sha256, state, built_at, db_version, scanned_at)
+SELECT 'globex', 'fleet-os', '2026.11.6', '6666666666666666666666666666666666666666666666666666666666666666', 'cyclonedx-json', 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee', 'ok', '2026-11-07 08:00:00', '2', at FROM scan;
+INSERT INTO shirudo.sbom_vulns (tenant, sbom_sha256, vuln_id, package, installed, fixed, severity, scanned_at)
+SELECT 'globex', 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee', 'EXAMPLE-1212', 'glibc', '2.41-1', '2.41-2', 'HIGH', at FROM scan;
 INSERT INTO shirudo.sbom_vulns (sbom_sha256, vuln_id, package, installed, fixed, severity, scanned_at)
 SELECT '5b0e2c8a4f6d1e3b7a9c0d2e4f6a8b1c3d5e7f9a0b2c4d6e8f1a3b5c7d9e91d4', 'EXAMPLE-0202', 'openssl', '3.5.1-1', '3.5.1-2', 'HIGH', at FROM scan UNION ALL
 SELECT '5b0e2c8a4f6d1e3b7a9c0d2e4f6a8b1c3d5e7f9a0b2c4d6e8f1a3b5c7d9e91d4', 'EXAMPLE-0101', 'linux-image-7.4.2', '7.4.2-1', '7.4.5-1', 'CRITICAL', at FROM scan UNION ALL
@@ -153,6 +163,17 @@ FROM
         ('shield-best-of-two', [('"image_version":"2026.11.1"', '"image_version":"2026.11.6"'), ('"image_root":"a3c3f1b0e4c2d7f09e3b6b2a8b1d5e7c4f6a9d0b2c8e1f3a5b7d9c0e2f4a6b8c"', '"image_root":"6666666666666666666666666666666666666666666666666666666666666666"'), ('"tree_id":"fleet-base"', '"tree_id":"fleet-two"'), ('"last_seq":3', '"last_seq":2'), ('"mask":"VA=="', '"mask":"kA=="')]),
         ('shield-live-before-withdrawn', [('"image_version":"2026.11.1"', '"image_version":"2026.11.6"'), ('"image_root":"a3c3f1b0e4c2d7f09e3b6b2a8b1d5e7c4f6a9d0b2c8e1f3a5b7d9c0e2f4a6b8c"', '"image_root":"6666666666666666666666666666666666666666666666666666666666666666"'), ('"tree_id":"fleet-base"', '"tree_id":"fleet-mix"'), ('"mask":"VA=="', '"mask":"ZA=="')]),
         ('shield-no-tree', [('"image_version":"2026.11.1"', '"image_version":"2026.11.6"'), ('"image_root":"a3c3f1b0e4c2d7f09e3b6b2a8b1d5e7c4f6a9d0b2c8e1f3a5b7d9c0e2f4a6b8c"', '"image_root":"6666666666666666666666666666666666666666666666666666666666666666"'), ('"tree_id":"fleet-base","generation":3,"base_seq":0,"last_seq":3', '"tree_id":null,"generation":null,"base_seq":null,"last_seq":null'), ('"mask":"VA=="', '"mask":null')])
+    ]) AS node
+) AS n, fixture AS f;
+
+INSERT INTO shirudo.checked (host_name, body, ok, ak_name, ak_public, reset_count, clock, tenant)
+SELECT node.1, arrayFold((body, change) -> replaceOne(body, change.1, change.2), node.2, f.body),
+       1, concat('000b', node.1), 'QUtB', 1, 1000, node.3
+FROM
+(
+    SELECT arrayJoin([
+        ('tenant-globex', [('"image_version":"2026.11.1"', '"image_version":"2026.11.6"'), ('"image_root":"a3c3f1b0e4c2d7f09e3b6b2a8b1d5e7c4f6a9d0b2c8e1f3a5b7d9c0e2f4a6b8c"', '"image_root":"6666666666666666666666666666666666666666666666666666666666666666"'), ('"kernel_release":"7.4.2"', '"kernel_release":"6.18.9"'), ('"tree_id":"fleet-base","generation":3,"base_seq":0,"last_seq":3', '"tree_id":null,"generation":null,"base_seq":null,"last_seq":null'), ('"mask":"VA=="', '"mask":null')], 'globex'),
+        ('tenant-acme', [('"kernel_release":"7.4.2"', '"kernel_release":"6.18.9"'), ('"tree_id":"fleet-base","generation":3,"base_seq":0,"last_seq":3', '"tree_id":null,"generation":null,"base_seq":null,"last_seq":null'), ('"mask":"VA=="', '"mask":null')], 'acme')
     ]) AS node
 ) AS n, fixture AS f;
 

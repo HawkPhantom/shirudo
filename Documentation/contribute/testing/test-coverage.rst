@@ -1342,13 +1342,15 @@ a record is filed under (``test/ingest-tenant-stub``), a key's
 trust from ``untrusted`` to ``enrolled``, each status check and the
 history it reads, peers kept within a tenant (``test/status-peers``),
 a node held only against its own tenant's tree (``test/status-head``),
-``node_vulns`` and its inputs, the
+``node_vulns`` and its inputs, an image's SBOM read only by the nodes
+of its tenant (``test/vulns-cases``), the
 retention script and the views that keep boot baselines, the tree
 ingest job on a single publication, for no tenant and for two tenants
 under one ``tree_id``, and on a walk over sealed segments,
 the SBOM scan job on a store that holds an image in every state, the
 SBOM put job into a ``file://`` and an ``s3://`` store, again and with
-another SBOM, and what it refuses (``test/sbom-put``), the label put job
+another SBOM, for no tenant and for two tenants each scanned alone, and
+what it refuses (``test/sbom-put``), the label put job
 and the labels each node reads from it, within its tenant
 (``test/labels-put``), the
 enroll put job, a key bound once and what it refuses

@@ -68,7 +68,9 @@ shield-live-before-withdrawn	verified	kernel	EXAMPLE-0606	linux	7.4.2		exposed_n
 shield-no-tree	verified	kernel	EXAMPLE-0101	linux	7.4.2	7.4.5	exposed_no_shield		0		0		false	none
 shield-no-tree	verified	kernel	EXAMPLE-0303	linux	7.4.2		exposed_no_shield		0		0		false	none
 shield-no-tree	verified	kernel	EXAMPLE-0606	linux	7.4.2		exposed_no_shield		0		0		false	none
-nodes	30	30
+tenant-acme	no_sbom	none					unknown		0		0		false	none
+tenant-globex	verified	sbom	EXAMPLE-1212	glibc	2.41-1	2.41-2	exposed_no_shield		0		0		false	none
+nodes	32	32
 shielded now, delete coming
 old-at-1	EXAMPLE-0101	old-fix	1	2
 shielded now, add coming

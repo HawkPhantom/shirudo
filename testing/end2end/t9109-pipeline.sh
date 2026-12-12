@@ -276,7 +276,7 @@ test_expect_success 'the sbom-scan job reads every state of the SBOM store' '
 	    "end2end-spdx": (data, sha, "spdx-json"),
 	}
 	for name, (body, digest, sbom_format) in images.items():
-	    where = os.path.join(store, image_id, name, "-")
+	    where = os.path.join(store, "-", image_id, name, "-")
 	    os.makedirs(where)
 	    meta = {"image_id": image_id, "image_version": name, "image_root": "",
 	            "sbom_sha256": digest, "built_at": "2026-11-12T08:00:00Z"}

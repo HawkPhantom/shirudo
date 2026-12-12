@@ -35,8 +35,8 @@ Views, functions and jobs
 ``jobs/sbom-scan``
    external job.
 
-   Scans every image in the SBOM store with Trivy and loads sbom_images and
-   sbom_vulns.
+   Scans every image in the SBOM store, or those of one tenant, with Trivy
+   and loads sbom_images and sbom_vulns.
 
 shirudo.sbom_images
 -------------------
@@ -53,9 +53,13 @@ shirudo.sbom_images
    One row per image in the SBOM store, with the outcome of its newest scan.
 
    - Only an image with state ok has findings in sbom_vulns.
+   - An image is its tenant's: the same key under two tenants is two rows,
+     and a node reads only the images of its own tenant.
    - A node's SBOM is the one with the node's own image_root if present,
      else the newest build of that id and version that has one.
 
+   :tenant: Tenant the image was stored for, the first level of its path in
+      the store. Empty for none.
    :image_id: Image name, e.g. fleet-os.
    :image_version: e.g. 2026.11.1.
    :image_root: Verity root. Empty for an image built without verity.
@@ -84,6 +88,8 @@ shirudo.sbom_vulns
      the node may run a different kernel than the image ships, so kernel
      findings come from kernel_vulns only.
 
+   :tenant: Tenant of the images the SBOM belongs to. Two tenants' images of
+      one SBOM have findings each.
    :sbom_sha256: Which SBOM.
    :vuln_id: Advisory id, e.g. a CVE.
    :package: Affected package.

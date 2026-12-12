@@ -967,10 +967,10 @@ it:
 .. code-block:: console
 
    $ make vm-sbom
-   $ tools/backend/jobs/sbom-put --store file://build/test-vm/stack/sbom --image-id test-vm --image-version 2db4c1808e8a build/test-vm/cache/runtime/rootfs-….cdx.json
-   sbom-put: test-vm/2db4c1808e8a/-: stored, sha256 7596…, components: 692
+   $ tools/backend/jobs/sbom-put --store file://build/test-vm/stack/sbom --tenant - --image-id test-vm --image-version 2db4c1808e8a build/test-vm/cache/runtime/rootfs-….cdx.json
+   sbom-put: -/test-vm/2db4c1808e8a/-: stored, sha256 7596…, components: 692
    $ CLICKHOUSE_CLIENT='docker exec -i shirudo-dev-clickhouse clickhouse-client' tools/backend/jobs/sbom-scan --store file://build/test-vm/stack/sbom
-   sbom-scan: test-vm/2db4c1808e8a/-: ok, components: 692, findings: 2680
+   sbom-scan: -/test-vm/2db4c1808e8a/-: ok, components: 692, findings: 2680
    sbom-scan: loaded images: 1, findings: 2680
    $ docker exec -i shirudo-dev-clickhouse clickhouse-client --query 'SYSTEM REFRESH VIEW shirudo.node_vulns_mv; SYSTEM WAIT VIEW shirudo.node_vulns_mv'
 
@@ -978,6 +978,9 @@ It needs ``trivy`` and its advisory database on the host, which the scan
 never updates: run ``trivy image --download-db-only`` first and whenever
 you want newer advisories. Run it again to rescan; an image already
 stored is left as it is. ``VM_NAME=<name>`` loads that VM's image alone.
+The images are stored for no tenant, which only nodes that have not
+enrolled read; ``SBOM_TENANT=<tenant>`` stores them for the tenant the
+VMs enrolled into, which ``make vm-enroll`` added to ``shirudo.tenants``.
 
 ``make shields`` publishes every shield of :src:`upatches/`, the packages
 whose Beefile has an ``[upatches.tree]`` entry, to the stack's registry

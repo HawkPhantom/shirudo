@@ -352,5 +352,6 @@ scanned and the version of the matcher's database. An image a node runs
 that has no SBOM in the store reads ``no_sbom``: store one with
 :doc:`sbom-put`. So does a build a node runs whose root the store does
 not have for that id and version, on a row of its own with that root:
-``node_vulns`` binds such a node ``root_mismatch``. Enter on an image
-shows its findings.
+``node_vulns`` binds such a node ``root_mismatch``. An image two tenants
+stored is two rows, each counting only the nodes of its tenant. Enter
+on an image shows its findings.

@@ -114,7 +114,10 @@ sbom)
 	# Shown before they run, as for enroll: each image's SBOM into the
 	# store, then the scan that loads what Trivy finds in them, then a
 	# refresh of node_vulns, which would show them only at its next
-	# scheduled one, up to 5 minutes later.
+	# scheduled one, up to 5 minutes later. The images are those of the
+	# tenant SBOM_TENANT, of no tenant without it, and the nodes of that
+	# tenant alone read their findings.
+	tenant=${SBOM_TENANT:--}
 	[ $# -gt 0 ] && [ $(($# % 3)) -eq 0 ] ||
 		{ echo 'usage: stack.sh sbom (<image_id> <image_version> <sbom>)...' >&2; exit 2; }
 	[ "$(docker container inspect -f '{{.State.Running}}' "$STACK_NAME-clickhouse" 2>/dev/null)" = true ] ||
@@ -125,10 +128,10 @@ sbom)
 	store=file://$(realpath --relative-to="$REPO" "$W/sbom")
 	while [ $# -gt 0 ]; do
 		sbom=$(realpath --relative-to="$REPO" "$3")
-		printf '$ tools/backend/jobs/sbom-put --store %s --image-id %s --image-version %s %s\n' \
-			"$store" "$1" "$2" "$sbom"
-		tools/backend/jobs/sbom-put --store "$store" --image-id "$1" \
-			--image-version "$2" "$sbom"
+		printf '$ tools/backend/jobs/sbom-put --store %s --tenant %s --image-id %s --image-version %s %s\n' \
+			"$store" "$tenant" "$1" "$2" "$sbom"
+		CLICKHOUSE_CLIENT=$client tools/backend/jobs/sbom-put --store "$store" \
+			--tenant "$tenant" --image-id "$1" --image-version "$2" "$sbom"
 		shift 3
 	done
 	printf "\$ CLICKHOUSE_CLIENT='%s' tools/backend/jobs/sbom-scan --store %s\n" "$client" "$store"

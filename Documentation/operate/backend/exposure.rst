@@ -58,6 +58,8 @@ pipeline fills itself or with :doc:`sbom-put`. Nothing in the backend fills
 
    * - Column
      - Value
+   * - ``tenant``
+     - The tenant the image was stored for, empty for none. A node reads only the images of its own tenant.
    * - ``image_id``, ``image_version``
      - The image, as its build and the keepalive name it.
    * - ``image_root``
@@ -71,7 +73,7 @@ pipeline fills itself or with :doc:`sbom-put`. Nothing in the backend fills
    * - ``built_at``, ``db_version``, ``scanned_at``
      - When the image was built, and the advisory database and time of the last scan. ``db_version`` is empty unless ``state`` is ``ok``.
 
-``shirudo.sbom_vulns`` has ``sbom_sha256``, ``vuln_id``, ``package``,
+``shirudo.sbom_vulns`` has ``tenant``, ``sbom_sha256``, ``vuln_id``, ``package``,
 ``installed``, ``fixed`` (empty while no fixed version exists),
 ``severity`` and the ``scanned_at`` of the scan the row is from. The
 findings of an image are the rows with the ``scanned_at`` its
@@ -175,7 +177,7 @@ from "no data".
    * - ``root_mismatch``
      - Same id and version, another root: a rebuild that kept its version, or a modified image. The rows are those of the newest build that has an SBOM; flag them.
    * - ``no_sbom``
-     - The node names an image that has no row in ``sbom_images``, or one whose ``state`` is not ``ok``: the build with the node's own root, or without such a build every build of that id and version. Kernel rows still appear.
+     - The node names an image that has no row of its tenant in ``sbom_images``, or one whose ``state`` is not ``ok``: the build with the node's own root, or without such a build every build of that id and version. Kernel rows still appear.
    * - ``no_image``
      - The node reports no image. Kernel rows still appear.
 
