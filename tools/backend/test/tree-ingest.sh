@@ -5,7 +5,10 @@
 # The stored `bpm tree show` output for the generation 3 publication of
 # shirudo's testing/fixtures/keepalive/tree-1.1.0.json loads once: a
 # second run inserts nothing and leaves published_at alone, and a run
-# after one that stopped before its last insert completes it.
+# after one that stopped before its last insert completes it. The same
+# tree loads again for tenant acme, and for tenant globex a publication
+# of the same tree_id and generation under another manifest: each tenant
+# has a tree of its own.
 
 set -eu
 
@@ -39,3 +42,9 @@ echo 'published_at kept'
 
 query 'TRUNCATE TABLE shirudo.tree_pubs'
 "$job" --input "$show"
+
+"$job" --tenant acme --input "$show"
+sed 's/"manifest_digest":"sha256:4c1d/"manifest_digest":"sha256:5c1d/' "$show" |
+	TREE_TENANT=globex "$job" --input -
+echo 'rows of the three tenants:'
+rows

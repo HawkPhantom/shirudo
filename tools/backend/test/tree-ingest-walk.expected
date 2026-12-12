@@ -23,10 +23,10 @@ fleet-segments	3	add	xfs-fix	b25c835b353ba101d51c4473d602764c2f8746a6e60342bcf49
 fleet-segments	4	delete	xfs-fix	1e297eb36fb2c66fcbd60e2e4ff31631cb9a54bdf069bdbf5f7d20d3a48713f4	eea45dba39497ddd9bf2a50a9b2f76a438d94c42762297e05b2e860fabfe9cb6
 fleet-segments	5	add	xfs-fix	472e953ed22e9a0328b568dfc444598e2f8d0da1d89136787a55387fb54a1c7c	8370c6805f5bfd1ded51b6fc7afac60773da0d07f50ffce306f978700013b84f
 upatch_fixes
-fleet-segments	1	xfs-fix	EXAMPLE-0101	fixes
-fleet-segments	3	xfs-fix	EXAMPLE-0101	fixes
-fleet-segments	5	xfs-fix	EXAMPLE-0101	fixes
-fleet-segments	5	xfs-fix	EXAMPLE-0202	fixes
+	fleet-segments	1	xfs-fix	EXAMPLE-0101	fixes
+	fleet-segments	3	xfs-fix	EXAMPLE-0101	fixes
+	fleet-segments	5	xfs-fix	EXAMPLE-0101	fixes
+	fleet-segments	5	xfs-fix	EXAMPLE-0202	fixes
 chain
 4	2
 5	4

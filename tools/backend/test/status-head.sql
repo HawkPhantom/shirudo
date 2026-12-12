@@ -10,7 +10,9 @@
 -- generation 3 are stuck. A record naming a generation
 -- newer than any in tree_pubs, or a tree with no publication there, is
 -- not held against a tree the ingest job has yet to load: checks 4 to 7
--- say "publication unknown" and pass. A record naming an older generation
+-- say "publication unknown" and pass, as for a node of tenant initech,
+-- which follows a tree of the same tree_id that is its tenant's own and
+-- was never loaded. A record naming an older generation
 -- that was never loaded is checked as usual, since operations never
 -- change: tree_pubs here has generations 3 and 4 only.
 
@@ -73,6 +75,9 @@ FROM
     ]) AS node
 ) AS n
 INNER JOIN fixture AS f ON f.name = node.2;
+INSERT INTO shirudo.checked (host_name, body, ok, ak_name, ak_public, reset_count, clock, tenant)
+SELECT 'other-tenant', body, 1, '000bother-tenant', 'QUtB', 1, 1000, 'initech'
+FROM fixture WHERE name = 'node-a-1.1.0';
 SYSTEM REFRESH VIEW shirudo.node_status_mv;
 SYSTEM WAIT VIEW shirudo.node_status_mv;
 

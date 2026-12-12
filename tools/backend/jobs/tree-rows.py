@@ -6,22 +6,24 @@
 # read from standard input, into the rows jobs/tree-ingest inserts. It is
 # the part of that job shell does not reach: parsing JSON.
 #
-#   tree-rows.py <directory>
+#   tree-rows.py <directory> <tenant>
 #
 # For the k-th segment, oldest first, writes <k>.pub.jsonl, <k>.ops.jsonl
 # and <k>.fixes.jsonl into the directory, in ClickHouse's JSONEachRow
-# format, and segments.tsv with k, generation, manifest digest and the
-# number of operations and fixes of each, and prints the tree_id. Input
-# that is not in the expected shape is refused with exit status 1 before
-# anything is written. Nothing is verified here: `bpm tree show` has done
-# that.
+# format, each row with the tenant, empty for none, and segments.tsv
+# with k, generation, manifest digest and the number of operations and
+# fixes of each, and prints the tree_id. Input that is not in the
+# expected shape, or a tenant that is not a tenant's name, is refused with
+# exit status 1 before anything is written. Nothing is verified here:
+# `bpm tree show` has done that.
 
 import json
 import os
 import re
 import sys
 
-from common import Refused, strict_decoder, utf8_text, write_rows
+from common import (TENANT, TENANT_FORM, Refused, strict_decoder,
+                    utf8_text, write_rows)
 
 PROG = "tree-ingest"
 DIGEST = re.compile(r"sha256:([0-9a-f]{64})")
@@ -226,9 +228,14 @@ def parse(data):
 
 
 def main():
-    if len(sys.argv) != 2:
-        print("usage: tree-rows.py <directory>", file=sys.stderr)
+    if len(sys.argv) != 3:
+        print("usage: tree-rows.py <directory> <tenant>", file=sys.stderr)
         return 2
+    tenant = sys.argv[2]
+    if tenant and not TENANT.fullmatch(tenant):
+        print("%s: the tenant is not %s" % (PROG, TENANT_FORM),
+              file=sys.stderr)
+        return 1
     try:
         segments = walk(parse(sys.stdin.buffer.read()))
     except Refused as reason:
@@ -238,9 +245,11 @@ def main():
               encoding="ascii") as out:
         for k, (pub, ops, fixes) in enumerate(segments, 1):
             path = os.path.join(sys.argv[1], "%d." % k)
-            write_rows(path + "pub.jsonl", [pub])
-            write_rows(path + "ops.jsonl", ops)
-            write_rows(path + "fixes.jsonl", fixes)
+            write_rows(path + "pub.jsonl", [dict(pub, tenant=tenant)])
+            write_rows(path + "ops.jsonl",
+                       [dict(op, tenant=tenant) for op in ops])
+            write_rows(path + "fixes.jsonl",
+                       [dict(fix, tenant=tenant) for fix in fixes])
             out.write("%d\t%d\t%s\t%d\t%d\n" % (k, pub["generation"],
                                                  pub["manifest_digest"],
                                                  len(ops), len(fixes)))

@@ -51,9 +51,13 @@ ORDER BY version_id;
 -- segment of its tree, holding the operations past segment_base_seq;
 -- segment_manifest_digest names the sealed segment before it, empty for
 -- the first, and history_root is the tree's history root at
--- segment_base_seq, 64 zeros for the first.
+-- segment_base_seq, 64 zeros for the first. tenant is the tenant the
+-- ingest job loaded the tree for: two tenants can each have a tree of the
+-- same tree_id, and a node's record is held only against the tree of its
+-- own tenant. The same holds for tree_ops and upatch_fixes.
 CREATE TABLE IF NOT EXISTS shirudo.tree_pubs
 (
+    tenant String,
     tree_id String,
     generation UInt64,
     manifest_digest String,
@@ -65,7 +69,7 @@ CREATE TABLE IF NOT EXISTS shirudo.tree_pubs
     published_at DateTime64(3) DEFAULT now64(3)
 )
 ENGINE = ReplacingMergeTree
-ORDER BY (tree_id, generation);
+ORDER BY (tenant, tree_id, generation);
 
 -- One row per operation of a tree. An operation never changes once
 -- published, so loading a publication again replaces rows with equal ones.
@@ -73,6 +77,7 @@ ORDER BY (tree_id, generation);
 -- evaluated: what an operation did on a node is read from the node's mask.
 CREATE TABLE IF NOT EXISTS shirudo.tree_ops
 (
+    tenant String,
     tree_id String,
     seq UInt64,
     op Enum8('add' = 1, 'delete' = 2),
@@ -85,13 +90,14 @@ CREATE TABLE IF NOT EXISTS shirudo.tree_ops
     operation_digest String
 )
 ENGINE = ReplacingMergeTree
-ORDER BY (tree_id, seq);
+ORDER BY (tenant, tree_id, seq);
 
 -- Which advisory an operation's upatch shields against. source is fixes
 -- for a row the ingest job took from the operation's fixes key and
 -- manual for one an operator added.
 CREATE TABLE IF NOT EXISTS shirudo.upatch_fixes
 (
+    tenant String,
     tree_id String,
     seq UInt64,
     id String,
@@ -99,7 +105,7 @@ CREATE TABLE IF NOT EXISTS shirudo.upatch_fixes
     source Enum8('fixes' = 1, 'manual' = 2)
 )
 ENGINE = ReplacingMergeTree
-ORDER BY (tree_id, seq, advisory, source);
+ORDER BY (tenant, tree_id, seq, advisory, source);
 
 -- The labels the operator gives a node, out of band: what jobs/labels-put
 -- loads, not what the node's own node.labels holds, which only its tree

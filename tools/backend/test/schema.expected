@@ -12,7 +12,7 @@ shirudo	checked_mv	MaterializedView
 shirudo	enrollments	ReplacingMergeTree	ak_name
 shirudo	expected_builds	ReplacingMergeTree	version_id
 shirudo	history_conflicts	View	
-shirudo	history_contradictions	MergeTree	ak_name, tree_id
+shirudo	history_contradictions	MergeTree	tenant, ak_name, tree_id
 shirudo	history_contradictions_mv	MaterializedView	
 shirudo	keepalive	ReplacingMergeTree	ak_name, reset_count, clock
 shirudo	keepalive_latest	ReplacingMergeTree	ak_name
@@ -24,9 +24,9 @@ shirudo	label_sets	ReplacingMergeTree	tenant, by, node
 shirudo	latest	View	
 shirudo	node_label_items	View	
 shirudo	node_labels	View	
-shirudo	node_ops	ReplacingMergeTree	ak_name, tree_id, seq
+shirudo	node_ops	ReplacingMergeTree	tenant, ak_name, tree_id, seq
 shirudo	node_ops_mv	MaterializedView	
-shirudo	node_sets	ReplacingMergeTree	ak_name, tree_id, id
+shirudo	node_sets	ReplacingMergeTree	tenant, ak_name, tree_id, id
 shirudo	node_sets_mv	MaterializedView	
 shirudo	node_status	MergeTree	tenant, node_id, ak_name
 shirudo	node_status_mv	MaterializedView	
@@ -42,14 +42,14 @@ shirudo	sbom_vulns	MergeTree	sbom_sha256, vuln_id, package
 shirudo	settings	ReplacingMergeTree	id
 shirudo	shield_catalog	ReplacingMergeTree	reference, id
 shirudo	tenants	ReplacingMergeTree	tenant
-shirudo	tree_ops	ReplacingMergeTree	tree_id, seq
-shirudo	tree_pubs	ReplacingMergeTree	tree_id, generation
-shirudo	upatch_fixes	ReplacingMergeTree	tree_id, seq, advisory, source
+shirudo	tree_ops	ReplacingMergeTree	tenant, tree_id, seq
+shirudo	tree_pubs	ReplacingMergeTree	tenant, tree_id, generation
+shirudo	upatch_fixes	ReplacingMergeTree	tenant, tree_id, seq, advisory, source
 boot_first	AggregatingMergeTree ORDER BY (ak_name, boot_id) TTL last_used + toIntervalSecond(2592000) SETTINGS index_granularity = 8192
 keepalive	ReplacingMergeTree ORDER BY (ak_name, reset_count, clock) TTL toDateTime(received) + toIntervalSecond(3600) SETTINGS index_granularity = 8192
 keepalive_latest	ReplacingMergeTree(order_key) ORDER BY ak_name SETTINGS index_granularity = 8192
-node_ops	ReplacingMergeTree ORDER BY (ak_name, tree_id, seq) SETTINGS deduplicate_merge_projection_mode = \'rebuild\', index_granularity = 8192
-node_sets	ReplacingMergeTree(last_seq) ORDER BY (ak_name, tree_id, id) SETTINGS index_granularity = 8192
+node_ops	ReplacingMergeTree ORDER BY (tenant, ak_name, tree_id, seq) SETTINGS deduplicate_merge_projection_mode = \'rebuild\', index_granularity = 8192
+node_sets	ReplacingMergeTree(last_seq) ORDER BY (tenant, ak_name, tree_id, id) SETTINGS index_granularity = 8192
 rejected	MergeTree ORDER BY received TTL toDateTime(received) + toIntervalDay(7) SETTINGS index_granularity = 8192
 sbom_images	ReplacingMergeTree(scanned_at) ORDER BY (image_id, image_version, image_root) SETTINGS index_granularity = 8192
 sbom_vulns	MergeTree ORDER BY (sbom_sha256, vuln_id, package) TTL scanned_at + toIntervalDay(7) SETTINGS index_granularity = 8192

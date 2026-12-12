@@ -1961,7 +1961,10 @@ R17 Telemetry has no proof of origin
    enrolled into, and under none for a key that has not enrolled. Only
    the quote ties a record to its key, and so to its tenant. Check 7
    holds a node only against the nodes of its own tenant, so the records
-   of one tenant's nodes do not make another tenant's node an outlier.
+   of one tenant's nodes do not make another tenant's node an outlier. A
+   tree is loaded for one tenant, and the checks and ``node_vulns`` hold
+   a node only against its own tenant's tree, so another tenant's
+   publication under the same ``tree_id`` moves neither.
 
 R18 BPF outside the gates
    ``lsm/bpf`` and ``lsm/bpf_prog_load`` admit every call whose

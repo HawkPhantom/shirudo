@@ -173,9 +173,11 @@ tree_append_pushed() {
 		--keys-dir "$KEYS" --tree-id "$TREE_ID" ${1:+--op "$1"} >&2
 }
 
+# Load the tree $TREE into the backend, for the tenant $TREE_TENANT or
+# for none.
 tree_ingest() {
 	"$BACKEND/jobs/tree-ingest" --shirudo "$S" --cert "$KEYS/cert.der" \
-		"$TREE" >&2
+		--tenant "${TREE_TENANT:-}" "$TREE" >&2
 }
 
 # The status the registry answers a GET of the manifest $1 with.

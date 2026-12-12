@@ -4,7 +4,8 @@
 #
 # jobs/tree-ingest refuses input that is not what `bpm tree show
 # --walk` prints, a walk whose segments do not join up, a failed `bpm
-# tree show` and another manifest for a generation it has loaded, each
+# tree show`, a tenant that is not a tenant's name or not known, and
+# another manifest for a generation it has loaded for the tenant, each
 # with a message and without inserting anything. The first form of the
 # job, which runs the command, is shown with test/stub-shirudo.sh.
 
@@ -107,6 +108,18 @@ STUB_SHOW_OUTPUT=$show SHIRUDO=$test/stub-shirudo.sh \
 	TREE_REFERENCE=tree TREE_CERT=/certs/operator.pem "$job" 2>&1
 
 refused 'another manifest' -e 's/"manifest_digest":"sha256:4c1d/"manifest_digest":"sha256:5c1d/'
+
+status=0
+"$job" --tenant Acme --input "$show" 2>&1 || status=$?
+printf 'tenant not a name: status %d\n' "$status"
+status=0
+"$job" --tenant initech --input "$show" 2>&1 || status=$?
+printf 'unknown tenant: status %d\n' "$status"
+"$job" --tenant acme --input "$show" 2>&1
+status=0
+sed 's/"manifest_digest":"sha256:4c1d/"manifest_digest":"sha256:5c1d/' "$show" |
+	"$job" --tenant acme --input - 2>&1 || status=$?
+printf 'another manifest in a tenant: status %d\n' "$status"
 
 # One segment of a walk under another manifest than the loaded one
 # refuses the whole walk, also the segments that are new.

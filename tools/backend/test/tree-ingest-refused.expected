@@ -80,18 +80,26 @@ failed command: status 1
 0	0	0
 tree-ingest: needs --cert or TREE_CERT
 no certificate: status 1
-usage: tree-ingest [--shirudo <path>] [--reference <ref>] [--cert <file>] [oci://<repository>]
-       tree-ingest --input <file>|-
+usage: tree-ingest [--tenant <tenant>] [--shirudo <path>] [--reference <ref>] [--cert <file>] [oci://<repository>]
+       tree-ingest [--tenant <tenant>] --input <file>|-
 no repository: status 2
 stub-shirudo: bpm tree show oci://registry.example.com/shirudo/fleet-base --reference tree --cert /certs/operator.pem --walk
 tree-ingest: loaded fleet-base generation 3 (operations: 3, fixes: 2)
 tree-ingest: fleet-base generation 3 is loaded with manifest 4c1d7e6b0a9f38e2d5c4b3a2918f7e6d5c4b3a29180f7e6d5c4b3a2918f7e6d5, this one is 5c1d7e6b0a9f38e2d5c4b3a2918f7e6d5c4b3a29180f7e6d5c4b3a2918f7e6d5; nothing loaded
 another manifest: status 1
+tree-ingest: the tenant is not a lowercase letter or digit and up to 62 of a-z, 0-9, ., _ and -
+tenant not a name: status 1
+tree-ingest: the tenant initech is not known; add it with tenants-put, nothing loaded
+unknown tenant: status 1
+tree-ingest: loaded fleet-base of tenant acme generation 3 (operations: 3, fixes: 2)
+tree-ingest: fleet-base of tenant acme generation 3 is loaded with manifest 4c1d7e6b0a9f38e2d5c4b3a2918f7e6d5c4b3a29180f7e6d5c4b3a2918f7e6d5, this one is 5c1d7e6b0a9f38e2d5c4b3a2918f7e6d5c4b3a29180f7e6d5c4b3a2918f7e6d5; nothing loaded
+another manifest in a tenant: status 1
 tree-ingest: loaded fleet-segments generation 2 (operations: 2, fixes: 1)
 tree-ingest: loaded fleet-segments generation 4 (operations: 2, fixes: 1)
 tree-ingest: fleet-segments generation 4 is loaded with manifest e114111ddf285a40bff312f278926be5b38f2021a417adcf83d07aca76f4f440, this one is f114111ddf285a40bff312f278926be5b38f2021a417adcf83d07aca76f4f440; nothing loaded
 another manifest in a walk: status 1
 fleet-base	3	4c1d7e6b0a9f38e2d5c4b3a2918f7e6d5c4b3a29180f7e6d5c4b3a2918f7e6d5	3
+fleet-base	3	4c1d7e6b0a9f38e2d5c4b3a2918f7e6d5c4b3a29180f7e6d5c4b3a2918f7e6d5	3
 fleet-segments	2	2960661252c50e7232cd9781a0ccdbee045bfc40e2f081d89ba3c8fbe1c23495	2
 fleet-segments	4	e114111ddf285a40bff312f278926be5b38f2021a417adcf83d07aca76f4f440	4
-7	4
+10	6

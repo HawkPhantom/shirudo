@@ -16,7 +16,7 @@ mixed-fixes	3	[1,2,3]
 no-fixes	3	[1,2,3]
 {"architecture":["x86_64","aarch64"],"kernel_release_prefix":["7.4."],"labels":{"role":["edge"],"site":["café \\"1\\""]}}	['café "1"']
 upatch_fixes
-bad-fixes	3	xfs-fix	EXAMPLE-0101	fixes
-first.tree	1	xfs-fix	EXAMPLE-0101	fixes
-first.tree	1	xfs-fix	EXAMPLE-0202	fixes
-mixed-fixes	3	xfs-fix	EXAMPLE-0101	fixes
+	bad-fixes	3	xfs-fix	EXAMPLE-0101	fixes
+	first.tree	1	xfs-fix	EXAMPLE-0101	fixes
+	first.tree	1	xfs-fix	EXAMPLE-0202	fixes
+	mixed-fixes	3	xfs-fix	EXAMPLE-0101	fixes

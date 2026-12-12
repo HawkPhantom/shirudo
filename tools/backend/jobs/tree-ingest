@@ -5,9 +5,9 @@
 # jobs/tree-ingest -- load every segment of an upatch tree into
 # shirudo.tree_pubs, shirudo.tree_ops and shirudo.upatch_fixes.
 #
-#   jobs/tree-ingest [--shirudo <path>] [--reference <ref>] [--cert <file>]
-#                    [oci://<repository>]
-#   jobs/tree-ingest --input <file>|-
+#   jobs/tree-ingest [--tenant <tenant>] [--shirudo <path>] [--reference <ref>]
+#                    [--cert <file>] [oci://<repository>]
+#   jobs/tree-ingest [--tenant <tenant>] --input <file>|-
 #
 # The first form runs `shirudo bpm tree show --walk`, which fetches the
 # publication and every sealed segment before it back to base.seq 0 and
@@ -16,6 +16,13 @@
 # job verifies nothing itself and trusts what it reads for that reason:
 # give it only what `bpm tree show` printed.
 #
+# The rows are loaded for the tenant, whose nodes alone are held against
+# the tree: the tree_id of another tenant's tree names another tree.
+# The tenant is one shirudo.tenants holds. Without one, the tree is
+# loaded for no tenant, which only nodes that have not enrolled follow.
+# Give the certificate the tenant's trees are signed under.
+#
+#   TREE_TENANT        the tenant, as --tenant. Default: none.
 #   SHIRUDO            the shirudo binary. Default: shirudo.
 #   TREE_REPOSITORY    the tree's repository, oci://<repository>.
 #   TREE_REFERENCE     the tag or digest to read. Default: shirudo's.
@@ -38,21 +45,23 @@ shirudo=${SHIRUDO:-shirudo}
 repository=${TREE_REPOSITORY:-}
 reference=${TREE_REFERENCE:-}
 cert=${TREE_CERT:-}
+tenant=${TREE_TENANT:-}
 input=
 
 usage()
 {
 	printf '%s\n' \
-		'usage: tree-ingest [--shirudo <path>] [--reference <ref>] [--cert <file>] [oci://<repository>]' \
-		'       tree-ingest --input <file>|-' >&2
+		'usage: tree-ingest [--tenant <tenant>] [--shirudo <path>] [--reference <ref>] [--cert <file>] [oci://<repository>]' \
+		'       tree-ingest [--tenant <tenant>] --input <file>|-' >&2
 	exit 2
 }
 
 while [ $# -gt 0 ]; do
 	case "$1" in
-	--shirudo|--reference|--cert|--input)
+	--tenant|--shirudo|--reference|--cert|--input)
 		[ $# -ge 2 ] || usage
 		case "$1" in
+		--tenant) tenant=$2 ;;
 		--shirudo) shirudo=$2 ;;
 		--reference) reference=$2 ;;
 		--cert) cert=$2 ;;
@@ -83,12 +92,17 @@ else
 		die 'bpm tree show failed, nothing loaded'
 fi
 
-tree_id=$(python3 "$here/tree-rows.py" "$work" <"$work/show") || exit 1
+tree_id=$(python3 "$here/tree-rows.py" "$work" "$tenant" <"$work/show") ||
+	exit 1
+[ -z "$tenant" ] || tenant_known "$tenant"
+# How the messages name the tree.
+name=$tree_id
+[ -z "$tenant" ] || name="$tree_id of tenant $tenant"
 
-client --param_tree_id="$tree_id" \
+client --param_tenant="$tenant" --param_tree_id="$tree_id" \
 	--query 'SELECT generation, manifest_digest FROM shirudo.tree_pubs FINAL
-		 WHERE tree_id = {tree_id:String}' >"$work/loaded" ||
-	die 'cannot read shirudo.tree_pubs'
+		 WHERE tenant = {tenant:String} AND tree_id = {tree_id:String}' \
+	</dev/null >"$work/loaded" || die 'cannot read shirudo.tree_pubs'
 
 # Every segment is held against what is loaded before anything is
 # inserted, so a conflict in any of them loads none.
@@ -110,7 +124,7 @@ while IFS='	' read -r k generation digest ops fixes loaded; do
 		continue
 	fi
 	[ -z "$loaded" ] ||
-		die "$tree_id generation $generation is loaded with manifest $loaded, this one is $digest; nothing loaded"
+		die "$name generation $generation is loaded with manifest $loaded, this one is $digest; nothing loaded"
 	cat "$work/$k.pub.jsonl" >>"$work/new.pub.jsonl"
 	cat "$work/$k.ops.jsonl" >>"$work/new.ops.jsonl"
 	cat "$work/$k.fixes.jsonl" >>"$work/new.fixes.jsonl"
@@ -119,10 +133,10 @@ done <"$work/segments"
 
 if [ "$already" -eq 1 ]; then
 	printf 'tree-ingest: %s generation %s is loaded already\n' \
-		"$tree_id" "$newest"
+		"$name" "$newest"
 elif [ "$already" -gt 1 ]; then
 	printf 'tree-ingest: %s: %d segments up to generation %s are loaded already\n' \
-		"$tree_id" "$already" "$newest"
+		"$name" "$already" "$newest"
 fi
 
 # The publications' own rows go last: they are what says a segment is
@@ -133,5 +147,5 @@ insert upatch_fixes "$work/new.fixes.jsonl"
 insert tree_pubs "$work/new.pub.jsonl"
 while IFS='	' read -r generation ops fixes; do
 	printf 'tree-ingest: loaded %s generation %s (operations: %d, fixes: %d)\n' \
-		"$tree_id" "$generation" "$ops" "$fixes"
+		"$name" "$generation" "$ops" "$fixes"
 done <"$work/new"

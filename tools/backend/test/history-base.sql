@@ -88,6 +88,11 @@ FROM (SELECT arrayJoin(arrayFlatten(arrayMap(g -> [
 INNER JOIN fixture AS f ON f.name = r.2
 INNER JOIN tree_keys AS t ON t.path = r.3 AND t.generation = r.4;
 
+-- A mark another tenant holds for edge-01's key is that tenant's: it
+-- neither stops edge-01's history from growing nor fails its check 4.
+INSERT INTO shirudo.history_contradictions (tenant, ak_name, tree_id, seq, reason) VALUES
+('acme', '000bedge-01', 'fleet-long', 2, 'base');
+
 -- Round 1: windows from seq 0, held against the tree alone.
 INSERT INTO shirudo.checked (host_name, body, ok, ak_name, ak_public, reset_count, clock)
 SELECT host, body, 1, concat('000b', host), 'QUtB', 1, 1000 * round FROM records WHERE round = 1;
@@ -136,10 +141,10 @@ SYSTEM WAIT VIEW shirudo.node_status_mv;
 SELECT 'round 4';
 SELECT node_id, status, failed_check, log[4], log[6], log[7] FROM shirudo.node_status ORDER BY node_id;
 SELECT 'marks';
-SELECT n.node_id, m.tree_id, m.seq, m.reason
+SELECT n.node_id, m.tenant, m.tree_id, m.seq, m.reason
 FROM shirudo.history_contradictions AS m
 INNER JOIN shirudo.node_status AS n ON n.ak_name = m.ak_name
-ORDER BY n.node_id;
+ORDER BY n.node_id, m.tenant;
 
 -- An operator clears both marks, as the backend documentation says.
 -- edge-liar's next refresh starts a gap and it passes; edge-swap's
@@ -156,7 +161,7 @@ SELECT 'cleared';
 SELECT node_id, status, failed_check, log[4], log[6], log[7] FROM shirudo.node_status
 WHERE node_id IN ('edge-liar', 'edge-swap') ORDER BY node_id;
 SELECT 'marks';
-SELECT n.node_id, m.tree_id, m.seq, m.reason
+SELECT n.node_id, m.tenant, m.tree_id, m.seq, m.reason
 FROM shirudo.history_contradictions AS m
 INNER JOIN shirudo.node_status AS n ON n.ak_name = m.ak_name
 ORDER BY n.node_id;

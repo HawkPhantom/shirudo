@@ -20,13 +20,23 @@ from the operator package.
 
 .. code-block:: console
 
-   $ jobs/tree-ingest --cert /etc/shirudo/operator.pem oci://registry.example.com/shirudo/fleet-base
-   $ shirudo bpm tree show oci://registry.example.com/shirudo/fleet-base --cert /etc/shirudo/operator.pem --walk >show.json
-   $ jobs/tree-ingest --input show.json
+   $ jobs/tree-ingest --tenant acme --cert /etc/shirudo/acme.pem oci://registry.example.com/acme/fleet-base
+   $ shirudo bpm tree show oci://registry.example.com/acme/fleet-base --cert /etc/shirudo/acme.pem --walk >show.json
+   $ jobs/tree-ingest --tenant acme --input show.json
 
 The first form runs ``shirudo bpm tree show oci://<repository>
 [--reference <ref>] --cert <file> --walk`` itself; the second reads a
 stored output of that command, from standard input with ``--input -``.
+
+A tree is loaded for one tenant, which ``--tenant`` names, and the
+checks hold only that tenant's nodes against it: two tenants can each
+have a tree of the same ``tree_id``, and they are two trees. Give the
+certificate the tenant's trees are signed under. Without ``--tenant``
+the tree is loaded for no tenant, which only nodes that have not
+enrolled follow. A tenant that is not a lowercase letter or digit
+followed by up to 62 of ``a-z``, ``0-9``, ``.``, ``_`` and ``-``, or
+that ``shirudo.tenants`` does not hold (:doc:`tenants-put`), is refused
+with exit status 1.
 
 What it reads
 -------------
@@ -61,7 +71,7 @@ What it writes
    :header-rows: 1
 
    * - Table
-     - Rows
+     - Rows, each with the ``tenant``, empty for none
    * - ``shirudo.tree_pubs``
      - One per segment: ``tree_id``, ``generation``, ``manifest_digest``, ``parent_manifest_digest`` (empty for a first publication), ``head_seq``, ``segment_base_seq`` (its ``base.seq``), ``segment_manifest_digest`` (empty for the first segment) and ``history_root``, the tree's history root at ``segment_base_seq`` as the document carries it, 64 zeros for the first segment.
    * - ``shirudo.tree_ops``
@@ -86,7 +96,7 @@ Running it again
 ----------------
 
 A segment is loaded once. The job first looks up the generations of the
-tree in ``tree_pubs`` and skips every segment that is there with the
+tenant's tree in ``tree_pubs`` and skips every segment that is there with the
 same manifest digest, so a sealed segment is loaded by the first run
 that sees it, a later run adds only the segments that are new, and
 ``published_at`` of a loaded one stays. It inserts the operations and
@@ -95,7 +105,7 @@ halfway leaves those segments out of ``tree_pubs``, and the next run
 inserts them again, which ReplacingMergeTree collapses into the same
 rows. A segment whose generation is loaded under another manifest digest
 is refused with status 1 and none of the walk is loaded, since two
-publications cannot share a generation; look at the registry before
+publications of one tree cannot share a generation; look at the registry before
 deleting the row. The job only adds: an advisory that a later
 publication no longer names stays in ``upatch_fixes``.
 
@@ -107,10 +117,10 @@ The job runs ``clickhouse-client``, which takes the server from
 For anything else, ``CLICKHOUSE_CLIENT`` names the command with its
 options, split at spaces, for example ``clickhouse-client --secure
 --port 9440`` or ``docker exec -i clickhouse clickhouse-client``. The
-job's user needs ``SELECT`` on ``shirudo.tree_pubs`` and ``INSERT`` on
-the three tables. ``SHIRUDO``, ``TREE_REPOSITORY``, ``TREE_REFERENCE``
-and ``TREE_CERT`` stand in for ``--shirudo``, the repository,
-``--reference`` and ``--cert``.
+job's user needs ``SELECT`` on ``shirudo.tree_pubs`` and
+``shirudo.tenants`` and ``INSERT`` on the three tables. ``TREE_TENANT``, ``SHIRUDO``, ``TREE_REPOSITORY``,
+``TREE_REFERENCE`` and ``TREE_CERT`` stand in for ``--tenant``,
+``--shirudo``, the repository, ``--reference`` and ``--cert``.
 
 When to run it
 --------------

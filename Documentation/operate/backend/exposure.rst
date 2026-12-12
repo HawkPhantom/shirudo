@@ -113,12 +113,12 @@ the image, and the node may run another.
 
 To link a upatch to an advisory by hand, for one published without
 ``fixes``, add a row with source ``manual`` for the upatch's newest
-``add``:
+``add``, in the tenant the tree was loaded for:
 
 .. code-block:: sql
 
-   INSERT INTO shirudo.upatch_fixes (tree_id, seq, id, advisory, source)
-   VALUES ('fleet-base', 3, 'xfs-fix', 'EXAMPLE-0303', 'manual');
+   INSERT INTO shirudo.upatch_fixes (tenant, tree_id, seq, id, advisory, source)
+   VALUES ('acme', 'fleet-base', 3, 'xfs-fix', 'EXAMPLE-0303', 'manual');
 
 A link belongs to an operation, not to a upatch's name: a later ``add``
 of the same upatch shields against what its own rows say.

@@ -23,13 +23,15 @@ edge-02	healthy	0	4 chain: pass, root 7abe8b4e	6 set: pass, 1 loaded	7 peers: pa
 edge-liar	unhealthy	4	4 chain: FAIL, root 7abe8b4e, marked: contradicted history at seq 4	6 set: set unverified (gap), 1 loaded	7 peers: pass, 3 in group
 edge-swap	unhealthy	4	4 chain: FAIL, root 7abe8b4e, window differs from history at seq 6	6 set: pass, 1 loaded	7 peers: no peers, 1 in group
 marks
-edge-liar	fleet-long	4	base
-edge-swap	fleet-long	6	window
+edge-01	acme	fleet-long	2	base
+edge-liar		fleet-long	4	base
+edge-swap		fleet-long	6	window
 cleared
 edge-liar	healthy	0	4 chain: pass, root 7abe8b4e, base unverified (gap)	6 set: set unverified (gap), 1 loaded	7 peers: pass, 3 in group
 edge-swap	unhealthy	4	4 chain: FAIL, root 7abe8b4e, window differs from history at seq 6	6 set: pass, 1 loaded	7 peers: no peers, 1 in group
 marks
-edge-swap	fleet-long	6	window
+edge-01	acme	fleet-long	2	base
+edge-swap		fleet-long	6	window
 history
 core-01	1	2	00000000
 core-01	2	2	00000000

@@ -162,7 +162,8 @@ HAVING uniqExact(i.value) > 1;
 -- starts past the history stored for the node, holds the base_root that
 -- record gave, and nothing below it is known. Rows are never removed;
 -- the node status page of the backend documentation says why and what
--- that costs.
+-- that costs. tenant is the node's, the tenant of the tree the history
+-- follows; node_sets and history_contradictions carry it too.
 --
 -- The projection keeps, per node and tree, how far the history reaches,
 -- the root there and the seq of its first gap, so that a refresh reads
@@ -170,6 +171,7 @@ HAVING uniqExact(i.value) > 1;
 -- keeps a projection only when told to rebuild it after a merge.
 CREATE TABLE IF NOT EXISTS shirudo.node_ops
 (
+    tenant String,
     ak_name String,
     tree_id String,
     seq UInt64,
@@ -177,18 +179,19 @@ CREATE TABLE IF NOT EXISTS shirudo.node_ops
     root FixedString(32),
     PROJECTION reach
     (
-        SELECT ak_name, tree_id, max(seq), argMax(root, seq), minIf(seq, code = 0)
-        GROUP BY ak_name, tree_id
+        SELECT tenant, ak_name, tree_id, max(seq), argMax(root, seq), minIf(seq, code = 0)
+        GROUP BY tenant, ak_name, tree_id
     )
 )
 ENGINE = ReplacingMergeTree
-ORDER BY (ak_name, tree_id, seq)
+ORDER BY (tenant, ak_name, tree_id, seq)
 SETTINGS deduplicate_merge_projection_mode = 'rebuild';
 
 -- The newest operation of every upatch that each node applied, from the
 -- rows of node_ops with code 1: what the node's history leaves loaded.
 CREATE TABLE IF NOT EXISTS shirudo.node_sets
 (
+    tenant String,
     ak_name String,
     tree_id String,
     id String,
@@ -197,24 +200,26 @@ CREATE TABLE IF NOT EXISTS shirudo.node_sets
     last_payload String
 )
 ENGINE = ReplacingMergeTree(last_seq)
-ORDER BY (ak_name, tree_id, id);
+ORDER BY (tenant, ak_name, tree_id, id);
 
 CREATE MATERIALIZED VIEW IF NOT EXISTS shirudo.node_sets_mv TO shirudo.node_sets AS
-SELECT h.ak_name AS ak_name, h.tree_id AS tree_id, o.id AS id, h.seq AS last_seq,
+SELECT h.tenant AS tenant, h.ak_name AS ak_name, h.tree_id AS tree_id, o.id AS id, h.seq AS last_seq,
        o.op AS last_op, o.payload_sha256 AS last_payload
 FROM shirudo.node_ops AS h
-INNER JOIN shirudo.tree_ops AS o FINAL ON o.tree_id = h.tree_id AND o.seq = h.seq
+INNER JOIN shirudo.tree_ops AS o FINAL ON o.tenant = h.tenant AND o.tree_id = h.tree_id AND o.seq = h.seq
 WHERE h.code = 1;
 
 -- The marks of nodes whose record contradicted their history, one row
 -- per node and tree, set by node_ops_mv when it finds the contradiction:
 -- the seq it found first and whether that was the base or an operation
--- of the window. A mark fails check 4 for the node, whatever tree and
--- boot its newest record has, and stops its history from growing, until
--- an operator deletes it; the node status page of the backend
--- documentation says how and why.
+-- of the window. A mark fails check 4 for the node, whatever tree of its
+-- tenant and boot its newest record has, and stops its history in that
+-- tenant from growing, until an operator deletes it; the node status page
+-- of the backend documentation says how and why. A mark set under
+-- another tenant does not count: its tree_id is a tree of its own.
 CREATE TABLE IF NOT EXISTS shirudo.history_contradictions
 (
+    tenant String,
     ak_name String,
     tree_id String,
     seq UInt64,
@@ -222,7 +227,7 @@ CREATE TABLE IF NOT EXISTS shirudo.history_contradictions
     marked_at DateTime DEFAULT now()
 )
 ENGINE = MergeTree
-ORDER BY (ak_name, tree_id);
+ORDER BY (tenant, ak_name, tree_id);
 
 -- Where the newest record of a node contradicts the history stored for
 -- it: one row per node whose base_root differs from the root stored at
@@ -236,69 +241,74 @@ CREATE VIEW IF NOT EXISTS shirudo.history_conflicts AS
 WITH
     reach AS
     (
-        SELECT ak_name, tree_id, max(seq) AS stored_max
+        SELECT tenant, ak_name, tree_id, max(seq) AS stored_max
         FROM shirudo.node_ops
-        GROUP BY ak_name, tree_id
+        GROUP BY tenant, ak_name, tree_id
     ),
     node AS
     (
         SELECT k.ak_name AS ak_name,
+               k.tenant AS tenant,
                ifNull(k.tree_id, '') AS p_tree,
                ifNull(k.base_seq, 0) AS p_base,
                ifNull(k.mask, '') AS p_mask,
                ifNull(k.base_root, '') AS p_root,
                least(ifNull(k.last_seq, 0), r.stored_max) AS p_upto
         FROM shirudo.keepalive_latest AS k FINAL
-        INNER JOIN reach AS r ON r.ak_name = k.ak_name AND r.tree_id = ifNull(k.tree_id, '')
+        INNER JOIN reach AS r ON r.tenant = k.tenant AND r.ak_name = k.ak_name
+                                 AND r.tree_id = ifNull(k.tree_id, '')
         WHERE k.tree_id IS NOT NULL AND k.mask IS NOT NULL AND k.base_seq IS NOT NULL
               AND k.last_seq IS NOT NULL AND k.last_seq >= k.base_seq
               AND match(p_root, '^[0-9a-f]{64}$') AND r.stored_max >= p_base
     ),
     stored AS
     (
-        SELECT ak_name, tree_id, seq, any(code) AS code, any(root) AS root
+        SELECT tenant, ak_name, tree_id, seq, any(code) AS code, any(root) AS root
         FROM shirudo.node_ops
-        WHERE (ak_name, tree_id, seq) IN (SELECT ak_name, p_tree, arrayJoin(range(p_base, p_upto + 1)) FROM node)
-        GROUP BY ak_name, tree_id, seq
+        WHERE (tenant, ak_name, tree_id, seq) IN
+              (SELECT tenant, ak_name, p_tree, arrayJoin(range(p_base, p_upto + 1)) FROM node)
+        GROUP BY tenant, ak_name, tree_id, seq
     ),
     folded AS
     (
-        SELECT p.p_tree AS p_tree, p.p_base AS p_base, p.p_upto AS p_upto,
+        SELECT p.tenant AS tenant, p.p_tree AS p_tree, p.p_base AS p_base, p.p_upto AS p_upto,
                p.p_root AS p_root, p.p_mask AS p_mask,
                arraySort(groupArray((o.seq, mask_code(p.p_mask, o.seq - p.p_base - 1),
                                      unhex(o.operation_digest)))) AS steps,
                arrayFold((acc, x) -> arrayPushBack(acc, if(has([1, 3], x.2),
                                                            SHA256(concat(acc[-1], x.3)), acc[-1])),
                          steps, [toFixedString(unhex(any(p.p_root)), 32)]) AS roots
-        FROM (SELECT DISTINCT p_tree, p_base, p_upto, p_root, p_mask FROM node) AS p
-        INNER JOIN shirudo.tree_ops AS o FINAL ON o.tree_id = p.p_tree
+        FROM (SELECT DISTINCT tenant, p_tree, p_base, p_upto, p_root, p_mask FROM node) AS p
+        INNER JOIN shirudo.tree_ops AS o FINAL ON o.tenant = p.tenant AND o.tree_id = p.p_tree
         WHERE o.seq > p.p_base AND o.seq <= p.p_upto
-        GROUP BY p.p_tree, p.p_base, p.p_upto, p.p_root, p.p_mask
+        GROUP BY p.tenant, p.p_tree, p.p_base, p.p_upto, p.p_root, p.p_mask
     ),
     -- What each record says: its base_root at base_seq, and the code and
     -- root after every operation of its window up to the first one
     -- missing from tree_ops.
     claims AS
     (
-        SELECT ak_name, p_tree AS tree_id, p_base AS seq, 'base' AS kind, toUInt8(0) AS code,
+        SELECT tenant, ak_name, p_tree AS tree_id, p_base AS seq, 'base' AS kind, toUInt8(0) AS code,
                toFixedString(unhex(p_root), 32) AS root
         FROM node
         WHERE p_base > 0
         UNION ALL
-        SELECT n.ak_name, n.p_tree, step.1, 'window', step.2, step.3
+        SELECT n.tenant, n.ak_name, n.p_tree, step.1, 'window', step.2, step.3
         FROM node AS n
-        INNER JOIN folded AS f ON f.p_tree = n.p_tree AND f.p_base = n.p_base AND f.p_upto = n.p_upto
+        INNER JOIN folded AS f ON f.tenant = n.tenant AND f.p_tree = n.p_tree AND f.p_base = n.p_base
+                                  AND f.p_upto = n.p_upto
                                   AND f.p_root = n.p_root AND f.p_mask = n.p_mask
         ARRAY JOIN arrayFilter((x, i) -> x.1 = f.p_base + i,
                                arrayMap((x, r) -> (x.1, x.2, r), f.steps, arrayPopFront(f.roots)),
                                arrayEnumerate(f.steps)) AS step
     )
-SELECT c.ak_name AS ak_name, c.tree_id AS tree_id,
+SELECT c.tenant AS tenant, c.ak_name AS ak_name, c.tree_id AS tree_id,
        min((c.kind, c.seq)).1 AS reason, min((c.kind, c.seq)).2 AS seq
 FROM claims AS c
-INNER JOIN stored AS s ON s.ak_name = c.ak_name AND s.tree_id = c.tree_id AND s.seq = c.seq
+INNER JOIN stored AS s ON s.tenant = c.tenant AND s.ak_name = c.ak_name AND s.tree_id = c.tree_id
+                          AND s.seq = c.seq
 WHERE s.root != c.root OR (c.kind = 'window' AND s.code != 0 AND s.code != c.code)
-GROUP BY c.ak_name, c.tree_id;
+GROUP BY c.tenant, c.ak_name, c.tree_id;
 
 -- Once a minute, the rows that each node's newest record adds past the
 -- history stored for it. They continue the history from its last row
@@ -317,13 +327,14 @@ REFRESH EVERY 1 MINUTE APPEND TO shirudo.node_ops AS
 WITH
     reach AS
     (
-        SELECT ak_name, tree_id, max(seq) AS stored_max, argMax(root, seq) AS stored_root
+        SELECT tenant, ak_name, tree_id, max(seq) AS stored_max, argMax(root, seq) AS stored_root
         FROM shirudo.node_ops
-        GROUP BY ak_name, tree_id
+        GROUP BY tenant, ak_name, tree_id
     ),
     node AS
     (
         SELECT k.ak_name AS ak_name,
+               k.tenant AS tenant,
                ifNull(k.tree_id, '') AS p_tree,
                ifNull(k.base_seq, 0) AS p_base,
                ifNull(k.last_seq, 0) AS p_last,
@@ -337,44 +348,50 @@ WITH
                toFixedString(if(gap, unhex(p_root), if(unknown, repeat('\0', 32), r.stored_root)), 32)
                    AS start_root
         FROM shirudo.keepalive_latest AS k FINAL
-        LEFT JOIN reach AS r ON r.ak_name = k.ak_name AND r.tree_id = ifNull(k.tree_id, '')
+        LEFT JOIN reach AS r ON r.tenant = k.tenant AND r.ak_name = k.ak_name
+                                AND r.tree_id = ifNull(k.tree_id, '')
         WHERE k.tree_id IS NOT NULL AND k.mask IS NOT NULL AND k.base_seq IS NOT NULL
               AND k.last_seq IS NOT NULL AND match(p_root, '^[0-9a-f]{64}$')
               AND match(p_end, '^[0-9a-f]{64}$') AND p_last > p_start
     ),
     folded AS
     (
-        SELECT p.p_tree AS p_tree, p.p_base AS p_base, p.p_last AS p_last, p.p_mask AS p_mask,
-               p.p_end AS p_end, p.gap AS gap, p.p_start AS p_start, p.start_root AS start_root,
+        SELECT p.tenant AS tenant, p.p_tree AS p_tree, p.p_base AS p_base, p.p_last AS p_last,
+               p.p_mask AS p_mask, p.p_end AS p_end, p.gap AS gap, p.p_start AS p_start,
+               p.start_root AS start_root,
                arraySort(groupArray((o.seq, mask_code(p.p_mask, o.seq - p.p_base - 1),
                                      unhex(o.operation_digest)))) AS steps,
                arrayFold((acc, x) -> arrayPushBack(acc, if(has([1, 3], x.2),
                                                            SHA256(concat(acc[-1], x.3)), acc[-1])),
                          steps, [any(p.start_root)]) AS roots
-        FROM (SELECT DISTINCT p_tree, p_base, p_last, p_mask, p_end, gap, p_start, start_root FROM node) AS p
-        INNER JOIN shirudo.tree_ops AS o FINAL ON o.tree_id = p.p_tree
+        FROM (SELECT DISTINCT tenant, p_tree, p_base, p_last, p_mask, p_end, gap, p_start, start_root
+              FROM node) AS p
+        INNER JOIN shirudo.tree_ops AS o FINAL ON o.tenant = p.tenant AND o.tree_id = p.p_tree
         WHERE o.seq > p.p_start AND o.seq <= p.p_last
-        GROUP BY p.p_tree, p.p_base, p.p_last, p.p_mask, p.p_end, p.gap, p.p_start, p.start_root
+        GROUP BY p.tenant, p.p_tree, p.p_base, p.p_last, p.p_mask, p.p_end, p.gap, p.p_start, p.start_root
         HAVING length(steps) = p_last - p_start AND arrayAll(x -> x.2 != 0, steps)
                AND lower(hex(roots[-1])) = p_end
     )
-SELECT n.ak_name AS ak_name, n.p_tree AS tree_id, row.1 AS seq, row.2 AS code, row.3 AS root
+SELECT n.tenant AS tenant, n.ak_name AS ak_name, n.p_tree AS tree_id, row.1 AS seq, row.2 AS code,
+       row.3 AS root
 FROM node AS n
 INNER JOIN folded AS f
-    ON f.p_tree = n.p_tree AND f.p_base = n.p_base AND f.p_last = n.p_last AND f.p_mask = n.p_mask
+    ON f.tenant = n.tenant AND f.p_tree = n.p_tree AND f.p_base = n.p_base AND f.p_last = n.p_last AND f.p_mask = n.p_mask
        AND f.p_end = n.p_end AND f.gap = n.gap AND f.p_start = n.p_start AND f.start_root = n.start_root
 ARRAY JOIN arrayConcat(if(f.gap, [(f.p_base, toUInt8(0), f.start_root)], []),
                        arrayMap((x, r) -> (x.1, x.2, r), f.steps, arrayPopFront(f.roots))) AS row
-WHERE n.ak_name NOT IN (SELECT ak_name FROM shirudo.history_contradictions)
-      AND (n.ak_name, n.p_tree) NOT IN (SELECT ak_name, tree_id FROM shirudo.history_conflicts);
+WHERE (n.tenant, n.ak_name) NOT IN (SELECT tenant, ak_name FROM shirudo.history_contradictions)
+      AND (n.tenant, n.ak_name, n.p_tree) NOT IN
+          (SELECT tenant, ak_name, tree_id FROM shirudo.history_conflicts);
 
 -- Once a minute, a mark for every node whose newest record contradicts
 -- its history and that has none for the tree yet.
 CREATE MATERIALIZED VIEW IF NOT EXISTS shirudo.history_contradictions_mv
 REFRESH EVERY 1 MINUTE APPEND TO shirudo.history_contradictions AS
-SELECT ak_name, tree_id, seq, reason
+SELECT tenant, ak_name, tree_id, seq, reason
 FROM shirudo.history_conflicts
-WHERE (ak_name, tree_id) NOT IN (SELECT ak_name, tree_id FROM shirudo.history_contradictions);
+WHERE (tenant, ak_name, tree_id) NOT IN
+      (SELECT tenant, ak_name, tree_id FROM shirudo.history_contradictions);
 
 -- One row per node. status is stale when the newest record is older than
 -- stale_seconds, whatever it says, else unhealthy when one of checks 3
@@ -416,7 +433,8 @@ ORDER BY (tenant, node_id, ak_name);
 --
 -- The root and the set a mask leads to depend on the tree and the mask,
 -- not on the node, so both are folded once per distinct path and joined
--- back to the nodes on it.
+-- back to the nodes on it. A tree is the tree of the node's tenant: the
+-- tree_id of another tenant's tree is a tree of its own.
 --
 -- A record whose window starts past seq 0 is also held against the
 -- node's history in node_ops: its base_root against the root stored at
@@ -434,11 +452,11 @@ WITH
     (SELECT stuck_seconds FROM shirudo.settings FINAL) AS stuck_after,
     head AS
     (
-        SELECT tree_id,
+        SELECT tenant, tree_id,
                max(generation) AS newest,
                argMax(head_seq, generation) AS head_seq
         FROM shirudo.tree_pubs FINAL
-        GROUP BY tree_id
+        GROUP BY tenant, tree_id
     ),
     node AS
     (
@@ -467,7 +485,7 @@ WITH
                if(p_last > p_base,
                   substring(tryBase64Decode(p_mask), 1, intDiv(p_last - p_base + 3, 4)), '') AS walked
         FROM shirudo.latest AS l
-        LEFT JOIN head AS h ON h.tree_id = l.tree_id
+        LEFT JOIN head AS h ON h.tenant = l.tenant AND h.tree_id = l.tree_id
     ),
     -- When the publication a node has not finished was loaded: the
     -- earliest one whose head is beyond the node's last_seq. The stuck
@@ -475,15 +493,16 @@ WITH
     -- which an operator who publishes often would keep moving.
     unfinished AS
     (
-        SELECT n.p_tree AS p_tree, n.p_last AS p_last, min(t.published_at) AS behind_since
-        FROM (SELECT DISTINCT p_tree, p_last FROM node WHERE skip = '') AS n
-        INNER JOIN shirudo.tree_pubs AS t FINAL ON t.tree_id = n.p_tree
+        SELECT n.tenant AS tenant, n.p_tree AS p_tree, n.p_last AS p_last,
+               min(t.published_at) AS behind_since
+        FROM (SELECT DISTINCT tenant, p_tree, p_last FROM node WHERE skip = '') AS n
+        INNER JOIN shirudo.tree_pubs AS t FINAL ON t.tenant = n.tenant AND t.tree_id = n.p_tree
         WHERE t.head_seq > n.p_last
-        GROUP BY n.p_tree, n.p_last
+        GROUP BY n.tenant, n.p_tree, n.p_last
     ),
     paths AS
     (
-        SELECT DISTINCT p_tree, p_base, p_last, p_root, p_mask
+        SELECT DISTINCT tenant, p_tree, p_base, p_last, p_root, p_mask
         FROM node
         WHERE skip = '' AND well_formed
     ),
@@ -493,9 +512,9 @@ WITH
     -- gap at or below it.
     reach AS
     (
-        SELECT ak_name, tree_id, max(seq) AS stored_max, minIf(seq, code = 0) AS first_gap
+        SELECT tenant, ak_name, tree_id, max(seq) AS stored_max, minIf(seq, code = 0) AS first_gap
         FROM shirudo.node_ops
-        GROUP BY ak_name, tree_id
+        GROUP BY tenant, ak_name, tree_id
     ),
     -- The stored row at the base_seq of each record whose window starts
     -- past seq 0.
@@ -503,48 +522,49 @@ WITH
     (
         SELECT ak_name, tree_id, seq, any(code) AS code, lower(hex(any(root))) AS root
         FROM shirudo.node_ops
-        WHERE (ak_name, tree_id, seq) IN (SELECT ak_name, p_tree, p_base FROM node WHERE skip = '' AND p_base > 0)
+        WHERE (tenant, ak_name, tree_id, seq) IN
+              (SELECT tenant, ak_name, p_tree, p_base FROM node WHERE skip = '' AND p_base > 0)
         GROUP BY ak_name, tree_id, seq
     ),
     ops AS
     (
-        SELECT p.p_tree AS p_tree, p.p_base AS p_base, p.p_last AS p_last,
+        SELECT p.tenant AS tenant, p.p_tree AS p_tree, p.p_base AS p_base, p.p_last AS p_last,
                p.p_root AS p_root, p.p_mask AS p_mask,
                o.seq AS seq, o.id AS id, o.op AS op,
                o.payload_sha256 AS payload_sha256, o.operation_digest AS operation_digest,
                mask_code(p.p_mask, o.seq - p.p_base - 1) AS code
         FROM paths AS p
-        INNER JOIN shirudo.tree_ops AS o FINAL ON o.tree_id = p.p_tree
+        INNER JOIN shirudo.tree_ops AS o FINAL ON o.tenant = p.tenant AND o.tree_id = p.p_tree
         WHERE o.seq > p.p_base AND o.seq <= p.p_last
     ),
     chain AS
     (
-        SELECT p_tree, p_base, p_last, p_root, p_mask,
+        SELECT tenant, p_tree, p_base, p_last, p_root, p_mask,
                count() AS ops,
                countIf(code = 0) AS unreached,
                lower(hex(arrayFold((acc, digest) -> SHA256(concat(acc, unhex(digest))),
                                    arrayMap(x -> x.2, arraySort(groupArrayIf((seq, operation_digest), code IN (1, 3)))),
                                    toFixedString(unhex(any(p_root)), 32)))) AS root
         FROM ops
-        GROUP BY p_tree, p_base, p_last, p_root, p_mask
+        GROUP BY tenant, p_tree, p_base, p_last, p_root, p_mask
     ),
     applied AS
     (
-        SELECT p_tree, p_base, p_last, p_root, p_mask, id,
+        SELECT tenant, p_tree, p_base, p_last, p_root, p_mask, id,
                max(seq) AS last_seq,
                argMax(op, seq) AS last_op,
                argMax(payload_sha256, seq) AS last_payload
         FROM ops
         WHERE code = 1
-        GROUP BY p_tree, p_base, p_last, p_root, p_mask, id
+        GROUP BY tenant, p_tree, p_base, p_last, p_root, p_mask, id
     ),
     sets AS
     (
-        SELECT p_tree, p_base, p_last, p_root, p_mask,
+        SELECT tenant, p_tree, p_base, p_last, p_root, p_mask,
                lower(hex(SHA256(arrayStringConcat(arrayMap(x -> x.2, arraySort(
                    groupArrayIf((id, concat(last_payload, ' ', id, '\n')), last_op = 'add'))))))) AS expected_set
         FROM applied
-        GROUP BY p_tree, p_base, p_last, p_root, p_mask
+        GROUP BY tenant, p_tree, p_base, p_last, p_root, p_mask
     ),
     -- The set of a node whose window starts past seq 0: per upatch the
     -- newest operation it applied, from the window where the window has
@@ -564,7 +584,8 @@ WITH
                 SELECT k.ak_name AS ak_name, a.id AS id, a.last_seq AS last_seq,
                        toString(a.last_op) AS last_op, a.last_payload AS last_payload
                 FROM node AS k
-                INNER JOIN applied AS a ON a.p_tree = k.p_tree AND a.p_base = k.p_base AND a.p_last = k.p_last
+                INNER JOIN applied AS a ON a.tenant = k.tenant AND a.p_tree = k.p_tree AND a.p_base = k.p_base
+                                           AND a.p_last = k.p_last
                                            AND a.p_root = k.p_root AND a.p_mask = k.p_mask
                 WHERE k.skip = '' AND k.p_base > 0
                 UNION ALL
@@ -574,8 +595,9 @@ WITH
                 (
                     SELECT *
                     FROM shirudo.node_sets FINAL
-                    WHERE (ak_name, tree_id) IN (SELECT ak_name, p_tree FROM node WHERE skip = '' AND p_base > 0)
-                ) AS s ON s.ak_name = k.ak_name AND s.tree_id = k.p_tree
+                    WHERE (tenant, ak_name, tree_id) IN
+                          (SELECT tenant, ak_name, p_tree FROM node WHERE skip = '' AND p_base > 0)
+                ) AS s ON s.tenant = k.tenant AND s.ak_name = k.ak_name AND s.tree_id = k.p_tree
                 WHERE k.skip = '' AND k.p_base > 0 AND s.last_seq <= k.p_base
             )
             GROUP BY ak_name, id
@@ -619,14 +641,14 @@ WITH
     ),
     conflicts AS
     (
-        SELECT ak_name, tree_id, reason, seq
+        SELECT tenant, ak_name, tree_id, reason, seq
         FROM shirudo.history_conflicts
     ),
     marks AS
     (
-        SELECT ak_name, argMin(seq, marked_at) AS seq
+        SELECT tenant, ak_name, argMin(seq, marked_at) AS seq
         FROM shirudo.history_contradictions
-        GROUP BY ak_name
+        GROUP BY tenant, ak_name
     ),
     refused AS
     (
@@ -696,16 +718,17 @@ WITH
         LEFT JOIN boot AS b ON b.ak_name = k.ak_name AND b.boot_id = k.boot_id
         LEFT JOIN refused AS r ON r.ak_name = k.ak_name
         LEFT JOIN peers AS p ON p.ak_name = k.ak_name
-        LEFT JOIN unfinished AS u ON u.p_tree = k.p_tree AND u.p_last = k.p_last
-        LEFT JOIN chain AS c ON c.p_tree = k.p_tree AND c.p_base = k.p_base AND c.p_last = k.p_last
-                                AND c.p_root = k.p_root AND c.p_mask = k.p_mask
-        LEFT JOIN sets AS s ON s.p_tree = k.p_tree AND s.p_base = k.p_base AND s.p_last = k.p_last
-                               AND s.p_root = k.p_root AND s.p_mask = k.p_mask
-        LEFT JOIN reach AS h ON h.ak_name = k.ak_name AND h.tree_id = k.p_tree
+        LEFT JOIN unfinished AS u ON u.tenant = k.tenant AND u.p_tree = k.p_tree AND u.p_last = k.p_last
+        LEFT JOIN chain AS c ON c.tenant = k.tenant AND c.p_tree = k.p_tree AND c.p_base = k.p_base
+                                AND c.p_last = k.p_last AND c.p_root = k.p_root AND c.p_mask = k.p_mask
+        LEFT JOIN sets AS s ON s.tenant = k.tenant AND s.p_tree = k.p_tree AND s.p_base = k.p_base
+                               AND s.p_last = k.p_last AND s.p_root = k.p_root AND s.p_mask = k.p_mask
+        LEFT JOIN reach AS h ON h.tenant = k.tenant AND h.ak_name = k.ak_name AND h.tree_id = k.p_tree
         LEFT JOIN based AS bs ON bs.ak_name = k.ak_name AND bs.tree_id = k.p_tree AND bs.seq = k.p_base
         LEFT JOIN long_sets AS ls ON ls.ak_name = k.ak_name
-        LEFT JOIN conflicts AS cf ON cf.ak_name = k.ak_name AND cf.tree_id = k.p_tree
-        LEFT JOIN marks AS mk ON mk.ak_name = k.ak_name
+        LEFT JOIN conflicts AS cf ON cf.tenant = k.tenant AND cf.ak_name = k.ak_name
+                                     AND cf.tree_id = k.p_tree
+        LEFT JOIN marks AS mk ON mk.tenant = k.tenant AND mk.ak_name = k.ak_name
     )
 SELECT
     tenant,

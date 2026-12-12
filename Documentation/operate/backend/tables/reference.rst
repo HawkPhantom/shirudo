@@ -124,7 +124,12 @@ shirudo.tree_pubs
    - The job holds every segment against what is loaded before inserting
      anything. One generation already loaded under a different manifest
      digest refuses the whole run, and nothing loads.
+   - A tree is a tenant's: the same tree_id in two tenants is two trees,
+     and a node is held only against the tree of its own tenant, here, in
+     tree_ops and in upatch_fixes.
 
+   :tenant: The tenant the job loaded the tree for, empty for none; the
+      first key of the sort, here, in tree_ops and in upatch_fixes.
    :tree_id: Tree name.
    :generation: Publication number within the tree.
    :manifest_digest: OCI manifest of this publication.
@@ -154,6 +159,7 @@ shirudo.tree_ops
    - selector is stored as JSON text and never evaluated. Whether it matched
      is read from the node's mask, where code 2 means it did not.
 
+   :tenant: As in tree_pubs.
    :tree_id: Tree name.
    :seq: Position in the tree, from 1.
    :op: Load or remove a upatch.
@@ -182,7 +188,10 @@ shirudo.upatch_fixes
 
    - When both exist for the same operation, fixes (signed in the
      publication) ranks above manual.
+   - An operator's manual row names the tenant of the tree, or it links
+     nothing.
 
+   :tenant: As in tree_pubs.
    :tree_id: Tree name.
    :seq: The add operation that carries the shield.
    :id: Upatch id.
