@@ -39,8 +39,7 @@ Before you begin
 
   ``ulimit -l`` then prints ``unlimited``. Under a lower limit
   ``shirudo`` stops with ``hardening: cannot lock process memory``, and
-  ``make vm`` with ``cannot fingerprint the bundle's own certificate``
-  or ``cannot read the version_id of the bundle's shirudo``. The limit
+  ``make vm`` with ``the bundle's shirudo does not run here``. The limit
   belongs to the shell: set it in each terminal you run the commands of
   this guide in.
 - The local stack and the test VM, started from the root of your

@@ -501,6 +501,11 @@ validate_host_bundle()
 	runtime_image="$RUNTIME_CACHE_DIR/$runtime_key.qcow2"
 	[[ -s "$runtime_image" ]] ||
 		die "prepared runtime image is missing: $runtime_image; run 'make -C testing bundle'"
+	# The host runs shirudo for a VM with an initrd, where a failure would
+	# leave the VM's state behind.
+	[[ "$VM_INITRD" == 0 ]] ||
+		"$TEST_VM_HOST_BUNDLE/root/usr/local/bin/shirudo" version >/dev/null ||
+		die "the bundle's shirudo does not run here; if it cannot lock memory, raise the limit with: sudo prlimit --pid \$\$ --memlock=unlimited:unlimited"
 }
 
 # A node is stopped from outside, so its counters are asked for first. A
@@ -1365,7 +1370,7 @@ build_initrd()
 	trusted="$work_dir/trusted"
 	mkdir -p "$trusted"
 	fp="$("$TEST_VM_HOST_BUNDLE/root/usr/local/bin/shirudo" bpm key fingerprint \
-		"$TEST_VM_HOST_BUNDLE/fixtures/own.der" 2>/dev/null)" ||
+		"$TEST_VM_HOST_BUNDLE/fixtures/own.der")" ||
 		die "cannot fingerprint the bundle's own certificate"
 	cp "$TEST_VM_HOST_BUNDLE/fixtures/own.der" "$trusted/$fp.der"
 	cp "$TEST_VM_HOST_BUNDLE/fixtures/own.vouch" "$trusted/$fp.vouch"
@@ -1612,7 +1617,7 @@ allocate_run_dir()
 			die "VM_NAME must start with an alphanumeric and contain only A-Z, a-z, 0-9, '.', '_', or '-' (max 63 characters)"
 		RUN_DIR="${VMS_DIR}/${VM_NAME_REQUEST}"
 		[[ ! -e "$RUN_DIR" ]] ||
-			die "VM_NAME '$VM_NAME_REQUEST' already has state at $RUN_DIR"
+			die "VM_NAME '$VM_NAME_REQUEST' already has state at $RUN_DIR; remove it with: make -C testing vm-clean VM_NAME=$VM_NAME_REQUEST"
 		mkdir "$RUN_DIR" || die "could not create VM state directory $RUN_DIR"
 		VM_NAME="$VM_NAME_REQUEST"
 	else

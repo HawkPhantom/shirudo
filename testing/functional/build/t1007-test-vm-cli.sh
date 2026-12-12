@@ -204,6 +204,31 @@ test_expect_success 'an ISO writer stands in for cloud-localds' '
 	grep -q "host VM bundle is missing" "$WORK/iso-seed.out"
 '
 
+test_expect_success 'a bundle whose shirudo does not run, or a name in use, stops before the boot' '
+	bundle="$WORK/run-bundle" && vms="$WORK/run-vm/vms" &&
+	key="rootfs-$(printf "%064d" 0)-packages-$(printf "%064d" 0)-v1" &&
+	mkdir -p "$bundle/root/usr/local/bin" "$bundle/fixtures" "$WORK/run-cache" &&
+	printf x >"$bundle/fixtures/cert.der" &&
+	printf x >"$bundle/fixtures/shirudo-test-basic.upatch" &&
+	printf x >"$WORK/run-cache/$key.qcow2" &&
+	printf "%s\n" "$key" >"$bundle/runtime-image-key" &&
+	run_named() {
+		printf "%s\n" "#!/bin/sh" "$1" >"$bundle/root/usr/local/bin/shirudo" &&
+		chmod +x "$bundle/root/usr/local/bin/shirudo" &&
+		! PATH="$WORK/kvm-bin:$PATH" TEST_VM_QEMU=qemu-kvm VM_NAME=one \
+			TEST_VM_WORK_DIR="$WORK/run-vm" TEST_VM_HOST_BUNDLE="$bundle" \
+			TEST_VM_RUNTIME_CACHE_DIR="$WORK/run-cache" \
+			TEST_VM_KERNEL="$WORK/bzImage" "$RUNNER" >"$WORK/run.out" 2>&1
+	} &&
+	run_named "echo cannot lock process memory >&2; exit 1" &&
+	grep -q "cannot lock process memory" "$WORK/run.out" &&
+	grep -q "prlimit --pid \$\$ --memlock=unlimited:unlimited" "$WORK/run.out" &&
+	! test -e "$vms/one" &&
+	mkdir -p "$vms/one" &&
+	run_named "exit 0" &&
+	grep -q "already has state.*make -C testing vm-clean VM_NAME=one" "$WORK/run.out"
+'
+
 test_expect_success 'the host package manager is detected from os-release' '
 	sed "s|/etc/os-release|$WORK/os-release|g" vm/arch.sh \
 		>"$WORK/arch-os.sh" &&
