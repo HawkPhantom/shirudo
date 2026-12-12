@@ -132,6 +132,15 @@ test_expect_success 'test-vm prints dnf package names on a Fedora or RHEL host' 
 	grep -q "qemu-system-aarch64-core" "$WORK/missing-arm-qemu-dnf.out"
 '
 
+test_expect_success 'test-vm prints pacman package names on an Arch host' '
+	! PATH="$WORK/arm-bin" TEST_VM_ARCH=aarch64 TEST_VM_HOST_PKG=pacman \
+		TEST_VM_WORK_DIR="$WORK/missing-pacman" \
+		TEST_VM_KERNEL="$WORK/Image" "$RUNNER" \
+		>"$WORK/missing-pacman.out" 2>&1 &&
+	grep -q "sudo pacman -S --needed qemu-system-aarch64 libisoburn util-linux openssh iproute2" \
+		"$WORK/missing-pacman.out"
+'
+
 test_expect_success 'TEST_VM_QEMU names another emulator' '
 	mkdir "$WORK/kvm-bin" &&
 	ln -s /bin/bash "$WORK/kvm-bin/bash" &&
@@ -200,6 +209,8 @@ test_expect_success 'the host package manager is detected from os-release' '
 	test "$(host_pkg ID=rocky "ID_LIKE=\"rhel centos fedora\"")" = dnf &&
 	test "$(host_pkg ID=ubuntu ID_LIKE=debian)" = apt &&
 	test "$(host_pkg ID=debian)" = apt &&
+	test "$(host_pkg ID=arch)" = pacman &&
+	test "$(host_pkg ID=endeavouros ID_LIKE=arch)" = pacman &&
 	(
 		TEST_VM_HOST_PKG=dnf &&
 		. vm/arch.sh &&
@@ -233,7 +244,7 @@ test_expect_success 'the bundle and runtime scripts print hints for the host pac
 		"$WORK/runtime-dnf.out"
 '
 
-test_expect_success 'the bundle wants a DHCP client for the appliance on a Debian host' '
+test_expect_success 'the bundle wants a DHCP client for the appliance on a Debian or Arch host' '
 	mkdir "$WORK/dhcp-bin" &&
 	ln -s /usr/bin/dirname "$WORK/dhcp-bin/dirname" &&
 	ln -s /usr/bin/id "$WORK/dhcp-bin/id" &&
@@ -247,7 +258,12 @@ test_expect_success 'the bundle wants a DHCP client for the appliance on a Debia
 		TEST_VM_WORK_DIR="$WORK/bundle-dhcp" /bin/bash \
 		vm/build-bundle.sh >"$WORK/bundle-dhcp.out" 2>&1 &&
 	grep -q "missing host command: dhclient (install with: sudo apt-get install -y --no-install-recommends isc-dhcp-client)" \
-		"$WORK/bundle-dhcp.out"
+		"$WORK/bundle-dhcp.out" &&
+	! PATH="$WORK/dhcp-bin" TEST_VM_HOST_PKG=pacman \
+		TEST_VM_WORK_DIR="$WORK/bundle-dhcp-pacman" /bin/bash \
+		vm/build-bundle.sh >"$WORK/bundle-dhcp-pacman.out" 2>&1 &&
+	grep -q "missing host command: dhcpcd (install with: sudo pacman -S --needed dhcpcd)" \
+		"$WORK/bundle-dhcp-pacman.out"
 '
 
 test_expect_success 'the runtime image is built with the direct libguestfs backend and the VM emulator' '
@@ -402,6 +418,7 @@ test_expect_success 'the kernel package format follows the host package manager'
 	} &&
 	test "$(TEST_VM_HOST_PKG=dnf format)" = rpm &&
 	test "$(TEST_VM_HOST_PKG=apt format)" = deb &&
+	test "$(TEST_VM_HOST_PKG=pacman format)" = deb &&
 	test "$(TEST_VM_HOST_PKG=dnf format PACKAGE_FORMAT=deb)" = deb
 '
 

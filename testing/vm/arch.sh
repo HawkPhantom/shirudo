@@ -40,41 +40,58 @@ else
 	TEST_VM_ARCH_MIRROR=https://archive.ubuntu.com/ubuntu
 fi
 
-# dnf on Fedora, RHEL and their derivatives as os-release names them, apt
-# anywhere else.
+# dnf on Fedora, RHEL and their derivatives as os-release names them,
+# pacman on Arch Linux and its derivatives, apt anywhere else.
 if [ -z "${TEST_VM_HOST_PKG:-}" ]; then
 	TEST_VM_HOST_PKG=apt
 	if [ -r /etc/os-release ]; then
 		case " $(. /etc/os-release; echo "${ID:-} ${ID_LIKE:-}") " in
 		*" fedora "*|*" rhel "*|*" centos "*) TEST_VM_HOST_PKG=dnf ;;
+		*" arch "*) TEST_VM_HOST_PKG=pacman ;;
 		esac
 	fi
 fi
-if [ "$TEST_VM_HOST_PKG" = dnf ]; then
-	TEST_VM_HOST_PKG_FORMAT=rpm
-else
-	TEST_VM_HOST_PKG=apt
-	TEST_VM_HOST_PKG_FORMAT=deb
-fi
+case "$TEST_VM_HOST_PKG" in
+dnf) TEST_VM_HOST_PKG_FORMAT=rpm ;;
+pacman) TEST_VM_HOST_PKG_FORMAT=deb ;;
+*) TEST_VM_HOST_PKG=apt TEST_VM_HOST_PKG_FORMAT=deb ;;
+esac
+
+# test_vm_pacman_pkg RPM: the Arch package that holds what Fedora's does.
+test_vm_pacman_pkg()
+{
+	case "$1" in
+	qemu-system-*-core) printf '%s\n' "${1%-core}" ;;
+	xorriso) echo libisoburn ;;
+	openssh-clients) echo openssh ;;
+	iproute) echo iproute2 ;;
+	swtpm-tools) echo swtpm ;;
+	guestfish) echo libguestfs ;;
+	python3) echo python ;;
+	pkgconf-pkg-config) echo pkgconf ;;
+	libtpms-devel) echo libtpms ;;
+	*) printf '%s\n' "$1" ;;
+	esac
+}
 
 # test_vm_pkg DEB RPM: the name of the package on this host.
 test_vm_pkg()
 {
-	if [ "$TEST_VM_HOST_PKG" = dnf ]; then
-		printf '%s\n' "$2"
-	else
-		printf '%s\n' "$1"
-	fi
+	case "$TEST_VM_HOST_PKG" in
+	dnf) printf '%s\n' "$2" ;;
+	pacman) test_vm_pacman_pkg "$2" ;;
+	*) printf '%s\n' "$1" ;;
+	esac
 }
 
 # test_vm_install_cmd PACKAGE...: the command that installs them here.
 test_vm_install_cmd()
 {
-	if [ "$TEST_VM_HOST_PKG" = dnf ]; then
-		printf 'sudo dnf install -y'
-	else
-		printf 'sudo apt-get install -y --no-install-recommends'
-	fi
+	case "$TEST_VM_HOST_PKG" in
+	dnf) printf 'sudo dnf install -y' ;;
+	pacman) printf 'sudo pacman -S --needed' ;;
+	*) printf 'sudo apt-get install -y --no-install-recommends' ;;
+	esac
 	printf ' %s' "$@"
 	printf '\n'
 }

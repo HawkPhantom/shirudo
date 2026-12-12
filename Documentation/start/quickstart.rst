@@ -54,6 +54,13 @@ Before you begin
   archives the target binary links: libelf, zlib, zstd, LuaJIT and a static
   glibc. The VM scripts stop at the first missing command and print the
   command that installs it.
+- On Arch Linux, these packages for the test kernel and the test VM:
+
+  .. guide-check: skip
+
+  .. code-block:: console
+
+     operator$ sudo pacman -S --needed dpkg qemu-system-x86 qemu-img swtpm tpm2-tools guestfs-tools dhcpcd dracut libisoburn openssh iproute2 socat
 - On Ubuntu 24.04, one link, made as root. Its dracut 060 puts
   ``systemd-pcrphase-initrd.service`` into an initrd only where it
   finds a ``systemd-pcrphase`` binary, which systemd 255 installs as

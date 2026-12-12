@@ -42,16 +42,15 @@ Before you begin
   ``dracut-core``, ``file``, ``isc-dhcp-client``, ``libguestfs-tools``,
   ``qemu-system-x86``, ``qemu-utils``, ``swtpm``, ``swtpm-tools``,
   ``tpm2-tools`` and the swtpm TCTI ``libtss2-tcti-swtpm0t64`` among
-  others; ``tpm2-tss`` carries that TCTI on Fedora. It also links
-  ``/usr/lib/systemd/systemd-pcrphase`` to ``systemd-pcrextend`` where
-  the first is missing: dracut 060, as on Ubuntu 24.04, looks for that
-  name before it puts the PCR phase unit into an initrd, and systemd
-  255 installs the tool under the second. :src:`testing/vm/run.sh`
-  names the packages it misses with an install command for ``apt-get``
-  or ``dnf``. The
-  bundle carries the TPM simulator helper, so
-  :src:`testing/vm/build-bundle.sh` builds no bundle without
-  ``libtpms-dev``.
+  others; ``tpm2-tss`` carries that TCTI on Fedora and Arch Linux. It
+  also links ``/usr/lib/systemd/systemd-pcrphase`` to
+  ``systemd-pcrextend`` where the first is missing: dracut 060, as on
+  Ubuntu 24.04, looks for that name before it puts the PCR phase unit
+  into an initrd, and systemd 255 installs the tool under the second.
+  :src:`testing/vm/run.sh` names the packages it misses with an install
+  command for ``apt-get``, ``dnf`` or ``pacman``. The bundle carries the
+  TPM simulator helper, so :src:`testing/vm/build-bundle.sh` builds no
+  bundle without ``libtpms-dev``.
 - For the end-to-end tests: Docker on the host, and network access the
   first time, when the runner adds clang 23 from apt.llvm.org and the
   operator's build dependencies, a JDK among them, to the image of the

@@ -1701,7 +1701,7 @@ if vm_has_builder &&
 	log "Install it with:"
 	print_dependency_install_command \
 		"$(test_vm_pkg libtss2-tcti-swtpm0t64 tpm2-tss)" >&2
-	[[ "$TEST_VM_HOST_PKG" == dnf ]] ||
+	[[ "$TEST_VM_HOST_PKG" != apt ]] ||
 		log "Before Ubuntu 24.04 and Debian 13 the package is libtss2-tcti-swtpm0."
 	exit 1
 fi
