@@ -5,7 +5,10 @@
 -- tools/xtop, at the version put last: the reference and manifest digest
 -- bpm tree append takes it by, its selector, the advisories it fixes with
 -- their severity and the nodes they leave exposed, and the trees whose
--- newest operation of it is an add. Times are epoch milliseconds.
+-- newest operation of it is an add. A tree is one tenant's, so two
+-- tenants' trees of one tree_id are two trees, named <tenant>/<tree_id>,
+-- and a tree of no tenant by its tree_id alone; neither name holds a /.
+-- Times are epoch milliseconds.
 
 WITH
 newest AS
@@ -26,12 +29,12 @@ newest AS
 ),
 in_trees AS
 (
-    SELECT id, arraySort(groupArray(tree_id)) AS trees
+    SELECT id, arraySort(groupArray(if(tenant = '', tree_id, concat(tenant, '/', tree_id)))) AS trees
     FROM
     (
-        SELECT tree_id, id, argMax(op, seq) AS newest_op
+        SELECT tenant, tree_id, id, argMax(op, seq) AS newest_op
         FROM shirudo.tree_ops FINAL
-        GROUP BY tree_id, id
+        GROUP BY tenant, tree_id, id
     )
     WHERE newest_op = 'add'
     GROUP BY id

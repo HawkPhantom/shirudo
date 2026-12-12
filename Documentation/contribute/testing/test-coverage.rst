@@ -1361,7 +1361,8 @@ a shield and what it refuses (``test/shields-put``), and the queries
 of :src:`tools/xtop/sql/`, with the names and types of their columns,
 over nodes healthy, unhealthy, stale and without a tree or an image, a
 tree with one upatch deployed and one still rolling out, the shields
-available to append beside those trees, and the findings and images of
+available to append beside those trees and another tenant's tree of the
+same tree_id, and the findings and images of
 their SBOMs (``test/xtop-nodes``, ``test/xtop-shields``,
 ``test/shields-put``, ``test/xtop-sbom``).
 

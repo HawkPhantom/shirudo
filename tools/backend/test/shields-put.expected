@@ -47,7 +47,7 @@ no argument: status 2
 id	package	version	reference	manifest_digest	selector	description	versions	advisories	trees
 String	String	String	String	String	String	String	UInt64	Array(Tuple(String, String, String, String, UInt64))	Array(String)
 probe	probe	0.1.0	oci://registry.example.com/shields/probe:0.1.0	0000000000000000000000000000000000000000000000000000000000000003	{}	probe at 0.1.0	1	[]	[]
-ssl-fix	ssl-fix	1.1.0	oci://registry.example.com/shields/ssl-fix:1.1.0	0000000000000000000000000000000000000000000000000000000000000004	{}	ssl-fix at 1.1.0	2	[('EXAMPLE-0202','HIGH','openssl','sbom',4),('EXAMPLE-0303','','','',0)]	['fleet-base']
+ssl-fix	ssl-fix	1.1.0	oci://registry.example.com/shields/ssl-fix:1.1.0	0000000000000000000000000000000000000000000000000000000000000004	{}	ssl-fix at 1.1.0	2	[('EXAMPLE-0202','HIGH','openssl','sbom',4),('EXAMPLE-0303','','','',0)]	['acme/fleet-base','fleet-base']
 xfs-fix	xfs-fix	1.0.0	oci://registry.example.com/shields/xfs-fix:1.0.0	0000000000000000000000000000000000000000000000000000000000000001	{"labels":{"role":["edge"]}}	xfs-fix at 1.0.0	1	[('EXAMPLE-0101','CRITICAL','linux','kernel',2)]	['fleet-base']
 oci://registry.example.com/shields/probe:0.1.0	probe	probe	0.1.0	0000000000000000000000000000000000000000000000000000000000000003	[]	{}	probe at 0.1.0
 oci://registry.example.com/shields/ssl-fix:1.0.0	ssl-fix	ssl-fix	1.0.0	0000000000000000000000000000000000000000000000000000000000000002	['EXAMPLE-0202']	{}	ssl-fix at 1.0.0

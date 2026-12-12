@@ -284,8 +284,9 @@ before any tree takes them, so that you can choose which to append.
    * - ``VERSION``
      - The version of its package put last.
    * - ``IN TREES``
-     - The trees whose newest operation of the shield is an ``add``;
-       ``—`` when no tree carries it.
+     - The trees whose newest operation of the shield is an ``add``,
+       each ``<tenant>/<tree_id>``, or its ``tree_id`` alone for a tree
+       of no tenant; ``—`` when no tree carries it.
    * - ``PUT``
      - How long ago that version was put.
 

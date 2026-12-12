@@ -84,6 +84,21 @@ refused 'twice' "{\"shields\": [$ok, $ok]}"
 (cd "$work" && run 'no file' "$job" none.json)
 run 'no argument' "$job"
 
+# acme's tree of the tree_id fleet-base, a tree apart from the one of
+# no tenant: it adds ssl-fix, then adds xfs-fix and deletes it at a seq
+# past the other tree's newest, so a query that took the two trees for
+# one would leave fleet-base out of xfs-fix's trees.
+{
+	printf '%s\n' "INSERT INTO shirudo.tree_ops (tenant, tree_id, seq, op, id, selector, repository, manifest_digest, layer_digest, payload_sha256, operation_digest) VALUES"
+	for row in '1 add ssl-fix' '2 add xfs-fix' '5 delete xfs-fix'; do
+		# shellcheck disable=SC2086 # seq, op and id, to be split
+		set -- $row
+		d=$(printf '%064d' "$1")
+		printf "('acme', 'fleet-base', %s, '%s', '%s', '{}', 'oci://registry.example.com/acme/fleet-base', '%s', '%s', '%s', '%s')\n" \
+			"$1" "$2" "$3" "$d" "$d" "$d" "$d"
+	done | paste -sd, -
+} | $CLICKHOUSE_CLIENT
+
 {
 	printf '%s\n' "SELECT * EXCEPT (put_ms) FROM ("
 	sed '/^--/d' "$query"
