@@ -274,6 +274,7 @@ UTIL_SRCS := \
     util/curl.c \
     util/http.c \
     util/enroll.c \
+    util/tenant.c \
     util/bpm_cleanup.c \
     util/bpm_install.c \
     util/bpm_package.c \

@@ -120,8 +120,8 @@ Build the config image
 
 The config image holds the settings you can replace later with
 ``shirudo image update``. Its ``etc/shirudo/shirudo.conf`` is mandatory
-and accepts only ``eventlog.max_bytes``, ``map_export.*`` and
-``enroll.*`` keys.
+and accepts only ``eventlog.max_bytes``, ``map_export.*``, ``enroll.*``
+and ``tenant.*`` keys.
 
 1. Create the source tree of the config image on the operator host:
 

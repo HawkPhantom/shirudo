@@ -104,6 +104,21 @@ static int check_enroll_valid(const char *path)
 		      "/etc/shirudo/enroll-ca.pem") != 0;
 }
 
+static int check_tenant(const char *path)
+{
+	struct config cfg;
+
+	if (write_config(path, "tenant.token_file = /etc/shirudo/tenant-token\n") ||
+	    config_load_path(&cfg, path) || !cfg.tenant_valid ||
+	    strcmp(cfg.tenant_token_file, "/etc/shirudo/tenant-token"))
+		return 1;
+	if (write_config(path, "tenant.token_file = tenant-token\n") ||
+	    config_load_path(&cfg, path) || cfg.tenant_valid)
+		return 1;
+	return write_config(path, "tenant.token = x\n") ||
+	       config_load_path(&cfg, path) || cfg.tenant_valid;
+}
+
 /* Unset, self-enrollment is off and the settings are valid. */
 static int check_enroll_off(const char *path)
 {
@@ -198,6 +213,7 @@ int main(void)
 	failed += check_enroll_invalid(path, "enroll.provider = AWS\n");
 	failed += check_enroll_invalid(path, "enroll.ca_file = ca.pem\n");
 	failed += check_enroll_invalid(path, "enroll.unknown = value\n");
+	failed += check_tenant(path);
 	failed += check_max_bytes(path, "1048576", 1048576);
 	failed += check_max_bytes(path, "010", 10);
 	failed += check_max_bytes(path, "0x10", 0);

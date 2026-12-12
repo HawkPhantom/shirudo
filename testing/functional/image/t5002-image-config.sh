@@ -107,6 +107,7 @@ test_expect_success 'enroll settings are taken from the image' '
 	printf "%s\n" "enroll.url = https://enroll.test:8443" \
 		"enroll.provider = tpm" \
 		"enroll.ca_file = /etc/shirudo/enroll-ca.pem" \
+		"tenant.token_file = /etc/shirudo/tenant-token" \
 		>>"$WORK/enroll/etc/shirudo/shirudo.conf" &&
 	"$H" validate "$WORK/enroll"
 '
@@ -116,7 +117,9 @@ test_expect_success 'invalid enroll settings fail preparation before activation'
 		"enroll.url = http://enroll.test" \
 		"enroll.provider = gcp" \
 		"enroll.ca_file = ca.pem" \
-		"enroll.unknown = value"; do
+		"enroll.unknown = value" \
+		"tenant.token_file = tenant-token" \
+		"tenant.unknown = value"; do
 		source_tree bad-enroll &&
 		printf "%s\n" "$setting" >>"$WORK/bad-enroll/etc/shirudo/shirudo.conf" &&
 		! "$H" validate "$WORK/bad-enroll" || exit 1

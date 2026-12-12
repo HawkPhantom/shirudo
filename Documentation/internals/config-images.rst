@@ -181,7 +181,8 @@ Config contents
 A config image holds:
 
 - ``etc/shirudo/shirudo.conf``, which must exist and may set only
-  ``eventlog.max_bytes``, ``map_export.*`` and ``enroll.*`` keys;
+  ``eventlog.max_bytes``, ``map_export.*``, ``enroll.*`` and
+  ``tenant.*`` keys;
 - ``etc/shirudo/bpm/registries.d/`` and ``etc/shirudo/bpm/keys/``, the
   repositories and their certificates;
 - ``etc/shirudo/bpm/upatch-tree.conf``, the tree subscription;

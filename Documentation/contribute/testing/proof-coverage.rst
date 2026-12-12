@@ -2045,6 +2045,12 @@ a proof covers.
        through the emitters the proofs cover
    * - :src:`util/loader.c`
      - Data only: the embedded BPF objects
+   * - :src:`util/tenant.c`
+     - Reads the tenant token from the signed config image, or from a
+       file only its owner can read, and checks it a character at a
+       time against the token68 alphabet; the ``tenant`` unit cases
+       run that check on each bound and each character class. No
+       harness is written for it yet
    * - :src:`tools/shirudo-build/jar.c`
      - The builder's check of a jar the operator hands it, which reads
        the zip directory and has zlib inflate the manifest. The ``jar``

@@ -197,7 +197,8 @@ static int validate_settings(int root_fd)
 				break;
 			}
 		} else if (!str_has_prefix(p, "map_export.") &&
-			   !str_has_prefix(p, "enroll.")) {
+			   !str_has_prefix(p, "enroll.") &&
+			   !str_has_prefix(p, "tenant.")) {
 			ret = -EPERM;
 			break;
 		}
@@ -227,6 +228,7 @@ int image_config_validate(int root_fd)
 		ret = config_load_root(&candidate, root_fd);
 		if (!ret && (!candidate.map_export_valid ||
 			     !candidate.enroll_valid ||
+			     !candidate.tenant_valid ||
 			     !candidate.tls_classical_hosts_valid))
 			ret = -EINVAL;
 	}
@@ -250,6 +252,7 @@ int image_config_set(const struct config *bootstrap,
 		ret = config_load_root(&candidate, fd);
 		if (ret || !candidate.map_export_valid ||
 		    !candidate.enroll_valid ||
+		    !candidate.tenant_valid ||
 		    !candidate.tls_classical_hosts_valid) {
 			close(fd);
 			return ret ? ret : -EINVAL;

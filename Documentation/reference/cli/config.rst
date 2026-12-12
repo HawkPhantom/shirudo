@@ -155,6 +155,10 @@ The command prints:
    enroll.provider =
    enroll.ca_file =
 
+   # The file of the token the backend's services know the
+   # tenant by. Empty sends none.
+   tenant.token_file =
+
 Related
 -------
 

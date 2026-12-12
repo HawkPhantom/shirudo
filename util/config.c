@@ -54,6 +54,13 @@ static void enroll_bad(struct config *cfg, const char *key,
 	pr_warn("config: %s: bad value '%s' (%s)", key, val, reason);
 }
 
+static void tenant_bad(struct config *cfg, const char *key,
+		       const char *val, const char *reason)
+{
+	cfg->tenant_valid = false;
+	pr_warn("config: %s: bad value '%s' (%s)", key, val, reason);
+}
+
 static bool parse_bool(const char *val, bool *out)
 {
 	if (strcmp(val, "true") == 0) {
@@ -176,12 +183,24 @@ static void set_enroll(struct config *cfg, const char *key, const char *val)
 	}
 }
 
+static void set_tenant(struct config *cfg, const char *key, const char *val)
+{
+	if (strcmp(key, "tenant.token_file"))
+		tenant_bad(cfg, key, val, "unknown key");
+	else if (!set_string(cfg->tenant_token_file,
+			     sizeof(cfg->tenant_token_file), val))
+		tenant_bad(cfg, key, val, "value too long");
+	else if (val[0] && val[0] != '/')
+		tenant_bad(cfg, key, val, "path must be absolute");
+}
+
 static void config_defaults(struct config *cfg)
 {
 	*cfg = (struct config){};
 	cfg->map_export_valid = true;
 	cfg->tls_classical_hosts_valid = true;
 	cfg->enroll_valid = true;
+	cfg->tenant_valid = true;
 	cfg->map_export_otel_retries = 3;
 	cfg->map_export_log_record_max_bytes = MAP_EXPORT_LOG_RECORD_MAX_DEFAULT;
 	cfg->map_export_otlp_max_bytes = MAP_EXPORT_OTLP_MAX_DEFAULT;
@@ -330,6 +349,8 @@ static int config_parse(struct config *cfg, FILE *f,
 				cfg->map_export_otlp_max_bytes = (__u32)v;
 		} else if (str_has_prefix(key, "enroll.")) {
 			set_enroll(cfg, key, val);
+		} else if (str_has_prefix(key, "tenant.")) {
+			set_tenant(cfg, key, val);
 		} else if (str_has_prefix(key, "config.") ||
 			   str_has_prefix(key, "runtime.")) {
 			continue;

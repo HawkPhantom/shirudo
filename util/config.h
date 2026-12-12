@@ -27,6 +27,7 @@
 #define ENROLL_URL_MAX	2048
 #define ENROLL_CA_FILE_MAX	4096
 #define ENROLL_PROVIDER_MAX	8
+#define TENANT_TOKEN_FILE_MAX	4096
 
 struct config {
 	__u64		eventlog_max_bytes;	/* 0 = unlimited */
@@ -59,6 +60,9 @@ struct config {
 	char		enroll_url[ENROLL_URL_MAX];
 	char		enroll_ca_file[ENROLL_CA_FILE_MAX];
 	char		enroll_provider[ENROLL_PROVIDER_MAX];
+	/* The file of the token the backend's services know the tenant by. */
+	bool		tenant_valid;
+	char		tenant_token_file[TENANT_TOKEN_FILE_MAX];
 };
 
 /* A missing file is not an error. */

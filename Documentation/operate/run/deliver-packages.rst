@@ -195,8 +195,8 @@ while it runs.
 
    ``<config-root>`` is the source directory. It must contain
    ``etc/shirudo/shirudo.conf``, which accepts only ``eventlog.max_bytes``,
-   ``map_export.*`` and ``enroll.*`` keys, and it must not contain symbolic links or
-   special files. ``<prefix>`` is the output path without a suffix: the
+   ``map_export.*``, ``enroll.*`` and ``tenant.*`` keys, and it must not
+   contain symbolic links or special files. ``<prefix>`` is the output path without a suffix: the
    command writes ``<prefix>.img``, ``<prefix>.verity``,
    ``<prefix>.roothash`` and ``<prefix>.p7s`` and refuses to replace an
    existing file. ``<config-keys-dir>`` holds the key whose certificate
