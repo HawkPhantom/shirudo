@@ -85,10 +85,11 @@ CREATE OR REPLACE FUNCTION kver AS (r) ->
 -- advisory, false when it is a delete or an add that drops the link.
 -- shield_link is where the link to the advisory comes from. All of them
 -- are empty, 0, false and none when no upatch is linked. The exposure
--- values are in the order they are ranked in, best first. status and
--- trust are the node's in node_status.
+-- values are in the order they are ranked in, best first. tenant,
+-- status and trust are the node's in node_status.
 CREATE TABLE IF NOT EXISTS shirudo.node_vulns
 (
+    tenant String,
     node_id String,
     ak_name String,
     host_name String,
@@ -117,7 +118,7 @@ CREATE TABLE IF NOT EXISTS shirudo.node_vulns
     updated_at DateTime
 )
 ENGINE = MergeTree
-ORDER BY (node_id, ak_name, vuln_id, package);
+ORDER BY (tenant, node_id, ak_name, vuln_id, package);
 
 -- Each refresh replaces the rows of node_vulns in one step. Five minutes
 -- are enough: an SBOM's findings change once a day at most, and
@@ -308,6 +309,7 @@ WITH
         GROUP BY ak_name, vuln_id
     )
 SELECT
+    s.tenant AS tenant,
     s.node_id AS node_id,
     s.ak_name AS ak_name,
     s.host_name AS host_name,

@@ -13,6 +13,10 @@
 -- neither turn the two enrolled nodes into outliers nor hide the
 -- enrolled one that walks with them, and are themselves held against
 -- the whole group.
+--
+-- The nodes of one tenant are no peers of another's: on kernel 7.6.0
+-- the globex node walks another path than the two acme nodes, and has
+-- no peers rather than failing as the group's outlier.
 
 -- The publication of testing/fixtures/keepalive/tree-1.1.0.json, as the
 -- ingest job loads it: generation 3 with its three operations.
@@ -55,9 +59,23 @@ FROM
     ]) AS node
 ) AS n
 INNER JOIN fixture AS f ON f.name = node.2;
+INSERT INTO shirudo.checked (host_name, body, ok, ak_name, ak_public, reset_count, clock, tenant)
+SELECT node.1, replaceOne(replaceOne(f.body, '"kernel_release":"7.4.2"', '"kernel_release":"7.6.0"'),
+                          '"config_root":"ff2cbeff5d0e9c41a7b36f28d14ce09b73a5182e6fc40d97b5e2a1683c0f7ff8"',
+                          '"config_root":"1d8465c5b17838303fee92b3905420d294d2c22c576a0bdef0f69f190ed22807"'),
+       1, concat('000b', node.1), 'QUtB', 1, 1000, node.3
+FROM
+(
+    SELECT arrayJoin([
+        ('acme-01', 'node-a-1.1.0', 'acme'),
+        ('acme-02', 'node-a-1.1.0', 'acme'),
+        ('globex-01', 'node-b-1.1.0', 'globex')
+    ]) AS node
+) AS n
+INNER JOIN fixture AS f ON f.name = node.2;
 SYSTEM REFRESH VIEW shirudo.node_status_mv;
 SYSTEM WAIT VIEW shirudo.node_status_mv;
-SELECT node_id, host_name, status, trust, failed_check, generation, last_seq, head_seq, loaded
+SELECT tenant, node_id, host_name, status, trust, failed_check, generation, last_seq, head_seq, loaded
 FROM shirudo.node_status ORDER BY node_id;
 SELECT node_id, replaceRegexpOne(line, 'last record -?[0-9]+ s ago', 'last record N s ago')
 FROM shirudo.node_status ARRAY JOIN log AS line

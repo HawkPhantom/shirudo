@@ -28,9 +28,9 @@ shirudo	node_ops	ReplacingMergeTree	ak_name, tree_id, seq
 shirudo	node_ops_mv	MaterializedView	
 shirudo	node_sets	ReplacingMergeTree	ak_name, tree_id, id
 shirudo	node_sets_mv	MaterializedView	
-shirudo	node_status	MergeTree	node_id, ak_name
+shirudo	node_status	MergeTree	tenant, node_id, ak_name
 shirudo	node_status_mv	MaterializedView	
-shirudo	node_vulns	MergeTree	node_id, ak_name, vuln_id, package
+shirudo	node_vulns	MergeTree	tenant, node_id, ak_name, vuln_id, package
 shirudo	node_vulns_mv	MaterializedView	
 shirudo	nodes	AggregatingMergeTree	ak_name
 shirudo	nodes_mv	MaterializedView	
@@ -57,6 +57,7 @@ ak_public	SimpleAggregateFunction(max, String)
 node_id	AggregateFunction(argMin, String, DateTime64(3))
 first_seen	SimpleAggregateFunction(min, Nullable(DateTime64(3)))
 trust	SimpleAggregateFunction(max, Enum8(\'untrusted\' = 0, \'enrolled\' = 1))
+tenant	String
 node_id	String
 ak_name	String
 host_name	String
@@ -71,6 +72,7 @@ head_seq	Nullable(UInt64)
 loaded	UInt64
 set_sha256	String
 updated_at	DateTime
+tenant	String
 node_id	String
 ak_name	String
 host_name	String

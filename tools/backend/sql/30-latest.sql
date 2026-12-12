@@ -9,10 +9,12 @@
 -- newest by the TPM's own counters. A record that arrives late does not
 -- replace a newer one. The newest record sent again does replace itself,
 -- received included, which is why no check reads received here for the
--- age of a record: boot_first has when it came first.
+-- age of a record: boot_first has when it came first. tenant is the
+-- tenant checked_mv filed the newest record under.
 CREATE TABLE IF NOT EXISTS shirudo.keepalive_latest
 (
     ak_name String,
+    tenant String DEFAULT '',
     order_key UInt64,
     received DateTime64(3),
     time DateTime64(9),
@@ -47,7 +49,7 @@ ENGINE = ReplacingMergeTree(order_key)
 ORDER BY ak_name;
 
 CREATE MATERIALIZED VIEW IF NOT EXISTS shirudo.keepalive_latest_mv TO shirudo.keepalive_latest AS
-SELECT * EXCEPT (ok, reason, ak_public, tenant, quote, reject)
+SELECT * EXCEPT (ok, reason, ak_public, quote, reject)
 FROM shirudo.checked
 WHERE reject = '';
 

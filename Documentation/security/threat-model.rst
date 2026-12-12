@@ -1959,7 +1959,9 @@ R17 Telemetry has no proof of origin
 
    The example backend files a keepalive under the tenant its key
    enrolled into, and under none for a key that has not enrolled. Only
-   the quote ties a record to its key, and so to its tenant.
+   the quote ties a record to its key, and so to its tenant. Check 7
+   holds a node only against the nodes of its own tenant, so the records
+   of one tenant's nodes do not make another tenant's node an outlier.
 
 R18 BPF outside the gates
    ``lsm/bpf`` and ``lsm/bpf_prog_load`` admit every call whose

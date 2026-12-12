@@ -163,7 +163,7 @@ passed. Checks 3 to 6 have a section each below.
      - ``FAIL drift``
    * - 7
      - ``7 peers:``
-     - The node's ``base_root`` and its mask up to ``last_seq`` are the most common pair among the nodes with the same ``tree_id``, ``base_seq``, ``last_seq``, ``config_root`` and ``kernel_release``, or one of several equally common ones. An enrolled node is compared with the enrolled nodes of that group only, an untrusted one with all of them. Alone in its group it has ``no peers``.
+     - The node's ``base_root`` and its mask up to ``last_seq`` are the most common pair among the nodes with the same ``tree_id``, ``base_seq``, ``last_seq``, ``config_root`` and ``kernel_release`` in its tenant, or one of several equally common ones. An enrolled node is compared with the enrolled nodes of that group only, an untrusted one with all of them. Alone in its group it has ``no peers``.
      - ``FAIL outlier``
 
 An outlier is a reason to attest a node, not an alarm by itself: a node

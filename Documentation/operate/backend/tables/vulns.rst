@@ -133,7 +133,8 @@ shirudo.node_vulns
    - With several upatches linked to one advisory, the best exposure wins,
      in enum order.
 
-   :node_id, ak_name, host_name: Node, as in node_status.
+   :tenant, node_id, ak_name, host_name: Node, as in node_status; tenant is the
+      first key of the sort.
    :status, trust: Copied from node_status.
    :image_id, image_version: From the node's newest record.
    :binding: How far the SBOM can be trusted to describe the node. verified:

@@ -16,7 +16,8 @@ CREATE OR REPLACE FUNCTION mask_code AS (mask, i) ->
     bitAnd(bitShiftRight(reinterpretAsUInt8(substring(tryBase64Decode(mask), intDiv(i, 4) + 1, 1)),
                          6 - 2 * (i % 4)), 3);
 
--- The newest record of every node with the node's label and trust.
+-- The newest record of every node with the node's label and trust, and
+-- the tenant the record was filed under.
 CREATE VIEW IF NOT EXISTS shirudo.latest AS
 SELECT n.node_id AS node_id, n.trust AS trust, k.*
 FROM shirudo.keepalive_latest AS k FINAL
@@ -371,9 +372,10 @@ WHERE (ak_name, tree_id) NOT IN (SELECT ak_name, tree_id FROM shirudo.history_co
 -- to 7. A node's trust does not decide its status; check 7 reads it to
 -- choose the node's peers. head_seq is the head of the newest publication
 -- known for the node's tree, NULL where the node names a later one, whose
--- head is not known yet.
+-- head is not known yet. tenant is the tenant of the newest record.
 CREATE TABLE IF NOT EXISTS shirudo.node_status
 (
+    tenant String,
     node_id String,
     ak_name String,
     host_name String,
@@ -390,7 +392,7 @@ CREATE TABLE IF NOT EXISTS shirudo.node_status
     updated_at DateTime
 )
 ENGINE = MergeTree
-ORDER BY (node_id, ak_name);
+ORDER BY (tenant, node_id, ak_name);
 
 -- Each refresh replaces the rows of node_status in one step.
 --
@@ -572,7 +574,9 @@ WITH
     -- Anyone who can post to the collector can make keys, and as many
     -- of them as it takes to be the most common path of a group. An
     -- enrolled node is therefore held against the enrolled nodes of its
-    -- group alone; an untrusted one against all of them.
+    -- group alone; an untrusted one against all of them. A group never
+    -- spans two tenants: the nodes of one tenant are no peers of
+    -- another's.
     peers AS
     (
         SELECT ak_name,
@@ -581,7 +585,7 @@ WITH
                if(enrolled, max(same_enrolled) OVER grp, max(same_all) OVER grp) AS most
         FROM
         (
-            SELECT ak_name, p_tree, p_base, p_last, p_config, kernel_release,
+            SELECT ak_name, tenant, p_tree, p_base, p_last, p_config, kernel_release,
                    trust = 'enrolled' AS enrolled,
                    count() OVER grp AS n_all,
                    countIf(enrolled) OVER grp AS n_enrolled,
@@ -589,10 +593,11 @@ WITH
                    countIf(enrolled) OVER path AS same_enrolled
             FROM node
             WHERE skip = ''
-            WINDOW grp AS (PARTITION BY p_tree, p_base, p_last, p_config, kernel_release),
-                   path AS (PARTITION BY p_tree, p_base, p_last, p_config, kernel_release, p_root, walked)
+            WINDOW grp AS (PARTITION BY tenant, p_tree, p_base, p_last, p_config, kernel_release),
+                   path AS (PARTITION BY tenant, p_tree, p_base, p_last, p_config, kernel_release, p_root,
+                            walked)
         )
-        WINDOW grp AS (PARTITION BY p_tree, p_base, p_last, p_config, kernel_release)
+        WINDOW grp AS (PARTITION BY tenant, p_tree, p_base, p_last, p_config, kernel_release)
     ),
     boot AS
     (
@@ -621,7 +626,8 @@ WITH
     ),
     result AS
     (
-        SELECT k.node_id AS node_id, k.ak_name AS ak_name, k.host_name AS host_name, k.trust AS trust,
+        SELECT k.tenant AS tenant, k.node_id AS node_id, k.ak_name AS ak_name, k.host_name AS host_name,
+               k.trust AS trust,
                -- A copy of the newest record has a later received and
                -- the same order_key; the boot knows the first.
                if(b.ak_name = '', k.received, least(k.received, b.newest_received)) AS received,
@@ -691,6 +697,7 @@ WITH
         LEFT JOIN marks AS mk ON mk.ak_name = k.ak_name
     )
 SELECT
+    tenant,
     node_id,
     ak_name,
     host_name,

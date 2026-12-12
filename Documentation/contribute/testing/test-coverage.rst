@@ -1340,7 +1340,8 @@ against a ClickHouse container (:ref:`testing-backend`): the quote
 check of every record and the reasons a record is refused, the tenant
 a record is filed under (``test/ingest-tenant-stub``), a key's
 trust from ``untrusted`` to ``enrolled``, each status check and the
-history it reads, ``node_vulns`` and its inputs, the
+history it reads, peers kept within a tenant (``test/status-peers``),
+``node_vulns`` and its inputs, the
 retention script and the views that keep boot baselines, the tree
 ingest job on a single publication and on a walk over sealed segments,
 the SBOM scan job on a store that holds an image in every state, the

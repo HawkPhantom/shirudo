@@ -28,7 +28,7 @@ Views, functions and jobs
    view.
 
    keepalive_latest FINAL joined to nodes: the newest record of every node
-   with node_id and trust.
+   with its tenant, node_id and trust.
 
 ``shirudo.node_label_items``
    view.
@@ -194,7 +194,8 @@ shirudo.node_status
    - Checks: 1 signed, 2 fresh, 3 reported, 4 chain, 5 head, 6 set, 7 peers.
      Each only means something if the ones before it passed.
    - Check 7 compares an enrolled node with enrolled nodes only: untrusted
-     keys cost nothing to make.
+     keys cost nothing to make. It compares a node with the nodes of its
+     own tenant only.
    - Checks 4–7 pass with a reason when the node cannot be held against a
      tree: no tree, no mask, or publication unknown (ingest is behind).
    - A node behind the head is healthy until stuck_seconds after the
@@ -205,6 +206,8 @@ shirudo.node_status
      or the node carries a mark ('marked: contradicted history at seq N'). A
      mark fails it even for a node check 4 would otherwise skip.
 
+   :tenant: The tenant of the newest record, as in keepalive_latest; the
+      first key of the sort.
    :node_id: Label from nodes.
    :ak_name: Identity.
    :host_name: Host name the newest record claimed.

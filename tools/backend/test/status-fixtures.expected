@@ -2,6 +2,7 @@ node-a-1.1.0	6399baf8f38b4857c9637bdebeae7597c7ceb98007c2113e0a5df32092e6e0d0
 node-b-1.1.0	5207eb42d409fcf0a4fe5856b72da3a5c905e7278a0778a34c91e15dd54d251b
 Row 1:
 ──────
+tenant:       
 node_id:      core-01
 ak_name:      000b9d72e08380a1
 host_name:    core-01
@@ -16,6 +17,7 @@ set_sha256:   e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 
 Row 2:
 ──────
+tenant:       
 node_id:      edge-01
 ak_name:      000b23602ab98bfb
 host_name:    edge-01
@@ -30,6 +32,7 @@ set_sha256:   74e5bd2c665109f6d8f926af5476c266ad70ab07293ff13b1a13d0b89aa5c1bf
 
 Row 3:
 ──────
+tenant:       
 node_id:      lab-01
 ak_name:      000b0c
 host_name:    lab-01

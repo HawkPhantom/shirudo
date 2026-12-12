@@ -53,6 +53,8 @@ shirudo.keepalive_latest
    - Same columns as keepalive, minus quote, plus order_key.
 
    :ak_name: Node identity; the sort key.
+   :tenant: The tenant checked_mv filed the newest record under: the one the
+      key enrolled into, empty for a key that has not enrolled.
    :order_key: reset_count << 40 \| clock. Highest wins.
    :received: When the backend received the record, or a copy of it. Retention
       counts from it. Freshness (check 2) does not: it reads newest_received
