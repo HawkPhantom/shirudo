@@ -476,7 +476,8 @@ signed config image.
        the entries counted are the entries listed
    * - ``t4010-systemd-enroll``
      - ``shirudo-enroll.service`` as text: what it runs and after what,
-       its retries, that it does not hold up the boot, and the packages
+       its retries and the exit status it does not retry, that it does
+       not hold up the boot, and the packages
        that enable it
    * - ``t4101-initrd``
      - The production configuration: ``init`` from the initrd, its

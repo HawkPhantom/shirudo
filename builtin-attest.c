@@ -1446,6 +1446,21 @@ static int enroll_authority_read(const struct config *cfg, struct cert *cert)
 	return ret;
 }
 
+/*
+ * The exit status of a failed enrollment. A refusal, a broken exchange
+ * and invalid settings come back the same until the operator changes
+ * something, so they exit with ENROLL_EXIT_FINAL, which
+ * shirudo-enroll.service does not restart on; a TPM that is not ready or
+ * a service that does not answer can pass on the next try.
+ */
+#define ENROLL_EXIT_FINAL	3
+
+static int enroll_exit(int failure)
+{
+	return failure == ENROLL_REFUSED || failure == ENROLL_PROTOCOL ?
+	       ENROLL_EXIT_FINAL : 1;
+}
+
 static int enroll(const struct config *cfg, bool force)
 {
 	static struct enroll_identity id;
@@ -1458,8 +1473,9 @@ static int enroll(const struct config *cfg, bool force)
 		return 1;
 	if (!force && enroll_recorded(cfg, &id))
 		return 0;
-	if (enroll_identify(cfg, &id))
-		return 1;
+	ret = enroll_identify(cfg, &id);
+	if (ret)
+		return enroll_exit(ret);
 	if (enroll_authority_read(cfg, &authority))
 		return 1;
 	service.ca.cert = &authority;
@@ -1469,10 +1485,10 @@ static int enroll(const struct config *cfg, bool force)
 	tls_ca_cleanup(&service.ca);
 	cert_free(&authority);
 	if (ret == ENROLL_AGAIN)
-		enroll_fail(ENROLL_UNREACHABLE,
-			    "the service lost the session twice");
+		ret = enroll_fail(ENROLL_UNREACHABLE,
+				  "the service lost the session twice");
 	if (ret)
-		return 1;
+		return enroll_exit(ret);
 	if (enroll_record(cfg, &result))
 		return 1;
 	text_sanitize(result.node_id, strlen(result.node_id), false);
@@ -1509,7 +1525,7 @@ static int cmd_attest_enroll(int argc, const char **argv)
 	}
 	if (!cfg.enroll_valid) {
 		pr_err("attest enroll: the enroll settings are invalid; see shirudo config");
-		return 1;
+		return ENROLL_EXIT_FINAL;
 	}
 	if (!cfg.enroll_url[0])
 		return 0;

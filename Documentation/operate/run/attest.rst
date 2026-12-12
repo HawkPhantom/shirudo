@@ -419,7 +419,8 @@ the answer and records the binding in the backend.
 
 3. Boot the target. ``shirudo-enroll.service`` runs ``shirudo attest
    enroll`` after ``init`` and tries again until the service has
-   enrolled the key (:doc:`/reference/systemd-units`). To enroll at
+   enrolled the key. It stops when the service refuses the key or the
+   settings are invalid (:doc:`/reference/systemd-units`). To enroll at
    once:
 
    .. code-block:: console

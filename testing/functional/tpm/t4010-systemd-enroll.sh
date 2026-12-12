@@ -25,6 +25,7 @@ test_expect_success 'the unit runs attest enroll after init, with the network on
 
 test_expect_success 'a failure is retried with growing delays and no start limit' '
 	grep -q "^Restart=on-failure$" "$U" &&
+	grep -q "^RestartPreventExitStatus=3$" "$U" &&
 	grep -q "^RestartSec=10s$" "$U" &&
 	grep -q "^RestartSteps=3$" "$U" &&
 	grep -q "^RestartMaxDelaySec=1min$" "$U" &&

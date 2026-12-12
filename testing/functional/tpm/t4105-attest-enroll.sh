@@ -134,16 +134,25 @@ json.dump(json.load(open(sys.argv[1]))["evidence"], open(sys.argv[2], "w"))' \
 		--expect-credential="${2:-$CREDENTIAL}" >"$W/verify.out" 2>&1
 }
 
-# enroll_fails <category> [<option>]: attest enroll exits 1 with the
-# category, and no marker is written.
+# enroll_fails <category> [<option>]: attest enroll fails with the
+# category, and no marker is written. It exits 3 for a refusal or a
+# broken exchange, which the boot unit does not retry, and 1 otherwise.
 enroll_fails() {
 	category=$1
 	shift
-	if enroll "$@" 2>"$W/err"; then
+	case $category in
+	enroll_refused|enroll_protocol) want=3 ;;
+	*) want=1 ;;
+	esac
+	status=0
+	enroll "$@" 2>"$W/err" || status=$?
+	if [ "$status" -eq 0 ]; then
 		echo "attest enroll succeeded" >&2
 		return 1
 	fi
-	grep -q "($category)\$" "$W/err" && [ ! -e "$MARKER" ] || {
+	[ "$status" -eq "$want" ] && grep -q "($category)\$" "$W/err" &&
+		[ ! -e "$MARKER" ] || {
+		echo "attest enroll exited $status, not $want" >&2
 		cat "$W/err" "$W/log/log" >&2 2>/dev/null
 		return 1
 	}

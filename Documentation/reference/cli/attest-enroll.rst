@@ -134,11 +134,16 @@ Exit status
      - The target is enrolled, was enrolled before, or ``enroll.url`` is
        unset.
    * - 1
-     - A failure of the table above; invalid ``enroll.*`` settings; an
-       ``enroll.ca_file`` that cannot be read; or the target was
-       enrolled and ``/var/lib/shirudo/enrolled`` could not be written.
+     - ``enroll_not_ready`` or ``enroll_unreachable``; an
+       ``enroll.ca_file`` that cannot be read; or the target was enrolled
+       and ``/var/lib/shirudo/enrolled`` could not be written.
    * - 2
      - A usage error: an unknown option or an argument.
+   * - 3
+     - ``enroll_refused`` or ``enroll_protocol``, or invalid
+       ``enroll.*`` settings: running the command again gives the same
+       answer until the service or the config changes.
+       ``shirudo-enroll.service`` does not restart on it.
 
 Examples
 --------

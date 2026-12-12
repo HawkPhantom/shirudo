@@ -18,7 +18,10 @@ RemainAfterExit=yes
 SyslogIdentifier=shirudo
 LimitMEMLOCK=infinity
 TimeoutStartSec=2min
+# Status 3 is a refusal or a broken exchange, which a retry repeats:
+# restart the unit by hand once the service or the config changed.
 Restart=on-failure
+RestartPreventExitStatus=3
 RestartSec=10s
 RestartSteps=3
 RestartMaxDelaySec=1min
