@@ -45,8 +45,9 @@ signed config image.
      - ``check-style.sh``: checkpatch at 100 columns, the block-comment
        opener, the subject length, the integer, parser, copy, format,
        compare, token and search rules and the string functions nothing
-       calls, and a fetch of ``checkpatch.pl`` that asks a host which
-       does not answer only once
+       calls, the same findings with a diff prefix, color or an external
+       diff set in the git config, and a fetch of ``checkpatch.pl`` that
+       asks a host which does not answer only once
    * - ``t0004-ci-commit-range``
      - ``ci-commit-range.sh``: the ranges for a pull request, a push and
        a force push

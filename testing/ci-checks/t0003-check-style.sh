@@ -396,6 +396,31 @@ test_expect_success '--diff checks the uncommitted changes' '
 	grep -q "no uncommitted changes" "$W/out"
 '
 
+test_expect_success 'the diff settings of the git config change no finding' '
+	put testing/helper/args.c "// SPDX-License-Identifier: BSD-2-Clause" "" \
+		"long arg(const char *s)" "{" "	return strtol(s, NULL, 10);" "}" &&
+	commit "testing: add args
+
+Why the change is made." &&
+	printf "%s\n" "" "long more(const char *s)" "{" "	return atoi(s);" "}" \
+		>>"$R/testing/helper/args.c" &&
+	printf "%s\n" "int extra; // uncommitted" >>"$R/good.c" &&
+	for conf in diff.mnemonicPrefix=true diff.noprefix=true \
+		color.ui=always diff.external=true
+	do
+		git -C "$R" config "${conf%%=*}" "${conf#*=}" &&
+		check &&
+		! check --diff &&
+		grep -q "^ERROR:C99_COMMENTS" "$W/out" &&
+		! grep -q "NUMBER_PARSING" "$W/out" &&
+		! check --files good.c testing/helper/args.c &&
+		grep -q "^ERROR:C99_COMMENTS" "$W/out" &&
+		! grep -q "NUMBER_PARSING" "$W/out" &&
+		git -C "$R" config --unset "${conf%%=*}" || return 1
+	done &&
+	git -C "$R" checkout -q -- good.c testing
+'
+
 # A curl to which kernel.org does not answer, as curl reports a timeout,
 # and which serves the GitHub mirror from the copy the tests run with:
 # only that copy at the pinned tag can stand in for the mirror.
