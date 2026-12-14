@@ -2266,7 +2266,9 @@ config image's mapping, as CBMC 5.95 keeps the parameters of the
 of 8 GB on a whole table, and no fuzz target reaches it either; the
 refusal of
 ``measured_event()`` at the set's capacity of ``MEASURED_MAX``, 4096
-entries, whose proof runs past 40 minutes; and of :src:`util/xdp.c` the loop of
+entries, whose proof runs past 40 minutes, and ``measured_room()``,
+which reads that capacity and a unit case checks at it; and of
+:src:`util/xdp.c` the loop of
 ``nl_exchange()`` over a reply's messages, the requests ``attr_put()``
 builds and the device class and selection that ``xdp_device_class()``,
 ``veth_peer()`` and ``xdp_device_selected()`` decide.

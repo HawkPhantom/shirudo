@@ -470,13 +470,14 @@ build/target/%.o: %.c Makefile.shirudo $(CONFIG_MK_DEP)
 
 -include $(DEPS)
 
-# The tree walk limits of util/bpm_tree.h and the keepalive window of
-# util/keepalive.h. The test VM bundle builds its target with them low,
+# The tree walk limits of util/bpm_tree.h, the keepalive window of
+# util/keepalive.h and the upatches a target holds of util/measured.h. The
+# test VM bundle builds its target with them low,
 # TREE_LIMIT_CFLAGS='-DTREE_MAX_WALK_OPS=<n> -DTREE_MAX_JOIN_OPS=<n>
-# -DKEEPALIVE_WINDOW_OPS=<n>', so that a target test reaches them; the
-# operator profile ignores it. The objects that read them rebuild whenever the value
-# differs from the one they were built with, so a build without it never
-# keeps the lowered limits.
+# -DKEEPALIVE_WINDOW_OPS=<n> -DMEASURED_MAX=<n>', so that a target test
+# reaches them; the operator profile ignores it. The objects that read
+# them rebuild whenever the value differs from the one they were built
+# with, so a build without it never keeps the lowered limits.
 ifeq ($(PROFILE),target)
 TREE_LIMIT_CFLAGS ?=
 else
@@ -484,7 +485,9 @@ override TREE_LIMIT_CFLAGS :=
 endif
 TREE_LIMIT_STAMP := build/tree-limits-$(PROFILE)
 TREE_LIMIT_OBJS := $(call obj,builtin-bpm.o) $(call obj,builtin-status.o) \
-		   $(call obj,util/bpm_tree.o)
+		   $(call obj,util/bpm_tree.o) $(call obj,builtin-init.o) \
+		   $(call obj,builtin-attest.o) $(call obj,builtin-upatch.o) \
+		   $(call obj,util/measured.o) $(call obj,util/upatch_verify.o)
 
 .PHONY: FORCE_TREE_LIMITS
 FORCE_TREE_LIMITS:

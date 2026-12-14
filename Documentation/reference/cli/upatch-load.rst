@@ -54,9 +54,11 @@ Description
    only the records the register vouches for, which fold to the value
    the TPM reports, and refuses (``tampered``) when they do not, and
    (``tpm_error``) when it cannot read this boot's records or cannot
-   undo one of them. A upatch of the same name that is loaded, BPF or
-   Java, is refused (``already_loaded``), a Java one also when its jar
-   is missing or another, until its signed directive unloads it.
+   undo one of them. It refuses (``upatches_full``) when 4096 upatches
+   are loaded and the artifact names another. A upatch of the same name
+   that is loaded, BPF or Java, is refused (``already_loaded``), a Java
+   one also when its jar is missing or another, until its signed
+   directive unloads it.
 #. It parses the artifact: a LOAD artifact, a safe and signed name, a
    payload digest that matches the payload, valid attach metadata
    (``parser_rejected``). For a uprobe it checks each target binary
@@ -212,7 +214,8 @@ Exit status and failure categories
 
 ``load`` reports these categories: ``version_mismatch``,
 ``kernel_abi_unsupported``, ``keyring_missing``, ``tampered``,
-``eventlog_full``, ``already_loaded``, ``parser_rejected``,
+``eventlog_full``, ``upatches_full``, ``already_loaded``,
+``parser_rejected``,
 ``signature_rejected``, ``signature_unsupported``, ``lsm_denied``,
 ``verifier_rejected``, ``attach_target_missing``, ``binary_mismatch``,
 ``attach_scope_mismatch``, ``xdp_multibuf_unsupported``,

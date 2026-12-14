@@ -17,12 +17,25 @@
  */
 struct measured_set;
 
+/*
+ * How many upatches a target holds at once: a fold of more names fails,
+ * so a load checks measured_room() first. A test build sets it low.
+ */
+#ifndef MEASURED_MAX
 #define MEASURED_MAX	4096
+#endif
 
 int measured_set_boot(struct measured_set **out);
 int measured_set_log(struct measured_set **out);
 bool measured_holds(const struct measured_set *s, const char *name,
 		    const char *payload_hex);
+/*
+ * Whether the records can take a load of name: s holds it already, or
+ * fewer than MEASURED_MAX names. A fold of records that name more fails,
+ * for every command and for boot restore, so the load that would record
+ * one more is refused before it is made.
+ */
+bool measured_room(const struct measured_set *s, const char *name);
 void measured_set_free(struct measured_set *s);
 
 struct measured_upatch;

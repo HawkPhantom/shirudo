@@ -515,6 +515,25 @@ Causes
 Action
    Boot a kernel that meets :doc:`/operate/plan/system-requirements`.
 
+``upatches_full``
+~~~~~~~~~~~~~~~~~
+
+Meaning
+   The target has 4096 upatches loaded, the most it holds, and the load
+   would add another. The command refused before it loaded or extended
+   anything: ``upatch load: 4096 upatches are loaded, the most a target
+   holds; refused, nothing loaded or extended``. ``bpm tree sync`` stops
+   at the operation, under ``upatch_install``.
+
+Causes
+   Loads without unloads, by hand or from a upatch tree that adds more
+   upatches than a node holds.
+
+Action
+   Unload a upatch the target no longer needs, or publish the delete
+   in the tree before the add. A signed config that names another tree
+   takes the node off the tree and unloads what it loaded.
+
 ``eventlog_full``
 ~~~~~~~~~~~~~~~~~
 

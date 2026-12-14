@@ -282,7 +282,10 @@ family-list = $(shell cd $(ROOT)/testing/functional && \
 	ls */t[0-9]$(1)[0-9][0-9]-*.sh | \
 	awk -F/ '{ print substr($$2, 2, 1), $$1 }' | sort -u | cut -d' ' -f2)
 FAMILIES := $(call family-list,[0-9])
-CI_BPM_FAMILIES := $(filter bpm bpm-%,$(FAMILIES))
+# A family that runs only when it is named, functional/<family>: bpm-limit
+# loads every upatch a target of the bundle holds, one TPM extend each.
+NAMED_FAMILIES := bpm-limit
+CI_BPM_FAMILIES := $(filter-out $(NAMED_FAMILIES),$(filter bpm bpm-%,$(FAMILIES)))
 VM_SUITES := $(call family-list,1) end2end
 # The host runs the end-to-end VM's target tests over SSH, where it can act
 # between them; the families' VMs run theirs themselves.
@@ -316,7 +319,7 @@ ci-checks:
 
 functional: build-operator
 	$(Q)$(ROOT)/testing/run-tests.sh functional
-	+$(Q)$(call vm-tests,$(filter-out end2end,$(VM_SUITES)))
+	+$(Q)$(call vm-tests,$(filter-out end2end $(NAMED_FAMILIES),$(VM_SUITES)))
 
 $(addprefix functional/,$(FAMILIES)): functional/%: build-operator
 	$(Q)$(ROOT)/testing/run-tests.sh functional/$*
@@ -329,7 +332,7 @@ CI_UPATCH_FAMILIES := upatch upatch-many
 functional-ci-1: $(addprefix functional/,$(CI_UPATCH_FAMILIES))
 functional-ci-2: functional/tamperproof
 functional-ci-3: $(addprefix functional/,$(CI_BPM_FAMILIES))
-functional-ci-4: $(addprefix functional/,$(filter-out $(CI_UPATCH_FAMILIES) tamperproof $(CI_BPM_FAMILIES),$(FAMILIES)))
+functional-ci-4: $(addprefix functional/,$(filter-out $(CI_UPATCH_FAMILIES) tamperproof $(CI_BPM_FAMILIES) $(NAMED_FAMILIES),$(FAMILIES)))
 
 # The end-to-end test boots the operator VM, which builds the operator
 # package and alone gets the signing key on its own disk; while it serves,

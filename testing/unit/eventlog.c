@@ -424,8 +424,57 @@ static void measured_set_uses_the_decoded_payload(void)
 	drop_log();
 }
 
+/* A log of an init record and n loads, of the upatches u0000 on. */
+static void write_loads(int n)
+{
+	static const char load[] =
+		"{\"type\":\"upatch_load\",\"upatch\":{\"name\":\"u%04d\","
+		"\"payload_sha256\":\"" DIGEST_HEX "\"}}\n";
+	static const char init[] = "{\"type\":\"init\"}\n";
+	size_t cap = sizeof(init) + (size_t)n * (sizeof(load) + 4), len;
+	char *log = malloc(cap);
+	int i;
+
+	ASSERT_TRUE(log);
+	memcpy(log, init, sizeof(init));
+	len = sizeof(init) - 1;
+	for (i = 0; i < n; i++) {
+		int ret = strsprintf(log + len, cap - len, load, i);
+
+		ASSERT_TRUE(ret > 0);
+		len += (size_t)ret;
+	}
+	write_log(log, len);
+	free(log);
+}
+
+/*
+ * The set takes MEASURED_MAX names, and a log that records one more load
+ * no longer folds: measured_room() is what refuses that load beforehand.
+ */
+static void measured_set_has_room_up_to_its_capacity(void)
+{
+	struct measured_set *set;
+
+	use_log();
+	write_loads(MEASURED_MAX - 1);
+	ASSERT_EQ(measured_set_log(&set), 0);
+	EXPECT_TRUE(measured_room(set, "another"));
+	measured_set_free(set);
+	write_loads(MEASURED_MAX);
+	ASSERT_EQ(measured_set_log(&set), 0);
+	EXPECT_TRUE(measured_holds(set, "u4095", DIGEST_HEX));
+	EXPECT_FALSE(measured_room(set, "another"));
+	EXPECT_TRUE(measured_room(set, "u0000"));
+	measured_set_free(set);
+	write_loads(MEASURED_MAX + 1);
+	EXPECT_EQ(measured_set_log(&set), -ENOSPC);
+	drop_log();
+}
+
 static const struct unit_case cases[] = {
 	UNIT_CASE(measured_set_uses_the_decoded_payload),
+	UNIT_CASE(measured_set_has_room_up_to_its_capacity),
 	UNIT_CASE(unfinished_append_is_no_record),
 	UNIT_CASE(nul_in_the_log_is_refused),
 	UNIT_CASE(tree_op_measured_this_boot),

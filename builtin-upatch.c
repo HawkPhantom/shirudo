@@ -3638,11 +3638,17 @@ static int undo_unmeasured_archive(const char *name, const char *path,
  * under one name, and its own record would not tell the two apart. The
  * records count only as the register vouches for them: the eventlog and
  * the boot ID are paths root can bind over in a namespace of its own.
+ *
+ * A load names the upatch it is about to record, and is refused when the
+ * records hold as many names as their readers take: one more would fail
+ * this pass for every later load and unload, and boot restore with it.
  */
-static int undo_unmeasured(struct op_report *rep, const char *op)
+static int undo_unmeasured(struct op_report *rep, const char *op,
+			   const char *load)
 {
 	struct measured_set *set;
 	int failed = 0, ret;
+	bool full;
 
 	ret = measured_set_boot(&set);
 	if (ret == -EBADMSG) {
@@ -3663,9 +3669,17 @@ static int undo_unmeasured(struct op_report *rep, const char *op)
 	if (ret >= 0)
 		ret = measured_unmeasured_archives(set, undo_unmeasured_archive,
 						   &failed);
+	full = load && !measured_room(set, load);
 	measured_set_free(set);
 	if (ret >= 0)
 		ret = failed;
+	if (!ret && full) {
+		pr_err("upatch %s: %d upatches are loaded, the most a target holds; refused, nothing loaded or extended",
+		       op, MEASURED_MAX);
+		rep_fail(rep, "pre_flight", "upatches_full", ENOSPC,
+			 "the most upatches a target holds are loaded");
+		return -ENOSPC;
+	}
 	if (!ret) {
 		java_options_sync(op);
 		return 0;
@@ -3758,7 +3772,7 @@ static int upatch_load(const struct load_args *args, int fd)
 			 "cannot take the register lock");
 		goto done;
 	}
-	if (undo_unmeasured(&rep, "load"))
+	if (undo_unmeasured(&rep, "load", name))
 		goto done;
 	/*
 	 * Past the undo pass a payload on the pins is a load this boot's
@@ -4017,7 +4031,7 @@ static int cmd_upatch_unload(int argc, const char **argv, int fd)
 			 "cannot take the register lock");
 		goto done;
 	}
-	if (undo_unmeasured(&rep, "unload"))
+	if (undo_unmeasured(&rep, "unload", NULL))
 		goto done;
 	/* A bad signature fails here, before anything is removed. */
 	if (upatch_apply(&u, file, true, &rep, -1, NULL) != 0) {
@@ -4382,7 +4396,7 @@ int upatch_leave(const char *name, __u32 type,
 		       strerror(-lock));
 		return lock;
 	}
-	ret = undo_unmeasured(NULL, "leave");
+	ret = undo_unmeasured(NULL, "leave", NULL);
 	if (!ret) {
 		ret = upatch_loaded_as(name, type, payload);
 		loaded = ret == 1;

@@ -439,6 +439,17 @@ bool measured_holds(const struct measured_set *s, const char *name,
 	return false;
 }
 
+bool measured_room(const struct measured_set *s, const char *name)
+{
+	size_t i;
+
+	for (i = 0; i < s->n; i++) {
+		if (!strcmp(s->entries[i].name, name))
+			return true;
+	}
+	return s->n < MEASURED_MAX;
+}
+
 void measured_set_free(struct measured_set *s)
 {
 	if (!s)

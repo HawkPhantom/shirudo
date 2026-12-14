@@ -88,6 +88,10 @@ Find the cause
         - ``eventlog_full``
         - The eventlog would grow past ``eventlog.max_bytes``. Nothing was
           loaded. The operator has to make room.
+      * - ``pre_flight``
+        - ``upatches_full``
+        - 4096 upatches are loaded, the most a target holds. Nothing was
+          loaded. Unload one the target no longer needs.
       * - ``parse``
         - ``parser_rejected``
         - The file is not a valid upatch, is an unload directive, has a

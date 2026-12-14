@@ -1099,6 +1099,16 @@ signed config image.
        takes the node off the stuck one, with a ``tree_leave`` event at
        the cursor it stopped at, and the node applies the other tree to
        its head, with ``status`` ``ok``
+   * - ``t7123-bpm-tree-limit``
+     - In ``functional/bpm-limit/``, a VM of its own, run only when the
+       family is named. The test build lowers the upatches a target
+       holds from 4096 to 96, and the tree adds 97. A node that follows
+       it loads 96; the sync stops at the last add under
+       ``upatch_install``, again on the next run with nothing changed,
+       and a load by hand reports ``upatches_full``. An unload makes
+       room for the add, and a signed config that names another tree
+       takes the node off with every upatch unloaded and ``status``
+       ``ok``. The test prints how long the loads and the unloads took
 
 ``otel`` (8)
 ~~~~~~~~~~~~

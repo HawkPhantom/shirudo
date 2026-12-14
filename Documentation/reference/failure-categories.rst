@@ -142,6 +142,14 @@ Categories
      - Raise ``eventlog.max_bytes`` in the signed config, see
        :doc:`/reference/configuration`. The eventlog is sealed
        and cannot be rotated.
+   * - ``upatches_full``
+     - ``pre_flight``
+     - ``ENOSPC``. 4096 upatches are loaded, the most a target holds,
+       and the load would add another name. Nothing was loaded or
+       measured.
+     - Unload a upatch the target no longer needs. A upatch tree that
+       adds more than its nodes hold stops at that operation until one
+       is unloaded or the node follows another tree.
    * - ``parser_rejected``
      - ``parse``, ``target_verify``, ``java_verify``
      - - The artifact cannot be read or is malformed: the errno of the

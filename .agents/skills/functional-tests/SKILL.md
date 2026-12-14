@@ -52,7 +52,9 @@ testing help` lists it, to the families the case `the runners split
 the tests by number` of `testing/functional/build/t1007-test-vm-cli.sh`
 compares, and to the family tables of `testing.rst` and
 `test-coverage.rst`. CI's `functional-ci-4` shard takes it,
-`functional-ci-3` one named `bpm-*`.
+`functional-ci-3` one named `bpm-*`. A family too slow for both goes
+in `NAMED_FAMILIES` of `testing/Makefile`, as `bpm-limit` does, and
+then runs only as `make -C testing functional/<family>`.
 
 ## Operator tests
 

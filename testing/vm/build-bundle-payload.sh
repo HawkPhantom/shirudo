@@ -77,7 +77,11 @@ make -C "$REPO_ROOT/testing" -j"$jobs" test-helpers
 # t7108 reaches the tree walk limits: the guest runs a target that walks
 # 4 operations back from a cursor past 0 and 6 from 0. t7110 reaches past
 # the keepalive window, which the target lowers to the last 7 operations.
+# t7123 fills the target, which holds 96 upatches in place of 4096: more
+# than any other family loads, and few enough to load in minutes.
+upatch_limit=96
 tree_limits="-DTREE_MAX_WALK_OPS=4 -DTREE_MAX_JOIN_OPS=6 -DKEEPALIVE_WINDOW_OPS=7"
+tree_limits="$tree_limits -DMEASURED_MAX=$upatch_limit"
 make -C "$REPO_ROOT" -j"$jobs" TREE_LIMIT_CFLAGS="$tree_limits" \
 	COVERAGE="$COVERAGE" DESTDIR="$TMP_DIR/root" install-target
 # shirudo-image-fault links the objects of the target as they are: other
@@ -479,6 +483,78 @@ for reference in ("stable", "updated", "deleted", "restored", "kconfig",
           json.dumps(manifest, separators=(",", ":")).encode())
 PY
 }
+# build_tree_limit <work> <port> <builder> <bpm tree command...>: one
+# operation more than the target of the bundle holds upatches, and the
+# unload directive of the first upatch, which the test unloads by hand.
+# The appends that fill the target are tagged g01 and up and the one past
+# it comes last; appends says how many there are and cap what the target
+# holds.
+build_tree_limit()
+{
+	local work="$1/limit" port="$2" builder="$3"
+	local repo="$TMP_DIR/fixtures/segments-oci/shirudo/limit"
+	local n=0 pkg=0 name payload k size tag
+	shift 3
+
+	mkdir -p "$work"
+	"$builder" "$REPO_ROOT/testing/fixtures/status-many.bpf.c" \
+		-o "$work/one.upatch" --name one --emit-artifacts \
+		--vmlinux "$REPO_ROOT/vendor/linux/vmlinux.h" \
+		--extra-cflags "-I$REPO_ROOT/vendor/libbpf" \
+		--keys-dir "$FIXTURE_WORK/trusted" >/dev/null || return 1
+	while [ "$n" -le "$upatch_limit" ]; do
+		pkg=$((pkg + 1))
+		tag=$(printf '%02d' "$pkg")
+		size=$((upatch_limit - n))
+		[ "$size" -le 128 ] || size=128
+		[ "$size" -gt 0 ] || size=1
+		mkdir "$work/limit-$tag"
+		cat >"$work/limit-$tag/Beefile" <<-EOF
+		[package]
+		name = "limit-$tag"
+		description = "The upatches of the tree that t7123 follows past the limit of loaded upatches"
+		license = "GPL-2.0 OR BSD-2-Clause"
+		authors = ["Authors of shirudo"]
+		EOF
+		for k in $(seq "$size"); do
+			n=$((n + 1))
+			name=$(printf 'shirudo-test-limit-%04d' "$n")
+			cp "$work/one.o" "$work/limit-$tag/$name.bpf.o"
+			cat >>"$work/limit-$tag/Beefile" <<-EOF
+
+			[[upatches]]
+			source = "$name.bpf.o"
+
+			[upatches.tree]
+			id = "$name"
+			EOF
+		done
+		(
+			cd "$work"
+			SHIRUDO_BUILD="$builder" "$REPO_ROOT/shirudo" bpm build \
+				"$work/limit-$tag" --version 1.0.0 \
+				--keys-dir "$FIXTURE_WORK/trusted" >/dev/null
+		) || return 1
+		"$@" append "$work/limit-$tag-1.0.0.bee" \
+			"oci://127.0.0.1:$port/shirudo/limit" \
+			--keys-dir "$FIXTURE_WORK/trusted" \
+			--tree-id shirudo-test-limit --op add >/dev/null || return 1
+		cp "$repo/manifests/stable" "$repo/manifests/g$tag"
+	done
+	echo "$pkg" >"$repo/appends"
+	echo "$upatch_limit" >"$repo/cap"
+	# A payload covers its upatch's name, so the directive takes the
+	# digest of a build under the name the package gave the first one.
+	"$builder" "$work/one.o" -o "$work/first.upatch" \
+		--name shirudo-test-limit-0001 \
+		--keys-dir "$FIXTURE_WORK/trusted" >/dev/null || return 1
+	payload=$("$REPO_ROOT/shirudo" upatch info "$work/first.upatch" --json |
+		python3 -c 'import json,sys; print(json.load(sys.stdin)["payload_sha256"])') ||
+		return 1
+	"$builder" --unload shirudo-test-limit-0001 --payload-sha256 "$payload" \
+		-o "$TMP_DIR/fixtures/shirudo-test-limit-0001.unload.upatch" \
+		--keys-dir "$FIXTURE_WORK/trusted" >/dev/null
+}
 
 # The tree t7108 walks: one operation per append with --segment-ops 2, so
 # segments of two, published by bpm tree append to a registry on the
@@ -560,6 +636,12 @@ build_tree_segments_registry()
 			{ kill "$pid"; die "bpm tree append $op to the empty tree failed"; }
 		cp "$empty/manifests/stable" "$empty/manifests/g$k"
 	done
+	# The tree t7123 follows, in a repository of its own: one upatch
+	# more than the target of this bundle holds, each an add every node
+	# selects. The one program is compiled once and packaged under up
+	# to 128 names at a time.
+	build_tree_limit "$work" "$port" "$builder" "${tree[@]}" ||
+		{ kill "$pid"; die "the tree past the limit of loaded upatches was not built"; }
 	# The guest has no shirudo-build: t7108 checks what bpm tree show
 	# --walk printed of the whole tree here against the copy it serves.
 	env -u BPM_OCI_CA_FILE -u BPM_OCI_USERNAME -u BPM_OCI_PASSWORD \
