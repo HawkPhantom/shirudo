@@ -726,15 +726,13 @@ static int validate_endpoint_security(struct otel_state *st)
 		}
 		st->cleartext_remote = !loopback_host(host);
 		if (st->opts.allow_insecure)
-			fprintf(stderr, "WARNING: --otel-insecure sends OTLP data to "
-				"http://%s without encryption; data and credentials "
-				"may be intercepted or modified\n", host);
+			pr_warn("otel: --otel-insecure sends OTLP data to http://%s without encryption; data and credentials may be intercepted or modified",
+				host);
 	} else if (strcmp(scheme, "https") == 0) {
 		st->insecure_tls = st->opts.allow_insecure;
 		if (st->insecure_tls)
-			fprintf(stderr, "WARNING: --otel-insecure disables TLS certificate "
-				"and hostname verification for %s; the Collector's "
-				"identity is not verified\n", host);
+			pr_warn("otel: --otel-insecure disables TLS certificate and hostname verification for %s; the collector's identity is not verified",
+				host);
 	} else {
 		ret = -EPROTONOSUPPORT;
 	}
@@ -1402,9 +1400,9 @@ static int otel_open_common(const char *spec, const struct map_view *v,
 						reason, sizeof(reason));
 		if (ret)
 			return ret;
-		fprintf(stderr, "otel: selected %s for %s map %s: %s\n",
-			signal == OTEL_LOG ? "log" : "metric",
-			v->type_name, v->name, reason);
+		pr_info("otel: selected %s for %s map %s: %s",
+			signal == OTEL_LOG ? "log" : "metric", v->type_name,
+			v->name, reason);
 	} else {
 		signal = forced;
 	}
@@ -1804,8 +1802,7 @@ static int validate_s3_endpoint(struct otel_s3_state *st)
 	if (!st->custom_endpoint) {
 		if (st->opts.allow_insecure) {
 			st->insecure_tls = true;
-			fprintf(stderr, "WARNING: --otel-insecure disables TLS certificate "
-				"and hostname verification for Amazon S3\n");
+			pr_warn("otel.s3: --otel-insecure disables TLS certificate and hostname verification for Amazon S3");
 		}
 		return 0;
 	}
@@ -1847,13 +1844,13 @@ static int validate_s3_endpoint(struct otel_s3_state *st)
 			goto out;
 		}
 		if (st->opts.allow_insecure)
-			fprintf(stderr, "WARNING: --otel-insecure sends S3 snapshots and "
-				"credentials to http://%s without encryption\n", host);
+			pr_warn("otel.s3: --otel-insecure sends S3 snapshots and credentials to http://%s without encryption",
+				host);
 	} else if (strcmp(scheme, "https") == 0) {
 		st->insecure_tls = st->opts.allow_insecure;
 		if (st->insecure_tls)
-			fprintf(stderr, "WARNING: --otel-insecure disables TLS certificate "
-				"and hostname verification for S3 endpoint %s\n", host);
+			pr_warn("otel.s3: --otel-insecure disables TLS certificate and hostname verification for S3 endpoint %s",
+				host);
 	} else {
 		ret = -EPROTONOSUPPORT;
 	}
@@ -2227,7 +2224,7 @@ static int otel_s3_emit(void *state, const struct map_view *v)
 	ret = s3_put(st, v, &snapshot, url, &already_present);
 	if (ret)
 		goto out;
-	fprintf(stderr, "otel.s3: %s %s (%llu bytes)\n",
+	pr_info("otel.s3: %s %s (%llu bytes)",
 		already_present ? "found" : "uploaded", uri,
 		snapshot.object_bytes);
 	ret = build_s3_reference(v, &snapshot, uri, &payload, &payload_len);
