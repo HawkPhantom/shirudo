@@ -3263,13 +3263,13 @@ static int upatch_chain_event_locked(__u32 payload_type, bool load,
 		return ret;
 	}
 	if (ret == -EACCES) {
-		pr_err("upatch %s: register is not the one init bound (category: tampered): not measured; the operator must reconcile",
+		pr_err("upatch %s: register is not the one init bound (category: tampered): not measured",
 		       op);
 		return ret;
 	}
 	/* A lost answer or a failed read back: the register may have moved. */
 	if (ret) {
-		pr_err("upatch %s: register extend failed (category: tpm_error): the TPM may have taken the event without its record; the operator must reconcile",
+		pr_err("upatch %s: register extend failed (category: tpm_error): the TPM may have taken the event without its record",
 		       op);
 		return ret;
 	}
@@ -3277,7 +3277,7 @@ static int upatch_chain_event_locked(__u32 payload_type, bool load,
 		*measured = true;
 	ret = eventlog_append(record);
 	if (ret) {
-		pr_err("upatch %s: eventlog append failed after the extend: register and log disagree; the operator must reconcile",
+		pr_err("upatch %s: eventlog append failed after the extend: register and log disagree",
 		       op);
 		return ret;
 	}
@@ -3574,7 +3574,7 @@ static void unload_unmeasured(const char *name, __u32 type)
 	int ret = undo_load(name, type);
 
 	if (ret)
-		pr_err("upatch load: %s is loaded but not measured and could not be undone: %s; operator must reconcile",
+		pr_err("upatch load: %s is loaded but not measured and could not be undone: %s",
 		       name, strerror(-ret));
 	else
 		pr_err("upatch load: %s was not measured; the load was undone",
@@ -3587,7 +3587,7 @@ static int undo_unmeasured_pin(const char *name, void *ctx)
 	int *failed = ctx, ret = undo_load(name, UPATCH_TYPE_SIGNED_BPF);
 
 	if (ret) {
-		pr_err("upatch: %s is pinned without a record of this boot and could not be undone: %s; operator must reconcile",
+		pr_err("upatch: %s is pinned without a record of this boot and could not be undone: %s",
 		       name, strerror(-ret));
 		if (!*failed)
 			*failed = ret;
@@ -3606,7 +3606,7 @@ static int undo_unmeasured_archive(const char *name, const char *path,
 	if (unlink(path) != 0 && errno != ENOENT)
 		ret = -errno;
 	if (ret) {
-		pr_err("upatch: %s is archived without a record of its load and could not be removed: %s; operator must reconcile",
+		pr_err("upatch: %s is archived without a record of its load and could not be removed: %s",
 		       name, strerror(-ret));
 		if (!*failed)
 			*failed = ret;

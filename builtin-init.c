@@ -1039,9 +1039,8 @@ static int java_restore(const char *name, const char *path, bool recorded,
 		return ret;
 	}
 	if (recorded) {
-		pr_err("boot-restore: the jar of %s is missing or another "
-		       "after the register was bound this boot (tampered); "
-		       "unload it or reboot", name);
+		pr_err("boot-restore: the jar of %s is missing or another after the register was bound this boot (tampered)",
+		       name);
 		return -EPERM;
 	}
 	if (upatch_restore(path, root_fd, NULL) != 0) {
@@ -1223,16 +1222,13 @@ static int boot_restore_locked(bool recorded, int root_fd,
 			upatch_payload_sha256(set[cnt].name, pinned_hex,
 					      sizeof(pinned_hex));
 			if (strcmp(pinned_hex, set[cnt].payload_hex) != 0) {
-				pr_err("boot-restore: %s is loaded with a "
-				       "payload other than the archived one "
-				       "(tampered)", set[cnt].name);
+				pr_err("boot-restore: %s is loaded with a payload other than the archived one (tampered)",
+				       set[cnt].name);
 				ret = -EINVAL;
 				goto next;
 			}
 			if (upatch_links_complete(set[cnt].name, path) != 1) {
-				pr_err("boot-restore: %s is loaded without every "
-				       "link its signed metadata implies "
-				       "(tampered); unload it or reboot",
+				pr_err("boot-restore: %s is loaded without every link its signed metadata implies (tampered)",
 				       set[cnt].name);
 				ret = -EPERM;
 				goto next;
@@ -1243,9 +1239,7 @@ static int boot_restore_locked(bool recorded, int root_fd,
 			goto next;
 		}
 		if (recorded) {
-			pr_err("boot-restore: %s is archived but not loaded "
-			       "after the register was bound this boot "
-			       "(tampered); unload it or reboot",
+			pr_err("boot-restore: %s is archived but not loaded after the register was bound this boot (tampered)",
 			       names[i]->d_name);
 			ret = -EPERM;
 			goto next;
@@ -1531,9 +1525,7 @@ static int chain_extend_init(struct measured_upatch *set, size_t n)
 		return ret;
 	}
 	if (ret) {
-		pr_err("tpm: register extend failed, the chain did not advance "
-		       "while the LSM is active (tpm_error); the operator must "
-		       "reconcile");
+		pr_err("tpm: register extend failed while the LSM is active, so the chain did not advance (tpm_error)");
 		return ret;
 	}
 	if (info.reused) {
@@ -1545,8 +1537,7 @@ static int chain_extend_init(struct measured_upatch *set, size_t n)
 	ret = append_init_event(set, n, cert_sha, set_digest, tree_root,
 				init_digest, &info);
 	if (ret) {
-		pr_err("eventlog: append failed after the extend: register and "
-		       "log disagree; the operator must reconcile");
+		pr_err("eventlog: append failed after the extend, so the register is ahead of the log");
 		return ret;
 	}
 

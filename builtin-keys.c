@@ -764,7 +764,7 @@ static int measure_revoke_locked(const struct trusted_cert *c,
 
 	ret = chain_key_event("shirudo-key-revoke", c->sha256, event);
 	if (ret) {
-		pr_err("keys revoke: cannot hash the revocation event: %s; the key is revoked but the revocation is NOT measured; operator must reconcile",
+		pr_err("keys revoke: cannot hash the revocation event: %s; the key is revoked and the revocation is not measured",
 		       strerror(-ret));
 		return ret;
 	}
@@ -776,24 +776,22 @@ static int measure_revoke_locked(const struct trusted_cert *c,
 	ret = format_key_event("key_revoke", fp_hex, c->sha256, event, record,
 			       sizeof(record));
 	if (ret) {
-		pr_err("keys revoke: cannot write the record of the revocation; the key is revoked but the revocation is NOT measured; operator must reconcile");
+		pr_err("keys revoke: cannot write the record of the revocation; the key is revoked and the revocation is not measured");
 		return ret;
 	}
 	ret = chain_extend(event, chain);
+	if (ret == -EACCES) {
+		pr_err("keys revoke: the register is not the one init bound (category: tampered); the key is revoked and the revocation is not measured");
+		return ret;
+	}
 	if (ret) {
-		pr_err("keys revoke: register %s (category: %s); the key is "
-		       "revoked but the revocation is NOT measured; operator "
-		       "must reconcile",
-		       ret == -ENODEV ? "unavailable" :
-		       ret == -EACCES ? "is not the one init bound" :
-		       "extend failed",
-		       ret == -EACCES ? "tampered" : "tpm_error");
+		pr_err("keys revoke: register %s (category: tpm_error); the key is revoked and the revocation is not measured",
+		       ret == -ENODEV ? "unavailable" : "extend failed");
 		return ret;
 	}
 	ret = eventlog_append(record);
 	if (ret) {
-		pr_err("keys revoke: eventlog append failed after the extend: "
-		       "register and log disagree; the operator must reconcile");
+		pr_err("keys revoke: eventlog append failed after the extend, so the register is ahead of the log");
 		return ret;
 	}
 	hex_encode(chain, 32, chain_hex);
@@ -809,8 +807,8 @@ static int measure_revoke(const struct trusted_cert *c,
 
 	lock = eventlog_lock();
 	if (lock < 0) {
-		pr_err("keys revoke: cannot take the register lock: %s; the "
-		       "revocation is NOT measured", strerror(-lock));
+		pr_err("keys revoke: cannot take the register lock: %s; the revocation is not measured",
+		       strerror(-lock));
 		return lock;
 	}
 	ret = measure_revoke_locked(c, fp_hex);

@@ -319,8 +319,8 @@ did not advance`` after one of these lines:
        ``tpm.owner_auth`` in both bootstrap files as
        :doc:`/operate/deploy/boot-integration` describes. The environment
        variable that the message names is refused on a target.
-   * - ``tpm: register extend failed, the chain did not advance while
-       the LSM is active (tpm_error); the operator must reconcile``
+   * - ``tpm: register extend failed while the LSM is active, so the
+       chain did not advance (tpm_error)``
      - The register could not be defined or extended. Read the journal
        for the TPM error before it.
    * - ``tpm: the register this boot recorded is gone or replaced;
