@@ -2532,6 +2532,15 @@ static int tree_rejoin_check(const struct tree_publication *pub)
 	return ret;
 }
 
+/* The state of a node that follows tree_id and has applied nothing of it. */
+static void tree_state_start(struct tree_state *st, const char *tree_id)
+{
+	*st = (struct tree_state){ .schema = 1 };
+	bpm_copy_string(st->tree_id, sizeof(st->tree_id), tree_id);
+	memset(st->projection_root, '0', 64);
+	memset(st->projection_root_tpm, '0', 64);
+}
+
 static int cmd_bpm_tree_sync(const struct bpm_tree_config *cfg, bool dry_run,
 			     const char *report_path)
 {
@@ -2572,13 +2581,7 @@ static int cmd_bpm_tree_sync(const struct bpm_tree_config *cfg, bool dry_run,
 			tree_sync_report_error("tree_rejoin", NULL, ret);
 			goto out;
 		}
-		sync.state.schema = 1;
-		bpm_copy_string(sync.state.tree_id, sizeof(sync.state.tree_id),
-				pub.tree_id);
-		memset(sync.state.projection_root, '0', 64);
-		sync.state.projection_root[64] = '\0';
-		memset(sync.state.projection_root_tpm, '0', 64);
-		sync.state.projection_root_tpm[64] = '\0';
+		tree_state_start(&sync.state, pub.tree_id);
 	}
 	ret = tree_outcomes_resume(sync.state.last_seq, sync.history_root);
 	if (ret) {
