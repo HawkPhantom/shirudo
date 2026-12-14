@@ -21,7 +21,7 @@ def main():
                      ("bpm", "config", "register", "add", "new",
                       "oci://example.invalid"),
                      ("bpm", "config", "register", "remove", "new"),
-                     ("bpm", "config", "register", "rm", "new")],
+                     ("bpm", "config", "register", "remove", "new")],
         "help": [("keys", "add", "--help"), ("keys", "revoke", "--help"),
                  ("bpm", "key", "add", "--help")],
     }

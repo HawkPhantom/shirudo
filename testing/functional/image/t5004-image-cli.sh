@@ -38,7 +38,7 @@ test_expect_success 'local repository mutations fail before changing config or k
 	cp "$REG/keep.conf" "$WORK/before.conf" &&
 	refused bpm config register add new oci://example.invalid --cert "$WORK/host.der" &&
 	refused bpm config register remove keep &&
-	refused bpm config register rm keep &&
+	refused bpm config register remove keep &&
 	cmp "$REG/keep.conf" "$WORK/before.conf" &&
 	grep -qx host-key "$WORK/host.der" &&
 	test ! -e "$REG/new.conf"

@@ -1699,9 +1699,6 @@ static int cmd_bpm_config(int argc, const char **argv)
 	}
 	if (is_list_opts(action))
 		return 0;
-	if (!strcmp(action, "rm"))
-		return bpm_register_remove(argc, argv,
-					   "bpm config register rm");
 	action = resolve_subcommand("bpm config register", action,
 				    bpm_register_actions,
 				    ARRAY_SIZE(bpm_register_actions));
