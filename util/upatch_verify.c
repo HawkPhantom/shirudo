@@ -448,7 +448,7 @@ static int note_links(struct checks_walk *w, const char *name, int complete)
 	return w->c->lost ? w->c->lost(name, w->c->lost_ctx) : 0;
 }
 
-/* Read from the archive as it is, for an upatch the hash does not vouch for. */
+/* Read from the archive as it is, for a upatch the hash does not vouch for. */
 static int note_links_unverified(struct checks_walk *w, const char *name)
 {
 	char path[PATH_MAX];

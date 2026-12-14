@@ -170,8 +170,8 @@ A directive that expects a different payload is refused:
 
    target# shirudo upatch unload --report=- shirudo-test-basic-mismatch.unload.upatch
    upatch unload: signed loader accepted, keyring 272801410, 165 instructions
-   upatch unload: payload_mismatch, the upatch loaded under 'shirudo-test-basic' is not what the directive expects; refused
-   upatch unload failed: name=shirudo-test-basic phase=pin category=payload_mismatch err=1 (Operation not permitted) message=loaded payload does not match directive
+   upatch unload: refused (category: payload_mismatch): the upatch loaded under 'shirudo-test-basic' is not what the directive expects
+   upatch unload: shirudo-test-basic was not unloaded (phase: pin, category: payload_mismatch): loaded payload does not match directive
 
 The report of that refusal carries ``"phase":"pin"``,
 ``"errno_name":"EPERM"`` and ``"category":"payload_mismatch"``.

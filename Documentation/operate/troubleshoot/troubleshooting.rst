@@ -367,8 +367,8 @@ Action
 .. code-block:: console
 
    target# shirudo upatch load --report=- /mnt/shirudo-bundle/fixtures/shirudo-test-foreign.upatch
-   BPF_PROG_LOAD (signed loader): Required key not available
-   loader verifier log:
+   upatch: BPF_PROG_LOAD of the signed loader failed: Required key not available
+   upatch: verifier log of the signed loader:
    signature verification failed: -126
 
    {"schema":1,"result":"failed","op":"upatch_load","phase":"signed_loader_load","errno":126,"errno_name":"ENOKEY","category":"keyring_missing","message":"BPF_PROG_LOAD of signed loader failed",...}
@@ -416,8 +416,8 @@ was built with.
 
    target# shirudo upatch unload --report=- /mnt/shirudo-bundle/fixtures/shirudo-test-basic-mismatch.unload.upatch
    upatch unload: signed loader accepted, keyring 225748000, 165 instructions
-   upatch unload: payload_mismatch, the upatch loaded under 'shirudo-test-basic' is not what the directive expects; refused
-   upatch unload failed: name=shirudo-test-basic phase=pin category=payload_mismatch err=1 (Operation not permitted) message=loaded payload does not match directive
+   upatch unload: refused (category: payload_mismatch): the upatch loaded under 'shirudo-test-basic' is not what the directive expects
+   upatch unload: shirudo-test-basic was not unloaded (phase: pin, category: payload_mismatch): loaded payload does not match directive
    {"schema":1,"result":"failed","op":"upatch_unload","phase":"pin","errno":1,"errno_name":"EPERM","category":"payload_mismatch","message":"loaded payload does not match directive",...}
 
 Meaning
@@ -453,10 +453,10 @@ trusted signing key.
 Meaning
    The kernel has no attach point where the upatch's metadata names one:
    a kprobe function, a module, or the binary of a uprobe. The journal
-   shows ``attach prog <n> (<kind> <target>): No such file or
-   directory``, or ``upatch: uprobe target <path> cannot be opened: No
-   such file or directory`` and ``uprobe target verification failed
-   (attach_target_missing)``. Nothing stays loaded, and ``upatch load``
+   shows ``upatch: cannot attach program <n> (<kind> <target>): No such
+   file or directory``, or ``upatch: uprobe target <path> cannot be
+   opened: No such file or directory`` and ``upatch: uprobe target
+   verification failed (attach_target_missing)``. Nothing stays loaded, and ``upatch load``
    exits 1.
 
 Causes
@@ -492,8 +492,9 @@ Action
 
 Meaning
    The kernel rejected the payload, or the signed loader failed to load
-   it. The journal shows ``loader returned error: <n>`` and the loader's
-   runtime log, or ``BPF_PROG_TEST_RUN:`` with the error. The report
+   it. The journal shows ``upatch: the signed loader returned <n>`` and
+   the loader's runtime log, or ``upatch: BPF_PROG_TEST_RUN of the signed
+   loader failed`` with the error. The report
    carries the log in ``verifier_log``.
 
 Causes
@@ -641,8 +642,8 @@ Meaning
 Causes
    The archived upatch does not load on this kernel, typically after a
    kernel upgrade. The load failure before this message carries its
-   category. For an XDP upatch, a line ``XDP: attach <device>`` before
-   it names a device whose driver refused the program: a NIC added since
+   category. For an XDP upatch, a line ``xdp: the driver of <device>
+   refused the program`` before it names that device: a NIC added since
    the load, or a setting that survived the reboot, in the NIC's firmware
    or the hypervisor, such as LRO, header-data split or a device without
    multi-buffer XDP. A upatch whose uprobe target is gone, lies on a

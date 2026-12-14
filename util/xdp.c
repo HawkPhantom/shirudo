@@ -763,7 +763,7 @@ void xdp_devices_warn_unclassified(const struct xdp_device *devs,
 
 	for (i = 0; i < count; i++)
 		if (devs[i].unclassified_err)
-			pr_warn("XDP: cannot classify %s (ifindex %u), it sits out: %s",
+			pr_warn("xdp: cannot classify %s (ifindex %u), it sits out: %s",
 				devs[i].name, devs[i].ifindex,
 				strerror(-devs[i].unclassified_err));
 }

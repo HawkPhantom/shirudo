@@ -260,8 +260,8 @@ Cause: ``init`` restores the archive in name order and stops at the
 first upatch that fails, without unloading what it already loaded. The
 usual cause is a new kernel on which the upatch fails with
 ``verifier_rejected``, ``attach_target_missing`` or
-``kernel_abi_unsupported``. For an XDP upatch, a line ``XDP: attach
-<device>`` before it names a device whose driver refused the program: a
+``kernel_abi_unsupported``. For an XDP upatch, a line ``xdp: the driver
+of <device> refused the program`` before it names that device: a
 NIC added since the load, or a setting that survived the reboot, in the
 NIC's firmware or the hypervisor, such as LRO, header-data split or a
 device without multi-buffer XDP.

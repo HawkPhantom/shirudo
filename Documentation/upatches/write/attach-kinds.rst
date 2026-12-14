@@ -325,7 +325,7 @@ any BPF is loaded, and the journal names both builds:
 .. code-block:: text
 
    upatch: uprobe target <path> has build ID <hex>, the upatch was built for <hex>
-   uprobe target verification failed (binary_mismatch): Stale file handle
+   upatch: uprobe target verification failed (binary_mismatch): Stale file handle
 
 shirudo keeps that descriptor open and attaches with
 ``BPF_LINK_CREATE``, ``BPF_TRACE_UPROBE_MULTI`` and
@@ -660,55 +660,55 @@ a reconcile pass exits 1.
      - ``status``
    * - No native XDP, such as a bridge
      - none
-     - ``XDP: skipping <device> (ifindex <n>, class <c>): native XDP
+     - ``xdp: skipping <device> (ifindex <n>, class <c>): native XDP
        unsupported``
      - Skipped
      - Skipped
      - ``degraded``, ``no native XDP``
    * - No multi-buffer support
      - ``xdp_multibuf_unsupported``
-     - ``XDP: attach <device> (ifindex <n>): the device does not report
-       multi-buffer XDP support``
+     - ``xdp: cannot attach to <device> (ifindex <n>): the device does
+       not report multi-buffer XDP support``
      - Failed
      - Skipped, with a warning on every pass
      - ``degraded``, ``no multi-buffer XDP``
    * - The driver refuses in its current settings
      - ``xdp_driver_refused``
-     - ``XDP: the driver of <device> refused the program: <error>``
+     - ``xdp: the driver of <device> refused the program: <error>``
      - Failed
      - Skipped, with a warning on every pass
      - ``degraded``, ``not attached``
    * - Another XDP program on the device, in any mode
      - ``xdp_device_occupied``
-     - ``XDP: attach <device> (ifindex <n>): the device runs another XDP
-       program``
+     - ``xdp: cannot attach to <device> (ifindex <n>): the device runs
+       another XDP program``
      - Failed
      - Skipped, without a warning
      - ``degraded``, ``another XDP program attached``
    * - A link on another device, or a run outside the initial network
        namespace
      - ``attach_scope_mismatch``
-     - ``XDP: attach <device> (ifindex <n>): the link is not on the
-       device it was made for``
+     - ``xdp: cannot attach to <device> (ifindex <n>): the link is not on
+       the device it was made for``
      - Failed
      - Failed
      - No condition of its own
    * - The device changed or went away during the attach
      - none
-     - ``XDP: skipping <device> (ifindex <n>): <reason>``
+     - ``xdp: skipping <device> (ifindex <n>): <reason>``
      - Skipped
      - Skipped
      - None
    * - The driver name or devlink port cannot be read
      - none
-     - ``XDP: cannot classify <device> (ifindex <n>), it sits out:
+     - ``xdp: cannot classify <device> (ifindex <n>), it sits out:
        <error>``
      - Skipped
      - Skipped
      - ``degraded``, ``not classified: <error>``
    * - No device matches the mask
      - none
-     - ``XDP: no attachable interface matches signed class mask <n> yet``
+     - ``xdp: no attachable interface matches signed class mask <n> yet``
      - Loads and waits
      - Attaches when a device appears
      - ``ok``, location ``xdp (waiting for a device)``

@@ -271,8 +271,8 @@ A refusal for an artifact signed by a key the target does not trust:
 .. code-block:: console
 
    target# shirudo upatch load --report=- shirudo-test-foreign.upatch
-   BPF_PROG_LOAD (signed loader): Required key not available
-   loader verifier log:
+   upatch: BPF_PROG_LOAD of the signed loader failed: Required key not available
+   upatch: verifier log of the signed loader:
    signature verification failed: -126
 
 The report of that refusal names ``"phase":"signed_loader_load"``,

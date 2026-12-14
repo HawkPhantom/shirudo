@@ -92,7 +92,7 @@ test_xdp_success 'a device another program occupies is left alone' '
 	id=$("$H" query xdpc) && [ "$id" -gt 0 ] &&
 	out=$(reconcile 2>&1) &&
 	[ "$("$H" query xdpc)" = "$id" ] &&
-	! printf "%s\n" "$out" | grep -q "attach xdpc" &&
+	! printf "%s\n" "$out" | grep -q "attach to xdpc" &&
 	! ls "$B/$NAME" | grep -q "^link_" &&
 	"$SHIRUDO_BIN" status |
 		grep -q "XdpCovered *WARN .*$NAME on xdpc (another XDP program attached)" &&
@@ -149,7 +149,7 @@ test_xdp_success 'a driver refusing one device warns, spares the others and show
 	out=$(reconcile 2>&1) &&
 	[ "$("$H" query xdpc)" = 0 ] &&
 	[ "$("$H" query xdpe)" -gt 0 ] &&
-	printf "%s\n" "$out" | grep -q "attach xdpc" &&
+	printf "%s\n" "$out" | grep -q "attach to xdpc" &&
 	"$SHIRUDO_BIN" status | grep -q "XdpCovered *WARN .*$NAME on xdpc (no native XDP)"
 '
 
