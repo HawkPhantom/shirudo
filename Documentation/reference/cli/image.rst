@@ -24,15 +24,17 @@ Usage
    shirudo image build <filesystem.img> -o <prefix> [--kind config|runtime]
                        [--keys-dir <dir>] [--key <signing_key.pem>]
                        [--cert <cert.der>] [--salt <hex>] [--builder <path>]
-   shirudo image verify <prefix> --cert <certificate>
+   shirudo image verify <prefix> --cert <cert.der>
    shirudo image update <prefix>
    shirudo image stage <prefix>
    shirudo image stage --cancel
    shirudo image status [--json]
    shirudo image --list-cmds
 
-The subcommand names must be spelled out. ``image`` without a subcommand
-prints the usage and exits with 2. ``--list-cmds`` prints
+A subcommand name resolves as :doc:`shirudo` describes, so ``image
+stat`` runs ``status``. ``image`` without a subcommand prints the usage
+and exits with 2, and ``image <subcommand> --help`` prints the help of
+that subcommand. ``--list-cmds`` prints
 ``build``, ``verify``, ``update``, ``stage`` and ``status``, one a line.
 
 An image is four files that share a prefix: ``<prefix>.img`` (the ext4
@@ -70,8 +72,7 @@ image verify
 The helper reads ``<prefix>.roothash`` and ``<prefix>.p7s``, checks that
 ``--cert`` is an ML-DSA-87 certificate that signed the root hash, runs
 ``veritysetup verify`` on the data and hash files it opened, and prints the
-root hash. The arguments must come in exactly this order:
-``verify <prefix> --cert <certificate>``.
+root hash.
 
 image update
 ------------

@@ -55,23 +55,35 @@ static const struct opt_spec image_sign_opts[] = {
 		"the certificate, over --keys-dir" },
 };
 
-static const struct help_section image_sections[] = {
-	HELP_OPTIONS("verify options:", image_verify_opts),
-};
-
 static const struct help image_help = {
 	.usage	    = "shirudo image build <filesystem.img> -o <prefix> "
-		      "[--kind config|runtime]\n"
-		      "                     [--keys-dir <dir>] "
-		      "[--key <private.pem>] [--cert <cert.der>]\n"
-		      "                     [--salt <64-hex>]\n"
+		      "[<options>]\n"
 		      "       shirudo image verify <prefix> --cert <cert.der>",
-	.summary    = "build writes <prefix>.img, .verity, .roothash and .p7s "
-		      "from a 4096-byte\naligned ext4 file system image and "
-		      "refuses files that exist. Build and\noffline "
-		      "verification require veritysetup.",
-	.sections   = image_sections,
-	.n_sections = ARRAY_SIZE(image_sections),
+	.summary    = "Build a signed dm-verity image from a file system image, "
+		      "or verify one.\nBoth need veritysetup.",
+	.footer	    = "Examples:\n"
+		      "  shirudo image build config.ext4 -o config "
+		      "--keys-dir ~/shirudo-keys\n"
+		      "  shirudo image verify config --cert "
+		      "~/shirudo-keys/cert.der",
+};
+
+static const struct help_section image_verify_sections[] = {
+	HELP_OPTIONS("options:", image_verify_opts),
+};
+
+static const struct help image_verify_help = {
+	.usage	    = "shirudo image verify <prefix> --cert <cert.der>",
+	.summary    = "Check that <prefix>.p7s signs the root hash in "
+		      "<prefix>.roothash under\n--cert, and that the hash tree "
+		      "<prefix>.verity matches <prefix>.img, with\n"
+		      "veritysetup. Prints the root hash. Runs on the operator "
+		      "host.",
+	.sections   = image_verify_sections,
+	.n_sections = ARRAY_SIZE(image_verify_sections),
+	.footer	    = "Examples:\n"
+		      "  shirudo image verify config --cert "
+		      "~/shirudo-keys/cert.der",
 };
 
 static int __build_image(int argc, const char **argv)
@@ -268,8 +280,8 @@ static int image_verify_cmd(int argc, const char **argv)
 	struct opt_parser p;
 	int opt, ret;
 
-	OPT_INIT(&p, "image verify", image_verify_opts, &image_help, argc,
-		 argv, 2);
+	OPT_INIT(&p, "image verify", image_verify_opts, &image_verify_help,
+		 argc, argv, 2);
 	for (opt = opt_next(&p); opt != OPT_END; opt = opt_next(&p)) {
 		switch (opt) {
 		case IMAGE_VERIFY_CERT:
