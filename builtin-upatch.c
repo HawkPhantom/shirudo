@@ -3374,26 +3374,27 @@ static int persist_upatch(const __u8 *buf, size_t len, const char *name)
 	return seal_write_file(dst, buf, len, 0644);
 }
 
+struct op_args {
+	const char	*file;
+	const char	*expect_chain;
+	const char	*expect_version_id;
+	const char	*report;
+	bool		no_precheck;
+	bool		loaded_is_done;
+};
+
 /*
- * The options and the file of a load or an unload: 0 to go on, or the
- * status to exit with, 0 after help.
+ * The options and the file of a load or an unload into args, which the
+ * caller zeroed: 0 to go on, or the status to exit with, 0 after help.
  */
 static int parse_op_args(int argc, const char **argv, const char *verb,
-			 const struct help *help,
-			 const char **file, const char **expect_chain,
-			 const char **expect_version_id, bool *no_precheck,
-			 const char **report)
+			 const struct help *help, struct op_args *args)
 {
 	__u8 want[CHAIN_DIGEST_LEN];
 	struct opt_parser p;
 	char command[16];
 	int opt;
 
-	*file = NULL;
-	*expect_chain = NULL;
-	*expect_version_id = NULL;
-	*no_precheck = false;
-	*report = NULL;
 	if (strsprintf(command, sizeof(command), "upatch %s", verb) < 0)
 		return EXIT_USAGE;
 	OPT_INIT(&p, command, upatch_op_opts, help, argc, argv, 1);
@@ -3405,24 +3406,24 @@ static int parse_op_args(int argc, const char **argv, const char *verb,
 					  2 * CHAIN_DIGEST_LEN);
 				return EXIT_USAGE;
 			}
-			*expect_chain = p.value;
+			args->expect_chain = p.value;
 			break;
 		case UPATCH_OP_EXPECT_VERSION_ID:
-			*expect_version_id = p.value;
+			args->expect_version_id = p.value;
 			break;
 		case UPATCH_OP_NO_PRECHECK:
-			*no_precheck = true;
+			args->no_precheck = true;
 			break;
 		case UPATCH_OP_REPORT:
-			*report = p.value;
+			args->report = p.value;
 			break;
 		case OPT_ARG:
-			if (*file) {
+			if (args->file) {
 				opt_usage(&p, "unexpected argument '%s'",
 					  p.value);
 				return EXIT_USAGE;
 			}
-			*file = p.value;
+			args->file = p.value;
 			break;
 		case OPT_DONE:
 			return OPT_DONE;
@@ -3430,7 +3431,7 @@ static int parse_op_args(int argc, const char **argv, const char *verb,
 			return EXIT_USAGE;
 		}
 	}
-	if (!*file) {
+	if (!args->file) {
 		opt_usage(&p, "takes %s", help == &upatch_load_help ?
 			  "<file>" : "<directive>");
 		return EXIT_USAGE;
@@ -3674,15 +3675,6 @@ static int undo_unmeasured(struct op_report *rep, const char *op,
 	return ret;
 }
 
-struct load_args {
-	const char	*file;
-	const char	*expect_chain;
-	const char	*expect_version_id;
-	const char	*report;
-	bool		no_precheck;
-	bool		loaded_is_done;
-};
-
 /*
  * The mark of a upatch boot restore left out goes once it is loaded
  * again, or once its signer's directive says that it is to stay unloaded.
@@ -3697,7 +3689,7 @@ static void unrestored_forget(const char *op, const char *name)
 }
 
 /* fd, when it is one, is the file to read; args->file then only names it. */
-static int upatch_load(const struct load_args *args, int fd)
+static int upatch_load(const struct op_args *args, int fd)
 {
 	const char *file = args->file, *report = args->report;
 	char name[UPATCH_NAME_MAX + 1] = {};
@@ -3851,13 +3843,10 @@ done:
 
 static int cmd_upatch_load(int argc, const char **argv)
 {
-	struct load_args args = {};
+	struct op_args args = {};
 	int err;
 
-	err = parse_op_args(argc, argv, "load", &upatch_load_help,
-			    &args.file, &args.expect_chain,
-			    &args.expect_version_id, &args.no_precheck,
-			    &args.report);
+	err = parse_op_args(argc, argv, "load", &upatch_load_help, &args);
 	if (err)
 		return err == OPT_DONE ? 0 : err;
 	err = upatch_load(&args, -1);
@@ -3928,9 +3917,10 @@ static int java_unload_locked(const char *name,
 	return 0;
 }
 
-static int cmd_upatch_unload(int argc, const char **argv, int fd)
+/* fd, when it is one, is the file to read; args->file then only names it. */
+static int upatch_unload(const struct op_args *args, int fd)
 {
-	const char *file, *expect_chain, *expect_version_id, *report;
+	const char *file = args->file, *report = args->report;
 	struct op_report rep = { .op = "upatch_unload", .phase = "done" };
 	__u8 payload[UPATCH_PAYLOAD_HASH_LEN] = {};
 	char name[UPATCH_NAME_MAX + 1] = {};
@@ -3938,17 +3928,11 @@ static int cmd_upatch_unload(int argc, const char **argv, int fd)
 	char persisted[PATH_MAX];
 	struct upatch u = {};
 	__u8 *buf = NULL;
-	bool no_precheck;
 	size_t len = 0;
 
-	err = parse_op_args(argc, argv, "unload", &upatch_unload_help,
-			    &file, &expect_chain, &expect_version_id,
-			    &no_precheck, &report);
-	if (err)
-		return err == OPT_DONE ? 0 : err;
 	rep.path = file;
 
-	if (version_gate(expect_version_id, &rep, "unload") != 0)
+	if (version_gate(args->expect_version_id, &rep, "unload") != 0)
 		goto done;
 
 	/*
@@ -3997,9 +3981,9 @@ static int cmd_upatch_unload(int argc, const char **argv, int fd)
 		       UPATCHES_DIR, name) < 0)
 		goto done;
 
-	if (no_precheck) {
+	if (args->no_precheck) {
 		pr_warn("upatch unload: --no-precheck, pre-flight state check skipped");
-	} else if (upatch_preflight("upatch unload", expect_chain,
+	} else if (upatch_preflight("upatch unload", args->expect_chain,
 				    &rep) != 0) {
 		if (!rep.category)
 			rep_fail(&rep, "pre_flight", "tampered", EPERM,
@@ -4153,6 +4137,17 @@ done:
 		report_emit(report, &rep);
 	report_free(&rep);
 	return ret;
+}
+
+static int cmd_upatch_unload(int argc, const char **argv)
+{
+	struct op_args args = {};
+	int err;
+
+	err = parse_op_args(argc, argv, "unload", &upatch_unload_help, &args);
+	if (err)
+		return err == OPT_DONE ? 0 : err;
+	return upatch_unload(&args, -1);
 }
 
 /*
@@ -4403,7 +4398,7 @@ int upatch_leave(const char *name, __u32 type,
  */
 int upatch_install_fd(const char *path, int fd)
 {
-	const struct load_args args = {
+	const struct op_args args = {
 		.file		= path,
 		.no_precheck	= true,
 		.loaded_is_done	= true,
@@ -4419,9 +4414,12 @@ int upatch_install(const char *path)
 
 int upatch_remove_fd(const char *path, int fd)
 {
-	const char *argv[] = { "unload", "--no-precheck", path };
+	const struct op_args args = {
+		.file		= path,
+		.no_precheck	= true,
+	};
 
-	return cmd_upatch_unload(3, argv, fd);
+	return upatch_unload(&args, fd);
 }
 
 int upatch_remove(const char *path)
@@ -5880,7 +5878,7 @@ int cmd_upatch(int argc, const char **argv)
 	if (strcmp(canonical, "load") == 0)
 		return cmd_upatch_load(argc - 1, argv + 1);
 	if (strcmp(canonical, "unload") == 0)
-		return cmd_upatch_unload(argc - 1, argv + 1, -1);
+		return cmd_upatch_unload(argc - 1, argv + 1);
 	if (strcmp(canonical, "list") == 0)
 		return cmd_upatch_list(argc - 1, argv + 1);
 	if (strcmp(canonical, "get") == 0)
