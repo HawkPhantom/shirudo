@@ -210,10 +210,11 @@ from the config the target runs, and activate it.
 
       target# shirudo image update /workspace/shirudo/build/dev/config-1
       target# shirudo image status
-      Config root hash:      bcca2bcd9661e77b094bd4197b335482a3a168ef693e2fc6706a37b62d0bcce9
+      Root hash:             bcca2bcd9661e77b094bd4197b335482a3a168ef693e2fc6706a37b62d0bcce9
+      Next boot root hash:   none
       PCR:                   14
       Sequence:              2
-      TPM reset count:       1
+      Reset count:           1
       Restart count:         0
       Pending:               no
       Consistent:            yes
@@ -221,7 +222,7 @@ from the config the target runs, and activate it.
       Registered sources:
         dev
 
-   ``Config root hash`` is the hash the host printed, ``Pending`` is
+   ``Root hash`` is the hash the host printed, ``Pending`` is
    ``no`` and ``Consistent`` is ``yes``.
 
 7. Let the target's package commands and services reach the registry

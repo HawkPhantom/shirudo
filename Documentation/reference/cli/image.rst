@@ -308,11 +308,11 @@ Show the active selection:
 .. code-block:: console
 
    target# shirudo image status
-   Config root hash:      6d5ed552f4487728d1ccec8604ddb44b66b18e3430614c20bb4d284995f99f63
+   Root hash:             6d5ed552f4487728d1ccec8604ddb44b66b18e3430614c20bb4d284995f99f63
    Next boot root hash:   none
    PCR:                   14
    Sequence:              1
-   TPM reset count:       1
+   Reset count:           1
    Restart count:         0
    Pending:               no
    Consistent:            yes

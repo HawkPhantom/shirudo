@@ -232,16 +232,17 @@ while it runs.
    .. code-block:: console
 
       target# shirudo image status
-      Config root hash:      6d5ed552f4487728d1ccec8604ddb44b66b18e3430614c20bb4d284995f99f63
+      Root hash:             6d5ed552f4487728d1ccec8604ddb44b66b18e3430614c20bb4d284995f99f63
+      Next boot root hash:   none
       PCR:                   14
       Sequence:              1
-      TPM reset count:       1
+      Reset count:           1
       Restart count:         0
       Pending:               no
       Consistent:            yes
 
    This output is from a target that runs its boot config. After an
-   update, ``Config root hash`` is the root that ``image verify`` printed
+   update, ``Root hash`` is the root that ``image verify`` printed
    and ``Sequence`` is higher. ``Pending`` must be ``no`` and
    ``Consistent`` must be ``yes``. The command exits 1 when it is ``no``,
    and ``--json`` prints the same fields as one JSON document. If an

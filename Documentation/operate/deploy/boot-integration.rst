@@ -535,16 +535,16 @@ Boot and verify
    .. code-block:: console
 
       target# shirudo image status
-      Config root hash:      0bf6491fdc7bf8035c6a2ab68f205e966fd6e930003968d76b68c7cd357ad1cc
+      Root hash:             0bf6491fdc7bf8035c6a2ab68f205e966fd6e930003968d76b68c7cd357ad1cc
       Next boot root hash:   none
       PCR:                   14
       Sequence:              1
-      TPM reset count:       1
+      Reset count:           1
       Restart count:         1
       Pending:               no
       Consistent:            yes
 
-   ``Config root hash`` is the root of ``initial``, ``PCR`` is
+   ``Root hash`` is the root of ``initial``, ``PCR`` is
    ``config.pcr``, ``Pending`` is ``no`` and ``Consistent`` is ``yes``.
    The command exits 1 when the activation is pending or inconsistent,
    and ``--json`` prints the same fields as one JSON document.

@@ -1278,12 +1278,12 @@ int image_status(bool json)
 	/* A pending selection is checked by the next boot's init. */
 	ret = record.pending ? 0 : current_config();
 	if (!json) {
-		printf("%-22s %s\n", "Config root hash:", root);
+		printf("%-22s %s\n", "Root hash:", root);
 		printf("%-22s %s\n", "Next boot root hash:",
 		       next_root[0] ? next_root : "none");
 		printf("%-22s %d\n", "PCR:", record.pcr);
 		printf("%-22s %lld\n", "Sequence:", (long long)record.sequence);
-		printf("%-22s %lld\n", "TPM reset count:",
+		printf("%-22s %lld\n", "Reset count:",
 		       (long long)record.reset_count);
 		printf("%-22s %lld\n", "Restart count:",
 		       (long long)record.restart_count);

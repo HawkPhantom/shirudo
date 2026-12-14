@@ -63,8 +63,8 @@ to that command brings in line.
 | Register after `init` | `Register at boot:` | | `register_at_boot` | `attest predict` | text `register_at_boot:` |
 | Digest of an event | `Digest:` | DIGEST | `digest` | `status` eventlog | |
 | Name of the register's NV index | `NV name:` | | `nv_name` | `status` | |
-| Root hash of the active config | `Root hash:` | | `root_hash` | `image status`, `status` | `Config root hash:` in `image status`; `config_root` in the keepalive |
-| TPM resets so far | `Reset count:` | | `reset_count` | `image status`, `status` | `TPM reset count:` in `image status` |
+| Root hash of the active config | `Root hash:` | | `root_hash` | `image status`, `status` | `config_root` in the keepalive |
+| TPM resets so far | `Reset count:` | | `reset_count` | `image status`, `status` | |
 
 ## Packages
 
