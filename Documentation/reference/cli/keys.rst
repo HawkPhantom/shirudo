@@ -11,9 +11,9 @@ shirudo keys
 Show the key material this host holds, and vouch for or add a signing
 certificate.
 
-Runs on: any host for the display, the operator host for ``vouch``, and
-only a host without an active config image for ``add``. Requires: root on a target,
-with the runtime binary. Changes measured state: no.
+Runs on: any host for the display, the operator host for ``vouch`` and
+``add``. ``revoke`` refuses everywhere. Requires: root on a target, with
+the runtime binary. Changes measured state: no.
 
 Usage
 -----
@@ -26,7 +26,7 @@ Usage
    shirudo keys vouch <certificate> [-o <vouch> | --output <vouch>]
                       [--keys-dir <dir> | --keys-dir=<dir>]
                       [--key <signing-key>] [--cert <certificate>]
-   shirudo keys revoke
+   shirudo keys revoke [<fingerprint>]
    shirudo keys --list-cmds
 
 ``keys`` without a subcommand, or with an option first, shows the key
@@ -59,11 +59,11 @@ keys add
 directory, so that ``init`` enrolls it at the next boot:
 
 #. It refuses on a host with an active config image, which every
-   production target has, with ``target: add vouched BPF signers to the
-   signed config selected for boot and reboot to enroll them``. On such a
-   target, add vouched signers to the signed config image, select it
-   with ``shirudo image stage`` and reboot when appropriate (see
-   :doc:`/operate/maintain/keys`).
+   production target has, with ``keys add: a target enrolls signers only
+   from the signed config image selected for boot; add the vouched
+   certificate there and reboot``. On such a target, add vouched signers
+   to the signed config image, select it with ``shirudo image stage`` and
+   reboot when appropriate (see :doc:`/operate/maintain/keys`).
 #. It requires an ML-DSA-87 certificate and a trusted set under the keys
    directory, and refuses a certificate listed under ``<dir>/revoked``.
 #. The vouch must verify under a certificate already in the set. With the
@@ -93,7 +93,8 @@ for another certificate with this operator's key:
 keys revoke
 -----------
 
-``keys revoke`` takes no argument and always fails with:
+``keys revoke`` takes an optional fingerprint, changes nothing and
+always fails with:
 
 .. code-block:: none
 
@@ -174,12 +175,12 @@ Exit status
        including on a host with an active config image. ``vouch``: the
        key is unusable, the certificate cannot be read, is not ML-DSA-87
        or is the signing key's own, or signing or writing failed.
-       ``revoke``: always.
+       ``revoke``: always, but for a usage error.
    * - 2
      - A usage error: an unknown option or subcommand, an option given
        twice, a value missing or empty, a missing certificate or
-       ``--vouch``, or an extra argument. Or an unusable keys directory
-       path.
+       ``--vouch``, or an extra argument. Display: an unusable keys
+       directory path.
    * - 127
      - ``vouch``: ``shirudo`` cannot execute the helper.
 

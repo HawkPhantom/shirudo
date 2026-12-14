@@ -458,7 +458,7 @@ every verdict, ``tampered`` included. Parse ``.status`` of
      - 0; 1 on failure, and always on a target with a config image; 2 for
        a usage error.
    * - ``keys revoke``
-     - 1.
+     - 1; 2 for a usage error.
    * - ``config``
      - 0; 1 when the configuration cannot be loaded or ``map_export``,
        ``enroll`` or ``tls.classical_hosts`` is invalid; 2 for an unknown

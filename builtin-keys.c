@@ -481,8 +481,8 @@ static void keyring_absent(const struct keys_anchor *a, key_serial_t ret,
 }
 
 static const struct help_item keys_subcmds[] = {
-	{ "add", "trust a certificate an enrolled key vouched for (target)" },
-	{ "revoke", "stop trusting a certificate now and for good (target)" },
+	{ "add", "add a vouched certificate to a keys directory (operator)" },
+	{ "revoke", "refused: a signed config image revokes a signer" },
 	{ "vouch", "sign a vouch for a certificate (operator)" },
 };
 
@@ -506,7 +506,7 @@ static const struct help_section keys_help_sections[] = {
 static const struct help keys_help = {
 	.usage   = "shirudo keys [--keys-dir <dir>] [--json]\n"
 		   "       shirudo keys add <cert.der> --vouch <file>\n"
-		   "       shirudo keys revoke\n"
+		   "       shirudo keys revoke [<fingerprint>]\n"
 		   "       shirudo keys vouch <cert.der> [-o <file>]",
 	.summary = "Inspect the shirudo key material this host holds: the "
 		   "on-disk cert and\nsigning key (if present), the trusted "
@@ -623,14 +623,13 @@ static int keys_add(int argc, const char **argv)
 		return EXIT_USAGE;
 	}
 	if (image_config_active()) {
-		pr_err("target: add vouched BPF signers to the signed "
-		       "config selected for boot and reboot to enroll them");
+		pr_err("keys add: a target enrolls signers only from the signed config image selected for boot; add the vouched certificate there and reboot");
 		return 1;
 	}
 	keys_dir = keys_dir_resolve(keys_dir_arg);
 	if (strsprintf(revoked, sizeof(revoked), "%s/revoked", keys_dir) < 0) {
 		pr_err("keys add: keys directory path too long");
-		return 2;
+		return 1;
 	}
 
 	ret = keys_read_der(cert, &der, &der_sz);
@@ -721,9 +720,13 @@ out:
 }
 
 static const struct help keys_revoke_help = {
-	.usage = "shirudo keys revoke",
-	.summary = "Local revocation is disabled. Publish revocation records "
-		   "in a signed config image and activate it with image update.",
+	.usage = "shirudo keys revoke [<fingerprint>]",
+	.summary = "Refuse, and say how a signer is revoked: put its certificate "
+		   "under\nkeys/revoked/ in a signed config image and activate "
+		   "it with\n`shirudo image update`. A target changes no key on its "
+		   "own.",
+	.footer = "Examples:\n"
+		  "  shirudo image update https://config.example/shirudo/config",
 };
 
 static int format_key_event(const char *type, const char *fp_hex,
@@ -970,12 +973,28 @@ int keys_revoke_image(const __u8 *der, size_t size, bool boot)
 
 static int keys_revoke(int argc, const char **argv)
 {
-	if (argc == 2 && is_help(argv[1])) {
-		print_help(&keys_revoke_help);
-		return 0;
+	const char *fingerprint = NULL;
+	struct opt_parser p;
+	int opt;
+
+	opt_init(&p, "keys revoke", NULL, 0, &keys_revoke_help, argc, argv, 1);
+	for (opt = opt_next(&p); opt != OPT_END; opt = opt_next(&p)) {
+		switch (opt) {
+		case OPT_ARG:
+			if (fingerprint) {
+				opt_usage(&p, "unexpected argument '%s'",
+					  p.value);
+				return EXIT_USAGE;
+			}
+			fingerprint = p.value;
+			break;
+		case OPT_DONE:
+			return 0;
+		default:
+			return EXIT_USAGE;
+		}
 	}
-	pr_err("keys revoke: put revocation records in a signed config image, "
-	       "then run `shirudo image update`");
+	pr_err("keys revoke: put revocation records in a signed config image, then run `shirudo image update`");
 	return 1;
 }
 
