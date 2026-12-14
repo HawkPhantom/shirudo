@@ -49,11 +49,14 @@ With ``<upatch> <map>``, ``map`` reads the map:
 - A map is decoded through its BTF types when the build kept them
   (``shirudo build`` compiles with ``-g``).
 - When the upatch pins a serializer program for the map, ``map`` runs it
-  and prints the pages it returns. Such a read drains the serializer:
-  records it returns are gone for the next reader, the export timer
-  included. An interruption after the serializer clears the records can
-  lose the interval before the command prints, saves or sends it.
-  ``--peek`` reads the interval being collected without taking it.
+  and prints the pages it returns. Printed on standard output, the
+  pages are the interval being collected, which stays for the export
+  timer. An export, to a ``--json=<path>`` file or a collector with
+  ``--otel``, drains the serializer: records it returns are gone for the
+  next reader, the export timer included. An interruption after the
+  serializer clears the records can lose the interval before the
+  command saves or sends it. ``--peek`` exports the interval being
+  collected without taking it.
 - The human output shows at most 256 entries unless ``--show-full``.
   JSON and OTLP output have no limit.
 - ``--json`` prints one JSON line to standard output. ``--json=<path>``
@@ -112,7 +115,8 @@ Options
    * - ``--peek``
      - none
      - off
-     - Read serializer-backed maps without draining them.
+     - Export serializer-backed maps, or print them with ``--all``,
+       without draining them.
    * - ``--otel``
      - none
      - off
@@ -185,12 +189,12 @@ List the pinned maps of a target without any:
    Pinned maps (0):
      none
 
-Look at a serializer-backed map without taking its records from the
+Look at a serializer-backed map, which leaves its records to the
 exporter:
 
 .. code-block:: console
 
-   target# shirudo upatch map kernel-obs exec --json --peek
+   target# shirudo upatch map kernel-obs exec --json
 
 Send one map to a collector:
 

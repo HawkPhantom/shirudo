@@ -738,7 +738,8 @@ signed config image.
    * - ``t6138-upatch-integrity``
      - A mutated loader, the payload binding, links by pin or id
    * - ``t6139-serializer-runs``
-     - Repeated peeks and concurrent drains
+     - Repeated peeks, a printed map that is not drained, and concurrent
+       drains
    * - ``t6140-status-keyrings``
      - Status reports both keyrings with each certificate's frozen key
    * - ``t6141-policy-inheritance``

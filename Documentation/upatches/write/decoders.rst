@@ -245,11 +245,11 @@ Run it on a target
 ------------------
 
 7. Load the upatch on the target, then run the decoder against the live
-   map without draining it:
+   map, which printed on standard output is not drained:
 
    .. code-block:: console
 
-      target# shirudo-runtime upatch map <upatch> <map> --json --peek
+      target# shirudo-runtime upatch map <upatch> <map> --json
 
    ``shirudo-runtime`` is the command in the test VM, as
    :doc:`/upatches/test/testing`

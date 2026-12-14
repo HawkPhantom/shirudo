@@ -406,7 +406,7 @@ Look at a serializer-backed map without draining it with
 
 .. code-block:: console
 
-   target# shirudo upatch map kernel-obs exec --json --peek
+   target# shirudo upatch map kernel-obs exec --json
 
 Send one map to a collector with :doc:`cli/upatch-map`:
 

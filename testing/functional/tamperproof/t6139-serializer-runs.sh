@@ -4,8 +4,9 @@
 #
 # t6139 -- repeated and concurrent serializer runs neither lose nor change
 # records. A peek leaves the interval as it was, so two peeks report the
-# same records; two drains started at once take turns at the operation
-# lock, and every record ends up in exactly one of them, counted whole.
+# same records, and so does printing the table, which peeks; two drains
+# started at once take turns at the operation lock, and every record
+# ends up in exactly one of them, counted whole.
 # The records are the execs of a marker program kernel-obs observes.
 
 cd "$(dirname "$0")/../.."
@@ -62,6 +63,14 @@ test_expect_success 'two peeks report the same records' '
 	export_exec "$W/peek2.ndjson" --peek &&
 	[ "$(execs "$W/peek1.ndjson")" = "$RUNS" ] &&
 	[ "$(execs "$W/peek2.ndjson")" = "$RUNS" ]
+'
+
+test_expect_success 'printing the table takes none of its records' '
+	"$SHIRUDO_BIN" upatch map kernel-obs exec --json >"$W/look.ndjson" &&
+	"$SHIRUDO_BIN" upatch map kernel-obs exec >/dev/null &&
+	[ "$(execs "$W/look.ndjson")" = "$RUNS" ] &&
+	export_exec "$W/peek3.ndjson" --peek &&
+	[ "$(execs "$W/peek3.ndjson")" = "$RUNS" ]
 '
 
 test_expect_success 'two drains at once take each record once and whole' '

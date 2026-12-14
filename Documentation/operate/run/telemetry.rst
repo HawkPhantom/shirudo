@@ -347,11 +347,11 @@ Check the pipeline
 
    .. code-block:: console
 
-      target# shirudo upatch map <upatch> <map> --peek
+      target# shirudo upatch map <upatch> <map>
 
-   ``<upatch>`` and ``<map>`` are names from the list. ``--peek`` asks
-   the serializer for the interval it is collecting and leaves it for
-   the timer.
+   ``<upatch>`` and ``<map>`` are names from the list. Printed on
+   standard output, a map's serializer returns the interval it is
+   collecting and leaves it for the timer.
 
 #. Check that the timers run:
 

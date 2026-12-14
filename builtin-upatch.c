@@ -353,7 +353,7 @@ static const struct opt_spec upatch_map_opts[] = {
 	[UPATCH_MAP_SHOW_FULL] = { "--show-full", 0, 0, NULL,
 		"lift the per-map 256-entry truncation cap" },
 	[UPATCH_MAP_PEEK] = { "--peek", 0, 0, NULL,
-		"read serializer-backed maps without draining them" },
+		"export serializer-backed maps without draining them" },
 	[UPATCH_MAP_OTEL] = { "--otel", 0, 0, NULL,
 		"export maps through signed decoders or automatic classification" },
 	[UPATCH_MAP_OTEL_ENDPOINT] = { "--otel-endpoint", 0, 0, "<url>",
@@ -4728,6 +4728,13 @@ static int cmd_upatch_map(int argc, const char **argv)
 				return 1;
 		}
 	}
+
+	/*
+	 * A serializer hands each record to one reader. Only an export takes
+	 * them, so that a look at a map leaves them to the export timer.
+	 */
+	if (!all && !json_path && !otel)
+		peek = true;
 
 	if ((otel_opts.endpoint || otel_opts.s3_uri ||
 	     opt_given(&p, UPATCH_MAP_OTEL_INSECURE) ||

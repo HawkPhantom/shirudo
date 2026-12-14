@@ -419,12 +419,12 @@ Watch the data
 
    .. code-block:: console
 
-      target# shirudo upatch map exec-count execs --json --peek
+      target# shirudo upatch map exec-count execs --json
       {"execs":[{"command":"modprobe","count":16},{"command":"shirudo","count":11},{"command":"shirudo-runtime","count":11},{"command":"date","count":8},...]}
 
    The command prints the decoder's result as one JSON document,
-   shortened here, or the decoder's error. ``--peek`` leaves a serializer-backed map undrained;
-   a hash map is never drained.
+   shortened here, or the decoder's error. Printed on standard output,
+   a serializer-backed map is not drained; a hash map never is.
 
 Update it
 ---------

@@ -1599,8 +1599,8 @@ therefore neither reads nor drains the maps, and reads the identity
 only through a runtime command such as ``shirudo status``.
 
 The boundary is the command interface: root can run the runtime binary,
-and ``shirudo upatch map`` drains a serializer unless ``--peek`` is
-given (R2).
+and an export by ``shirudo upatch map`` drains a serializer unless
+``--peek`` is given (R2).
 
 .. rst-class:: facts
 
