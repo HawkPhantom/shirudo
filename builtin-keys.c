@@ -277,8 +277,11 @@ static int dump_signing_key(const char *pkey_path,
 	}
 
 	priv = read_priv_pem(pkey_path);
-	if (!priv)
+	if (!priv) {
+		if (keys_json)
+			json_kv_null(keys_json, "signing_key");
 		return -1;
+	}
 	if (format_pkey_algorithm(priv, alg_s, sizeof(alg_s)))
 		strscpy_literal(alg_s, "?");
 	if (keys_json) {
@@ -325,16 +328,14 @@ static int keys_dump_disk_material(const char *cert_path,
 	int ret;
 
 	cert = read_cert_der(cert_path);
-	if (!cert)
-		return 1;
-
-	pub = X509_get0_pubkey(cert);
-	if (!pub) {
+	pub = cert ? X509_get0_pubkey(cert) : NULL;
+	if (!pub || compute_spki_fpr(pub, cert_spki_fpr) != 0) {
 		X509_free(cert);
-		return 1;
-	}
-	if (compute_spki_fpr(pub, cert_spki_fpr) != 0) {
-		X509_free(cert);
+		/* The document keeps its keys; the error says why. */
+		if (keys_json) {
+			json_kv_null(keys_json, "cert");
+			json_kv_null(keys_json, "signing_key");
+		}
 		return 1;
 	}
 

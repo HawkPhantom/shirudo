@@ -127,12 +127,12 @@ Options
      - none
      - off
      - Print the key material as one JSON object: ``schema`` (1),
-       ``cert`` and ``signing_key`` (objects, or ``null`` when absent),
-       ``trusted_set`` (a list of ``fingerprint``, ``cert_sha256``,
-       ``primary`` and ``voucher``), ``certs_revoked`` and
-       ``certs_unvouched`` (its counts, ``null`` without a set) and ``keyrings`` (``.bpf`` and
-       ``.dm-verity``, each with ``present``, ``serial``,
-       ``frozen_serial`` and ``members``).
+       ``cert`` and ``signing_key`` (objects, or ``null`` when absent or
+       unreadable), ``trusted_set`` (a list of ``fingerprint``,
+       ``cert_sha256``, ``primary`` and ``voucher``), ``certs_revoked``
+       and ``certs_unvouched`` (its counts, ``null`` without a set) and
+       ``keyrings`` (``.bpf`` and ``.dm-verity``, each with ``present``,
+       ``serial``, ``frozen_serial`` and ``members``).
    * - ``--vouch``
      - ``<file>``
      - none, required

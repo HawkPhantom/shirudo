@@ -76,6 +76,25 @@ if [ "$have_mldsa" = 1 ]; then
 		grep -q "Matches cert: *yes" "$tmp/keys.out"
 	'
 
+	test_expect_success 'keys --json keeps cert and signing_key it cannot read' '
+		mkdir "$tmp/bad" &&
+		printf garbage >"$tmp/bad/cert.der" &&
+		! "$SHIRUDO" keys --json --keys-dir "$tmp/bad" \
+			>"$tmp/bad.json" 2>/dev/null &&
+		python3 -c "import json, sys
+d = json.load(open(sys.argv[1]))
+assert d[\"cert\"] is None and d[\"signing_key\"] is None, d" \
+			"$tmp/bad.json" &&
+		cp "$tmp/keys/cert.der" "$tmp/bad/cert.der" &&
+		printf garbage >"$tmp/bad/signing_key.pem" &&
+		! "$SHIRUDO" keys --json --keys-dir "$tmp/bad" \
+			>"$tmp/bad.json" 2>/dev/null &&
+		python3 -c "import json, sys
+d = json.load(open(sys.argv[1]))
+assert d[\"cert\"][\"path\"] and d[\"signing_key\"] is None, d" \
+			"$tmp/bad.json"
+	'
+
 	test_expect_success 'genkey refuses to overwrite without --force' '
 		! "$SHIRUDO" genkey --keys-dir "$tmp/keys" >/dev/null 2>&1 &&
 		"$SHIRUDO" genkey --keys-dir "$tmp/keys" --force >/dev/null 2>&1
