@@ -319,7 +319,7 @@ Refusals before a command runs
 On an enforcing target every command except ``init``, ``genkey``,
 ``build``, ``help``, ``version``, ``image build`` and ``image verify``
 passes a gate first. A refusal prints ``shirudo: image state:
-<strerror>`` and exits 1.
+<strerror>``, or names the option it refuses, and exits 1.
 
 .. list-table::
    :header-rows: 1
@@ -327,9 +327,11 @@ passes a gate first. A refusal prints ``shirudo: image state:
 
    * - Message
      - Cause
+   * - ``<command>: <option> is refused on a target, which takes keys
+       and TPM settings only from its authenticated images``
+     - An argument starts with ``--keys-dir``, ``--cert`` or ``--tcti``.
    * - ``shirudo: image state: Operation not permitted``
-     - An argument starts with ``--keys-dir``, ``--cert`` or ``--tcti``,
-       or a forbidden environment variable is set (see
+     - A forbidden environment variable is set (see
        :doc:`/reference/environment`).
    * - ``shirudo: image state: Permission denied``
      - The binary is not the runtime binary, so the LSM refuses it access

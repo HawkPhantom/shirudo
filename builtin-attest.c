@@ -646,8 +646,7 @@ static int attest_enter(int argc, const char **argv)
 	if (attest_unentered)
 		return 0;
 	ret = image_enter("attest", argc, argv);
-
-	if (ret)
+	if (ret < 0)
 		pr_err("shirudo: image state: %s", strerror(-ret));
 	return ret;
 }

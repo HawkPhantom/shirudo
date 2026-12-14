@@ -1138,6 +1138,35 @@ static int status_config(int state)
 	return 0;
 }
 
+/* An option whose value a target takes only from its authenticated images. */
+static const char *operator_option(const char *arg)
+{
+	if (str_has_prefix(arg, "--keys-dir"))
+		return "--keys-dir";
+	if (str_has_prefix(arg, "--cert"))
+		return "--cert";
+	if (str_has_prefix(arg, "--tcti"))
+		return "--tcti";
+	return NULL;
+}
+
+static bool refuse_operator_option(const char *command, int argc,
+				   const char **argv)
+{
+	const char *sub = argc > 1 && argv[1][0] != '-' ? argv[1] : NULL;
+
+	for (int i = 1; i < argc; i++) {
+		const char *name = operator_option(argv[i]);
+
+		if (!name)
+			continue;
+		pr_err("%s%s%s: %s is refused on a target, which takes keys and TPM settings only from its authenticated images",
+		       command, sub ? " " : "", sub ? sub : "", name);
+		return true;
+	}
+	return false;
+}
+
 int image_enter(const char *command, int argc, const char **argv)
 {
 	struct identity identity;
@@ -1168,12 +1197,8 @@ int image_enter(const char *command, int argc, const char **argv)
 	ret = load_runtime_config(false);
 	if (ret)
 		return ret;
-	for (int i = 1; i < argc; i++) {
-		if (str_has_prefix(argv[i], "--keys-dir") ||
-		    str_has_prefix(argv[i], "--cert") ||
-		    str_has_prefix(argv[i], "--tcti"))
-			return -EPERM;
-	}
+	if (refuse_operator_option(command, argc, argv))
+		return 1;
 	if (!strcmp(command, "image"))
 		return open_update();
 	ret = current_config();

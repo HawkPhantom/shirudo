@@ -201,16 +201,17 @@ state of the target:
   ``/run/shirudo/bpffs/identity`` does not exist or cannot be read, the
   gate does nothing. Operator hosts are in this state.
 - Where enforcement is up, the gate reads the frozen identity, loads the
-  authenticated bootstrap and runtime settings, and then refuses with
-  ``EPERM``:
+  authenticated bootstrap and runtime settings, and then refuses:
 
+  - with ``EPERM``, any of the environment variables
+    ``SHIRUDO_KEYS_DIR``, ``SHIRUDO_TPM_TCTI``,
+    ``SHIRUDO_TPM_OWNER_AUTH``, ``SHIRUDO_EVENTLOG_PATH``,
+    ``SHIRUDO_EVENTLOG_PENDING_PATH`` and ``SHIRUDO_INITRD_RELEASE``,
+    with ``bootstrap override <name> is forbidden``,
   - any argument that begins with ``--keys-dir``, ``--cert`` or
-    ``--tcti``,
-  - any of the environment variables ``SHIRUDO_KEYS_DIR``,
-    ``SHIRUDO_TPM_TCTI``, ``SHIRUDO_TPM_OWNER_AUTH``,
-    ``SHIRUDO_EVENTLOG_PATH``, ``SHIRUDO_EVENTLOG_PENDING_PATH`` and
-    ``SHIRUDO_INITRD_RELEASE``, with ``bootstrap override <name> is
-    forbidden``.
+    ``--tcti``, with ``<command>: <option> is refused on a target,
+    which takes keys and TPM settings only from its authenticated
+    images``.
 
 - The gate then requires a config activation that is complete and
   consistent with its records. While an activation is pending or cannot

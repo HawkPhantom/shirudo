@@ -104,18 +104,26 @@ Action
    - A different TPM is an incident, see
      :doc:`/operate/troubleshoot/incident-tampered`.
 
+``<command>: --cert is refused on a target``
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Meaning
+   The command carries an option whose value a production target takes
+   only from its authenticated images: ``--keys-dir``, ``--cert`` or
+   ``--tcti``. ``attest verify`` and ``attest predict`` with ``--cert``
+   run on the operator host, not on a target.
+
+Action
+   - Drop the option, or run the command on the operator host.
+
 ``shirudo: image state: Operation not permitted``
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Meaning
-   The command carries a setting that a production target takes only
-   from its authenticated images.
+   The environment carries a setting that a production target takes
+   only from its authenticated images.
 
 Causes
-   - An argument starts with ``--keys-dir``, ``--cert`` or ``--tcti``.
-     A target refuses all three, so ``attest verify`` and ``attest
-     predict`` with ``--cert=`` run on the operator host, not on a
-     target.
    - The message follows ``bootstrap override <name> is forbidden``: the
      environment sets one of ``SHIRUDO_KEYS_DIR``, ``SHIRUDO_TPM_TCTI``,
      ``SHIRUDO_TPM_OWNER_AUTH``, ``SHIRUDO_EVENTLOG_PATH``,
@@ -124,7 +132,6 @@ Causes
      ``init: authenticated image settings: Operation not permitted``.
 
 Action
-   - Drop the argument, or run the command on the operator host.
    - Unset the variable in your shell, or remove it from the
      environment file of the unit: ``/etc/shirudo/map-export.env`` or
      ``/etc/shirudo/bpm/environment``.
