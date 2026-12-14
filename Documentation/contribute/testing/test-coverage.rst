@@ -1098,7 +1098,8 @@ signed config image.
        and no record added. A signed config that names another tree
        takes the node off the stuck one, with a ``tree_leave`` event at
        the cursor it stopped at, and the node applies the other tree to
-       its head, with ``status`` ``ok``
+       its head, with ``status`` ``ok`` and a ``state.json`` that names
+       the repository it synced that tree from
    * - ``t7123-bpm-tree-limit``
      - In ``functional/bpm-limit/``, a VM of its own, run only when the
        family is named. The test build lowers the upatches a target

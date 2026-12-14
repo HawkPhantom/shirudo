@@ -535,6 +535,11 @@ The publication the node last accepted and how far it got.
        selector does not match.
    * - ``projection_root``, ``projection_root_tpm``
      - The node's projection root, see ``tree-eventlog``.
+   * - ``endpoint``, ``reference``
+     - The repository and the reference the node last synced the tree
+       from, as ``upatch-tree.conf`` or the tree service named them.
+       Empty until the first sync. A leave reads the tree there again
+       when its scan finds a damaged artifact, see `Leaving a tree`_.
 
 A sync records a publication, each segment of a walk in turn, once it
 passes the checks above and an interrupted operation is completed, and
@@ -714,16 +719,31 @@ payload and not loaded, as after a load or an upgrade cut short, loses
 its archive without an unload event, so that the next boot does not
 restore a upatch of a tree the node has left.
 
-A leave whose scan cannot tell what the tree loaded fails under
+A scan that finds an artifact it cannot read, or one whose bytes no
+longer hash to the layer digest in its name, repairs the cache and scans
+once more. The repair reads the tree again at the ``endpoint`` and
+``reference`` of ``state.json``, from the publication the reference
+names back to the first segment, each held to its signature and to the
+segment after it. For every operation whose artifact the cache holds
+damaged, it fetches the artifact from the operation's repository as a
+sync does and replaces the file with the bytes the layer digest
+addresses. A warning names the tree and where it is read. The repair
+fetches nothing for a state without an ``endpoint``, which a node has
+before its first sync, and a dry run makes none.
+
+A leave whose scan still cannot tell what the tree loaded fails under
 ``leave_unload`` before it records or unloads anything, and the node
-stays on its tree: an artifact that cannot be read or whose bytes no longer hash to
-the layer digest in its name (``EKEYREJECTED``), or a pin directory or
-Java archive of an artifact's name that cannot be read. A line before
-the failure names the artifact. An artifact that still hashes to its
-name and is no upatch is passed over, as the cache takes a blob before
-the sync checks it and such a blob never loaded. A leave that an
-earlier sync recorded scans again, and one whose scan fails then keeps
-its record and fails every sync until the artifact is intact.
+stays on its tree: an artifact that cannot be read or whose bytes no
+longer hash to the layer digest in its name (``EKEYREJECTED``) and that
+the repair did not fetch, because the tree can no longer be read where
+the node synced it or its registry no longer serves the artifact, or a
+pin directory or Java archive of an artifact's name that cannot be read.
+A line before the failure names the artifact. An artifact that still
+hashes to its name and is no upatch is passed over, as the cache takes a
+blob before the sync checks it and such a blob never loaded. A leave
+that an earlier sync recorded scans again, with the same repair, and one
+whose scan fails then keeps its record and fails every sync until the
+artifact is intact.
 
 A sync that finds ``tree-leaving.json`` finishes that leave before it
 reads ``upatch-tree.conf``, whatever the file names by then. Every step

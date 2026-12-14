@@ -790,6 +790,10 @@ int tree_state_read(struct tree_state *out)
 		{ "head_seq", JSON_T_INT, &out->head_seq, 0, 0, NULL, 0 },
 		{ "segment_base_seq", JSON_T_INT, &out->segment_base_seq, 0, 0,
 		  NULL, 0 },
+		{ "endpoint", JSON_T_STRING, out->endpoint,
+		  sizeof(out->endpoint), 0, NULL, 0 },
+		{ "reference", JSON_T_STRING, out->reference,
+		  sizeof(out->reference), 0, NULL, 0 },
 	};
 	int ret;
 
@@ -845,6 +849,8 @@ int tree_state_write(const struct tree_state *s)
 	json_kv_string(&e, "manifest_digest", s->manifest_digest);
 	json_kv_int(&e, "head_seq", s->head_seq);
 	json_kv_int(&e, "segment_base_seq", s->segment_base_seq);
+	json_kv_string(&e, "endpoint", s->endpoint);
+	json_kv_string(&e, "reference", s->reference);
 	json_obj_close(&e);
 	if (e.err)
 		return e.err;

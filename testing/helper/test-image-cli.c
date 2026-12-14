@@ -87,7 +87,7 @@ int main(int argc, const char **argv)
 
 		strscpy_literal(config.endpoint, "oci://example.invalid/tree");
 		strscpy_literal(config.reference, "latest");
-		ret = tree_source_open(&config, &source);
+		ret = tree_source_open(config.endpoint, &source);
 		if (!ret)
 			ret = tree_fetch_checked(&source, config.reference,
 						 &publication, digest,

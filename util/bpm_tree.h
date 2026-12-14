@@ -123,6 +123,13 @@ struct tree_state {
 	char manifest_digest[128];
 	__s64 head_seq;
 	__s64 segment_base_seq;
+	/*
+	 * The repository and the reference the node last synced the tree
+	 * from, or "" before its first sync: a leave reads the tree there
+	 * again for an artifact its cache no longer holds whole.
+	 */
+	char endpoint[512];
+	char reference[128];
 };
 
 int tree_parse(const char *body, size_t len,

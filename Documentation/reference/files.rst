@@ -176,8 +176,9 @@ the label as foreign. In the initrd, ``init`` binds
      - ``bpm tree sync``
      - ``0600``
      - Tree cursor: tree id, last sequence number and projection root,
-       and the generation, manifest digest and head of the publication
-       the target last accepted.
+       the generation, manifest digest and head of the publication
+       the target last accepted, and the repository and reference it
+       last synced the tree from.
    * - ``bpm/upatch-tree/tree-eventlog``
      - ``bpm tree sync``
      - ``0600``

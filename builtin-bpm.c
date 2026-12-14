@@ -1621,13 +1621,12 @@ static void tree_source_clear(struct tree_source *src)
 }
 
 /* The signing set is loaded once, for every segment a walk fetches. */
-static int tree_source_open(const struct bpm_tree_config *cfg,
-			    struct tree_source *src)
+static int tree_source_open(const char *endpoint, struct tree_source *src)
 {
 	int ret;
 
-	ret = bpm_oci_parse_tree_repo(cfg->endpoint, &src->c,
-				      src->repository, sizeof(src->repository));
+	ret = bpm_oci_parse_tree_repo(endpoint, &src->c, src->repository,
+				      sizeof(src->repository));
 	if (ret || !image_config_active())
 		return ret;
 	src->trusted = xcalloc(1, sizeof(*src->trusted));
@@ -2615,7 +2614,7 @@ static int cmd_bpm_tree_sync(const struct bpm_tree_config *cfg, bool dry_run,
 		sync.have_state = true;
 	else if (ret != -ENOENT)
 		goto out;
-	ret = tree_source_open(cfg, &src);
+	ret = tree_source_open(cfg->endpoint, &src);
 	if (ret)
 		goto out;
 	ret = tree_fetch_checked(&src, cfg->reference, &pub, manifest_digest,
@@ -2634,6 +2633,10 @@ static int cmd_bpm_tree_sync(const struct bpm_tree_config *cfg, bool dry_run,
 		goto out;
 	if (!sync.have_state)
 		tree_state_start(&sync.state, pub.tree_id);
+	bpm_copy_string(sync.state.endpoint, sizeof(sync.state.endpoint),
+			cfg->endpoint);
+	bpm_copy_string(sync.state.reference, sizeof(sync.state.reference),
+			cfg->reference);
 	if (!sync.state.last_seq) {
 		ret = tree_rejoin_check(&pub);
 		if (ret) {
@@ -3456,10 +3459,12 @@ static int tree_leave_item_parse(const void *blob, size_t len,
  * node keeps no record of who loaded a upatch: what the tree fetched and
  * what is loaded under the same name with the same payload stands for it.
  * An artifact that cannot be read, or is no longer the bytes its name
- * addresses, may be such a record and fails the leave. One that is intact
- * and no upatch never loaded: the cache takes a blob before it is checked.
+ * addresses, may be such a record: it fails the leave and sets *damaged,
+ * for a repair of the cache. One that is intact and no upatch never
+ * loaded: the cache takes a blob before it is checked.
  */
-static int tree_leave_item_of(const char *file, struct tree_leave_item *item)
+static int tree_leave_item_of(const char *file, struct tree_leave_item *item,
+			      bool *damaged)
 {
 	char path[PATH_MAX];
 	size_t len;
@@ -3470,9 +3475,15 @@ static int tree_leave_item_of(const char *file, struct tree_leave_item *item)
 		       file) < 0)
 		return -ENAMETOOLONG;
 	ret = read_file(path, BPM_MAX_PACKAGE_BYTES, &blob, &len);
-	if (!ret) {
-		ret = tree_artifact_intact(file, blob, len) ?
-		      tree_leave_item_parse(blob, len, item) : -EKEYREJECTED;
+	if (ret) {
+		*damaged = true;
+	} else {
+		if (tree_artifact_intact(file, blob, len)) {
+			ret = tree_leave_item_parse(blob, len, item);
+		} else {
+			*damaged = true;
+			ret = -EKEYREJECTED;
+		}
 		xfree(blob, len + 1);
 	}
 	if (ret < 0)
@@ -3481,8 +3492,12 @@ static int tree_leave_item_of(const char *file, struct tree_leave_item *item)
 	return ret;
 }
 
-/* The upatches a leave unloads, sorted by name, each once. */
-static int tree_leave_items(struct tree_leave_item **out, size_t *n_out)
+/*
+ * The upatches a leave unloads, sorted by name, each once. *damaged is set
+ * when the pass failed on an artifact the cache no longer holds whole.
+ */
+static int tree_leave_items(struct tree_leave_item **out, size_t *n_out,
+			    bool *damaged)
 {
 	struct tree_leave_item *items, item;
 	struct dirent *entry;
@@ -3492,6 +3507,7 @@ static int tree_leave_items(struct tree_leave_item **out, size_t *n_out)
 
 	*out = NULL;
 	*n_out = 0;
+	*damaged = false;
 	dir = opendir(BPM_TREE_ARTIFACTS_DIR);
 	if (!dir)
 		return errno == ENOENT ? 0 : -errno;
@@ -3511,7 +3527,7 @@ static int tree_leave_items(struct tree_leave_item **out, size_t *n_out)
 		if (len <= strlen(".upatch") ||
 		    strcmp(entry->d_name + len - strlen(".upatch"), ".upatch"))
 			continue;
-		loaded = tree_leave_item_of(entry->d_name, &item);
+		loaded = tree_leave_item_of(entry->d_name, &item, damaged);
 		if (loaded < 0)
 			ret = loaded;
 		if (loaded != 1)
@@ -3537,13 +3553,110 @@ static int tree_leave_items(struct tree_leave_item **out, size_t *n_out)
 	return 0;
 }
 
+/*
+ * Fetch the artifact a names again when the cache holds a file under its
+ * name that is no longer what was fetched. An artifact the cache does not
+ * hold is none the tree loaded.
+ */
+static int tree_artifact_repair(const struct tree_artifact *a)
+{
+	char cache[PATH_MAX];
+	const char *layer;
+
+	if (tree_artifact_path(a, cache, sizeof(cache), &layer) ||
+	    access(cache, F_OK) || tree_artifact_cached(cache, layer))
+		return 0;
+	return tree_artifact_fetch(a, cache);
+}
+
+static int tree_segment_repair(const struct tree_publication *pub)
+{
+	int ret = 0;
+
+	for (int i = 0; i < pub->n_operations && !ret; i++)
+		ret = tree_artifact_repair(&pub->operations[i].artifact);
+	return ret;
+}
+
+/*
+ * A cached artifact that is no longer the bytes its name addresses tells
+ * a leave nothing about what the tree loaded, and no sync fetches the
+ * artifact of an applied operation again. The operations of the tree name
+ * each artifact with its repository, so the node reads the tree again
+ * where its state says it last synced it, from the first segment, and
+ * fetches such a file from there. The publications are held to their
+ * signatures and their chain alone: what is fetched is held to the digest
+ * in its name, whichever publication named it.
+ */
+static int tree_cache_repair(void)
+{
+	char digest[BPM_MAX_DIGEST], seg_digest[BPM_MAX_DIGEST];
+	struct tree_publication pub = {};
+	struct tree_source src = {};
+	struct tree_walk walk = {};
+	struct tree_state state;
+	int ret;
+
+	ret = tree_state_read(&state);
+	if (ret)
+		return ret;
+	if (!state.endpoint[0])
+		return -ENOENT;
+	pr_warn("bpm tree sync: reading tree %s again at %s for the artifacts its cache no longer holds whole",
+		state.tree_id, state.endpoint);
+	ret = tree_source_open(state.endpoint, &src);
+	if (!ret)
+		ret = tree_fetch_checked(&src, state.reference, &pub, digest,
+					 sizeof(digest));
+	if (!ret)
+		ret = tree_publication_expected(&pub, state.tree_id);
+	if (!ret)
+		ret = tree_walk_back(&src, &pub, digest, 0, &walk);
+	for (size_t i = walk.n; !ret && i-- > 1;) {
+		struct tree_publication seg = {};
+
+		ret = tree_walk_segment(&src, &walk.segments[i], &seg,
+					seg_digest, sizeof(seg_digest));
+		if (!ret)
+			ret = tree_segment_repair(&seg);
+		tree_publication_free(&seg);
+	}
+	if (!ret)
+		ret = tree_segment_repair(&pub);
+	tree_walk_free(&walk);
+	tree_publication_free(&pub);
+	tree_source_clear(&src);
+	return ret;
+}
+
+/*
+ * tree_leave_items(), with a repair of the cache and a second pass when
+ * the first one failed on a damaged artifact. The second pass decides: a
+ * repair that stopped early may have fetched what the leave needs.
+ */
+static int tree_leave_items_repaired(struct tree_leave_item **out,
+				     size_t *n_out)
+{
+	bool damaged;
+	int ret;
+
+	ret = tree_leave_items(out, n_out, &damaged);
+	if (!ret || !damaged)
+		return ret;
+	ret = tree_cache_repair();
+	if (ret)
+		pr_warn("bpm tree sync: the artifact cache was not repaired: %s",
+			strerror(-ret));
+	return tree_leave_items(out, n_out, &damaged);
+}
+
 static int tree_leave_unload(void)
 {
 	struct tree_leave_item *items;
 	size_t n, i;
 	int ret;
 
-	ret = tree_leave_items(&items, &n);
+	ret = tree_leave_items_repaired(&items, &n);
 	if (ret)
 		return ret;
 	for (i = 0; i < n && ret >= 0; i++)
@@ -3821,7 +3934,7 @@ static int tree_leave_check(const struct bpm_tree_config *cfg,
 	struct tree_walk walk = {};
 	int ret;
 
-	ret = tree_source_open(cfg, &src);
+	ret = tree_source_open(cfg->endpoint, &src);
 	if (!ret)
 		ret = tree_fetch_checked(&src, cfg->reference, &pub, digest,
 					 sizeof(digest));
@@ -3858,14 +3971,18 @@ static int tree_leave_check(const struct bpm_tree_config *cfg,
  * Whether the leave can tell what the tree loaded. Asked before the leave
  * is recorded: a recorded leave is finished before anything else, so one
  * whose scan fails would keep the node from its tree and from any other.
+ * A dry run fetches nothing, so it reports a cache the leave would repair
+ * as one it cannot read.
  */
-static int tree_leave_scan(void)
+static int tree_leave_scan(bool dry_run)
 {
 	struct tree_leave_item *items;
+	bool damaged;
 	size_t n;
 	int ret;
 
-	ret = tree_leave_items(&items, &n);
+	ret = dry_run ? tree_leave_items(&items, &n, &damaged) :
+	      tree_leave_items_repaired(&items, &n);
 	if (!ret)
 		xfree(items, MEASURED_MAX * sizeof(*items));
 	return ret;
@@ -3890,7 +4007,7 @@ static int tree_leave(const struct bpm_tree_config *cfg,
 		tree_sync_report_error("leave_pending", NULL, ret);
 		return ret;
 	}
-	ret = tree_leave_scan();
+	ret = tree_leave_scan(dry_run);
 	if (ret) {
 		pr_err("bpm tree sync: cannot tell what tree %s loaded; the node stays on it",
 		       state->tree_id);

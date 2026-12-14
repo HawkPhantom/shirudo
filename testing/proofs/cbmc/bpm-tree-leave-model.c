@@ -8,13 +8,19 @@
  * leave can be in, with the tree's directory there or gone, a cache of two
  * artifacts each loaded as the tree loaded it, loaded otherwise, not
  * loaded, not loaded and still archived as the tree loaded it, an unload
- * directive, a blob that is no upatch or one that is no
- * longer the bytes its name addresses, and for every first failing call
- * or none, the read of an artifact and of what is loaded under its name
- * among them: it unloads exactly what the tree loaded, in name order,
- * and takes away an archive the tree left without a load, before it
- * measures the leave; it fails, with nothing unloaded or
- * measured, on an artifact that changed in the cache; it measures the
+ * directive, a blob that is no upatch, one that is no longer the bytes
+ * its name addresses or one that cannot be read, and for every first
+ * failing call or none, the read of what is loaded under an artifact's
+ * name among them: it unloads exactly what the tree loaded, in name
+ * order, and takes away an archive the tree left without a load, before
+ * it measures the leave; on an artifact the cache no longer holds whole
+ * it reads the tree again where the state says the node synced it, when
+ * the state says so, writes to the cache only an artifact that is
+ * damaged, as the bytes its name addresses, and goes on as if the cache
+ * had held it whole once the registry served every such artifact; it
+ * fails, with nothing unloaded or measured, while one is still damaged,
+ * because a call failed, the state names no place, the registry does not
+ * serve the tree, or does not serve the artifact; it measures the
  * leave once, and not again when the leave is this boot's last tree
  * record; it marks the tree as left only once the leave is measured,
  * renames the tree's directory away only once it is marked, writes the
@@ -64,7 +70,13 @@ static bool dir_present, left_present, intent_present, joined;
 static bool state_unreadable;
 static bool loaded[ITEMS], other_payload[ITEMS], directive[ITEMS];
 static bool garbage[ITEMS], changed[ITEMS], archived[ITEMS];
+static bool unreadable[ITEMS];
 static bool swapped;
+/*
+ * The repair: whether the state says where the node synced the tree, and
+ * what the registry there serves of it.
+ */
+static bool located, serves_tree, serves[ITEMS];
 static bool leave_measured, marked, torn;
 static int extends, last_unloaded;
 
@@ -99,6 +111,10 @@ static bool is_item(int k)
 }
 
 void pr_err(const char *fmt, ...)
+{
+}
+
+void pr_warn(const char *fmt, ...)
 {
 }
 
@@ -169,11 +185,15 @@ int strsprintf(char *buf, size_t size, const char *fmt, ...)
 }
 
 static struct tree_leave_item item_store[ITEMS];
+static struct bpm_descriptor layer_store[ITEMS];
 
 void *xcalloc(size_t nmemb, size_t size)
 {
 	static struct tree_left left;
 
+	/* A fetch reads only the layers its manifest names. */
+	if (nmemb == BPM_MAX_ENTRIES && size == sizeof(layer_store[0]))
+		return layer_store;
 	if (fail_here())
 		return NULL;
 	if (nmemb == 1 && size == sizeof(left))
@@ -203,12 +223,15 @@ void qsort(void *base, size_t nmemb, size_t size,
 	}
 }
 
-/* An artifact holds its index, and its address is its file's first letter. */
-static __u8 blob_store[2];
+/*
+ * An artifact holds its index, and its address is its file's first letter.
+ * What the registry serves is the manifest and the artifact as published.
+ */
+static __u8 blob_store[2], manifest_store[2], fetched_store[2];
 
 int read_file(const char *path, size_t max, void *out, size_t *len)
 {
-	if (fail_here())
+	if (unreadable[current])
 		return -EIO;
 	blob_store[0] = (__u8)current;
 	*(__u8 **)out = blob_store;
@@ -220,8 +243,192 @@ int bpm_sha256_hex(const void *data, size_t len, char *hex, size_t hex_sz)
 {
 	int k = *(const __u8 *)data;
 
-	hex[0] = changed[k] ? '!' : (char)('a' + k);
+	if (data == manifest_store)
+		hex[0] = 'm';
+	else if (data == fetched_store)
+		hex[0] = (char)('a' + k);
+	else
+		hex[0] = changed[k] ? '!' : (char)('a' + k);
 	hex[1] = '\0';
+	return 0;
+}
+
+/*
+ * The registry and the tree read from it again: one publication, whose
+ * operations name the two artifacts in the order of their names. A
+ * digest is "sha256:" and one letter, an artifact's the letter of its
+ * file, and the repair looks at the file whose digest it last checked.
+ */
+#define DIGEST_AT	(sizeof("sha256:") - 1)
+
+static struct tree_operation op_store[ITEMS];
+static struct tree_segment segment_store[8];
+static int fetching;
+
+static void digest_of(char *out, char letter)
+{
+	memcpy(out, "sha256:", DIGEST_AT);
+	out[DIGEST_AT] = letter;
+	out[DIGEST_AT + 1] = '\0';
+}
+
+int sha256_digest_decode(const char *digest, __u8 out[32])
+{
+	int k = digest[DIGEST_AT] - 'a';
+
+	if (k >= 0 && k < ITEMS)
+		current = k;
+	return 0;
+}
+
+/* Of a sealed segment's manifest, which the one publication here has none of. */
+void sha256_digest_encode(const __u8 in[32], char out[SHA256_DIGEST_STR_SIZE])
+{
+	digest_of(out, 's');
+}
+
+int bpm_oci_parse_tree_repo(const char *raw, struct bpm_oci_client *c,
+			    char *repository, size_t repository_sz)
+{
+	return 0;
+}
+
+void bpm_oci_client_clear(struct bpm_oci_client *c)
+{
+}
+
+bool image_config_active(void)
+{
+	return false;
+}
+
+const char *get_cert_path(void)
+{
+	return "c";
+}
+
+int bpm_tree_fetch_publication(struct bpm_oci_client *c,
+			       const char *repository, const char *reference,
+			       const char *cert_path,
+			       const struct trusted_set *trusted,
+			       struct tree_publication *pub,
+			       char *manifest_digest, size_t digest_sz)
+{
+	int k;
+
+	__CPROVER_assert(located && dir_present && !joined,
+			 "the tree is read again only where the state says, before the node left it");
+	if (!serves_tree)
+		return -EIO;
+	pub->tree_id[0] = 'a';
+	pub->tree_id[1] = '\0';
+	pub->operations = op_store;
+	pub->n_operations = ITEMS;
+	for (k = 0; k < ITEMS; k++) {
+		digest_of(op_store[k].artifact.layer_digest, (char)('a' + k));
+		digest_of(op_store[k].artifact.manifest_digest, 'm');
+	}
+	digest_of(manifest_digest, 't');
+	return 0;
+}
+
+int tree_publication_verify(const struct tree_publication *pub, int *bad_op)
+{
+	*bad_op = -1;
+	return 0;
+}
+
+int tree_publication_expected(const struct tree_publication *pub,
+			      const char *tree_id)
+{
+	return pub->tree_id[0] == tree_id[0] ? 0 : -EINVAL;
+}
+
+void tree_publication_free(struct tree_publication *pub)
+{
+}
+
+void *xreallocarray(void *ptr, size_t old_nmemb, size_t new_nmemb,
+		    size_t size)
+{
+	__CPROVER_assert(new_nmemb == ARRAY_SIZE(segment_store) &&
+			 size == sizeof(segment_store[0]),
+			 "the segments of one walk");
+	return segment_store;
+}
+
+int bpm_oci_url(const struct bpm_oci_client *c, const char *repo,
+		const char *kind, const char *ref, char *out, size_t sz)
+{
+	if (kind[0] == 'b')
+		fetching = ref[DIGEST_AT] - 'a';
+	return 0;
+}
+
+int bpm_oci_get_memory(struct bpm_oci_client *c, const char *url,
+		       const char *accept, struct bpm_buffer *out)
+{
+	out->data = manifest_store;
+	out->len = 1;
+	return 0;
+}
+
+bool bpm_digest_matches(const char *want, const char *hex)
+{
+	return want[DIGEST_AT] == hex[0];
+}
+
+int bpm_oci_parse_manifest(const __u8 *body, size_t len,
+			   struct bpm_descriptor *layers, int max_layers,
+			   int *n_layers, char *package_name,
+			   size_t package_name_sz)
+{
+	int k;
+
+	for (k = 0; k < ITEMS; k++) {
+		memcpy(layers[k].media, BPM_UPATCH_MEDIA,
+		       sizeof(BPM_UPATCH_MEDIA));
+		digest_of(layers[k].digest, (char)('a' + k));
+		layers[k].size = -1;
+	}
+	*n_layers = ITEMS;
+	return 0;
+}
+
+int bpm_oci_get_blob(struct bpm_oci_client *c, const char *url,
+		     const char *accept, struct bpm_buffer *out)
+{
+	__CPROVER_assert(fetching >= 0 && fetching < ITEMS,
+			 "an artifact the tree names");
+	if (!serves[fetching])
+		return -ENOENT;
+	fetched_store[0] = (__u8)fetching;
+	out->data = fetched_store;
+	out->len = 1;
+	return 0;
+}
+
+void bpm_buffer_free(struct bpm_buffer *b)
+{
+}
+
+int seal_mkdir_p(const char *path, mode_t mode)
+{
+	return 0;
+}
+
+int seal_write_file(const char *path, const void *data, size_t len,
+		    mode_t mode)
+{
+	__CPROVER_assert(dir_present && !joined &&
+			 (changed[current] || unreadable[current]),
+			 "only a damaged artifact of the tree is written again");
+	__CPROVER_assert(data == fetched_store && fetching == current,
+			 "as the bytes its name addresses");
+	__CPROVER_assert(last_unloaded == -1 && !extends,
+			 "before anything is unloaded or measured");
+	changed[current] = false;
+	unreadable[current] = false;
 	return 0;
 }
 
@@ -229,7 +436,8 @@ int upatch_open_memory(const void *data, size_t size, struct upatch *u)
 {
 	int k = *(const __u8 *)data;
 
-	__CPROVER_assert(!changed[k], "only an artifact as it was fetched");
+	__CPROVER_assert(!changed[k] && !unreadable[k],
+			 "only an artifact as it was fetched");
 	if (garbage[k])
 		return -EINVAL;
 	u->hdr.type = UPATCH_TYPE_BPF;
@@ -435,6 +643,8 @@ int tree_state_read(struct tree_state *out)
 	if ((!dir_present && !joined) || state_unreadable)
 		return dir_present || joined ? -EIO : -ENOENT;
 	out->tree_id[0] = joined ? 'b' : 'a';
+	if (located && !joined)
+		out->endpoint[0] = 'e';
 	return 0;
 }
 
@@ -521,12 +731,14 @@ static void any_leave(void)
 	marked = mark;
 	for (k = 0; k < ITEMS; k++) {
 		bool is_loaded, other, unload, no_upatch, damaged, archive;
+		bool no_read;
 
 		loaded[k] = is_loaded;
 		other_payload[k] = other;
 		directive[k] = unload;
 		garbage[k] = no_upatch;
 		changed[k] = damaged;
+		unreadable[k] = no_read;
 		archived[k] = archive;
 		/* What is measured as left has nothing of the tree loaded. */
 		__CPROVER_assume(!measured || !of_the_tree(k));
@@ -536,29 +748,61 @@ static void any_leave(void)
 	torn = false;
 }
 
+/* Whether the cache still holds an artifact that is not whole. */
+static bool damaged_left(void)
+{
+	int k;
+
+	for (k = 0; k < ITEMS; k++) {
+		if (changed[k] || unreadable[k])
+			return true;
+	}
+	return false;
+}
+
+/* Whether a repair reaches the tree and every artifact still damaged. */
+static bool repairable(void)
+{
+	int k;
+
+	if (state_unreadable || !located || !serves_tree)
+		return false;
+	for (k = 0; k < ITEMS; k++) {
+		if ((changed[k] || unreadable[k]) && !serves[k])
+			return false;
+	}
+	return true;
+}
+
 void harness(void)
 {
 	struct tree_leaving l = { .tree_id = "a", .to = "b",
 				  .join_generation = JOIN_GENERATION,
 				  .join_manifest_digest = "m",
 				  .join_head_seq = JOIN_HEAD };
-	bool order, due, stuck, unreadable, unreadable_again;
+	bool order, due, no_state, no_state_again;
+	bool place, tree_served, served[ITEMS];
 	__u32 first_failure;
 	int ret, k;
 
 	any_leave();
-	state_unreadable = unreadable;
+	state_unreadable = no_state;
 	swapped = order;
+	located = place;
+	serves_tree = tree_served;
+	for (k = 0; k < ITEMS; k++)
+		serves[k] = served[k];
 	due = dir_present && !leave_measured;
-	stuck = dir_present && (changed[0] || changed[1]);
 	fail_at = first_failure;
 	fail_call = 0;
 	failed = false;
 	ret = tree_leave_run(&l);
-	if (stuck) {
-		__CPROVER_assert(ret && dir_present && intent_present &&
+	if (dir_present && damaged_left()) {
+		__CPROVER_assert(ret && intent_present &&
 				 last_unloaded == -1 && !extends,
-				 "a cache that changed stops the leave whole");
+				 "a cache still damaged stops the leave whole");
+		__CPROVER_assert(failed || !repairable(),
+				 "which, with no call failed, no registry where the state says would have repaired");
 		return;
 	}
 	__CPROVER_assert(failed == (ret != 0),
@@ -578,7 +822,7 @@ void harness(void)
 	fail_call = 0;
 	failed = false;
 	last_unloaded = -1;
-	state_unreadable = unreadable_again;
+	state_unreadable = no_state_again;
 	ret = tree_leave_run(&l);
 	__CPROVER_assert(!ret && !dir_present && !left_present &&
 			 !intent_present && joined,

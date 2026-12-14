@@ -711,13 +711,24 @@ Package tree
        the state of the tree joined written or not, readable or not; a
        cache of two artifacts in either order, each loaded as the tree
        loaded it, loaded with another payload, not loaded, not loaded
-       and still archived as the tree loaded it, an unload directive, a blob that is no upatch or one that is no longer the
-       bytes its name addresses; every first failing call or none, the
-       read of an artifact and of what is loaded under its name among
-       them, and a second run that nothing fails
+       and still archived as the tree loaded it, an unload directive, a
+       blob that is no upatch, one that is no longer the bytes its name
+       addresses or one that cannot be read; a state that says where
+       the node synced the tree or not, and a registry there that
+       serves the tree and each artifact or not, as one publication;
+       every first failing call or none, the read of what is loaded
+       under an artifact's name among them, and a second run that
+       nothing fails
      - Unloads exactly what the tree loaded, in name order, each once,
        and removes an archive the tree left without a load, before the
-       leave is measured; measures the leave once, and not
+       leave is measured; on a damaged artifact reads the tree again
+       only where the state says, writes to the cache only a damaged
+       artifact, as the bytes its name addresses and before anything is
+       unloaded or measured, and goes on as with a whole cache once
+       the registry served the tree and every damaged artifact; fails
+       with nothing unloaded or measured while one is still damaged,
+       which without a failing call is one the registry did not serve;
+       measures the leave once, and not
        again when it is this boot's last tree record; marks the tree as
        left only once the leave is measured, renames the directory away
        only once it is marked, writes the state of the tree joined, at

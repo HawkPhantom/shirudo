@@ -711,8 +711,10 @@ rc=<rc> (<strerror>)`` and exits 1:
        when what the tree loaded cannot be told, with nothing unloaded,
        and no ``tree-leaving.json`` when the leave was not recorded yet:
        a cached artifact cannot be read or no longer hashes to its name
-       (``EKEYREJECTED``), or what is loaded under an artifact's name
-       cannot be read. A line before it names the artifact.
+       (``EKEYREJECTED``) and could not be fetched again from the tree
+       where ``state.json`` says the node synced it, or what is loaded
+       under an artifact's name cannot be read. A line before it names
+       the artifact, and a warning says why the cache was not repaired.
    * - ``operation_validate``
      - An operation of the publication is malformed or its digest does
        not match.

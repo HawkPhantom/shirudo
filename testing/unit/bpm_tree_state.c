@@ -751,9 +751,14 @@ static void state_names_its_publication_head_and_base(void)
 	EXPECT_EQ(s.last_seq, 5);
 	EXPECT_EQ(s.head_seq, 7);
 	EXPECT_EQ(s.segment_base_seq, 2);
+	/* A node that has not synced yet has no place to read its tree at. */
+	EXPECT_STREQ(s.endpoint, "");
+	EXPECT_STREQ(s.reference, "");
 
 	s.head_seq = 9;
 	s.segment_base_seq = 4;
+	strscpy_literal(s.endpoint, "oci://registry.example/trees/prod");
+	strscpy_literal(s.reference, "stable");
 	ASSERT_EQ(tree_state_write(&s), 0);
 	ASSERT_EQ(tree_state_read(&back), 0);
 	EXPECT_STREQ(back.tree_id, "prod");
@@ -763,6 +768,8 @@ static void state_names_its_publication_head_and_base(void)
 	EXPECT_STREQ(back.projection_root_tpm, STATE_ROOT);
 	EXPECT_STREQ(back.manifest_digest, PENDING_DIGEST);
 	EXPECT_EQ(back.head_seq, 9);
+	EXPECT_STREQ(back.endpoint, "oci://registry.example/trees/prod");
+	EXPECT_STREQ(back.reference, "stable");
 	EXPECT_EQ(back.segment_base_seq, 4);
 	drop_tree();
 }

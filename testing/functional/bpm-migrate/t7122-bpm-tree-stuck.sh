@@ -129,6 +129,8 @@ test_expect_success 'a config that names another tree takes the node off the stu
 	[ "$(tree_state_field last_seq)" = 6 ] &&
 	[ "$(report_field last_seq <"$WORK/moved.json")" = 6 ] &&
 	[ "$(report_field applied <"$WORK/moved.json")" = 4 ] &&
+	[ "$(tree_state_field endpoint)" = "oci://127.0.0.1:$PORT/shirudo/segments" ] &&
+	[ -n "$(tree_state_field reference)" ] &&
 	[ ! -e /var/lib/shirudo/bpm/tree-leaving.json ] &&
 	events_from "$before" >"$WORK/events" &&
 	cat >"$WORK/expected" <<-EOF &&
