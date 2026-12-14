@@ -402,7 +402,7 @@ Assets
      - File permissions only; root reads them (U3).
    * - Host EnvironmentFiles
      - ``/etc/shirudo/bpm/environment``,
-       ``/etc/shirudo/map-export.env``, ``/etc/shirudo/init.env``
+       ``/etc/shirudo/map-export.env``
      - Nothing: root writes them, and the processes that read them hold
        runtime authority (U3).
    * - Repository certificates
@@ -2374,10 +2374,9 @@ U3 The environment reaches authorized processes
       skipped for that release stayed skipped.
    :Status: Confirmed in code for shirudo's own variables; the library
       log file was reproduced on a test VM and is refused now.
-   :Meanwhile: Keep ``/etc/shirudo/bpm/environment``,
-      ``/etc/shirudo/map-export.env`` and ``/etc/shirudo/init.env``
-      absent or empty and owned by root, and watch who runs runtime
-      commands.
+   :Meanwhile: Keep ``/etc/shirudo/bpm/environment`` and
+      ``/etc/shirudo/map-export.env`` absent or empty and owned by root,
+      and watch who runs runtime commands.
 
 U6 The eventlog becomes unreadable at 8 MiB
    :Affects: Every reader of the eventlog: replay, ``shirudo status``,

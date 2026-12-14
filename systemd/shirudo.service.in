@@ -29,8 +29,7 @@ SyslogIdentifier=shirudo
 LimitMEMLOCK=infinity
 RemainAfterExit=yes
 KeyringMode=inherit
-EnvironmentFile=-/etc/shirudo/init.env
-ExecStart=@bindir@/shirudo init $SHIRUDO_INIT_ARGS
+ExecStart=@bindir@/shirudo init
 
 [Install]
 WantedBy=sysinit.target

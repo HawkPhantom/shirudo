@@ -47,8 +47,7 @@ signed UKI on, as Figure 1 shows.
      - Nothing. Read on operator hosts. A target takes its settings from
        the bootstrap files and the config image.
    * - Unit environment files
-     - ``/etc/shirudo/init.env``, ``/etc/shirudo/map-export.env``,
-       ``/etc/shirudo/bpm/environment``
+     - ``/etc/shirudo/map-export.env``, ``/etc/shirudo/bpm/environment``
      - Nothing. See :doc:`/reference/environment`.
 
 The two bootstrap files are different files with different required

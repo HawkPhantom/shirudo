@@ -241,11 +241,6 @@ Host files
        ``SHIRUDO_TPM_OWNER_AUTH``, ``SHIRUDO_EVENTLOG_PATH``,
        ``SHIRUDO_EVENTLOG_PENDING_PATH`` and ``SHIRUDO_INITRD_RELEASE``
        are refused
-   * - ``/etc/shirudo/init.env`` absent
-     - ``shirudo.service`` reads it unless the drop-in from
-       ``shirudo-gen-runtime`` clears it, as
-       :ref:`unit-drop-ins` installs.
-     - no
 
 Related
 -------

@@ -31,8 +31,7 @@ Units
      - ``@bindir@/shirudo init`` in the initrd
      - ``initrd.target``, once per boot
    * - ``shirudo.service``
-     - ``@bindir@/shirudo init $SHIRUDO_INIT_ARGS``, replaced by the
-       runtime drop-in
+     - ``@bindir@/shirudo init``, replaced by the runtime drop-in
      - ``sysinit.target``, once per boot
    * - ``shirudo-keepalive.service``
      - ``@bindir@/shirudo status --otel``
@@ -112,9 +111,7 @@ shirudo.service
    * - Setting
      - Value
    * - ``ExecStart``
-     - ``@bindir@/shirudo init $SHIRUDO_INIT_ARGS``
-   * - ``EnvironmentFile``
-     - ``-/etc/shirudo/init.env`` (optional)
+     - ``@bindir@/shirudo init``
    * - ``Type``
      - ``oneshot``, ``RemainAfterExit=yes``
    * - ``ConditionPathIsMountPoint``
@@ -164,9 +161,7 @@ For a dynamic binary the drop-in starts the image's own ELF interpreter:
 
 ``<interpreter>`` is the binary's ELF interpreter path and
 ``<library-path>`` the colon-separated library directories under
-``/run/shirudo/runtime`` that the generator copied. With the drop-in
-installed, ``/etc/shirudo/init.env`` and ``SHIRUDO_INIT_ARGS`` have no
-effect.
+``/run/shirudo/runtime`` that the generator copied.
 
 The generator writes this drop-in for ``shirudo.service`` only. The
 keepalive, reconcile, map-export, repository-update and tree-sync services run

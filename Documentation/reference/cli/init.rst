@@ -191,9 +191,6 @@ Files and environment
 - Writes ``/run/shirudo/bpffs``, ``/run/shirudo/eventlog.pending`` in the
   initrd, ``/var/lib/shirudo/eventlog`` and the config activation records
   in ``/var/lib/shirudo/config-update``.
-- ``SHIRUDO_INIT_ARGS`` in ``/etc/shirudo/init.env`` is passed by the
-  shipped ``shirudo.service``. The runtime drop-in replaces that command
-  line with ``init`` alone.
 
 Examples
 --------

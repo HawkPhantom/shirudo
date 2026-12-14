@@ -558,9 +558,6 @@ Host configuration
      - Tree source of a host without a config image.
    * - ``/etc/shirudo/node.labels``
      - Node labels of a host without a config image.
-   * - ``/etc/shirudo/init.env``
-     - ``EnvironmentFile`` of ``shirudo.service``. The runtime drop-in
-       clears it.
    * - ``/etc/shirudo/map-export.env``
      - ``EnvironmentFile`` of ``shirudo-keepalive.service`` and
        ``shirudo-map-export.service``.

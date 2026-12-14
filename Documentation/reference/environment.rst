@@ -79,12 +79,6 @@ shirudo and shirudo-build
      - Search path. ``shirudo-build`` runs ``clang`` only from the path
        fixed when it was built: ``/usr/bin/clang``, or
        ``/usr/lib/llvm-23/bin/clang`` in the Debian package.
-   * - ``SHIRUDO_INIT_ARGS``
-     - ``shirudo.service``, from ``/etc/shirudo/init.env``
-     - Arguments appended to ``init``. ``init`` accepts only
-       ``--check-only`` and ``--json``. The runtime drop-in clears
-       ``ExecStart=`` and ``EnvironmentFile=``, so the variable has no
-       effect with it.
    * - ``JOURNAL_STREAM``
      - ``shirudo`` and ``shirudo-build``, for their messages
      - Set by systemd to the device and inode of the journal stream a
@@ -288,9 +282,6 @@ what they hold. See :doc:`/operate/plan/hardening`.
    * - File
      - Units
      - Typical variables
-   * - ``/etc/shirudo/init.env``
-     - ``shirudo.service``, unless the runtime drop-in clears it
-     - ``SHIRUDO_INIT_ARGS``
    * - ``/etc/shirudo/map-export.env``
      - ``shirudo-keepalive.service``, ``shirudo-map-export.service``
      - ``OTEL_EXPORTER_OTLP_*``, ``AWS_*``
