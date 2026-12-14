@@ -1801,8 +1801,6 @@ Commands and procedures
   stale ``--expect-chain``. Only ``attest verify`` is tested with that
   option.
 - The eventlog section of ``status --show-full`` on a target.
-- ``upatch rewrite-rodata`` in ``shirudo-build``, which
-  ``kernel-obs`` uses to rewrite its watch lists.
 - The ``kernel-cve`` packages, and :src:`tools/put-shields`, which
   builds and pushes them. A copy of an earlier Beefile of them is a
   seed of the ``beefile`` fuzz target.

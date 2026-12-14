@@ -521,8 +521,6 @@ int main(int argc, char **argv)
 
 	if (argc >= 2 && strcmp(args[1], "image") == 0)
 		return build_image(argc - 1, args + 1);
-	if (argc >= 2 && strcmp(args[1], "upatch") == 0)
-		return build_upatch_cli(argc - 1, args + 1);
 	if (argc >= 2 && strcmp(args[1], "bpm") == 0)
 		return build_bpm(argc - 1, args + 1);
 	if (argc >= 3 && strcmp(args[1], "keys") == 0 &&

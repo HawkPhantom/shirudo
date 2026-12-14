@@ -44,7 +44,6 @@ int build_package_patch_rodata(const char *input, const char *output,
 				      size_t value_len, const char *pkey_path,
 				      const char *cert_path);
 int build_package_verify(const char *input, const char *cert_path);
-int build_upatch_cli(int argc, const char **argv);
 
 /*
  * The command the shared build code names in its messages, "build" or
