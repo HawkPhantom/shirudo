@@ -385,10 +385,11 @@ every verdict, ``tampered`` included. Parse ``.status`` of
        option or for ``--json`` without ``--check-only``.
        ``--check-only`` exits 0 when every check passes, else 1.
    * - ``status``
-     - 0 for every verdict; 1 when memory runs out, the configuration
-       cannot be loaded for ``--otel`` or the OTLP send fails; 2 for a
-       usage error or an invalid ``map_export`` configuration with
-       ``--otel``.
+     - 0 for every verdict; 1 for ``tampered`` with ``--check``, and when
+       memory runs out, the JSON document or the keepalive body cannot be
+       built, or with ``--otel`` the configuration or the tenant token
+       cannot be used or the OTLP send fails; 2 for a usage error or an
+       invalid ``map_export`` configuration with ``--otel``.
    * - ``upatch`` without a subcommand
      - 2.
    * - ``upatch load``
@@ -453,8 +454,10 @@ every verdict, ``tampered`` included. Parse ``.status`` of
      - 0 when the target is enrolled, was enrolled before or
        ``enroll.url`` is unset; 1 on failure; 2 for a usage error.
    * - ``keys``
-     - 0; 1 when no key material or no ``.bpf`` keyring is found; 2 for a
-       usage error.
+     - 0; 1 when no key material is found, the certificate or a keyring
+       cannot be read, the signing key is not the certificate's or a
+       keyring ``init`` froze is gone; 2 for a usage error or an unusable
+       keys directory path.
    * - ``keys add``
      - 0; 1 on failure, and always on a target with a config image; 2 for
        a usage error.
@@ -465,7 +468,7 @@ every verdict, ``tampered`` included. Parse ``.status`` of
        ``enroll`` or ``tls.classical_hosts`` is invalid; 2 for an unknown
        option.
    * - ``version``
-     - 0.
+     - 0; 2 for a usage error.
 
 Operation report
 ----------------
