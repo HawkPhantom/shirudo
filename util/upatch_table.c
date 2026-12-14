@@ -28,14 +28,14 @@ __s64 upatch_age_sec(const char *ts)
 	return (__s64)(time(NULL) - timegm(&tm));
 }
 
-/* "?" when they could not be read, "-" for an upatch of no counted kind. */
+/* "?" when they could not be read, "none" for a upatch of no counted kind. */
 static const char *missed_text(const struct upatch_table_row *r, char *buf,
 			       size_t cap)
 {
 	if (r->missed_ret)
 		return "?";
 	if (!r->missed_counted)
-		return "-";
+		return "none";
 	return strsprintf(buf, cap, "%llu", r->missed_runs) < 0 ? "?" : buf;
 }
 
