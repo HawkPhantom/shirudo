@@ -245,6 +245,7 @@ Show the state of a target:
      TreeApplied        OK      no upatch tree configured
 
    Tamper attempts (this boot):
+     COUNTER               COUNT  MEANING
      LoadNotLoader            15  program load that is not a signed loader
      MapCreate                 1  map creation by another executable
      BpfCommand                8  detach, update, delete or unclassified bpf() command
@@ -282,6 +283,7 @@ system as well:
      TreeApplied        OK      no upatch tree configured
 
    Tamper attempts (this boot):
+     COUNTER               COUNT  MEANING
      LoadNotLoader            15  program load that is not a signed loader
      MapCreate                 1  map creation by another executable
      BpfCommand                8  detach, update, delete or unclassified bpf() command
@@ -333,11 +335,11 @@ system as well:
      2026-12-11T16:41:48Z upatch_load   e318631b0aa5  shirudo-test-basic payload=e58d3918ca67..
 
    Assets (/var/lib/shirudo):
-     keys/cert.der          present
-     keys/signing_key.pem   absent
-     eventlog               present (2324 bytes)
-     upatches/              1 archived
-     bpffs/                 mounted
+     Certificate:           present  (keys/cert.der)
+     Signing key:           absent  (keys/signing_key.pem)
+     Eventlog:              present, 2324 bytes  (eventlog)
+     Archive:               1 upatch  (upatches/)
+     bpffs:                 mounted  (/run/shirudo/bpffs)
 
    System:
      OS:                    Ubuntu 26.04.1 LTS

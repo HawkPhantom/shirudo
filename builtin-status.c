@@ -343,6 +343,8 @@ static void print_counters(int rc, __u64 total, const __u64 *count,
 		printf("  unavailable: %s\n", strerror(-rc));
 	else if (total == 0)
 		printf("  none\n");
+	else
+		printf("  %-20s %6s  %s\n", "COUNTER", "COUNT", "MEANING");
 	for (i = 0; rc == 0 && i < n; i++) {
 		if (count[i])
 			printf("  %-20s %6llu  %s\n", name(i),
@@ -1162,17 +1164,16 @@ static void print_keyring_certs(const struct status_keyring *k,
 
 static void print_other_links(const struct status_keyring *k)
 {
-	bool header = false;
-	size_t i;
+	size_t i, n = 0;
 
-	for (i = 0; i < k->n_links; i++) {
-		if (k->state[i].cert)
-			continue;
-		if (!header)
-			printf("  Other links:\n");
-		header = true;
-		print_link(k, i, "    ");
-	}
+	for (i = 0; i < k->n_links; i++)
+		n += !k->state[i].cert;
+	if (!n)
+		return;
+	printf("  Other links (%zu):\n", n);
+	for (i = 0; i < k->n_links; i++)
+		if (!k->state[i].cert)
+			print_link(k, i, "    ");
 }
 
 static void print_keyring_serials(const struct status_keyring *k)
@@ -2189,9 +2190,10 @@ static void print_tpm(const struct status_tpm *t)
 	       t->match < 0 ? "not evaluated" :
 	       t->match ? "matches" : "mismatch");
 	if (t->ev_rc == 0)
-		printf("  %-22s %s  (%ld entries, %ld bytes)\n",
-		       "Eventlog:", eventlog_path(),
-		       t->ev_entries, t->ev_bytes);
+		printf("  %-22s %s  (%ld %s, %ld %s)\n",
+		       "Eventlog:", eventlog_path(), t->ev_entries,
+		       t->ev_entries == 1 ? "entry" : "entries", t->ev_bytes,
+		       t->ev_bytes == 1 ? "byte" : "bytes");
 	else
 		printf("  %-22s absent\n", "Eventlog:");
 }
@@ -2199,23 +2201,24 @@ static void print_tpm(const struct status_tpm *t)
 static void print_assets(const struct asset_view *assets)
 {
 	printf("\nAssets (%s):\n", VAR_LIB);
-	printf("  %-22s %s\n", "keys/cert.der",
+	printf("  %-22s %s  (keys/cert.der)\n", "Certificate:",
 	       assets->cert ? "present" : "absent");
-	printf("  %-22s %s\n", "keys/signing_key.pem",
+	printf("  %-22s %s  (keys/signing_key.pem)\n", "Signing key:",
 	       assets->signing_key ? "present" : "absent");
 	if (assets->eventlog)
-		printf("  %-22s present (%ld bytes)\n",
-		       "eventlog", assets->eventlog_bytes);
+		printf("  %-22s present, %ld %s  (eventlog)\n", "Eventlog:",
+		       assets->eventlog_bytes,
+		       assets->eventlog_bytes == 1 ? "byte" : "bytes");
 	else
-		printf("  %-22s absent\n", "eventlog");
+		printf("  %-22s absent  (eventlog)\n", "Eventlog:");
 	if (assets->n_upatches < 0)
-		printf("  %-22s absent\n", "upatches/");
+		printf("  %-22s absent  (upatches/)\n", "Archive:");
 	else
-		printf("  %-22s %d archived\n", "upatches/",
-		       assets->n_upatches);
-	printf("  %-22s %s\n", "bpffs/",
-	       assets->bpffs_mounted ? "mounted" :
-	       "not mounted");
+		printf("  %-22s %d %s  (upatches/)\n", "Archive:",
+		       assets->n_upatches,
+		       assets->n_upatches == 1 ? "upatch" : "upatches");
+	printf("  %-22s %s  (%s)\n", "bpffs:",
+	       assets->bpffs_mounted ? "mounted" : "not mounted", BPFFS_DIR);
 }
 
 static void print_folded(const char *const *folded, size_t nf)

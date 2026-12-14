@@ -233,6 +233,7 @@ Change to your checkout inside the guest:
         TreeApplied        OK      no upatch tree configured
 
       Tamper attempts (this boot):
+        COUNTER               COUNT  MEANING
         LoadNotLoader            15  program load that is not a signed loader
         MapCreate                 1  map creation by another executable
         BpfCommand                8  detach, update, delete or unclassified bpf() command
@@ -286,7 +287,7 @@ Change to your checkout inside the guest:
         Phase at init:         0000000000000000000000000000000000000000000000000000000000000000 (PCR 11)
         Bound in:              initrd
         Chain vs eventlog:     matches
-        Eventlog:              /var/lib/shirudo/eventlog  (1 entries, 1975 bytes)
+        Eventlog:              /var/lib/shirudo/eventlog  (1 entry, 1975 bytes)
       ...
 
    The frozen serial matches the live one, and the ``.bpf`` keyring

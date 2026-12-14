@@ -53,6 +53,7 @@ Print the report
         TreeApplied        OK      no upatch tree configured
 
       Tamper attempts (this boot):
+        COUNTER               COUNT  MEANING
         LoadNotLoader            15  program load that is not a signed loader
         MapCreate                 1  map creation by another executable
         BpfCommand                8  detach, update, delete or unclassified bpf() command
@@ -107,6 +108,7 @@ line; a section unfolds on its own when its condition is not ``OK``.
      TreeApplied        OK      no upatch tree configured
 
    Tamper attempts (this boot):
+     COUNTER               COUNT  MEANING
      LoadNotLoader            15  program load that is not a signed loader
      MapCreate                 1  map creation by another executable
      BpfCommand                8  detach, update, delete or unclassified bpf() command
@@ -158,11 +160,11 @@ line; a section unfolds on its own when its condition is not ``OK``.
      2026-12-11T16:41:48Z upatch_load   e318631b0aa5  shirudo-test-basic payload=e58d3918ca67..
 
    Assets (/var/lib/shirudo):
-     keys/cert.der          present
-     keys/signing_key.pem   absent
-     eventlog               present (2324 bytes)
-     upatches/              1 archived
-     bpffs/                 mounted
+     Certificate:           present  (keys/cert.der)
+     Signing key:           absent  (keys/signing_key.pem)
+     Eventlog:              present, 2324 bytes  (eventlog)
+     Archive:               1 upatch  (upatches/)
+     bpffs:                 mounted  (/run/shirudo/bpffs)
 
    System:
      OS:                    Ubuntu 26.04.1 LTS
@@ -464,7 +466,7 @@ roots, read the same way.
     config update added after the boot; ``not in the keyring (MISSING)``
     under ``.dm-verity`` means the config key is gone.
 
-``Other links``
+``Other links (<n>)``
     Shown only when the keyring holds a link that is no certificate's
     key. Each line names the kind of link, ``key`` for a public key or
     the kernel's type such as ``keyring``, its serial and description,
@@ -537,23 +539,26 @@ TPM measurement
 Assets
 ~~~~~~
 
-``keys/cert.der``
-    Whether the primary certificate is present. On a production target
-    this is the runtime image's ``keys/cert.der``.
+Each line names the file or directory it reports in parentheses,
+under ``/var/lib/shirudo`` but for the bpffs.
 
-``keys/signing_key.pem``
+``Certificate``
+    Whether the primary certificate ``keys/cert.der`` is present. On a
+    production target this is the runtime image's ``keys/cert.der``.
+
+``Signing key``
     ``absent`` on every target. ``present`` means a private signing key
     is on the target.
 
-``eventlog``
+``Eventlog``
     Whether ``/var/lib/shirudo/eventlog`` exists, and its size.
 
-``upatches/``
-    The number of archived upatches that ``init`` restores at the next
-    boot.
+``Archive``
+    The number of upatches archived in ``upatches/`` that ``init``
+    restores at the next boot.
 
-``bpffs/``
-    Whether the private bpffs is mounted.
+``bpffs``
+    Whether the private bpffs ``/run/shirudo/bpffs`` is mounted.
 
 Eventlog
 ~~~~~~~~
@@ -938,6 +943,7 @@ LSM returns. The report afterwards lists one more count under
    target# shirudo status
    ...
    Tamper attempts (this boot):
+     COUNTER               COUNT  MEANING
      LoadNotLoader            15  program load that is not a signed loader
      MapCreate                 1  map creation by another executable
      BpfCommand                8  detach, update, delete or unclassified bpf() command
@@ -986,6 +992,7 @@ tamper attempts:
    target# shirudo status
    ...
    Integrity attempts (this boot):
+     COUNTER               COUNT  MEANING
      ModuleSignature           1  module load without a valid signature
      DevMem                    1  /dev/mem or /dev/port
      Kcore                     1  /proc/kcore, the kernel's memory
