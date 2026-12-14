@@ -178,7 +178,7 @@ Symptoms:
 
 - ``shirudo status`` reports ``reboot-pending`` with the reason ``a
   config activation is pending until the next reboot``.
-- ``shirudo image status`` prints ``Pending: yes`` and exits 1.
+- ``shirudo image status`` prints ``Pending: yes``.
 - Every other command prints ``shirudo: image state: Operation now in
   progress`` and exits 1.
 

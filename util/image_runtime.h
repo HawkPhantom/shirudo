@@ -28,6 +28,11 @@ void image_leave(void);
 int image_update(const char *prefix);
 int image_stage(const char *prefix);
 int image_stage_cancel(void);
+/*
+ * Print the activation record: 0 for a host without one or with an
+ * activation pending, or the error of a record that disagrees with the
+ * PCR or the mounted config, printed after the report.
+ */
 int image_status(bool json);
 
 /*

@@ -432,8 +432,9 @@ every verdict, ``tampered`` included. Parse ``.status`` of
        transfer ends the command by SIGINT once it removed the staged
        downloads.
    * - ``image status``
-     - 0 when the activation is consistent and not pending; 1 when it is
-       pending or inconsistent (after the JSON) or no record exists.
+     - 0 when the activation is consistent, pending or absent; 1 when it
+       is inconsistent (after the report) or the record cannot be read; 2
+       for a usage error.
    * - ``attest``
      - 0; 1 when no TPM answers, the register is not bound, the challenge
        is refused or the output cannot be written; 2 for a usage error or

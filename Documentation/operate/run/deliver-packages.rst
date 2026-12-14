@@ -243,8 +243,8 @@ while it runs.
    This output is from a target that runs its boot config. After an
    update, ``Config root hash`` is the root that ``image verify`` printed
    and ``Sequence`` is higher. ``Pending`` must be ``no`` and
-   ``Consistent`` must be ``yes``. The command exits 1 otherwise, and
-   ``--json`` prints the same fields as one JSON document. If an
+   ``Consistent`` must be ``yes``. The command exits 1 when it is ``no``,
+   and ``--json`` prints the same fields as one JSON document. If an
    activation stays pending, follow :doc:`/operate/maintain/backup-recovery`.
 
 Install a package

@@ -174,14 +174,19 @@ cannot be authenticated causes init to refuse it.
 image status
 ------------
 
-``status`` prints the active selection: the config root hash, the config
-PCR, the sequence number, the TPM reset count, the restart count, whether
-the activation is pending (``no``, or ``yes, until the next reboot``) and
-whether it is consistent with its records (``yes`` or ``no``). With
-``--json`` it prints one JSON object with ``root_hash``, ``pcr``,
+``status`` prints the active selection: the config root hash, the
+next-boot config root or ``none``, the config PCR, the sequence number,
+the TPM reset count, the restart count, whether the activation is pending
+(``no``, or ``yes, until the next reboot``) and whether it is consistent
+with its records (``yes``, ``no``, or ``not checked while pending``,
+which the next boot's ``init`` checks). A host without activation state,
+an operator host or a target before ``init``, prints ``Present: no``.
+
+With ``--json`` it prints one JSON object instead: ``schema``,
+``present``, ``root_hash``, ``next_boot_root_hash``, ``pcr``,
 ``sequence``, ``reset_count``, ``restart_count``, ``pending`` and
-``consistent`` instead. The text report also prints the next-boot config
-root, or ``none``. JSON adds ``next_boot_root_hash``, a string or ``null``.
+``consistent``. ``consistent`` is ``null`` while pending, and every key
+after ``present`` is ``null`` without activation state.
 
 Options
 -------
@@ -242,17 +247,17 @@ Exit status
    * - Status
      - Meaning
    * - 0
-     - Success. ``status``: the activation is complete and consistent.
+     - Success. ``status``: the report was printed and the activation is
+       consistent, pending or absent.
    * - 1
      - ``build``: an input that is not a regular file, an output file
        that exists, or a failing tool. ``verify``: the signature or the hash tree
        does not verify, or a file is missing. ``update``: refused or
        failed, and while pending ``image: activation is pending; further
-       changes are blocked``. ``status``: the activation is pending or
-       inconsistent, and the report is still printed. On a host without
+       changes are blocked``. ``status``: the activation is inconsistent,
+       and the report is printed before the error. On a host without
        config activation state, ``update`` fails with ``image update: No
-       such device`` and ``status`` with ``image status: no config
-       activation state on this host``.
+       such device``.
    * - 2
      - No subcommand, an unknown subcommand, an unknown option or one
        given twice, ``build`` without an input or ``-o`` or with a

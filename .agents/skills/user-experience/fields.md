@@ -85,4 +85,4 @@ to that command brings in line.
 | Verdict on the host | `Status:` | | `status` | `status` | `verdict` in the keepalive |
 | State of a condition | | STATUS | `status`, `OK`, `WARN` or `ALERT` | `status` | |
 | Outcome of an operation | | | `result`, `ok` or `failed` | `--report` of `upatch load`, `unload`, `reconcile` | none in the `bpm tree sync` report |
-| Format version | | | `schema` | every JSON document | missing in `image status` |
+| Format version | | | `schema` | every JSON document | |

@@ -1222,6 +1222,35 @@ int image_config_state(__u8 root[32])
 	return image.config_state;
 }
 
+/* A host without activation state, before init or an operator's. */
+static int image_status_absent(bool json)
+{
+	static const char *const keys[] = {
+		"root_hash", "next_boot_root_hash", "pcr", "sequence",
+		"reset_count", "restart_count", "pending", "consistent",
+	};
+	char buffer[256];
+	struct json_emit emit = {
+		.buf = buffer,
+		.cap = sizeof(buffer),
+	};
+
+	if (!json) {
+		printf("%-22s %s\n", "Present:", "no");
+		return 0;
+	}
+	json_obj_open(&emit);
+	json_kv_int(&emit, "schema", 1);
+	json_kv_bool(&emit, "present", false);
+	for (size_t i = 0; i < ARRAY_SIZE(keys); i++)
+		json_kv_null(&emit, keys[i]);
+	json_obj_close(&emit);
+	if (emit.err)
+		return emit.err;
+	puts(buffer);
+	return 0;
+}
+
 int image_status(bool json)
 {
 	struct config_update_record record;
@@ -1234,7 +1263,7 @@ int image_status(bool json)
 	int ret;
 
 	if (image.update.lock_fd < 0)
-		return -ENODEV;
+		return image_status_absent(json);
 	ret = config_update_read(&image.update, &record);
 	if (ret)
 		return ret;
@@ -1246,7 +1275,8 @@ int image_status(bool json)
 	else
 		next_root[0] = 0;
 	hex_encode(record.target.root_hash, 32, root);
-	ret = record.pending ? -EINPROGRESS : current_config();
+	/* A pending selection is checked by the next boot's init. */
+	ret = record.pending ? 0 : current_config();
 	if (!json) {
 		printf("%-22s %s\n", "Config root hash:", root);
 		printf("%-22s %s\n", "Next boot root hash:",
@@ -1259,10 +1289,13 @@ int image_status(bool json)
 		       (long long)record.restart_count);
 		printf("%-22s %s\n", "Pending:", record.pending ?
 		       "yes, until the next reboot" : "no");
-		printf("%-22s %s\n", "Consistent:", ret ? "no" : "yes");
+		printf("%-22s %s\n", "Consistent:", record.pending ?
+		       "not checked while pending" : ret ? "no" : "yes");
 		return ret;
 	}
 	json_obj_open(&emit);
+	json_kv_int(&emit, "schema", 1);
+	json_kv_bool(&emit, "present", true);
 	json_kv_string(&emit, "root_hash", root);
 	if (next_root[0])
 		json_kv_string(&emit, "next_boot_root_hash", next_root);
@@ -1273,7 +1306,10 @@ int image_status(bool json)
 	json_kv_int(&emit, "reset_count", record.reset_count);
 	json_kv_int(&emit, "restart_count", record.restart_count);
 	json_kv_bool(&emit, "pending", record.pending);
-	json_kv_bool(&emit, "consistent", !ret);
+	if (record.pending)
+		json_kv_null(&emit, "consistent");
+	else
+		json_kv_bool(&emit, "consistent", !ret);
 	json_obj_close(&emit);
 	if (emit.err)
 		return emit.err;

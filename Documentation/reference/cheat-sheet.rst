@@ -378,7 +378,7 @@ Cancel that selection before reboot:
    target# shirudo image stage --cancel
 
 Show the config activation with :doc:`image status <cli/image>`. It exits
-with 1 while the activation is pending:
+with 1 when the activation disagrees with its records:
 
 .. code-block:: console
 

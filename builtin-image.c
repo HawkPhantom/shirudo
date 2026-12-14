@@ -139,7 +139,7 @@ static int image_status_cmd(int argc, const char **argv)
 {
 	struct opt_parser p;
 	bool json = false;
-	int opt, ret;
+	int opt;
 
 	OPT_INIT(&p, "image status", image_status_opts, &image_help, argc,
 		 argv, 1);
@@ -157,12 +157,7 @@ static int image_status_cmd(int argc, const char **argv)
 			return EXIT_USAGE;
 		}
 	}
-	ret = image_status(json);
-	if (ret == -ENODEV) {
-		pr_err("image status: no config activation state on this host");
-		return 1;
-	}
-	return image_done("status", ret);
+	return image_done("status", image_status(json));
 }
 
 int cmd_image(int argc, const char **argv)
