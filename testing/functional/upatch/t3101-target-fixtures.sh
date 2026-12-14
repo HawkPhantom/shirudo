@@ -77,7 +77,7 @@ test_expect_success 'prebuilt lifecycle fixture loads and unloads' '
 
 test_expect_success 'prebuilt marker fixture exposes kernel source metadata' '
 	"$SHIRUDO_BIN" upatch load "$MARKER" --no-precheck >/dev/null 2>&1 &&
-	"$SHIRUDO_BIN" upatch get shirudo-test-marker 2>/dev/null |
+	"$SHIRUDO_BIN" upatch get shirudo-test-marker --source 2>/dev/null |
 		grep -q shirudo_test_marker &&
 	"$SHIRUDO_BIN" upatch unload "$MARKER_UNLOAD" --no-precheck \
 		>/dev/null 2>&1

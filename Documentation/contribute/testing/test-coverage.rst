@@ -292,7 +292,8 @@ signed config image.
    * - ``t3105-load-unload``
      - Load, the payload xattr on the pin, unload
    * - ``t3106-upatch-get``
-     - ``upatch get`` source lines and JSON
+     - ``upatch get``: its fields, the programs table, ``--source`` and
+       the JSON
    * - ``t3107-uprobe-multi``
      - A live ``uprobe.multi`` load, refusal after a build ID change, a
        live ``uretprobe.multi`` load that runs and unloads, a live

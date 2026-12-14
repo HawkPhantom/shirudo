@@ -404,13 +404,16 @@ static const struct help upatch_map_help = {
 enum upatch_get_opt {
 	UPATCH_GET_JSON,
 	UPATCH_GET_SHOW_FULL,
+	UPATCH_GET_SOURCE,
 };
 
 static const struct opt_spec upatch_get_opts[] = {
 	[UPATCH_GET_JSON] = { "--json", 0, 0, NULL,
 		"print one JSON document" },
 	[UPATCH_GET_SHOW_FULL] = { "--show-full", 0, 0, NULL,
-		"show every entry of a map, not the first 256" },
+		"read every entry of a map, not the first 256" },
+	[UPATCH_GET_SOURCE] = { "--source", 0, 0, NULL,
+		"print the source lines the kernel holds" },
 };
 
 static const struct help_section upatch_get_sections[] = {
@@ -418,16 +421,19 @@ static const struct help_section upatch_get_sections[] = {
 };
 
 static const struct help upatch_get_help = {
-	.usage   = "shirudo upatch get <name> [--json] [--show-full]",
-	.summary = "Describe a loaded upatch as the kernel has it: where it "
-		   "attaches, the\nsource lines its BTF line_info keeps, and "
-		   "every pinned map with its\ntypes and contents. Reads "
-		   "only, and drains no serializer (target).",
+	.usage   = "shirudo upatch get <name> [--json] [--show-full] [--source]",
+	.summary = "Describe a loaded upatch as the kernel has it: when it "
+		   "was loaded, its\npayload, its programs with where they "
+		   "attach and the runs the kernel\nskipped, and its maps "
+		   "with their entries. --source adds the source lines\nits "
+		   "BTF line_info keeps, which --json always has. Reads only, "
+		   "and drains\nno serializer (target).",
 	.sections   = upatch_get_sections,
 	.n_sections = ARRAY_SIZE(upatch_get_sections),
 	.footer  =
 "Examples:\n"
 "  shirudo upatch get kernel-obs\n"
+"  shirudo upatch get cve-2026-63984-rpl-detector --source\n"
 "  shirudo upatch get cve-2026-63984-rpl-detector --json",
 };
 
@@ -4936,7 +4942,8 @@ struct upatch_get_ctx {
 	char		payload[65];
 	int		missed_ret;	/* of upatch_each_link_misses() */
 	__u64		missed;		/* the sum over progs */
-	struct upatch_link_misses *progs;	/* the links it counted */
+	__u32		nr_counted;	/* progs that count missed runs */
+	struct upatch_link_misses *progs;	/* every link */
 	__u32		nr_progs;
 	__u32		progs_cap;
 	struct li_entry	*ents;	/* sorted unique source lines */
@@ -4973,6 +4980,7 @@ static int keep_link_misses(const struct upatch_link_misses *m, void *ctx)
 	}
 	c->progs[c->nr_progs++] = *m;
 	c->missed += m->missed;
+	c->nr_counted += m->counted;
 	return 0;
 }
 
@@ -4997,6 +5005,7 @@ static int upatch_get_collect(const char *want, struct upatch_get_ctx *c)
 	c->prog_id = 0;
 	c->missed_ret = 0;
 	c->missed = 0;
+	c->nr_counted = 0;
 	c->progs = NULL;
 	c->nr_progs = 0;
 	c->progs_cap = 0;
@@ -5062,77 +5071,108 @@ static int upatch_get_collect(const char *want, struct upatch_get_ctx *c)
 	return 0;
 }
 
-static void age_from_ts(const char *ts, char *out, size_t cap)
-{
-	__s64 age = upatch_age_sec(ts);
+/* One map of the upatch and what a peek at it read. */
+struct get_map_row {
+	const struct map_summary *m;
+	int		err;
+	bool		counted;	/* read entry by entry */
+	struct map_view	v;
+};
 
-	if (age < 0 || format_duration((long)age, out, cap))
-		out[0] = '\0';
+static void get_map_rows(const struct upatch_get_ctx *c,
+			 const struct map_summary *maps, size_t nm,
+			 __u32 map_cap, struct get_map_row *rows)
+{
+	size_t k;
+
+	for (k = 0; k < nm; k++) {
+		struct get_map_row *r = &rows[k];
+
+		r->m = &maps[k];
+		r->err = upatch_maps_read(c->upatch, maps[k].name, map_cap,
+					  MAP_READ_PEEK, &r->v);
+		r->counted = !r->err && !r->v.serialized && !r->v.skipped;
+	}
 }
 
-static void render_one_map_text(const char *upatch, const char *map,
-				__u32 cap)
+static void get_map_rows_free(struct get_map_row *rows, size_t nm)
 {
-	struct map_view v = {};
-	int ret = upatch_maps_read(upatch, map, cap, MAP_READ_PEEK,
-				   &v);
+	size_t k;
 
-	printf("\n== Map: %s ==\n", map);
-	if (ret != 0) {
-		printf("  (read failed: %s)\n", strerror(-ret));
-		map_view_free(&v);
+	for (k = 0; rows && k < nm; k++)
+		map_view_free(&rows[k].v);
+	xfree(rows, nm * sizeof(*rows));
+}
+
+static void render_maps_text(const struct get_map_row *rows, size_t nm)
+{
+	size_t w_name = NAME_COLUMN_MIN, w_type = strlen("TYPE"), k;
+	char entries[16];
+
+	printf("\nMaps (%zu):\n", nm);
+	if (!nm) {
+		printf("  none\n");
 		return;
 	}
-	upatch_maps_print_detail(&v);
-	map_view_free(&v);
+	for (k = 0; k < nm; k++) {
+		w_name = max(w_name, strlen(rows[k].m->name));
+		w_type = max(w_type, strlen(rows[k].m->type_name));
+	}
+	printf("  %-*s  %-*s  %-11s  %s\n", (int)w_name, "NAME", (int)w_type,
+	       "TYPE", "MAX ENTRIES", "ENTRIES");
+	for (k = 0; k < nm; k++) {
+		if (rows[k].err)
+			strscpy_literal(entries, "?");
+		else if (!rows[k].counted)
+			strscpy_literal(entries, "none");
+		else if (strsprintf(entries, sizeof(entries), "%u%s",
+				    rows[k].v.n_entries,
+				    rows[k].v.truncated ? "+" : "") < 0)
+			strscpy_literal(entries, "?");
+		printf("  %-*s  %-*s  %-11u  %s\n", (int)w_name,
+		       rows[k].m->name, (int)w_type, rows[k].m->type_name,
+		       rows[k].m->max_entries, entries);
+	}
 }
 
-/* The total, and each program's share where more than one counts. */
-static void render_missed_text(const struct upatch_get_ctx *c)
+static void render_programs_text(const struct upatch_get_ctx *c)
 {
+	size_t width = NAME_COLUMN_MIN;
+	char missed[24];
 	__u32 i;
 
+	printf("\nPrograms (%u):\n", c->missed_ret ? 0 : c->nr_progs);
 	if (c->missed_ret) {
-		printf("%-22s unavailable\n", "Missed runs:");
+		printf("  unavailable: %s\n", strerror(-c->missed_ret));
 		return;
 	}
 	if (!c->nr_progs) {
-		printf("%-22s not counted for this attach kind\n", "Missed runs:");
+		printf("  none\n");
 		return;
 	}
-	printf("%-22s %llu\n", "Missed runs:", c->missed);
-	for (i = 0; c->nr_progs > 1 && i < c->nr_progs; i++)
-		printf("%-22s %s: %llu\n", "",
-		       c->progs[i].location[0] ? c->progs[i].location : "?",
-		       c->progs[i].missed);
-}
+	for (i = 0; i < c->nr_progs; i++)
+		width = max(width, strlen(c->progs[i].location));
+	printf("  %-*s  %-10s  %s\n", (int)width, "LOCATION", "PROGRAM ID",
+	       "MISSED");
+	for (i = 0; i < c->nr_progs; i++) {
+		const struct upatch_link_misses *m = &c->progs[i];
 
-static void emit_missed_json(struct json_emit *e, const struct upatch_get_ctx *c)
-{
-	__u32 i;
-
-	if (!c->missed_ret && c->nr_progs)
-		json_kv_u64(e, "missed_runs", c->missed);
-	else
-		json_kv_null(e, "missed_runs");
-	json_arr_open(e, "programs");
-	for (i = 0; !c->missed_ret && i < c->nr_progs; i++) {
-		json_obj_open(e);
-		json_kv_string(e, "location", c->progs[i].location);
-		json_kv_u64(e, "missed_runs", c->progs[i].missed);
-		json_obj_close(e);
+		if (!m->counted)
+			strscpy_literal(missed, "none");
+		else if (strsprintf(missed, sizeof(missed), "%llu",
+				    m->missed) < 0)
+			strscpy_literal(missed, "?");
+		printf("  %-*s  %-10u  %s\n", (int)width,
+		       m->location[0] ? m->location : "?", m->prog_id, missed);
 	}
-	json_arr_close(e);
 }
 
 static void render_get_text(const struct upatch_get_ctx *c,
-			    const struct map_summary *maps, size_t nm,
-			    __u32 map_cap)
+			    const struct get_map_row *rows, size_t nm,
+			    bool source)
 {
-	char age[16] = "";
-	size_t k;
-
-	age_from_ts(c->loaded_at, age, sizeof(age));
+	__s64 age = c->loaded_at[0] ? upatch_age_sec(c->loaded_at) : -1;
+	char age_s[16];
 
 	printf("%-22s %s\n", "Name:", c->upatch);
 	printf("%-22s %s\n", "Location:", c->prog_id ? c->location : "none");
@@ -5140,54 +5180,68 @@ static void render_get_text(const struct upatch_get_ctx *c,
 		printf("%-22s %u\n", "Program ID:", c->prog_id);
 	else
 		printf("%-22s none\n", "Program ID:");
-	if (c->loaded_at[0])
-		printf("%-22s %s%s%s%s\n", "Loaded at:", c->loaded_at,
-		       age[0] ? "  (" : "", age, age[0] ? " ago)" : "");
-	if (c->payload[0])
-		printf("%-22s %s  (signature-bound)\n", "Payload sha256:",
-		       c->payload);
+	printf("%-22s %s\n", "Loaded at:",
+	       c->loaded_at[0] ? c->loaded_at : "?");
+	if (age < 0 || format_duration((long)age, age_s, sizeof(age_s)))
+		strscpy_literal(age_s, "?");
+	printf("%-22s %s\n", "Age:", age_s);
+	printf("%-22s %s\n", "Payload sha256:",
+	       c->payload[0] ? c->payload : "?");
+	if (c->missed_ret)
+		printf("%-22s ?\n", "Missed runs:");
+	else if (!c->nr_counted)
+		printf("%-22s none\n", "Missed runs:");
 	else
-		printf("%-22s unavailable\n", "Payload sha256:");
-	render_missed_text(c);
-	printf("%-22s ", "Maps:");
-	if (nm == 0)
-		printf("none");
-	for (k = 0; k < nm; k++)
-		printf("%s%s", maps[k].name, k + 1 < nm ? ", " : "");
-	printf("\n");
+		printf("%-22s %llu\n", "Missed runs:", c->missed);
 
-	printf("\nSource (kernel BTF line_info):\n\n");
+	render_programs_text(c);
+	render_maps_text(rows, nm);
+	if (!source)
+		return;
+	printf("\nSource:\n");
 	if (!c->prog_id)
 		printf("  none\n");
 	else if (c->n_ents == 0)
-		printf("  no line info: built without clang -g\n");
+		printf("  none: built without clang -g\n");
 	else
 		dump_line_info_text(c->ents, c->n_ents);
+}
 
-	for (k = 0; k < nm; k++)
-		render_one_map_text(c->upatch, maps[k].name, map_cap);
+static void emit_programs_json(struct json_emit *e,
+			       const struct upatch_get_ctx *c)
+{
+	__u32 i;
+
+	if (!c->missed_ret && c->nr_counted)
+		json_kv_u64(e, "missed_runs", c->missed);
+	else
+		json_kv_null(e, "missed_runs");
+	json_arr_open(e, "programs");
+	for (i = 0; !c->missed_ret && i < c->nr_progs; i++) {
+		const struct upatch_link_misses *m = &c->progs[i];
+
+		json_obj_open(e);
+		if (m->location[0])
+			json_kv_string(e, "location", m->location);
+		else
+			json_kv_null(e, "location");
+		json_kv_int(e, "program_id", m->prog_id);
+		if (m->counted)
+			json_kv_u64(e, "missed_runs", m->missed);
+		else
+			json_kv_null(e, "missed_runs");
+		json_obj_close(e);
+	}
+	json_arr_close(e);
 }
 
 static int render_get_json(const struct upatch_get_ctx *c,
-			   const struct map_summary *maps, size_t nm,
-			   __u32 map_cap)
+			   const struct get_map_row *rows, size_t nm)
 {
-	struct json_emit e = {};
-	size_t cap = 64 * 1024 + 1024 * nm;
-	char age[16] = "";
-	char *buf;
+	struct json_emit e = { .max = JSON_MAX_BYTES };
+	__s64 age = c->loaded_at[0] ? upatch_age_sec(c->loaded_at) : -1;
 	size_t k;
 	int ret = 0;
-
-	if (cap > JSON_MAX_BYTES)
-		cap = JSON_MAX_BYTES;
-	buf = xmalloc(cap);
-	if (!buf)
-		return 1;
-	e.buf = buf;
-	e.cap = cap;
-
-	age_from_ts(c->loaded_at, age, sizeof(age));
 
 	json_obj_open(&e);
 	json_kv_int(&e, "schema", 1);
@@ -5195,53 +5249,51 @@ static int render_get_json(const struct upatch_get_ctx *c,
 	json_kv_string(&e, "name", c->upatch);
 	if (c->prog_id) {
 		json_kv_string(&e, "location", c->location);
-		json_kv_int(&e, "prog_id", c->prog_id);
+		json_kv_int(&e, "program_id", c->prog_id);
 	} else {
 		json_kv_null(&e, "location");
-		json_kv_null(&e, "prog_id");
+		json_kv_null(&e, "program_id");
 	}
-	json_kv_string(&e, "loaded_at", c->loaded_at);
-	json_kv_string(&e, "age", age);
+	if (c->loaded_at[0])
+		json_kv_string(&e, "loaded_at", c->loaded_at);
+	else
+		json_kv_null(&e, "loaded_at");
+	if (age >= 0)
+		json_kv_int(&e, "age_sec", age);
+	else
+		json_kv_null(&e, "age_sec");
 	if (c->payload[0])
 		json_kv_string(&e, "payload_sha256", c->payload);
 	else
 		json_kv_null(&e, "payload_sha256");
-	emit_missed_json(&e, c);
+	emit_programs_json(&e, c);
 	json_obj_open_key(&e, "source");
 	emit_line_info_json(&e, c->ents, c->n_ents);
 	json_obj_close(&e);
 	json_arr_open(&e, "maps");
 	for (k = 0; k < nm; k++) {
-		struct map_view v = {};
-		int err;
-
-		err = upatch_maps_read(c->upatch, maps[k].name, map_cap,
-				       MAP_READ_PEEK, &v);
-		if (err != 0) {
-			json_obj_open(&e);
-			json_kv_string(&e, "name", maps[k].name);
-			json_kv_string(&e, "type",
-				       maps[k].type_name);
-			json_kv_int(&e, "max_entries",
-				    maps[k].max_entries);
-			json_kv_string(&e, "error", strerror(-err));
-			json_obj_close(&e);
-		} else {
-			upatch_maps_emit_json_object(&e, &v);
+		if (!rows[k].err) {
+			upatch_maps_emit_json_object(&e, &rows[k].v);
+			continue;
 		}
-		map_view_free(&v);
+		json_obj_open(&e);
+		json_kv_string(&e, "name", rows[k].m->name);
+		json_kv_string(&e, "type", rows[k].m->type_name);
+		json_kv_int(&e, "max_entries", rows[k].m->max_entries);
+		json_kv_string(&e, "error", strerror(-rows[k].err));
+		json_obj_close(&e);
 	}
 	json_arr_close(&e);
 	json_obj_close(&e);	/* upatch */
 	json_obj_close(&e);	/* root */
 	if (e.err) {
-		fprintf(stderr, "upatch get: json encode failed: %s\n",
-			strerror(-e.err));
+		pr_err("upatch get: cannot encode the JSON: %s",
+		       strerror(-e.err));
 		ret = 1;
 	} else {
-		printf("%s\n", buf);
+		printf("%s\n", e.buf);
 	}
-	xfree(buf, cap);
+	xfree(e.buf, e.cap);
 	return ret;
 }
 
@@ -5249,8 +5301,9 @@ static int cmd_upatch_get(int argc, const char **argv)
 {
 	struct map_summary *maps = NULL;
 	struct upatch_get_ctx ctx = {};
+	struct get_map_row *rows;
 	const char *want = NULL;
-	bool json = false, show_full = false;
+	bool json = false, show_full = false, source = false;
 	struct opt_parser p;
 	size_t nm = 0;
 	__u32 map_cap;
@@ -5265,6 +5318,9 @@ static int cmd_upatch_get(int argc, const char **argv)
 			break;
 		case UPATCH_GET_SHOW_FULL:
 			show_full = true;
+			break;
+		case UPATCH_GET_SOURCE:
+			source = true;
 			break;
 		case OPT_ARG:
 			if (want) {
@@ -5306,14 +5362,21 @@ static int cmd_upatch_get(int argc, const char **argv)
 	}
 	upatch_maps_list_one(want, &maps, &nm);
 	map_cap = show_full ? 0 : MAP_ENTRIES_DEFAULT;
-
-	if (json) {
-		ret = render_get_json(&ctx, maps, nm, map_cap);
+	rows = nm ? xcalloc(nm, sizeof(*rows)) : NULL;
+	if (nm && !rows) {
+		pr_err("upatch get: out of memory");
+		ret = 1;
 	} else {
-		render_get_text(&ctx, maps, nm, map_cap);
-		ret = 0;
+		get_map_rows(&ctx, maps, nm, map_cap, rows);
+		if (json) {
+			ret = render_get_json(&ctx, rows, nm);
+		} else {
+			render_get_text(&ctx, rows, nm, source);
+			ret = ferror(stdout) ? 1 : 0;
+		}
 	}
 
+	get_map_rows_free(rows, nm);
 	map_summary_free(maps, nm);
 	upatch_get_ctx_free(&ctx);
 	return ret;

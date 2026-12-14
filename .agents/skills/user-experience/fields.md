@@ -30,7 +30,9 @@ to that command brings in line.
 | Whether it is archived | `Archived:` | | `archived` | `upatch list` | |
 | Where a program attaches | `Location:` | LOCATION | `location` | `upatch get`, `status` | |
 | Runs the kernel skipped | `Missed runs:` | MISSED | `missed_runs` | `upatch get`, `status` | |
-| Kernel program ID | `Program ID:` | | `program_id` | `upatch get` | `prog_id` in `upatch get` JSON |
+| Kernel program ID | `Program ID:` | PROGRAM ID | `program_id` | `upatch get` | |
+| When a upatch was loaded | `Loaded at:` | | `loaded_at` | `upatch get`, `status` | |
+| Time since the load | `Age:` | AGE | `age_sec`, seconds | `upatch get`, `status` | |
 | Upatch a map belongs to | `Upatch:` | UPATCH | `upatch` | `upatch map` | |
 | Name of a map | `Map:` | MAP | `name` in a map object | `upatch map`, `upatch get` | |
 | Capacity of a map | `Max entries:` | MAX ENTRIES | `max_entries` | `upatch map` | |

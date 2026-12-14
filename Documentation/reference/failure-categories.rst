@@ -270,8 +270,8 @@ Categories
          (``EPERM``) or cannot be read (the errno of the read).
 
        Nothing was detached or removed.
-     - Compare the ``Payload`` of ``shirudo upatch get <name>`` with the
-       directive and build a directive for the loaded payload.
+     - Compare the ``Payload sha256`` of ``shirudo upatch get <name>``
+       with the directive and build a directive for the loaded payload.
    * - ``detach_failed``
      - ``pin``
      - The errno of the removal. The unload was measured, then removing the

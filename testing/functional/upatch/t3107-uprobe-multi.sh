@@ -81,7 +81,10 @@ assert doc["upatch"]["location"] == \
     "uprobe.multi//tmp/shirudo-test-uprobe-target (2 funcs)"
 # The kernel counts none of the runs it skips of a uprobe.
 assert doc["upatch"]["missed_runs"] is None, doc
-assert doc["upatch"]["programs"] == [], doc
+assert doc["upatch"]["programs"] == [{
+    "location": doc["upatch"]["location"],
+    "program_id": doc["upatch"]["program_id"],
+    "missed_runs": None}], doc
 PY
 '
 

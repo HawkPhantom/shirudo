@@ -58,8 +58,8 @@ for, and a count it keeps is a lower bound. ``lsm``, ``xdp``,
 ``shirudo status`` shows, in its ``MISSED`` column and ``missed_runs``,
 the sum of what the kernel counts for each upatch: every program's
 ``recursion_misses`` and every kprobe link's own counter, and ``shirudo
-upatch get`` shows it per program. For a uprobe kind it shows ``-`` and
-``null``, as the kernel counts none of the runs it skips, and the sum
+upatch get`` shows it per program. For a uprobe kind it shows ``none``
+and ``null``, as the kernel counts none of the runs it skips, and the sum
 leaves out what the kernel does not count for the others either.
 
 Enforce in lsm programs

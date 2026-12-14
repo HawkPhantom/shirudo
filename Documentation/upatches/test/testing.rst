@@ -106,11 +106,11 @@ Load and observe it
 
       target# shirudo-runtime upatch list
 
-8. Show where the upatch attached, its program source lines and its maps:
+8. Show where the upatch attached, its maps and its program source lines:
 
    .. code-block:: console
 
-      target# shirudo-runtime upatch get <name>
+      target# shirudo-runtime upatch get <name> --source
 
    ``<name>`` is the upatch name, which ``shirudo upatch info`` shows on
    the operator host.

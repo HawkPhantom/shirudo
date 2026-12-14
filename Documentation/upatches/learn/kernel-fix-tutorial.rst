@@ -280,16 +280,25 @@ Check where the kernel attached it and read the counters:
 
 .. code-block:: console
 
-   target# shirudo-runtime upatch get cve-2026-63984-rpl
+   target# shirudo-runtime upatch get cve-2026-63984-rpl --source
    Name:                  cve-2026-63984-rpl
    Location:              fentry/ipv6_rpl_srh_decompress
    Program ID:            77
-   Loaded at:             <time>  (12s ago)
-   Payload sha256:        f3e2894d7c20d90e759b9d716849fc2acf01ff5de2ad8565b1e0f0320ef9e711  (signature-bound)
-   Maps:                  activity, hits
+   Loaded at:             <time>
+   Age:                   12s
+   Payload sha256:        f3e2894d7c20d90e759b9d716849fc2acf01ff5de2ad8565b1e0f0320ef9e711
+   Missed runs:           0
 
-   Source (kernel BTF line_info):
+   Programs (1):
+     LOCATION                        PROGRAM ID  MISSED
+     fentry/ipv6_rpl_srh_decompress  77          0
 
+   Maps (2):
+     NAME                      TYPE          MAX ENTRIES  ENTRIES
+     activity                  percpu_array  1            1
+     hits                      percpu_array  1            1
+
+   Source:
      <checkout>/build/rpl-shield/cve-2026-63984-rpl.bpf.c:
           29: __u32 zero = 0;
           30: __u64 *count = bpf_map_lookup_elem(map, &zero);
@@ -298,13 +307,10 @@ Check where the kernel attached it and read the counters:
           37: int BPF_PROG(cve_2026_63984_rpl, struct ipv6_rpl_sr_hdr *outhdr,
           42: if ((__u32)n + 1 > 127)
 
-   == Map: activity ==
-   ...
-
 ``<time>`` is the time of the load and ``<checkout>`` the path of your
 checkout on the host, where the compiler saw the source. ``upatch get``
-shows the attach site, ``fentry/ipv6_rpl_srh_decompress``, the source
-lines the kernel holds for the program, and the maps with their contents.
+shows the attach site, ``fentry/ipv6_rpl_srh_decompress``, the maps, and
+with ``--source`` the source lines the kernel holds for the program.
 Read one map:
 
 .. code-block:: console

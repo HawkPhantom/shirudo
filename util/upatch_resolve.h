@@ -45,11 +45,15 @@ int upatch_resolve_location(struct btf *vbtf, const char *name,
 			    char *out, size_t cap);
 
 /*
- * The runs the kernel skipped of one program of an upatch: the program's
- * recursion_misses and what its kprobe or kprobe multi link counts itself.
+ * One link of a upatch and the runs the kernel skipped of its program:
+ * the program's recursion_misses and what a kprobe or kprobe multi link
+ * counts itself. counted is false for a link of a kind that counts none,
+ * whose missed is 0.
  */
 struct upatch_link_misses {
 	char	location[UPATCH_LOCATION_MAX];	/* "" when it cannot be named */
+	__u32	prog_id;
+	bool	counted;
 	__u64	missed;
 };
 

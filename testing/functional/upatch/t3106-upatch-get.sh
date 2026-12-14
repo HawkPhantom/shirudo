@@ -36,8 +36,11 @@ trap restore EXIT
 "$SHIRUDO_BIN" upatch load "$LOAD" --no-precheck >/dev/null 2>&1 ||
 	test_skip_all "load failed"
 
-test_expect_success 'upatch get dumps the loaded source line from the kernel' '
-	"$SHIRUDO_BIN" upatch get "$NAME" 2>/dev/null | grep -q "shirudo_test_marker"
+test_expect_success 'upatch get --source dumps the loaded source line from the kernel' '
+	"$SHIRUDO_BIN" upatch get "$NAME" --source 2>/dev/null |
+		grep -q "shirudo_test_marker" &&
+	! "$SHIRUDO_BIN" upatch get "$NAME" 2>/dev/null |
+		grep -q "shirudo_test_marker"
 '
 
 test_expect_success 'its JSON form names the program, payload and source' '
@@ -51,20 +54,23 @@ payload = json.load(open(sys.argv[2]))["payload_sha256"]
 text = open(sys.argv[3]).read()
 assert set(doc) == {"schema", "upatch"} and doc["schema"] == 1, doc
 u = doc["upatch"]
-assert set(u) == {"name", "location", "prog_id", "loaded_at", "age",
+assert set(u) == {"name", "location", "program_id", "loaded_at", "age_sec",
                   "payload_sha256", "missed_runs", "programs", "source",
                   "maps"}, u
 assert u["name"] == "shirudo-test-marker"
 assert u["location"] == "fentry/do_nanosleep"
-assert u["prog_id"] > 0
-assert re.search(r"^Program ID: +%d$" % u["prog_id"], text, re.M)
+assert u["program_id"] > 0
+assert re.search(r"^Program ID: +%d$" % u["program_id"], text, re.M)
 assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", u["loaded_at"])
-assert u["age"]
+assert isinstance(u["age_sec"], int) and u["age_sec"] >= 0, u
 assert u["payload_sha256"] == payload
 assert isinstance(u["missed_runs"], int) and u["missed_runs"] >= 0, u
 assert u["programs"] == [{"location": "fentry/do_nanosleep",
+                          "program_id": u["program_id"],
                           "missed_runs": u["missed_runs"]}], u
 assert re.search(r"^Missed runs: +%d$" % u["missed_runs"], text, re.M)
+assert re.search(r"^  fentry/do_nanosleep +%d +%d$" %
+                 (u["program_id"], u["missed_runs"]), text, re.M), text
 lines = [(f["path"], line["line"], line["src"])
          for f in u["source"]["files"] for line in f["lines"]]
 assert any(path.endswith("/marker.bpf.c") and n > 0 and

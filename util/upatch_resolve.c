@@ -402,7 +402,8 @@ __u64 upatch_link_missed(const struct bpf_link_info *info)
 }
 
 /* 1 for a link of a kind whose skipped runs the kernel does not count. */
-static int link_misses(struct btf *vbtf, int fd, bool with_location,
+static int link_misses(struct btf *vbtf, const char *name, __u32 index,
+		       int fd, bool with_location,
 		       struct upatch_link_misses *m)
 {
 	struct bpf_link_info info = {};
@@ -413,20 +414,35 @@ static int link_misses(struct btf *vbtf, int fd, bool with_location,
 	ret = bpf_link_get_info_by_fd(fd, &info, &len);
 	if (ret)
 		return ret;
-	if (!upatch_link_counts_misses(&info))
-		return 1;
+	m->prog_id = info.prog_id;
+	m->counted = upatch_link_counts_misses(&info);
+	/* A link that counts nothing is still named, where it can be. */
 	ret = prog_info_by_id(info.prog_id, &prog);
-	if (ret)
+	if (ret && m->counted)
 		return ret;
-	m->missed = prog.recursion_misses + upatch_link_missed(&info);
-	if (with_location &&
-	    link_location(vbtf, fd, &info, &prog, m->location, sizeof(m->location)))
+	if (m->counted)
+		m->missed = prog.recursion_misses + upatch_link_missed(&info);
+	if (!with_location)
+		return 0;
+	/*
+	 * A uprobe is named by the path its upatch signed, which is on
+	 * record for the first link only; another stays unnamed.
+	 */
+	if (link_is_uprobe(&info))
+		ret = index ? -ENOENT :
+			      first_uprobe_location(name, &info, m->location,
+						    sizeof(m->location));
+	else if (!ret)
+		ret = link_location(vbtf, fd, &info, &prog, m->location,
+				    sizeof(m->location));
+	if (ret)
 		m->location[0] = '\0';
 	return 0;
 }
 
 struct misses_walk {
 	struct btf	*vbtf;
+	const char	*name;
 	bool		with_location;
 	int		(*cb)(const struct upatch_link_misses *m, void *ctx);
 	void		*ctx;
@@ -441,7 +457,7 @@ static int read_link_misses(__u32 index, const char *pin, void *ctx)
 	fd = bpf_obj_get(pin);
 	if (fd < 0)
 		return -errno;
-	ret = link_misses(w->vbtf, fd, w->with_location, &m);
+	ret = link_misses(w->vbtf, w->name, index, fd, w->with_location, &m);
 	close(fd);
 	if (ret)
 		return min(ret, 0);
@@ -455,6 +471,7 @@ static int walk_link_misses(const char *name, struct misses_walk *w)
 	char pin[PATH_MAX];
 	int ret;
 
+	w->name = name;
 	ret = upatch_pins_read(name, &pins);
 	if (ret)
 		return ret;
@@ -488,6 +505,8 @@ static int add_link_misses(const struct upatch_link_misses *m, void *ctx)
 {
 	struct misses_sum *sum = ctx;
 
+	if (!m->counted)
+		return 0;
 	sum->nr_counted++;
 	sum->missed += m->missed;
 	return 0;
