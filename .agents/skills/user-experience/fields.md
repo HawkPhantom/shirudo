@@ -43,14 +43,15 @@ to that command brings in line.
 
 | Field | Label | Column | JSON key | Shown by | Also spelled |
 |---|---|---|---|---|---|
-| SHA-256 of the certificate's SPKI | `Fingerprint:` | FINGERPRINT | `fingerprint` | `keys`, `status`, `bpm key fingerprint`, `bpm key list`, `keys vouch`, `keys revoke` | `SPKI fingerprint:` and `spki_fingerprint` in `keys` cert and signing key; `spki_sha256_fingerprint` in the package format |
-| SHA-256 of the certificate's DER | `Certificate sha256:` | | `cert_sha256` | `keys`, `status`, `init`, `keys revoke`, eventlog | `Fingerprint:` and `fingerprint` in `keys` cert; `sha256` in `keys` trusted set and `status` |
-| Subject | `Subject:` | | `subject` | `keys`, `status` | |
+| SHA-256 of the certificate's SPKI | `Fingerprint:` | FINGERPRINT | `fingerprint` | `keys`, `status`, `bpm key fingerprint`, `bpm key list`, `keys vouch`, `keys revoke` | `spki_sha256_fingerprint` in the package format |
+| SHA-256 of the certificate's DER | `Certificate sha256:` | | `cert_sha256` | `keys`, `status`, `init`, `keys revoke`, eventlog | `sha256` in the `certs` list of `status` |
+| Subject | `Subject:` | | `subject`, as `CN=shirudo, O=example` | `keys`, `status` | |
+| Whether the certificate signs itself | `Self-signed:` | | `self_signed` | `keys` | |
 | Issuer | `Issuer:` | | `issuer` | `keys` | |
-| Key algorithm | `Algorithm:` | | `algorithm` | `keys`, `status` | `Public key:` in `keys` cert |
-| Start of validity | `Not before:` | | `not_before` | `keys`, `status` | `Issued:` in `keys`, `issued` in `status` text |
+| Key algorithm | `Algorithm:` | | `algorithm` | `keys`, `status` | |
+| Start of validity | `Not before:` | | `not_before`, as `YYYY-MM-DD` in UTC | `keys`, `status` | |
 | Keyring serial | `Serial:` | | `serial` | `keys`, `status` | `keyring_serial` in a `status` section |
-| Serial `init` froze | `Frozen serial:` | | `frozen_serial` | `keys`, `status` | `serial_pinned`, `keyring_serial_pinned` in `status` |
+| Serial `init` froze | `Frozen serial:` | | `frozen_serial` | `keys`, `status` | `keyring_serial_pinned` in `status` |
 | Key in a keyring | `Serial:`, `Description:` | SERIAL, DESCRIPTION | `serial`, `description` | `keys`, `status` | `key_serial`, `key_description` in `status`; `serial=` cells in `keys` text |
 
 ## Measurement
@@ -61,7 +62,7 @@ to that command brings in line.
 | Value of the measurement register | `Chain:` | | `chain` | `status`, `--expect-chain` | `tpm.chain_after` in the operation report, `register.value` in evidence, `register %s` in messages |
 | Register after `init` | `Register at boot:` | | `register_at_boot` | `attest predict` | text `register_at_boot:` |
 | Digest of an event | `Digest:` | DIGEST | `digest` | `status` eventlog | |
-| Name of the register's NV index | `NV name:` | | `nv_name` | `status` | `Register name:` in `status` text |
+| Name of the register's NV index | `NV name:` | | `nv_name` | `status` | |
 | Root hash of the active config | `Root hash:` | | `root_hash` | `image status`, `status` | `Config root hash:` in `image status`; `config_root` in the keepalive |
 | TPM resets so far | `Reset count:` | | `reset_count` | `image status`, `status` | `TPM reset count:` in `image status` |
 

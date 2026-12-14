@@ -401,7 +401,7 @@ Action
 
          operator$ shirudo keys --keys-dir=<keys-dir>
 
-   3. Compare the ``SPKI fingerprint`` of the operator's certificate
+   3. Compare the ``Fingerprint`` of the operator's certificate
       with the members of the target's ``Trusted set``. Sign with a
       trusted key, or see :doc:`/operate/maintain/keys` for how a key becomes
       trusted.

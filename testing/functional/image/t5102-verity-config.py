@@ -215,7 +215,7 @@ def main():
         expected = {hashlib.sha256((public / name).read_bytes()).hexdigest()
                     for name in ("config-c.der", "config-d.der")}
         require(len(expected) == 2, "config key fixtures are not distinct")
-        require({cert["sha256"] for cert in keys["certs"]} == expected,
+        require({cert["cert_sha256"] for cert in keys["certs"]} == expected,
                 "runtime did not enroll both designated config certificates")
         require(keys["other_links"] == [] and keys["serial_matches"], keys)
         require(all(cert["frozen"] and cert["config"] and cert["key_serial"]

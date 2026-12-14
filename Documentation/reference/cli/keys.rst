@@ -36,8 +36,10 @@ Display
 ``shirudo keys`` prints what is present:
 
 - the certificate ``cert.der`` and the signing key ``signing_key.pem`` in
-  the keys directory: subject, issuer, algorithm, both fingerprints and
-  the date the certificate was issued
+  the keys directory: subject, issuer, whether it is self-signed,
+  algorithm, ``Fingerprint`` (the SHA-256 of the public key, as ``bpm
+  key fingerprint`` prints it), ``Certificate sha256`` (the SHA-256 of
+  the DER file) and the start of its validity
 - the trusted set, when it has more than the primary certificate or
   holds revoked or unvouched entries: each member's SPKI fingerprint, the
   SHA-256 of its certificate and the certificate that vouched for it
@@ -125,7 +127,7 @@ Options
      - off
      - Print the key material as one JSON object: ``schema`` (1),
        ``cert`` and ``signing_key`` (objects, or ``null`` when absent),
-       ``trusted_set`` (a list of ``fingerprint``, ``sha256``,
+       ``trusted_set`` (a list of ``fingerprint``, ``cert_sha256``,
        ``primary`` and ``voucher``) and ``keyrings`` (``.bpf`` and
        ``.dm-verity``, each with ``present``, ``serial``,
        ``frozen_serial`` and ``members``).
@@ -199,12 +201,13 @@ Show the key material on a target:
 
    target# shirudo keys
    Certificate (/run/shirudo/runtime/keys/cert.der):
-     Subject:               /CN=shirudo
-     Issuer:                /CN=shirudo  (self-signed)
-     Public key:            ML-DSA-87
-     Fingerprint:           SHA256:c00c2d9a30c11dd98bb53200ac79c744b063a50489e5780968ea97bcb5745eb1
-     SPKI fingerprint:      SHA256:6bd6b1a28b631295a013102d358d371d52ab1c894587aedceaf02e472c88f858
-     Issued:                2026-11-03T14:52:11Z
+     Subject:               CN=shirudo
+     Issuer:                CN=shirudo
+     Self-signed:           yes
+     Algorithm:             ML-DSA-87
+     Fingerprint:           6bd6b1a28b631295a013102d358d371d52ab1c894587aedceaf02e472c88f858
+     Certificate sha256:    c00c2d9a30c11dd98bb53200ac79c744b063a50489e5780968ea97bcb5745eb1
+     Not before:            2026-11-03
 
    Signing key (/run/shirudo/runtime/keys/signing_key.pem):
      Present:               no, a target holds no private key

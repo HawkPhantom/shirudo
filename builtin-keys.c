@@ -96,24 +96,37 @@ static EVP_PKEY *read_priv_pem(const char *path)
 	return k;
 }
 
+/* "CN=shirudo, O=example", as cert_subject() writes it for status. */
 static void name_to_str(const X509_NAME *name, char *out, size_t out_sz)
 {
-	if (!X509_NAME_oneline(name, out, (int)out_sz) &&
-	    strscpy(out, "(parse error)", out_sz) < 0)
-		out[0] = '\0';
+	char *text;
+	BIO *bio;
+	long len;
+
+	if (strscpy(out, "?", out_sz) < 0)
+		return;
+	bio = BIO_new(BIO_s_mem());
+	if (!bio)
+		return;
+	if (X509_NAME_print_ex(bio, name, 0,
+			       XN_FLAG_ONELINE & ~XN_FLAG_SPC_EQ) >= 0) {
+		len = BIO_get_mem_data(bio, &text);
+		if (len >= 0 && (size_t)len < out_sz) {
+			memcpy(out, text, (size_t)len);
+			out[len] = '\0';
+		}
+	}
+	BIO_free(bio);
 }
 
-static void asn1_time_to_iso(const ASN1_TIME *t, char *out, size_t out_sz)
+/* YYYY-MM-DD in UTC, as cert_not_before() writes it for status. */
+static void asn1_time_to_date(const ASN1_TIME *t, char *out, size_t out_sz)
 {
 	struct tm tm;
 
-	if (!ASN1_TIME_to_tm(t, &tm)) {
-		if (strscpy(out, "(unparseable)", out_sz) < 0)
-			out[0] = '\0';
-		return;
-	}
-	if (!strftime(out, out_sz, "%Y-%m-%dT%H:%M:%SZ", &tm) &&
-	    strscpy(out, "(format error)", out_sz) < 0)
+	if ((!ASN1_TIME_to_tm(t, &tm) ||
+	     !strftime(out, out_sz, "%Y-%m-%d", &tm)) &&
+	    strscpy(out, "?", out_sz) < 0)
 		out[0] = '\0';
 }
 
@@ -158,10 +171,10 @@ static struct json_emit *keys_json;
 
 static void print_fpr(const char *label, const __u8 *fpr)
 {
-	printf("  %-22s SHA256:", label);
-	for (int i = 0; i < SHA256_DIGEST_LENGTH; i++)
-		printf("%02x", fpr[i]);
-	printf("\n");
+	char hex[2 * SHA256_DIGEST_LENGTH + 1];
+
+	hex_encode(fpr, SHA256_DIGEST_LENGTH, hex);
+	printf("  %-22s %s\n", label, hex);
 }
 
 /*
@@ -197,7 +210,7 @@ static int dump_operator_cert(X509 *cert, const char *cert_path,
 
 	name_to_str(subj, subj_s, sizeof(subj_s));
 	name_to_str(iss, iss_s, sizeof(iss_s));
-	asn1_time_to_iso(nb, nb_s, sizeof(nb_s));
+	asn1_time_to_date(nb, nb_s, sizeof(nb_s));
 	if (pub && format_pkey_algorithm(pub, alg_s, sizeof(alg_s)))
 		strscpy_literal(alg_s, "?");
 	self_signed = (X509_NAME_cmp(subj, iss) == 0);
@@ -214,28 +227,29 @@ static int dump_operator_cert(X509 *cert, const char *cert_path,
 			json_kv_string(keys_json, "algorithm", alg_s);
 		else
 			json_kv_null(keys_json, "algorithm");
+		hex_encode(cert_spki_fpr, SHA256_DIGEST_LENGTH, hex);
+		json_kv_string(keys_json, "fingerprint", hex);
 		if (compute_cert_fpr(cert, fpr) == 0) {
 			hex_encode(fpr, SHA256_DIGEST_LENGTH, hex);
-			json_kv_string(keys_json, "fingerprint", hex);
+			json_kv_string(keys_json, "cert_sha256", hex);
 		} else {
-			json_kv_null(keys_json, "fingerprint");
+			json_kv_null(keys_json, "cert_sha256");
 		}
-		hex_encode(cert_spki_fpr, SHA256_DIGEST_LENGTH, hex);
-		json_kv_string(keys_json, "spki_fingerprint", hex);
 		json_kv_string(keys_json, "not_before", nb_s);
 		json_obj_close(keys_json);
 		return 0;
 	}
 	printf("Certificate (%s):\n", cert_path);
 	printf("  %-22s %s\n", "Subject:", subj_s);
-	printf("  %-22s %s%s\n", "Issuer:", iss_s,
-	       self_signed ? "  (self-signed)" : "");
-	if (pub)
-		printf("  %-22s %s\n", "Public key:", alg_s);
+	printf("  %-22s %s\n", "Issuer:", iss_s);
+	printf("  %-22s %s\n", "Self-signed:", self_signed ? "yes" : "no");
+	printf("  %-22s %s\n", "Algorithm:", pub ? alg_s : "?");
+	print_fpr("Fingerprint:", cert_spki_fpr);
 	if (compute_cert_fpr(cert, fpr) == 0)
-		print_fpr("Fingerprint:", fpr);
-	print_fpr("SPKI fingerprint:", cert_spki_fpr);
-	printf("  %-22s %s\n", "Issued:", nb_s);
+		print_fpr("Certificate sha256:", fpr);
+	else
+		printf("  %-22s %s\n", "Certificate sha256:", "?");
+	printf("  %-22s %s\n", "Not before:", nb_s);
 	return 0;
 }
 
@@ -284,10 +298,10 @@ static int dump_signing_key(const char *pkey_path,
 	matches = memcmp(fpr_priv, cert_spki_fpr, SHA256_DIGEST_LENGTH) == 0;
 	if (keys_json) {
 		hex_encode(fpr_priv, SHA256_DIGEST_LENGTH, hex);
-		json_kv_string(keys_json, "spki_fingerprint", hex);
+		json_kv_string(keys_json, "fingerprint", hex);
 		json_kv_bool(keys_json, "matches_cert", matches);
 	} else {
-		print_fpr("SPKI fingerprint:", fpr_priv);
+		print_fpr("Fingerprint:", fpr_priv);
 		printf("  %-22s %s\n", "Matches cert:", matches ? "yes" :
 		       "no, the private key is not the certificate's");
 	}
@@ -410,7 +424,7 @@ static int keys_list_keyring(key_serial_t ring, const struct keys_anchor *a,
 			pr_warn("%s keyring serial %d is not the frozen %d: swapped",
 				a->label, (int)ring, (int)a->frozen);
 	} else if (!id_rc || id_rc == -ENOENT) {
-		printf("  %-22s %s\n", "Frozen serial:", "(none this boot)");
+		printf("  %-22s %s\n", "Frozen serial:", "none this boot");
 	} else {
 		printf("  %-22s unreadable: %s\n", "Frozen serial:",
 		       strerror(-id_rc));
@@ -476,8 +490,21 @@ static void keyring_absent(const struct keys_anchor *a, key_serial_t ret,
 		json_obj_close(keys_json);
 		return;
 	}
+	/* The lines status prints for its keyring sections. */
 	printf("Keyring (%s):\n", a->label);
-	printf("  %-22s no, %s\n", "Present:", reason);
+	if (ret != (key_serial_t)-ENOKEY)
+		printf("  %-22s %s\n", "Serial:", reason);
+	else
+		printf("  %-22s %s\n", "Serial:", id_rc == -ENOENT ?
+		       "absent before init" : "absent");
+	if (id_rc == -ENOENT || (!id_rc && a->frozen <= 0))
+		printf("  %-22s %s\n", "Frozen serial:", "none this boot");
+	else if (id_rc)
+		printf("  %-22s unreadable: %s\n", "Frozen serial:",
+		       strerror(-id_rc));
+	else
+		printf("  %-22s %d  (gone)\n", "Frozen serial:",
+		       (int)a->frozen);
 }
 
 static const struct help_item keys_subcmds[] = {
@@ -1125,7 +1152,7 @@ static int keys_show(int argc, const char **argv)
 			if (json) {
 				json_obj_open(&je);
 				json_kv_string(&je, "fingerprint", fp);
-				json_kv_string(&je, "sha256", sha);
+				json_kv_string(&je, "cert_sha256", sha);
 				json_kv_bool(&je, "primary",
 					     set.certs[i].primary);
 				if (set.certs[i].primary)

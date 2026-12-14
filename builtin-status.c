@@ -1055,9 +1055,9 @@ static void keyring_emit_json(struct json_emit *e, const char *key,
 	else
 		json_kv_null(e, "serial");
 	if (k->pinned >= 1)
-		json_kv_int(e, "serial_pinned", k->pinned);
+		json_kv_int(e, "frozen_serial", k->pinned);
 	else
-		json_kv_null(e, "serial_pinned");
+		json_kv_null(e, "frozen_serial");
 	if (k->serial >= 0 && k->pinned >= 1)
 		json_kv_bool(e, "serial_matches", k->serial == k->pinned);
 	else
@@ -1070,8 +1070,8 @@ static void keyring_emit_json(struct json_emit *e, const char *key,
 		hex_encode(c->sha256, 32, sha_hex);
 		hex_encode(c->fingerprint, 32, fp_hex);
 		json_obj_open(e);
-		json_kv_string(e, "sha256", sha_hex);
 		json_kv_string(e, "fingerprint", fp_hex);
+		json_kv_string(e, "cert_sha256", sha_hex);
 		json_kv_bool(e, role, c->primary);
 		if (c->info_rc) {
 			json_kv_null(e, "subject");
@@ -1151,7 +1151,7 @@ static void print_keyring_certs(const struct status_keyring *k,
 			printf("      (details unreadable: %s)\n",
 			       strerror(-c->info_rc));
 		else
-			printf("      %s, %s, issued %s\n", c->subject,
+			printf("      %s, %s, not before %s\n", c->subject,
 			       c->algorithm, c->not_before);
 		if (c->link >= 0)
 			print_link(k, (size_t)c->link, "      ");
@@ -1187,7 +1187,7 @@ static void print_keyring_serials(const struct status_keyring *k)
 		printf("  %-22s lookup error: %s\n", "Serial:",
 		       strerror(-k->serial));
 	if (k->pinned == -ENOENT || k->pinned == 0)
-		printf("  %-22s %s\n", "Frozen serial:", "(none this boot)");
+		printf("  %-22s %s\n", "Frozen serial:", "none this boot");
 	else if (k->pinned < 0)
 		printf("  %-22s unreadable: %s\n", "Frozen serial:",
 		       strerror(-k->pinned));
@@ -2164,7 +2164,7 @@ static void print_tpm(const struct status_tpm *t)
 	       t->nv_index, CHAIN_PCR);
 	if (t->chain_rc == 0) {
 		printf("  %-22s %s\n", "Chain:", t->chain_hex);
-		printf("  %-22s %s\n", "Register name:", t->name_hex);
+		printf("  %-22s %s\n", "NV name:", t->name_hex);
 		printf("  %-22s %s\n", "Anchored:",
 		       t->cst.anchored ? "yes, name on record" :
 		       "no, the index is not the one init bound");

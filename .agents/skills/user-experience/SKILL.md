@@ -47,7 +47,7 @@ printf("  %-22s %u bytes\n", "Length:", len);        /* in a section */
   their colon inside the padding, as in `builtin-status.c`,
   `builtin-upatch.c`, `util/upatch_maps.c`, `builtin-keys.c` and
   `util/image_runtime.c`. A label is sentence case and keeps acronyms as
-  written: "Payload sha256:", "SPKI fingerprint:", "TPM:".
+  written: "Payload sha256:", "Certificate sha256:", "TPM:".
 - A section heading is sentence case and ends in a colon, after a blank
   line. A section that lists items carries their count: "Loaded upatches
   (1):", "Pinned maps (2):", "Members (3):". A section that groups the

@@ -432,13 +432,13 @@ recorded its serial: every key of ``.bpf`` and the config key of
    * - ``serial``
      - integer or ``null``
      - Serial of the live keyring. ``null`` when it is absent.
-   * - ``serial_pinned``
+   * - ``frozen_serial``
      - integer or ``null``
      - Serial ``init`` froze in the identity pin. ``null`` before
        ``init``.
    * - ``serial_matches``
      - boolean or ``null``
-     - ``serial`` equals ``serial_pinned``. ``null`` unless both are
+     - ``serial`` equals ``frozen_serial``. ``null`` unless both are
        known.
    * - ``certs``
      - array of object
@@ -461,12 +461,12 @@ Each entry of ``certs``:
    * - Field
      - Type
      - Value
-   * - ``sha256``
-     - string
-     - SHA-256 of the certificate's DER file.
    * - ``fingerprint``
      - string
-     - SHA-256 of its public key.
+     - SHA-256 of the certificate's public key, the SPKI.
+   * - ``cert_sha256``
+     - string
+     - SHA-256 of its DER file.
    * - ``primary``
      - boolean
      - In ``bpf_keyring`` only: the runtime image's certificate.
@@ -972,12 +972,12 @@ indented here:
      "bpf_keyring": {
        "present": true,
        "serial": 225748000,
-       "serial_pinned": 225748000,
+       "frozen_serial": 225748000,
        "serial_matches": true,
        "certs": [
          {
-           "sha256": "271110ae6c27a6c072bf4b4bb057b7423ef31910630ba7273cacec6979dbfbd1",
            "fingerprint": "b05c204841940197307fef256b1171ef2bd88f1a86edabf70e6e5979e2aa6be8",
+           "cert_sha256": "271110ae6c27a6c072bf4b4bb057b7423ef31910630ba7273cacec6979dbfbd1",
            "primary": false,
            "subject": "CN=shirudo",
            "algorithm": "ML-DSA-87",
@@ -987,8 +987,8 @@ indented here:
            "frozen": true
          },
          {
-           "sha256": "ff9831085d363d840e9273e329932894e5dc941214cc899334ab104a445a46cf",
            "fingerprint": "af822c422b1f76f693acb053239b5e857065273f56ba2b0fc5bfa15bbee4e158",
+           "cert_sha256": "ff9831085d363d840e9273e329932894e5dc941214cc899334ab104a445a46cf",
            "primary": true,
            "subject": "CN=shirudo",
            "algorithm": "ML-DSA-87",
@@ -1003,12 +1003,12 @@ indented here:
      "dm_verity_keyring": {
        "present": true,
        "serial": 1067510859,
-       "serial_pinned": 1067510859,
+       "frozen_serial": 1067510859,
        "serial_matches": true,
        "certs": [
          {
-           "sha256": "40f8a8c67dfcbdbe90772116f323e13377e10d0fde10588a9a329950bed5bdbe",
            "fingerprint": "abd6a17e30cfc66ab6378a833634dc8aefef45740b40f2b95c3dd27bd0058a6f",
+           "cert_sha256": "40f8a8c67dfcbdbe90772116f323e13377e10d0fde10588a9a329950bed5bdbe",
            "config": true,
            "subject": "CN=shirudo",
            "algorithm": "ML-DSA-87",
@@ -1018,8 +1018,8 @@ indented here:
            "frozen": true
          },
          {
-           "sha256": "a85e154348d98e807345d0e1f492faedffff8011a7ee00ecdc6a2d1efd6c9898",
            "fingerprint": "3614ae1c56ee4a2649fcd3269404a9513d6cb0fc4af4dfcf7fd509569aa1c317",
+           "cert_sha256": "a85e154348d98e807345d0e1f492faedffff8011a7ee00ecdc6a2d1efd6c9898",
            "config": true,
            "subject": "CN=shirudo",
            "algorithm": "ML-DSA-87",

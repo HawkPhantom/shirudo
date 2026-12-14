@@ -172,12 +172,13 @@ Check what a target trusts
 
       target# shirudo keys
       Certificate (/run/shirudo/runtime/keys/cert.der):
-        Subject:               /CN=shirudo
-        Issuer:                /CN=shirudo  (self-signed)
-        Public key:            ML-DSA-87
-        Fingerprint:           SHA256:c00c2d9a30c11dd98bb53200ac79c744b063a50489e5780968ea97bcb5745eb1
-        SPKI fingerprint:      SHA256:6bd6b1a28b631295a013102d358d371d52ab1c894587aedceaf02e472c88f858
-        Issued:                2026-11-03T14:52:11Z
+        Subject:               CN=shirudo
+        Issuer:                CN=shirudo
+        Self-signed:           yes
+        Algorithm:             ML-DSA-87
+        Fingerprint:           6bd6b1a28b631295a013102d358d371d52ab1c894587aedceaf02e472c88f858
+        Certificate sha256:    c00c2d9a30c11dd98bb53200ac79c744b063a50489e5780968ea97bcb5745eb1
+        Not before:            2026-11-03
 
       Signing key (/run/shirudo/runtime/keys/signing_key.pem):
         Present:               no, a target holds no private key
@@ -224,10 +225,10 @@ Check what a target trusts
         Frozen serial:         272801410  (matches)
         Certificates:          2 trusted, 0 revoked, 0 unvouched, 2 in the bpf keyring
           a8be2bb837b0f052f7652f9edf446594a5465eed614d939964ddfcc96e61ba7f
-            CN=shirudo, ML-DSA-87, issued 2026-11-03
+            CN=shirudo, ML-DSA-87, not before 2026-11-03
             key 465853497  shirudo: 30dee65057025367c4c384928bcf1e4cd8fe0265  (frozen)
           6bd6b1a28b631295a013102d358d371d52ab1c894587aedceaf02e472c88f858  (primary)
-            CN=shirudo, ML-DSA-87, issued 2026-11-03
+            CN=shirudo, ML-DSA-87, not before 2026-11-03
             key 91435879  shirudo: 7fa1d435249690766f8b1397122775d26f1ed92e  (frozen)
       ...
 
@@ -323,8 +324,8 @@ from the kernel at once.
 
       operator$ shirudo bpm key fingerprint <revoked-cert.der>
 
-   The command prints the 64-character SPKI fingerprint, the same value
-   that ``shirudo keys`` prints.
+   The command prints the 64-character SPKI fingerprint, the value
+   ``shirudo keys`` prints as ``Fingerprint``.
 
 2. Add a revocation record to the config source tree:
 

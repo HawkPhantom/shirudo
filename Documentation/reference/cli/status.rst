@@ -298,10 +298,10 @@ system as well:
      Frozen serial:         225748000  (matches)
      Certificates:          2 trusted, 0 revoked, 0 unvouched, 2 in the bpf keyring
        b05c204841940197307fef256b1171ef2bd88f1a86edabf70e6e5979e2aa6be8
-         CN=shirudo, ML-DSA-87, issued 2026-12-11
+         CN=shirudo, ML-DSA-87, not before 2026-12-11
          key 710010506  shirudo: ac503d1d4549af97f120b364345f9b44beece361  (frozen)
        af822c422b1f76f693acb053239b5e857065273f56ba2b0fc5bfa15bbee4e158  (primary)
-         CN=shirudo, ML-DSA-87, issued 2026-12-11
+         CN=shirudo, ML-DSA-87, not before 2026-12-11
          key 674288312  shirudo: 7c9c3997362817b28db8da4de13994332a76e04d  (frozen)
 
    Keyring (.dm-verity):
@@ -309,17 +309,17 @@ system as well:
      Frozen serial:         1067510859  (matches)
      Certificates:          2 trusted, 2 in the dm-verity keyring
        abd6a17e30cfc66ab6378a833634dc8aefef45740b40f2b95c3dd27bd0058a6f  (config)
-         CN=shirudo, ML-DSA-87, issued 2026-12-11
+         CN=shirudo, ML-DSA-87, not before 2026-12-11
          key 556735921  shirudo: f4a90d592af1fbfd6c09b28f9b18c7f6e7853551  (frozen)
        3614ae1c56ee4a2649fcd3269404a9513d6cb0fc4af4dfcf7fd509569aa1c317  (config)
-         CN=shirudo, ML-DSA-87, issued 2026-12-11
+         CN=shirudo, ML-DSA-87, not before 2026-12-11
          key 925186133  shirudo: ad412363f8802bfc6a37e4cbbd1c0202fd4401f8  (frozen)
 
    TPM measurement:
      TPM:                   reachable (device:/dev/tpmrm0)
      NV index:              0x01818E00 (anchored in PCR 9)
      Chain:                 6f6a0b5cdcfe12ad13bb711286984c347952dee69a0c83a1979f60012dcd67b0
-     Register name:         000b724675a5fab9d764014241d56a29cbc2741c8904232bad1b6ee6917a8f11c5d6
+     NV name:               000b724675a5fab9d764014241d56a29cbc2741c8904232bad1b6ee6917a8f11c5d6
      Anchored:              yes, name on record
      PCR before init:       0000000000000000000000000000000000000000000000000000000000000000
      Phase at init:         0000000000000000000000000000000000000000000000000000000000000000 (PCR 11)

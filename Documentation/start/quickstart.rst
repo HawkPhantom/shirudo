@@ -280,7 +280,7 @@ Change to your checkout inside the guest:
         TPM:                   reachable (device:/dev/tpmrm0)
         NV index:              0x01818E00 (anchored in PCR 9)
         Chain:                 847d30d222b3d4395daad0b0b7fd80d071a35a57f3b2d704a6e8c296b3991f88
-        Register name:         000b41f74a85e6bae353502b187470ed87cb8590166c058eed268806de6d50a7a9b6
+        NV name:               000b41f74a85e6bae353502b187470ed87cb8590166c058eed268806de6d50a7a9b6
         Anchored:              yes, name on record
         PCR before init:       0000000000000000000000000000000000000000000000000000000000000000
         Phase at init:         0000000000000000000000000000000000000000000000000000000000000000 (PCR 11)
