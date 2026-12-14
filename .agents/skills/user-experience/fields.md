@@ -51,6 +51,8 @@ to that command brings in line.
 | Issuer | `Issuer:` | | `issuer` | `keys` | |
 | Key algorithm | `Algorithm:` | | `algorithm` | `keys`, `status` | |
 | Start of validity | `Not before:` | | `not_before`, as `YYYY-MM-DD` in UTC | `keys`, `status` | |
+| Revoked certificates of the trusted set | `<n> revoked` in its heading | | `certs_revoked` | `keys`, `status` | |
+| Unvouched certificates of the trusted set | `<n> unvouched` in its heading | | `certs_unvouched` | `keys`, `status` | |
 | Keyring serial | `Serial:` | | `serial` | `keys`, `status` | |
 | Serial `init` froze | `Frozen serial:` | | `frozen_serial` | `keys`, `status` | |
 | Key in a keyring | `Serial:`, `Description:` | SERIAL, DESCRIPTION | `serial`, `description` | `keys`, `status` | `key_serial`, `key_description` in `status`; `serial=` cells in `keys` text |

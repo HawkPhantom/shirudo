@@ -1170,8 +1170,17 @@ static int keys_show(int argc, const char **argv)
 		if (!json)
 			shown = true;
 	}
-	if (json)
+	if (json) {
 		json_arr_close(&je);
+		if (have_set) {
+			json_kv_int(&je, "certs_revoked", (__s64)set.n_revoked);
+			json_kv_int(&je, "certs_unvouched",
+				    (__s64)set.n_unvouched);
+		} else {
+			json_kv_null(&je, "certs_revoked");
+			json_kv_null(&je, "certs_unvouched");
+		}
+	}
 
 	id_rc = identity_read(&id);
 	{
