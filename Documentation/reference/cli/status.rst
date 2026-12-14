@@ -192,8 +192,8 @@ reads ``.status`` and the conditions from the JSON document.
      - The report was produced.
    * - 1
      - With ``--check``: the verdict is ``tampered``. With ``--otel``:
-       the configuration cannot be loaded, the tenant settings are
-       invalid, an endpoint is set and the tenant token cannot be read
+       the configuration cannot be loaded, its ``map_export`` section or
+       the tenant settings are invalid, an endpoint is set and the tenant token cannot be read
        or would go out without TLS that verifies the collector, the body
        cannot be built, no TPM answered, the quote failed or the OTLP
        request failed.
@@ -202,8 +202,7 @@ reads ``.status`` and the conditions from the JSON document.
        failure.
    * - 2
      - A usage error: an unknown option, an option given twice or an
-       argument, ``--keepalive`` with ``--json`` or ``--otel``. Or, with
-       ``--otel``, an invalid ``map_export`` configuration.
+       argument, ``--keepalive`` with ``--json`` or ``--otel``.
 
 Files and environment
 ---------------------

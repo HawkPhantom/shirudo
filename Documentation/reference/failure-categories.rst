@@ -387,9 +387,9 @@ every verdict, ``tampered`` included. Parse ``.status`` of
    * - ``status``
      - 0 for every verdict; 1 for ``tampered`` with ``--check``, and when
        memory runs out, the JSON document or the keepalive body cannot be
-       built, or with ``--otel`` the configuration or the tenant token
-       cannot be used or the OTLP send fails; 2 for a usage error or an
-       invalid ``map_export`` configuration with ``--otel``.
+       built, or with ``--otel`` the configuration, an invalid
+       ``map_export`` section among them, or the tenant token cannot be
+       used or the OTLP send fails; 2 for a usage error.
    * - ``upatch`` without a subcommand
      - 2.
    * - ``upatch load``

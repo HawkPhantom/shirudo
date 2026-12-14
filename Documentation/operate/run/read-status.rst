@@ -1078,9 +1078,9 @@ see :doc:`/operate/run/telemetry`.
    ``shirudo status`` exits 0 whatever the verdict, ``tampered``
    included, unless you pass ``--check``, which exits 1 on ``tampered``
    and 0 on every other verdict. It exits 1 also when it cannot load its
-   configuration, runs out of memory, or cannot quote or send a
-   keepalive, and 2
-   on a usage error or an invalid ``map_export`` setting. Alert on the
+   configuration or finds its ``map_export`` setting invalid, runs out
+   of memory, or cannot quote or send a keepalive, and 2 on a usage
+   error. Alert on the
    ``status`` field of the JSON document, not on the exit code.
 
 Read the verdict:

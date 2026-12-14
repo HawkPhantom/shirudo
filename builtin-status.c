@@ -1461,8 +1461,8 @@ static int status_otel_load(struct config *cfg, struct otel_opts *opts,
 		return 1;
 	}
 	if (!cfg->map_export_valid) {
-		pr_err("status: invalid OTEL configuration");
-		return 2;
+		pr_err("status: invalid map_export configuration");
+		return 1;
 	}
 	opts->endpoint = cfg->map_export_otel_endpoint[0] ?
 		cfg->map_export_otel_endpoint : NULL;
