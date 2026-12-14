@@ -78,6 +78,7 @@ struct image_context {
 	int candidate_fd;
 	struct config_certificate certificates[KEYS_MAX];
 	int config_state;	/* what current_config() refused status with */
+	char command[48];	/* the running command, for messages */
 	bool loaded;
 	bool boot_keys_open;
 	bool boot_target_valid;
@@ -825,6 +826,13 @@ static int activate_boot(void *ctx,
 	return activate_config(ctx, true);
 }
 
+static const char *update_command(void *ctx)
+{
+	const struct image_context *context = ctx;
+
+	return context->command[0] ? context->command : "image";
+}
+
 static const struct config_update_ops update_ops = {
 	.boot_identity = boot_identity,
 	.pcr_read = pcr_read,
@@ -833,6 +841,7 @@ static const struct config_update_ops update_ops = {
 	.activate = activate_update,
 	.seal = seal_fd,
 	.lock_wait_ms = 30 * 1000,
+	.command = update_command,
 };
 
 static const struct config_update_ops boot_ops = {
@@ -1169,8 +1178,14 @@ static bool refuse_operator_option(const char *command, int argc,
 
 int image_enter(const char *command, int argc, const char **argv)
 {
+	const char *sub = argc > 1 && argv[1][0] != '-' ? argv[1] : NULL;
 	struct identity identity;
 	int mode, ret;
+
+	if (strsprintf(image.command, sizeof(image.command), "%s%s%s",
+		       command, sub ? " " : "", sub ? sub : "") < 0 &&
+	    strscpy(image.command, command, sizeof(image.command)) < 0)
+		image.command[0] = '\0';
 
 	if (!strcmp(command, "image") && argc > 1 &&
 	    (!strcmp(argv[1], "build") || !strcmp(argv[1], "verify") ||

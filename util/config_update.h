@@ -57,6 +57,8 @@ struct config_update_ops {
 			  enum config_update_checkpoint checkpoint);
 	/* How long to wait for another command's operation lock; 0 fails at once. */
 	__u32 lock_wait_ms;
+	/* The command that waits, to prefix the message; NULL for "image". */
+	const char *(*command)(void *ctx);
 };
 
 typedef int (*shirudo_config_cb)(const struct config_update_record *r,

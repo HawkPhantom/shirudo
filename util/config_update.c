@@ -146,7 +146,7 @@ static int checkpoint(struct config_update *update,
  * and map-export timers start one every few seconds, so a short wait lets
  * them take turns instead of failing each other.
  */
-static int lock_wait(int fd, __u32 wait_ms)
+static int lock_wait(int fd, __u32 wait_ms, const char *command)
 {
 	struct timespec pause = { .tv_nsec = 100 * 1000 * 1000 };
 	bool told = false;
@@ -160,7 +160,8 @@ static int lock_wait(int fd, __u32 wait_ms)
 		if (err != EWOULDBLOCK || waited >= wait_ms)
 			return -err;
 		if (!told && waited >= 1000) {
-			pr_info("image: waiting for another shirudo command to release the config operation lock");
+			pr_info("%s: waiting for another shirudo command to release the config operation lock",
+				command);
 			told = true;
 		}
 		nanosleep(&pause, NULL);
@@ -172,6 +173,7 @@ int config_update_open(const char *directory,
 		       const struct config_update_ops *ops,
 		       void *ctx, struct config_update *out)
 {
+	const char *command;
 	struct stat st;
 	int ret;
 
@@ -212,11 +214,12 @@ int config_update_open(const char *directory,
 	ret = regular_file(out->lock_fd);
 	if (ret)
 		goto fail;
-	ret = lock_wait(out->lock_fd, ops->lock_wait_ms);
+	command = ops->command ? ops->command(ctx) : "image";
+	ret = lock_wait(out->lock_fd, ops->lock_wait_ms, command);
 	if (ret) {
 		if (ret == -EWOULDBLOCK)
-			pr_err("image: another shirudo command still holds the config operation lock %s/lock after %u seconds",
-			       directory, ops->lock_wait_ms / 1000);
+			pr_err("%s: another shirudo command still holds the config operation lock %s/lock after %u seconds",
+			       command, directory, ops->lock_wait_ms / 1000);
 		goto fail;
 	}
 	ret = ops->seal(ctx, out->lock_fd);

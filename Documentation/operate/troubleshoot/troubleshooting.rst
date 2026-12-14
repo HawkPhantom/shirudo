@@ -181,14 +181,15 @@ Action
    evidence. If other software extends the PCR, choose another config
    PCR, see :doc:`/operate/plan/hardening`.
 
-``image: waiting for another shirudo command to release the config operation lock``
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+``<command>: waiting for another shirudo command to release the config operation lock``
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Meaning
    Every target command holds ``/var/lib/shirudo/config-update/lock``
    for its whole run. Your command waits for the one that holds it, and
-   prints this message after one second. After 30 seconds it gives up
-   with ``image: another shirudo command still holds the config
+   prints this message, prefixed with its own name, such as ``status``
+   or ``bpm upgrade``, after one second. After 30 seconds it gives up
+   with ``<command>: another shirudo command still holds the config
    operation lock /var/lib/shirudo/config-update/lock after 30 seconds``
    and ``shirudo: image state: Resource temporarily unavailable``.
 
