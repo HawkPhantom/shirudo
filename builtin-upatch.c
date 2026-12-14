@@ -3044,11 +3044,12 @@ int upatch_restore(const char *path, int root_fd,
 	return ret;
 }
 
-static int preflight_lsm_pin_failed(int err, struct op_report *rep)
+static int preflight_lsm_pin_failed(const char *op, int err,
+				    struct op_report *rep)
 {
 	const char *cat = cat_from_pin_errno(err);
 
-	pr_err("upatch: pre-flight refused (category: %s%s): open %s: %s", cat,
+	pr_err("%s: pre-flight refused (category: %s%s): open %s: %s", op, cat,
 	       err == ENOENT ? ", message: lsm_detached" : "", LSM_LINK_PIN,
 	       strerror(err));
 	rep_fail(rep, "pre_flight", cat, err, "cannot open the LSM link pin");
@@ -3060,7 +3061,7 @@ static int preflight_lsm_pin_failed(int err, struct op_report *rep)
  * advanced the register, a detached LSM or a missing anchor surface
  * here, without touching kernel state.
  */
-static int upatch_preflight(const char *expect_chain,
+static int upatch_preflight(const char *op, const char *expect_chain,
 			    struct op_report *rep)
 {
 	__u8 want[CHAIN_DIGEST_LEN], have[CHAIN_DIGEST_LEN];
@@ -3071,8 +3072,8 @@ static int upatch_preflight(const char *expect_chain,
 
 	ret = kernel_abi_check(abi_detail, sizeof(abi_detail));
 	if (ret) {
-		pr_err("upatch: pre-flight refused (category: "
-		       "kernel_abi_unsupported, message: %s)", abi_detail);
+		pr_err("%s: pre-flight refused (category: kernel_abi_unsupported, message: %s)",
+		       op, abi_detail);
 		rep_fail(rep, "pre_flight", "kernel_abi_unsupported",
 			 EOPNOTSUPP, abi_detail);
 		return ret;
@@ -3083,34 +3084,28 @@ static int upatch_preflight(const char *expect_chain,
 
 	fd = bpf_obj_get(LSM_LINK_PIN);
 	if (fd < 0)
-		return preflight_lsm_pin_failed(errno, rep);
+		return preflight_lsm_pin_failed(op, errno, rep);
 	close(fd);
 
 	if (!expect_chain)
 		return 0;
 
-	if (hex_decode(expect_chain, want, sizeof(want))) {
-		pr_err("upatch load: --expect-chain must be %d hex chars",
-		       2 * CHAIN_DIGEST_LEN);
-		return -1;
-	}
+	/* The option parser took only this many hex digits. */
+	if (hex_decode(expect_chain, want, sizeof(want)))
+		return -EINVAL;
 	ret = chain_read(have);
-	if (ret == -ENODEV) {
-		pr_err("upatch load: pre-flight refused (category: tampered, "
-		       "message: chain_drift): register unreadable, cannot "
-		       "confirm --expect-chain");
-		return -1;
-	}
 	if (ret) {
-		pr_err("upatch load: chain read failed: %s", strerror(-ret));
+		pr_err("%s: pre-flight refused (category: tpm_error): cannot read the register to compare it with --expect-chain: %s",
+		       op, strerror(-ret));
+		rep_fail(rep, "pre_flight", "tpm_error", -ret,
+			 "cannot read the register");
 		return -1;
 	}
 	if (memneq_explicit(want, have, sizeof(want))) {
 		hex_encode(have, sizeof(have), have_hex);
-		pr_err("upatch load: pre-flight refused (category: tampered, "
-		       "message: chain_drift): live register %s is not the "
-		       "expected one; run status and pass the refreshed value",
-		       have_hex);
+		pr_err("%s: pre-flight refused (category: tampered, message: chain_drift): live register %s is not the expected one",
+		       op, have_hex);
+		rep_fail(rep, "pre_flight", "tampered", EPERM, "chain_drift");
 		return -1;
 	}
 	return 0;
@@ -3723,7 +3718,8 @@ static int upatch_load(const struct load_args *args, int fd)
 	if (args->no_precheck) {
 		pr_warn("upatch load: --no-precheck, pre-flight state check "
 			"skipped");
-	} else if (upatch_preflight(args->expect_chain, &rep) != 0) {
+	} else if (upatch_preflight("upatch load", args->expect_chain,
+				    &rep) != 0) {
 		if (!rep.category)
 			rep_fail(&rep, "pre_flight", "tampered", EPERM,
 				 "pre-flight check failed");
@@ -3987,7 +3983,8 @@ static int cmd_upatch_unload(int argc, const char **argv, int fd)
 	if (no_precheck) {
 		pr_warn("upatch unload: --no-precheck, pre-flight state check "
 			"skipped");
-	} else if (upatch_preflight(expect_chain, &rep) != 0) {
+	} else if (upatch_preflight("upatch unload", expect_chain,
+				    &rep) != 0) {
 		if (!rep.category)
 			rep_fail(&rep, "pre_flight", "tampered", EPERM,
 				 "pre-flight check failed");

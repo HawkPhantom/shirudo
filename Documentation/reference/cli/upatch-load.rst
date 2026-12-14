@@ -43,7 +43,8 @@ Description
    trust anchor this boot (``keyring_missing``), the ``.bpf`` keyring is
    the frozen one and the LSM link is pinned (``tampered``), and with
    ``--expect-chain`` the register holds that value (``tampered``,
-   message ``chain_drift``).
+   message ``chain_drift``, or ``tpm_error`` when the register cannot be
+   read).
 #. It refuses when the eventlog would exceed ``eventlog.max_bytes``
    (``eventlog_full``).
 #. It takes the register lock, an ``flock`` on the root of the private
@@ -260,11 +261,11 @@ differs, ``load`` refuses before it touches the kernel:
 
 .. code-block:: none
 
-   upatch load: pre-flight refused (category: tampered, message: chain_drift): live register c50b22ac27c5bb6a90ee5ff9b440fbbd5bb60b84a2aa7b395daec3f330886fcd is not the expected one; run status and pass the refreshed value
+   upatch load: pre-flight refused (category: tampered, message: chain_drift): live register c50b22ac27c5bb6a90ee5ff9b440fbbd5bb60b84a2aa7b395daec3f330886fcd is not the expected one
 
-The message suggests repeating the command with the live value. Do not.
 A register that differs from your prediction is an incident
-(:doc:`/operate/troubleshoot/incident-tampered`).
+(:doc:`/operate/troubleshoot/incident-tampered`): do not repeat the
+command with the live value.
 
 A refusal for an artifact signed by a key the target does not trust:
 

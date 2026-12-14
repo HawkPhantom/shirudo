@@ -118,8 +118,8 @@ Categories
      - ``pre_flight``, ``tpm_extend``
      - - The ``.bpf`` keyring is not the frozen anchor: no errno.
        - The ``lsm_link`` pin is missing: ``ENOENT``.
-       - The register differs from ``--expect-chain`` or cannot be
-         read: ``EPERM``.
+       - The register differs from ``--expect-chain``: ``EPERM``, with
+         the message ``chain_drift``.
        - The register is not the one ``init`` bound: ``EACCES``. The
          load is undone.
        - This boot's eventlog records do not fold to the register:
@@ -278,16 +278,18 @@ Categories
        pins failed.
      - Repeat the unload. Each attempt records another unload event.
    * - ``tpm_error``
-     - ``tpm_extend``; ``pre_flight`` from ``upatch reconcile``
-     - The errno of the call. The register lock could not be taken, or this
-       boot's records could not be read or what they do not cover could not
-       be undone, in which case nothing was loaded or detached, or the TPM
-       or the extend failed. A failed extend undoes a load and detaches
-       nothing for an unload, though a lost answer can leave the register
-       moved, and the message then reads ``the TPM may have taken the event
-       without its record``. When the extend succeeded and the eventlog
-       append failed, the message reads ``eventlog append failed after the
-       extend`` and the load stays.
+     - ``tpm_extend``; ``pre_flight`` from ``upatch reconcile``, and from
+       ``upatch load`` and ``unload`` with ``--expect-chain``
+     - The errno of the call. The register could not be read to compare it
+       with ``--expect-chain``, the register lock could not be taken, or this
+       boot's records could not be read or what they do not cover could not be
+       undone, in which case nothing was loaded or detached, or the TPM or the
+       extend failed. A failed extend undoes a load and detaches nothing for
+       an unload, though a lost answer can leave the register moved, and the
+       message then reads ``the TPM may have taken the event without its
+       record``. When the extend succeeded and the eventlog append failed, the
+       message reads ``eventlog append failed after the extend`` and the load
+       stays.
      - Check ``shirudo status``. A register ahead of the eventlog shows as
        ``tampered``; handle that as an incident.
    * - ``unknown``
@@ -558,13 +560,13 @@ A successful load:
            "chain_after":"c50b22ac27c5bb6a90ee5ff9b440fbbd5bb60b84a2aa7b395daec3f330886fcd"}}
 
 A load refused because the register differs from ``--expect-chain``. The
-journal line names the cause, ``chain_drift``:
+message and the journal line name the cause, ``chain_drift``:
 
 .. code-block:: json
 
    {"schema":1,"result":"failed","op":"upatch_load","phase":"pre_flight",
     "errno":1,"errno_name":"EPERM","category":"tampered",
-    "message":"pre-flight check failed","verifier_log":"","loader_return":0,
+    "message":"chain_drift","verifier_log":"","loader_return":0,
     "upatch":{"path":"/mnt/shirudo-bundle/fixtures/shirudo-test-lifecycle.upatch",
               "name":"shirudo-test-lifecycle",
               "payload_sha256":"2324dff6596d09695c57b45a234627a9e3efbd60c9a2818c5914e6c9e52f17b0"},
