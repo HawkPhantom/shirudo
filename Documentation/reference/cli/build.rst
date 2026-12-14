@@ -90,8 +90,10 @@ Building a upatch
    signed sections: the name, the attach metadata and any decoders (see
    :doc:`/reference/formats/upatch-format`).
 
-The helper prints ``wrote <output> (insns=<n> sig=<n> data=<n>
-sections=<n> maps=<n> progs=<n> decoders=<n> name=<name>)``.
+The helper prints ``build: wrote <output>, upatch <name>, <n> programs,
+<n> maps, <n> decoders, <n> loader instructions``, with ``unload
+directive of <name>`` for an unload directive. ``bpm build`` prints no
+such line for the artifacts it stages, and names the package it wrote.
 
 With ``--bpf``, the helper writes the ELF object directly into the
 container after its header. For example, to wrap a precompiled object:
@@ -321,14 +323,14 @@ Build and sign a upatch for the kernel whose ``vmlinux.h`` you name:
 .. code-block:: console
 
    operator$ shirudo build basic.bpf.c --keys-dir <keys-dir> --vmlinux <vmlinux-h> -o basic.upatch
-   wrote basic.upatch (insns=992 sig=4853 data=2456 sections=2 maps=0 progs=1 decoders=0 name=basic)
+   build: wrote basic.upatch, upatch basic, 1 programs, 0 maps, 0 decoders, 992 loader instructions
 
 Sign the directive that unloads it, bound to its payload digest:
 
 .. code-block:: console
 
    operator$ shirudo build --unload basic --payload-sha256 <payload-sha256> --keys-dir <keys-dir> -o basic.unload.upatch
-   wrote basic.unload.upatch (insns=1320 sig=4853 data=2808 sections=2 maps=1 progs=1 decoders=0 name=basic UNLOAD)
+   build: wrote basic.unload.upatch, unload directive of basic, 1 programs, 1 maps, 0 decoders, 1320 loader instructions
 
 ``<keys-dir>`` holds the key pair, ``<vmlinux-h>`` is the target kernel's
 ``vmlinux.h`` and ``<payload-sha256>`` is the ``payload_sha256`` that

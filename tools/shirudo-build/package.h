@@ -8,6 +8,8 @@
 #ifndef SHIRUDO_BUILD_PACKAGE_H
 #define SHIRUDO_BUILD_PACKAGE_H
 
+#include <stdbool.h>
+
 #include <shirudo/misc.h>
 
 struct upatch_policy_label_entry;
@@ -43,5 +45,13 @@ int build_package_patch_rodata(const char *input, const char *output,
 				      const char *cert_path);
 int build_package_verify(const char *input, const char *cert_path);
 int build_upatch_cli(int argc, const char **argv);
+
+/*
+ * The command the shared build code names in its messages, "build" or
+ * "bpm build", and whether it prints a line for each artifact it
+ * writes, which bpm build, writing them to a staging directory, does not.
+ */
+extern const char *build_cmd;
+extern bool build_cmd_reports;
 
 #endif /* SHIRUDO_BUILD_PACKAGE_H */

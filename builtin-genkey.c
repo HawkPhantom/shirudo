@@ -135,11 +135,8 @@ static int open_keys_dir(const char *keys_dir)
 	close(fd);
 	fd = open_default_user_keys_dir();
 	if (fd < 0) {
-		pr_err("genkey: default keys dir %s is not safe for user key "
-		       "generation: %s", KEYS_DIR, strerror(-fd));
-		pr_err("it must be owned by the current user and not writable "
-		       "by group or others");
-		pr_err("rerun with sudo or pass --keys-dir <dir>");
+		pr_err("genkey: %s: %s; the default keys directory must be the user's own and not writable by group or others, so run genkey as root or give --keys-dir <dir>",
+		       KEYS_DIR, strerror(-fd));
 	}
 	return fd;
 }
@@ -563,7 +560,7 @@ int cmd_genkey(int argc, const char **argv)
 		case OPT_DONE:
 			return 0;
 		case OPT_ARG:
-			opt_usage(&p, "takes no argument, got '%s'", p.value);
+			opt_usage(&p, "unexpected argument '%s'", p.value);
 			return EXIT_USAGE;
 		default:
 			return EXIT_USAGE;
@@ -640,8 +637,9 @@ int cmd_genkey(int argc, const char **argv)
 	}
 
 recorded:
-	pr_info("wrote %s (%s, mode 0600)", pkey_path, GENKEY_ALG);
-	pr_info("wrote %s (X.509 self-signed, no expiration date)",
+	pr_info("genkey: wrote %s, the %s private key, mode 0600", pkey_path,
+		GENKEY_ALG);
+	pr_info("genkey: wrote %s, a self-signed X.509 certificate without an expiration date",
 		cert_path);
 	pr_audit("genkey: created shirudo %s signing material at %s",
 		 GENKEY_ALG, keys_dir);

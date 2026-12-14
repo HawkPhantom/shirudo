@@ -315,14 +315,11 @@ Build and publish it
    .. code-block:: console
 
       operator$ (cd "$DEV" && shirudo bpm build exec-count --version 1.0.0 --keys-dir "$KEYS")
-      wrote /tmp/shirudo-bpm-build.<random>/0.upatch (insns=1664 sig=4853 data=5104 sections=3 maps=2 progs=1 decoders=1 name=exec-count)
-      wrote /tmp/shirudo-bpm-build.<random>/0.unload.upatch (insns=1320 sig=4853 data=2808 sections=2 maps=1 progs=1 decoders=0 name=exec-count UNLOAD)
       <checkout>/build/dev/exec-count-1.0.0.bee
 
-   ``<random>`` is the suffix of a temporary directory and
-   ``<checkout>`` your checkout. The builder compiles and signs the
-   upatch with its decoder (``decoders=1``), signs an unload directive for
-   it and writes ``build/dev/exec-count-1.0.0.bee``.
+   ``<checkout>`` is your checkout. The builder compiles and signs the
+   upatch with its decoder, signs an unload directive for it and writes
+   ``build/dev/exec-count-1.0.0.bee``.
 
 2. Push it to the registry and add it to the registry's signed index:
 

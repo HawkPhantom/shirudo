@@ -108,12 +108,9 @@ Build the package
 
       operator$ cd ~
       operator$ shirudo bpm build hello --version 1.0.0 --keys-dir "$KEYS"
-      wrote /tmp/shirudo-bpm-build.<random>/0.upatch (insns=992 sig=4853 data=2376 sections=2 maps=0 progs=1 decoders=0 name=hello)
-      wrote /tmp/shirudo-bpm-build.<random>/0.unload.upatch (insns=1320 sig=4853 data=2808 sections=2 maps=1 progs=1 decoders=0 name=hello UNLOAD)
       /root/hello-1.0.0.bee
 
-   ``<random>`` is the suffix of a temporary directory. The builder
-   compiles and signs the upatch, signs an unload directive bound to its
+   The builder compiles and signs the upatch, signs an unload directive bound to its
    payload, and writes ``<name>-<version>.bee`` to the current directory.
    The archive itself is not signed: what protects the target are the
    signatures on its upatches and directives.

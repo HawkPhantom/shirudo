@@ -99,14 +99,13 @@ int build_exec(const char *label, const char **argv)
 	const char *path = resolve_helper(&use_path);
 
 	if (!*path) {
-		pr_err("'%s' cannot use empty SHIRUDO_BUILD", label);
+		pr_err("%s: SHIRUDO_BUILD is empty; name the shirudo-build helper in it, or unset it",
+		       label);
 		return 127;
 	}
 	if (!use_path && access(path, X_OK) != 0) {
-		pr_err("'%s' is an operator-only subcommand; "
-		       "shirudo-build helper '%s' is not executable. Set "
-		       "SHIRUDO_BUILD to a helper path or put shirudo-build on "
-		       "PATH.", label, path);
+		pr_err("%s: runs on the operator, and the shirudo-build helper %s is not executable; set SHIRUDO_BUILD to the helper or put it on PATH",
+		       label, path);
 		return 127;
 	}
 	argv[0] = path;
@@ -114,7 +113,12 @@ int build_exec(const char *label, const char **argv)
 		execvp(path, (char *const *)argv);
 	else
 		execv(path, (char *const *)argv);
-	pr_err("exec %s: %s", path, strerror(errno));
+	if (errno == ENOENT)
+		pr_err("%s: runs on the operator, and no shirudo-build helper is on PATH; install the operator package or set SHIRUDO_BUILD to the helper",
+		       label);
+	else
+		pr_err("%s: run the shirudo-build helper %s: %s", label, path,
+		       strerror(errno));
 	return 127;
 }
 

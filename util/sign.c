@@ -70,7 +70,7 @@ static void display_openssl_errors(void)
 			display_openssl_errors();	\
 	} while (0)
 
-int open_signing_key(const char *pkey_path)
+int open_signing_key(const char *cmd, const char *pkey_path)
 {
 	struct stat st;
 	int fd, ret;
@@ -79,23 +79,25 @@ int open_signing_key(const char *pkey_path)
 	fd = open(pkey_path, O_RDONLY | O_CLOEXEC | O_NONBLOCK);
 	if (fd < 0) {
 		ret = -errno;
-		pr_err("open private key %s: %s", pkey_path, strerror(errno));
+		pr_err("%s: signing key %s: %s; run `shirudo genkey` or give --key",
+		       cmd, pkey_path, strerror(errno));
 		return ret;
 	}
 	if (fstat(fd, &st)) {
 		ret = -errno;
-		pr_err("stat private key %s: %s", pkey_path, strerror(errno));
+		pr_err("%s: signing key %s: %s", cmd, pkey_path,
+		       strerror(errno));
 		goto err;
 	}
 	ret = -EPERM;
 	if (!S_ISREG(st.st_mode)) {
-		pr_err("signing key %s is not a regular file", pkey_path);
+		pr_err("%s: signing key %s is not a regular file", cmd,
+		       pkey_path);
 		goto err;
 	}
 	if ((st.st_mode & 07777) != 0600) {
-		pr_err("signing key %s has mode 0%o, must be 0600 "
-		       "(run `chmod 0600 %s`)",
-		       pkey_path, (__u32)(st.st_mode & 07777), pkey_path);
+		pr_err("%s: signing key %s has mode 0%o, where it must be 0600; `chmod 0600 %s` sets it",
+		       cmd, pkey_path, (__u32)(st.st_mode & 07777), pkey_path);
 		goto err;
 	}
 	return fd;
@@ -110,7 +112,7 @@ static EVP_PKEY *read_private_key(const char *pkey_path)
 	BIO *b;
 	int fd;
 
-	fd = open_signing_key(pkey_path);
+	fd = open_signing_key("sign", pkey_path);
 	if (fd < 0)
 		return NULL;
 	b = BIO_new_fd(fd, BIO_CLOSE);

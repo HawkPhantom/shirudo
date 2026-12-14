@@ -358,7 +358,7 @@ VM enrolled its certificate. You sign with that key on the host.
    .. code-block:: console
 
       operator$ shirudo build testing/fixtures/basic.bpf.c --keys-dir "$KEYS" --vmlinux vendor/linux/vmlinux.h -o basic.upatch
-      wrote basic.upatch (insns=992 sig=4853 data=2392 sections=2 maps=0 progs=1 decoders=0 name=basic)
+      build: wrote basic.upatch, upatch basic, 1 programs, 0 maps, 0 decoders, 992 loader instructions
 
    The helper compiles the program with clang against the kernel types in
    ``vendor/linux/vmlinux.h``, turns the object into a loader program that
@@ -417,7 +417,7 @@ VM enrolled its certificate. You sign with that key on the host.
    .. code-block:: console
 
       operator$ shirudo build --unload basic --payload-sha256 "$PAYLOAD" --keys-dir "$KEYS" -o basic.unload.upatch
-      wrote basic.unload.upatch (insns=1320 sig=4853 data=2824 sections=2 maps=1 progs=1 decoders=0 name=basic UNLOAD)
+      build: wrote basic.unload.upatch, unload directive of basic, 1 programs, 1 maps, 0 decoders, 1320 loader instructions
 
    An unload is a signed artifact too, and the target runs it through the
    same signature check as a load. The directive names the upatch and the

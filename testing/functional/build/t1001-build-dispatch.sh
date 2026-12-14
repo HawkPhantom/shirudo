@@ -54,7 +54,7 @@ test_expect_success 'shirudo build reports an unavailable helper' '
 		env -u SHIRUDO_BUILD PATH="$WORK/empty-bin" \
 		$SHIRUDO build "$WORK/input.bpf.c" \
 		>"$WORK/missing.out" 2>&1 &&
-	grep -q "exec shirudo-build" "$WORK/missing.out"
+	grep -q "build: runs on the operator, and no shirudo-build helper is on PATH" "$WORK/missing.out"
 '
 
 test_done

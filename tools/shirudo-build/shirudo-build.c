@@ -176,18 +176,14 @@ static int compile_to_temp(const char *source, const char *vmlinux_h,
 
 int build_check_keys(const char *pkey, const char *cert)
 {
-	int fd = open_signing_key(pkey);
+	int fd = open_signing_key(build_cmd, pkey);
 
-	if (fd < 0) {
-		if (fd != -EPERM)
-			pr_err("run `shirudo genkey` on the operator (or pass --key).");
+	if (fd < 0)
 		return 1;
-	}
 	close(fd);
 	if (access(cert, R_OK) != 0) {
-		pr_err("cert not readable: %s: %s",
-		       cert, strerror(errno));
-		pr_err("run `shirudo genkey` on the operator (or pass --cert).");
+		pr_err("%s: certificate %s: %s; run `shirudo genkey` or give --cert",
+		       build_cmd, cert, strerror(errno));
 		return 1;
 	}
 	return 0;
@@ -331,8 +327,8 @@ static int build_upatch_main(int argc, const char **args,
 					      keys_dir,
 					      SIGNING_KEY_FILE);
 			if (ret) {
-				pr_err("invalid keys dir %s: %s",
-				       keys_dir, strerror(-ret));
+				pr_err("%s: invalid keys dir %s: %s",
+				       build_cmd, keys_dir, strerror(-ret));
 				return 2;
 			}
 			pkey = pkey_path;
@@ -341,8 +337,8 @@ static int build_upatch_main(int argc, const char **args,
 			ret = format_key_path(cert_path, sizeof(cert_path),
 					      keys_dir, CERT_FILE);
 			if (ret) {
-				pr_err("invalid keys dir %s: %s",
-				       keys_dir, strerror(-ret));
+				pr_err("%s: invalid keys dir %s: %s",
+				       build_cmd, keys_dir, strerror(-ret));
 				return 2;
 			}
 			cert = cert_path;
@@ -370,8 +366,8 @@ static int build_upatch_main(int argc, const char **args,
 
 			if (strsprintf(archive, sizeof(archive), "%s/%s.upatch",
 				       UPATCHES_DIR, unload_name) < 0) {
-				pr_err("archive path too long for '%s'",
-				       unload_name);
+				pr_err("%s: archive path too long for '%s'",
+				       build_cmd, unload_name);
 				return 1;
 			}
 			if (upatch_open(archive, &u) == 0) {
@@ -379,11 +375,11 @@ static int build_upatch_main(int argc, const char **args,
 				       sizeof(payload_sha256));
 				java = u.hdr.type == UPATCH_TYPE_JAVA;
 				upatch_close(&u);
-				pr_info("--payload-sha256 derived from archive %s",
-					archive);
+				pr_info("%s: --payload-sha256 derived from archive %s",
+					build_cmd, archive);
 			} else {
-				pr_err("--payload-sha256 omitted and no archive at %s; pass the digest upatch info shows",
-				       archive);
+				pr_err("%s: --payload-sha256 omitted and no archive at %s; pass the digest upatch info shows",
+				       build_cmd, archive);
 				return 2;
 			}
 		}
@@ -391,12 +387,11 @@ static int build_upatch_main(int argc, const char **args,
 		if (!output) {
 			if (strsprintf(output_buf, sizeof(output_buf),
 				       "%s.unload.upatch", unload_name) < 0) {
-				pr_err("derived output path too long for '%s'",
-				       unload_name);
+				pr_err("%s: derived output path too long for '%s'",
+				       build_cmd, unload_name);
 				return 1;
 			}
 			output = output_buf;
-			pr_info("writing %s (no -o given)", output);
 		}
 
 		if (java)
@@ -424,12 +419,11 @@ static int build_upatch_main(int argc, const char **args,
 	if (!output) {
 		ret = derive_output(input, output_buf, sizeof(output_buf));
 		if (ret) {
-			pr_err("cannot derive output path from %s: %s",
-			       input, strerror(-ret));
+			pr_err("%s: cannot derive output path from %s: %s",
+			       build_cmd, input, strerror(-ret));
 			return 1;
 		}
 		output = output_buf;
-		pr_info("writing %s (no -o given)", output);
 	}
 
 	if (!name) {
@@ -451,9 +445,9 @@ static int build_upatch_main(int argc, const char **args,
 		const char *vmlinux_h =
 			build_locate_vmlinux(vmlinux_override);
 		if (!vmlinux_h) {
-			pr_err("vmlinux.h not found (tried %s, ./vmlinux.h, "
+			pr_err("%s: vmlinux.h not found (tried %s, ./vmlinux.h, "
 			       "./vendor/linux/vmlinux.h, %s)",
-			       vmlinux_override ? vmlinux_override
+			       build_cmd, vmlinux_override ? vmlinux_override
 						 : "(none)", VMLINUX_PATH);
 			return 1;
 		}
@@ -461,14 +455,13 @@ static int build_upatch_main(int argc, const char **args,
 			ret = derive_artifact_o(output, artifact_buf,
 						sizeof(artifact_buf));
 			if (ret) {
-				pr_err("cannot derive .bpf.o path from %s: %s",
-				       output, strerror(-ret));
+				pr_err("%s: cannot derive .bpf.o path from %s: %s",
+				       build_cmd, output, strerror(-ret));
 				return 1;
 			}
 			ret = build_compile(input, artifact_buf,
 					    vmlinux_h, extra_cflags);
 			if (ret) {
-				pr_err("compile %s: %d", input, ret);
 				return 1;
 			}
 			bpf_o = artifact_buf;
@@ -477,7 +470,6 @@ static int build_upatch_main(int argc, const char **args,
 			ret = compile_to_temp(input, vmlinux_h, extra_cflags,
 					      &temp_bpf_o);
 			if (ret) {
-				pr_err("compile %s: %d", input, ret);
 				return 1;
 			}
 			bpf_o = temp_bpf_o;
@@ -486,7 +478,7 @@ static int build_upatch_main(int argc, const char **args,
 	} else if (name_has_suffix(input, strlen(input), ".o")) {
 		bpf_o = input;		/* decoder paths resolve from the cwd */
 	} else {
-		pr_err("input must be .bpf.c, .bpf.o or .jar");
+		pr_err("%s: input must be .bpf.c, .bpf.o or .jar", build_cmd);
 		return 2;
 	}
 

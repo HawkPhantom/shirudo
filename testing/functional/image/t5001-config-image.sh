@@ -245,7 +245,7 @@ test_expect_success 'missing veritysetup fails clearly and removes incomplete bu
 test_expect_success 'offline verification requires the operator helper and veritysetup' '
 	! SHIRUDO_BUILD="$W/no-helper" "$S" image verify "$W/good" \
 		--cert "$W/keys/cert.der" >"$W/no-helper.out" 2>"$W/no-helper.err" &&
-	grep -q operator-only "$W/no-helper.err" &&
+	grep -q "runs on the operator" "$W/no-helper.err" &&
 	! PATH="$W/empty-path" SHIRUDO_BUILD="$B" "$S" image verify "$W/good" \
 		--cert "$W/keys/cert.der" >"$W/no-verify.out" 2>"$W/no-verify.err" &&
 	grep -q veritysetup "$W/no-verify.err"

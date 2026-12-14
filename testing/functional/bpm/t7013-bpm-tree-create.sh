@@ -125,8 +125,9 @@ test_expect_success 'tree create takes its usage errors before it reads a key' '
 '
 
 test_expect_success 'tree create needs readable signing material and an oci:// repository' '
-	refused 1 "Permission denied" "$TREE" --tree-id empty \
-		--keys-dir "$WORK/absent" &&
+	refused 1 "signing key $WORK/absent/signing_key.pem: No such file or directory" \
+		"$TREE" --tree-id empty --keys-dir "$WORK/absent" &&
+	[ "$(wc -l <"$WORK/err")" -eq 1 ] &&
 	refused 1 "the repository must be oci://registry/repository" \
 		"https://$REGISTRY/ns/empty" --tree-id empty --keys-dir "$WORK/keys"
 '

@@ -183,7 +183,7 @@ The test VM enrolled the certificate of the key in
 
    operator$ shirudo build cve-2026-63984-rpl.bpf.c --vmlinux vmlinux.h \
        --keys-dir <keys-dir> -o cve-2026-63984-rpl.upatch
-   wrote cve-2026-63984-rpl.upatch (insns=1376 sig=4853 data=3480 sections=2 maps=2 progs=1 decoders=0 name=cve-2026-63984-rpl)
+   build: wrote cve-2026-63984-rpl.upatch, upatch cve-2026-63984-rpl, 1 programs, 2 maps, 0 decoders, 1376 loader instructions
 
 ``<keys-dir>`` is that directory. ``shirudo build`` compiled the source, generated the
 signed loader around the object, signed it with ML-DSA-87 and named the
@@ -238,7 +238,7 @@ Build the unload directive next, bound to that digest:
    operator$ shirudo build --unload cve-2026-63984-rpl \
        --payload-sha256 "$(shirudo upatch info --json cve-2026-63984-rpl.upatch | jq -r .payload_sha256)" \
        --keys-dir <keys-dir> -o cve-2026-63984-rpl.unload.upatch
-   wrote cve-2026-63984-rpl.unload.upatch (insns=1320 sig=4853 data=2808 sections=2 maps=1 progs=1 decoders=0 name=cve-2026-63984-rpl UNLOAD)
+   build: wrote cve-2026-63984-rpl.unload.upatch, unload directive of cve-2026-63984-rpl, 1 programs, 1 maps, 0 decoders, 1320 loader instructions
 
 The directive removes only a loaded upatch with exactly this payload.
 
@@ -394,12 +394,9 @@ Build the package:
 
    operator$ shirudo bpm build --version 1.0.0 --vmlinux vmlinux.h \
        --keys-dir <keys-dir>
-   wrote /tmp/shirudo-bpm-build.<random>/0.upatch (insns=1376 sig=4853 data=3480 sections=2 maps=2 progs=1 decoders=0 name=cve-2026-63984-rpl)
-   wrote /tmp/shirudo-bpm-build.<random>/0.unload.upatch (insns=1320 sig=4853 data=2808 sections=2 maps=1 progs=1 decoders=0 name=cve-2026-63984-rpl UNLOAD)
    <checkout>/build/rpl-shield/rpl-shield-1.0.0.bee
 
-``<random>`` is the suffix of a temporary directory and ``<checkout>`` the
-path of your checkout. ``bpm build`` compiled and signed the upatch again,
+``<checkout>`` is the path of your checkout. ``bpm build`` compiled and signed the upatch again,
 generated its unload directive from the new payload digest, and wrote
 ``rpl-shield-1.0.0.bee``. Built from the same source, headers and
 directory, the packaged upatch has the same payload digest as the one you

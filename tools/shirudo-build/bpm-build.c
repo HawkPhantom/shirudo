@@ -1473,8 +1473,9 @@ static int build_upatches(struct bpm_build_spec *spec, const char *pkey,
 				return -ENAMETOOLONG;
 			ret = build_compile(source, object, vmlinux_h, NULL);
 			if (ret) {
-				pr_err("bpm build: compile %s failed", u->source);
-				return ret < 0 ? ret : -EIO;
+				pr_err("bpm build: %s does not compile", u->source);
+				/* -EINVAL: said, which the caller then leaves. */
+				return -EINVAL;
 			}
 			bpf_o = object;
 			src_path = source;
@@ -1967,7 +1968,7 @@ static int __build_bpm_build(int argc, const char **argv,
 		}
 	}
 	if (!version) {
-		opt_usage(&p, "--version <version> is required");
+		opt_usage(&p, "takes --version <version>");
 		return EXIT_USAGE;
 	}
 	if (!build_version_ok(version)) {
@@ -2591,6 +2592,8 @@ int build_bpm(int argc, const char **argv)
 		return argc < 2 ? EXIT_USAGE : 0;
 	}
 	if (!strcmp(argv[1], "build")) {
+		build_cmd = "bpm build";
+		build_cmd_reports = false;
 		ret = build_bpm_build(argc - 1, argv + 1);
 		if (ret == EXIT_USAGE)
 			return EXIT_USAGE;
@@ -2600,6 +2603,8 @@ int build_bpm(int argc, const char **argv)
 	}
 	if (!strcmp(argv[1], "config") && argc >= 3 &&
 	    !strcmp(argv[2], "update")) {
+		build_cmd = "bpm config update";
+		build_cmd_reports = false;
 		ret = build_bpm_config_update(argc - 2, argv + 2);
 		if (ret == EXIT_USAGE)
 			return EXIT_USAGE;
@@ -2607,10 +2612,19 @@ int build_bpm(int argc, const char **argv)
 			pr_err("bpm config update: %s", strerror(-ret));
 		return ret ? 1 : 0;
 	}
-	if (!strcmp(argv[1], "push"))
+	if (!strcmp(argv[1], "push")) {
+		build_cmd = "bpm push";
 		return build_bpm_push(argc - 1, argv + 1);
-	if (!strcmp(argv[1], "tree"))
+	}
+	if (!strcmp(argv[1], "tree")) {
+		if (argc >= 3 && !strcmp(argv[2], "create"))
+			build_cmd = "bpm tree create";
+		else if (argc >= 3 && !strcmp(argv[2], "show"))
+			build_cmd = "bpm tree show";
+		else
+			build_cmd = "bpm tree append";
 		return build_bpm_tree(argc - 1, argv + 1);
+	}
 	pr_err("bpm: '%s' is not an operator bpm command", argv[1]);
 	return EXIT_USAGE;
 }

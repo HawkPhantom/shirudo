@@ -54,6 +54,10 @@
 #define SERIALIZER_PREFIX	"shirudo_serialize__"
 #define TEST_RUN_PREFIX	"shirudo_test__"
 
+/* The command messages start with, and whether it reports each artifact. */
+const char *build_cmd = "build";
+bool build_cmd_reports = true;
+
 static struct bpf_map *find_rodata(struct bpf_object *obj);
 
 struct data_range {
@@ -882,7 +886,8 @@ static int resolve_single_uprobe(const char *sec, __u32 kind, const char *src,
 		if (err)
 			goto invalid;
 		if (kind == UPATCH_ATTACH_URETPROBE && offset) {
-			pr_err("uretprobe offsets are unsupported in section '%s'", sec);
+			pr_err("%s: uretprobe offsets are unsupported in section '%s'",
+			       build_cmd, sec);
 			return -EINVAL;
 		}
 		func = prog->target;
@@ -890,31 +895,34 @@ static int resolve_single_uprobe(const char *sec, __u32 kind, const char *src,
 	}
 	err = uprobe_source_open(uprobe_src, *path, &rd);
 	if (err) {
-		pr_err("cannot open %s for uprobe target %s: %s",
-		       rd.shown[0] ? rd.shown : *path, *path, strerror(-err));
+		pr_err("%s: cannot open %s for uprobe target %s: %s",
+		       build_cmd, rd.shown[0] ? rd.shown : *path, *path, strerror(-err));
 		return err;
 	}
 	err = elf_target_resolve_func(rd.path, func, offset, elf);
 	if (err == -ENOENT)
-		pr_err("uprobe function '%s' not found in %s (or the ELF has no GNU build ID)",
-		       prog->target, rd.shown);
+		pr_err("%s: uprobe function '%s' not found in %s (or the ELF has no GNU build ID)",
+		       build_cmd, prog->target, rd.shown);
 	else if (err == -ERANGE)
-		pr_err("uprobe offset in section '%s' lies outside %s", sec, rd.shown);
+		pr_err("%s: uprobe offset in section '%s' lies outside %s",
+		       build_cmd, sec, rd.shown);
 	else if (err)
-		pr_err("cannot resolve uprobe target %s:%s: %s", rd.shown, prog->target,
+		pr_err("%s: cannot resolve uprobe target %s:%s: %s",
+		       build_cmd, rd.shown, prog->target,
 		       strerror(-err));
 	uprobe_read_close(&rd);
 	if (err)
 		return err;
 	/* The kernel reports a uprobe link's offset in 32 bits. */
 	if (elf->offsets[0] > UINT32_MAX) {
-		pr_err("uprobe offset in section '%s' is beyond 4 GiB of %s", sec, *path);
+		pr_err("%s: uprobe offset in section '%s' is beyond 4 GiB of %s",
+		       build_cmd, sec, *path);
 		return -ERANGE;
 	}
 	return 0;
 invalid:
-	pr_err("invalid uprobe section '%s'; expected uprobe[.s]//absolute/path:function[+offset], uretprobe[.s]//absolute/path:function or a 0x file offset in place of the function",
-	       sec);
+	pr_err("%s: invalid uprobe section '%s'; expected uprobe[.s]//absolute/path:function[+offset], uretprobe[.s]//absolute/path:function or a 0x file offset in place of the function",
+	       build_cmd, sec);
 	return -EINVAL;
 }
 
@@ -1278,7 +1286,7 @@ static int decoder_set_add(struct decoder_set *set,
 
 	err = make_decoder_path(src_path, manifest->source, &path);
 	if (err) {
-		pr_err("decoder source path '%s' is invalid", manifest->source);
+		pr_err("%s: decoder source path '%s' is invalid", build_cmd, manifest->source);
 		return err;
 	}
 	err = read_file(path, 16u * 1024u * 1024u, &source,
@@ -1286,7 +1294,7 @@ static int decoder_set_add(struct decoder_set *set,
 	if (!err && !source_len)
 		err = -EINVAL;
 	if (err) {
-		pr_err("read decoder source %s: %s", path, strerror(-err));
+		pr_err("%s: read decoder source %s: %s", build_cmd, path, strerror(-err));
 		xstrfree(path);
 		xfree(source, source_len + 1);
 		return err;
@@ -1319,8 +1327,8 @@ static int check_decoder_manifest(struct bpf_object *obj,
 	    manifest->input_format != UPATCH_DECODER_INPUT_MAP_V1 ||
 	    (manifest->export_signal != UPATCH_DECODER_EXPORT_LOG &&
 	     manifest->export_signal != UPATCH_DECODER_EXPORT_METRIC)) {
-		pr_err("unsupported decoder ABI for '%s/%s'",
-		       upatch_name, manifest->map);
+		pr_err("%s: unsupported decoder ABI for '%s/%s'",
+		       build_cmd, upatch_name, manifest->map);
 		return -EOPNOTSUPP;
 	}
 	/*
@@ -1329,19 +1337,19 @@ static int check_decoder_manifest(struct bpf_object *obj,
 	 * hold leaves it empty. One given has to be this upatch's.
 	 */
 	if (manifest->upatch[0] && strcmp(manifest->upatch, upatch_name) != 0) {
-		pr_err("decoder upatch '%s' does not match package name '%s'",
-		       manifest->upatch, upatch_name);
+		pr_err("%s: decoder upatch '%s' does not match package name '%s'",
+		       build_cmd, manifest->upatch, upatch_name);
 		return -EINVAL;
 	}
 	if (!object_has_map(obj, manifest->map)) {
-		pr_err("decoder manifest for missing map '%s'",
-		       manifest->map);
+		pr_err("%s: decoder manifest for missing map '%s'",
+		       build_cmd, manifest->map);
 		return -EINVAL;
 	}
 	for (__u32 i = 0; i < set->nr_items; i++) {
 		if (strcmp(set->items[i].manifest.map, manifest->map) == 0) {
-			pr_err("duplicate decoder for '%s/%s'",
-			       upatch_name, manifest->map);
+			pr_err("%s: duplicate decoder for '%s/%s'",
+			       build_cmd, upatch_name, manifest->map);
 			return -EEXIST;
 		}
 	}
@@ -1527,32 +1535,32 @@ static int validate_serializer_output_map(struct bpf_object *obj)
 		if (!name || strcmp(name, SERIAL_MAP_NAME) != 0)
 			continue;
 		if (bpf_map__type(m) != BPF_MAP_TYPE_ARRAY) {
-			pr_err("%s must be BPF_MAP_TYPE_ARRAY",
-			       SERIAL_MAP_NAME);
+			pr_err("%s: %s must be BPF_MAP_TYPE_ARRAY",
+			       build_cmd, SERIAL_MAP_NAME);
 			return -EINVAL;
 		}
 		if (bpf_map__key_size(m) != sizeof(__u32)) {
-			pr_err("%s must use a u32 key",
-			       SERIAL_MAP_NAME);
+			pr_err("%s: %s must use a u32 key",
+			       build_cmd, SERIAL_MAP_NAME);
 			return -EINVAL;
 		}
 		if (bpf_map__value_size(m) !=
 		    sizeof(struct serial_chunk)) {
-			pr_err("%s value must be struct serial_chunk",
-			       SERIAL_MAP_NAME);
+			pr_err("%s: %s value must be struct serial_chunk",
+			       build_cmd, SERIAL_MAP_NAME);
 			return -EINVAL;
 		}
 		if (bpf_map__max_entries(m) == 0 ||
 		    bpf_map__max_entries(m) > SERIAL_MAX_CHUNKS) {
-			pr_err("%s max_entries must be 1..%u",
-			       SERIAL_MAP_NAME,
+			pr_err("%s: %s max_entries must be 1..%u",
+			       build_cmd, SERIAL_MAP_NAME,
 			       SERIAL_MAX_CHUNKS);
 			return -EINVAL;
 		}
 		return 0;
 	}
-	pr_err("serializer upatch requires %s output map",
-	       SERIAL_MAP_NAME);
+	pr_err("%s: serializer upatch requires %s output map",
+	       build_cmd, SERIAL_MAP_NAME);
 	return -EINVAL;
 }
 
@@ -1623,34 +1631,34 @@ static int build_prog_metadata(struct bpf_object *obj, __u32 nr_maps,
 			size_t ser_len = strlen(ser_map);
 
 			if (!is_syscall_section(sec)) {
-				pr_err("serializer '%s' must use SEC(\"syscall\")",
-				       bpf_program__name(p));
+				pr_err("%s: serializer '%s' must use SEC(\"syscall\")",
+				       build_cmd, bpf_program__name(p));
 				err = -EINVAL;
 				goto err_free;
 			}
 			if (ser_len == 0 ||
 			    ser_len >= UPATCH_PROG_MAP_MAX) {
-				pr_err("serializer '%s' has invalid target map '%s'",
-				       bpf_program__name(p), ser_map);
+				pr_err("%s: serializer '%s' has invalid target map '%s'",
+				       build_cmd, bpf_program__name(p), ser_map);
 				err = -EINVAL;
 				goto err_free;
 			}
 			if (strcmp(ser_map, SERIAL_MAP_NAME) == 0) {
-				pr_err("serializer cannot target reserved map %s",
-				       SERIAL_MAP_NAME);
+				pr_err("%s: serializer cannot target reserved map %s",
+				       build_cmd, SERIAL_MAP_NAME);
 				err = -EINVAL;
 				goto err_free;
 			}
 			if (!object_has_map(obj, ser_map)) {
-				pr_err("serializer '%s' targets missing map '%s'",
-				       bpf_program__name(p), ser_map);
+				pr_err("%s: serializer '%s' targets missing map '%s'",
+				       build_cmd, bpf_program__name(p), ser_map);
 				err = -EINVAL;
 				goto err_free;
 			}
 			for (j = 0; j < n_seen; j++) {
 				if (strcmp(seen_maps[j], ser_map) == 0) {
-					pr_err("duplicate serializer for map '%s'",
-					       ser_map);
+					pr_err("%s: duplicate serializer for map '%s'",
+					       build_cmd, ser_map);
 					err = -EINVAL;
 					goto err_free;
 				}
@@ -1674,14 +1682,14 @@ static int build_prog_metadata(struct bpf_object *obj, __u32 nr_maps,
 
 			if (!id || !str_skip_prefix(&id, TEST_RUN_PREFIX) ||
 			    !*id) {
-				pr_err("SEC(\"syscall\") program '%s' must be named %s<id>",
-				       prog_name ?: "?", TEST_RUN_PREFIX);
+				pr_err("%s: SEC(\"syscall\") program '%s' must be named %s<id>",
+				       build_cmd, prog_name ?: "?", TEST_RUN_PREFIX);
 				err = -EINVAL;
 				goto err_free;
 			}
 			if (has_test_run) {
-				pr_err("only one %s test-run program is supported",
-				       TEST_RUN_PREFIX);
+				pr_err("%s: only one %s test-run program is supported",
+				       build_cmd, TEST_RUN_PREFIX);
 				err = -EINVAL;
 				goto err_free;
 			}
@@ -1692,46 +1700,46 @@ static int build_prog_metadata(struct bpf_object *obj, __u32 nr_maps,
 			continue;
 		}
 		if (unsupported_kprobe_section(sec)) {
-			pr_err("unsupported kprobe section '%s'; use kprobe/<symbol>, kretprobe/<symbol>, kprobe.multi/<symbol>[,<symbol>...] or kretprobe.multi/<symbol>[,<symbol>...]",
-			       sec);
+			pr_err("%s: unsupported kprobe section '%s'; use kprobe/<symbol>, kretprobe/<symbol>, kprobe.multi/<symbol>[,<symbol>...] or kretprobe.multi/<symbol>[,<symbol>...]",
+			       build_cmd, sec);
 			err = -EOPNOTSUPP;
 			goto err_free;
 		}
 		if (unsupported_uprobe_section(sec)) {
-			pr_err("unsupported uprobe section '%s'; use uprobe[.s]//absolute/path:function[+offset], uretprobe[.s]//absolute/path:function, uprobe.multi[.s]//absolute/path:function_glob or uretprobe.multi[.s]//absolute/path:function_glob",
-			       sec);
+			pr_err("%s: unsupported uprobe section '%s'; use uprobe[.s]//absolute/path:function[+offset], uretprobe[.s]//absolute/path:function, uprobe.multi[.s]//absolute/path:function_glob or uretprobe.multi[.s]//absolute/path:function_glob",
+			       build_cmd, sec);
 			err = -EOPNOTSUPP;
 			goto err_free;
 		}
 		if (unsupported_sk_skb_section(sec)) {
-			pr_err("unsupported sk_skb section '%s'; supported network packet sections are cgroup_skb/ingress, cgroup_skb/egress, and netfilter",
-			       sec);
+			pr_err("%s: unsupported sk_skb section '%s'; supported network packet sections are cgroup_skb/ingress, cgroup_skb/egress, and netfilter",
+			       build_cmd, sec);
 			err = -EOPNOTSUPP;
 			goto err_free;
 		}
 		if (unsupported_socket_filter_section(sec)) {
-			pr_err("unsupported socket filter section '%s'; shirudo upatches require a pinnable bpf_link lifecycle",
-			       sec);
+			pr_err("%s: unsupported socket filter section '%s'; shirudo upatches require a pinnable bpf_link lifecycle",
+			       build_cmd, sec);
 			err = -EOPNOTSUPP;
 			goto err_free;
 		}
 		if (unsupported_cgroup_skb_section(sec)) {
-			pr_err("unsupported cgroup_skb section '%s'; use cgroup_skb/ingress or cgroup_skb/egress",
-			       sec);
+			pr_err("%s: unsupported cgroup_skb section '%s'; use cgroup_skb/ingress or cgroup_skb/egress",
+			       build_cmd, sec);
 			err = -EOPNOTSUPP;
 			goto err_free;
 		}
 		if (unsupported_fmod_ret_section(sec)) {
-			pr_err("unsupported fmod_ret section '%s'; use fmod_ret/<symbol> or fmod_ret.s/<symbol>",
-			       sec);
+			pr_err("%s: unsupported fmod_ret section '%s'; use fmod_ret/<symbol> or fmod_ret.s/<symbol>",
+			       build_cmd, sec);
 			err = -EOPNOTSUPP;
 			goto err_free;
 		}
 		kind = attach_kind_from_section(sec, &target);
 		if (kind == UPATCH_ATTACH_RAW_TRACEPOINT &&
 		    !default_attach_section(sec)) {
-			pr_err("unsupported section '%s'; supported are fentry, fexit, fmod_ret, lsm, tp_btf, kprobe, kretprobe, kprobe.multi, kretprobe.multi, uprobe[.s], uretprobe[.s], uprobe.multi[.s], uretprobe.multi[.s], cgroup_skb, netfilter and xdp/<mask>",
-			       sec);
+			pr_err("%s: unsupported section '%s'; supported are fentry, fexit, fmod_ret, lsm, tp_btf, kprobe, kretprobe, kprobe.multi, kretprobe.multi, uprobe[.s], uretprobe[.s], uprobe.multi[.s], uretprobe.multi[.s], cgroup_skb, netfilter and xdp/<mask>",
+			       build_cmd, sec);
 			err = -EOPNOTSUPP;
 			goto err_free;
 		}
@@ -1744,15 +1752,15 @@ static int build_prog_metadata(struct bpf_object *obj, __u32 nr_maps,
 			err = parse_u64(target, strlen(target), UPATCH_XDP_ALL,
 					&mask);
 			if (err || !mask || (mask & ~(__u64)UPATCH_XDP_ALL)) {
-				pr_err("invalid XDP device class mask in section '%s'; use xdp/<decimal-mask>, a sum of 1, 2, 8 and 16",
-				       sec);
+				pr_err("%s: invalid XDP device class mask in section '%s'; use xdp/<decimal-mask>, a sum of 1, 2, 8 and 16",
+				       build_cmd, sec);
 				err = -EINVAL;
 				goto err_free;
 			}
 			/* A device takes one native XDP program at a time. */
 			if (mask & xdp_classes) {
-				pr_err("XDP section '%s' selects a device class another XDP program of this upatch selects; give each class to one program",
-				       sec);
+				pr_err("%s: XDP section '%s' selects a device class another XDP program of this upatch selects; give each class to one program",
+				       build_cmd, sec);
 				err = -EINVAL;
 				goto err_free;
 			}
@@ -1780,19 +1788,19 @@ static int build_prog_metadata(struct bpf_object *obj, __u32 nr_maps,
 						  sizeof(md->progs[i].target));
 			if (err) {
 				if (err == -EOPNOTSUPP)
-					pr_err("invalid uprobe multi section '%s': ',' and '|' alternation are unsupported; use one '*'/'?' glob",
-					       sec);
+					pr_err("%s: invalid uprobe multi section '%s': ',' and '|' alternation are unsupported; use one '*'/'?' glob",
+					       build_cmd, sec);
 				else
-					pr_err("invalid uprobe multi section '%s'; expected uprobe.multi[.s]//absolute/path:function_glob or uretprobe.multi[.s]//absolute/path:function_glob",
-					       sec);
+					pr_err("%s: invalid uprobe multi section '%s'; expected uprobe.multi[.s]//absolute/path:function_glob or uretprobe.multi[.s]//absolute/path:function_glob",
+					       build_cmd, sec);
 				goto err_free;
 			}
 			ut->prog_idx = i;
 			nr_uprobe_targets++;
 			err = uprobe_source_open(uprobe_src, ut->path, &rd);
 			if (err) {
-				pr_err("cannot open %s for uprobe target %s: %s",
-				       rd.shown[0] ? rd.shown : ut->path,
+				pr_err("%s: cannot open %s for uprobe target %s: %s",
+				       build_cmd, rd.shown[0] ? rd.shown : ut->path,
 				       ut->path, strerror(-err));
 				goto err_free;
 			}
@@ -1800,11 +1808,11 @@ static int build_prog_metadata(struct bpf_object *obj, __u32 nr_maps,
 						 md->progs[i].target, &ut->elf);
 			if (err) {
 				if (err == -ENOENT)
-					pr_err("uprobe multi pattern '%s' matched no functions in %s (or the ELF has no GNU build ID)",
-					       md->progs[i].target, rd.shown);
+					pr_err("%s: uprobe multi pattern '%s' matched no functions in %s (or the ELF has no GNU build ID)",
+					       build_cmd, md->progs[i].target, rd.shown);
 				else
-					pr_err("cannot resolve uprobe multi target %s:%s: %s",
-					       rd.shown, md->progs[i].target,
+					pr_err("%s: cannot resolve uprobe multi target %s:%s: %s",
+					       build_cmd, rd.shown, md->progs[i].target,
 					       strerror(-err));
 			}
 			uprobe_read_close(&rd);
@@ -1816,17 +1824,17 @@ static int build_prog_metadata(struct bpf_object *obj, __u32 nr_maps,
 			err = split_kprobe_multi_target(target, kt);
 			if (err) {
 				if (err == -ENOMEM)
-					pr_err("kprobe multi section '%s': %s", sec,
+					pr_err("%s: kprobe multi section '%s': %s", build_cmd, sec,
 					       strerror(-err));
 				else if (err == -EOPNOTSUPP)
-					pr_err("invalid kprobe multi section '%s': globs are unsupported; name each function",
-					       sec);
+					pr_err("%s: invalid kprobe multi section '%s': globs are unsupported; name each function",
+					       build_cmd, sec);
 				else if (err == -EEXIST)
-					pr_err("invalid kprobe multi section '%s': a function is named twice",
-					       sec);
+					pr_err("%s: invalid kprobe multi section '%s': a function is named twice",
+					       build_cmd, sec);
 				else
-					pr_err("invalid kprobe multi section '%s'; expected a comma-separated list of 1 to %u function names of at most %u bytes",
-					       sec, UPATCH_KPROBE_SYMS_MAX,
+					pr_err("%s: invalid kprobe multi section '%s'; expected a comma-separated list of 1 to %u function names of at most %u bytes",
+					       build_cmd, sec, UPATCH_KPROBE_SYMS_MAX,
 					       UPATCH_KPROBE_SYM_MAX - 1);
 				goto err_free;
 			}
@@ -1837,13 +1845,13 @@ static int build_prog_metadata(struct bpf_object *obj, __u32 nr_maps,
 						 sizeof(md->progs[i].target),
 						 &offset);
 			if (err) {
-				pr_err("invalid kprobe target in section '%s'",
-				       sec);
+				pr_err("%s: invalid kprobe target in section '%s'",
+				       build_cmd, sec);
 				goto err_free;
 			}
 			if (kind == UPATCH_ATTACH_KRETPROBE && offset) {
-				pr_err("kretprobe offsets are unsupported in section '%s'",
-				       sec);
+				pr_err("%s: kretprobe offsets are unsupported in section '%s'",
+				       build_cmd, sec);
 				err = -EINVAL;
 				goto err_free;
 			}
@@ -1924,8 +1932,8 @@ static int set_target_attach_types(struct bpf_object *obj)
 			type = BPF_XDP;
 			if (bpf_program__set_flags(p, bpf_program__flags(p) |
 						   BPF_F_XDP_HAS_FRAGS) != 0) {
-				pr_err("set multi-buffer XDP for program '%s'",
-				       bpf_program__name(p));
+				pr_err("%s: set multi-buffer XDP for program '%s'",
+				       build_cmd, bpf_program__name(p));
 				return -EINVAL;
 			}
 		} else {
@@ -1933,8 +1941,8 @@ static int set_target_attach_types(struct bpf_object *obj)
 		}
 
 		if (bpf_program__set_expected_attach_type(p, type) != 0) {
-			pr_err("set expected attach type for program '%s'",
-			       bpf_program__name(p));
+			pr_err("%s: set expected attach type for program '%s'",
+			       build_cmd, bpf_program__name(p));
 			return -EINVAL;
 		}
 	}
@@ -1995,7 +2003,7 @@ static int write_artifact(const char *out_path, const struct upatch_header *hdr,
 	fd = open(out_path, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
 	if (fd < 0) {
 		err = -errno;
-		pr_err("open %s: %s", out_path, strerror(errno));
+		pr_err("%s: open %s: %s", build_cmd, out_path, strerror(errno));
 		return err;
 	}
 	err = write_complete(fd, hdr, sizeof(*hdr));
@@ -2106,12 +2114,12 @@ static int finalize_object(struct bpf_object *obj, const char *out_path,
 	}
 	err = bpf_object__gen_loader(obj, &opts);
 	if (err) {
-		pr_err("bpf_object__gen_loader: %d", err);
+		pr_err("%s: bpf_object__gen_loader: %d", build_cmd, err);
 		goto out;
 	}
 	err = bpf_object__load(obj);
 	if (err) {
-		pr_err("bpf_object__load: %d", err);
+		pr_err("%s: bpf_object__load: %d", build_cmd, err);
 		goto out;
 	}
 	/*
@@ -2188,7 +2196,7 @@ static int finalize_object(struct bpf_object *obj, const char *out_path,
 	sio.signature_sz = MAX_SIG_SIZE;
 	err = cms_sign(&sio, pkey_path, cert_path);
 	if (err) {
-		pr_err("cms_sign: %d", err);
+		pr_err("%s: cms_sign: %d", build_cmd, err);
 		goto out;
 	}
 
@@ -2216,12 +2224,12 @@ static int finalize_object(struct bpf_object *obj, const char *out_path,
 	if (err)
 		goto out;
 
-	pr_info("wrote %s (insns=%u sig=%zu data=%u sections=%u maps=%u "
-		"progs=%u decoders=%u name=%s%s)",
-		out_path, opts.insns_sz, sio.signature_sz, data_len,
-		nr_sections, nr_maps, nr_progs, nr_decoders,
-		upatch_name,
-		(flags & DIRECTIVE_UNLOAD) ? " UNLOAD" : "");
+	if (build_cmd_reports)
+		pr_info("%s: wrote %s, %s %s, %u programs, %u maps, %u decoders, %u loader instructions",
+			build_cmd, out_path,
+			(flags & DIRECTIVE_UNLOAD) ? "unload directive of" :
+			"upatch", upatch_name, nr_progs, nr_maps, nr_decoders,
+			opts.insns_sz);
 out:
 	xfree(loader_data_buf, loader_data_len);
 	free_decoder_set(&decoders);
@@ -2238,8 +2246,8 @@ static int check_upatch_name(const char *name)
 {
 	if (upatch_name_valid(name))
 		return 0;
-	pr_err("upatch name '%s' is not 1 to %d characters of [A-Za-z0-9._-], each '.' counting as two, not starting with '.'",
-	       name ? name : "", NAME_MAX);
+	pr_err("%s: upatch name '%s' is not 1 to %d characters of [A-Za-z0-9._-], each '.' counting as two, not starting with '.'",
+	       build_cmd, name ? name : "", NAME_MAX);
 	return -EINVAL;
 }
 
@@ -2262,7 +2270,7 @@ int build_package_load(const char *bpf_o, const char *src_path,
 		return err;
 	err = register_target_attach_types(handler_ids);
 	if (err) {
-		pr_err("register target section handlers: %d", err);
+		pr_err("%s: register target section handlers: %d", build_cmd, err);
 		return err;
 	}
 
@@ -2270,7 +2278,7 @@ int build_package_load(const char *bpf_o, const char *src_path,
 	err = libbpf_get_error(obj);
 
 	if (err) {
-		pr_err("open %s: %d", bpf_o, err);
+		pr_err("%s: open %s: %d", build_cmd, bpf_o, err);
 		unregister_target_attach_types(handler_ids);
 		return err;
 	}
@@ -2284,7 +2292,8 @@ int build_package_load(const char *bpf_o, const char *src_path,
 		    bpf_map__key_size(task_map) != sizeof(__s32) ||
 		    bpf_map__value_size(task_map) != 2 * sizeof(__u64) ||
 		    bpf_map__map_flags(task_map) != BPF_F_NO_PREALLOC) {
-			pr_err("policy labels require a compatible shirudo_task_policy map");
+			pr_err("%s: policy labels require a compatible shirudo_task_policy map",
+			       build_cmd);
 			err = -EINVAL;
 			goto out;
 		}
@@ -2294,7 +2303,8 @@ int build_package_load(const char *bpf_o, const char *src_path,
 		    bpf_map__value_size(sock_map) != sizeof(__u64) ||
 		    bpf_map__map_flags(sock_map) !=
 				(BPF_F_NO_PREALLOC | BPF_F_CLONE)) {
-			pr_err("policy labels require a compatible shirudo_sock_policy map");
+			pr_err("%s: policy labels require a compatible shirudo_sock_policy map",
+			       build_cmd);
 			err = -EINVAL;
 			goto out;
 		}
@@ -2383,20 +2393,20 @@ int build_package_unload(const char *upatch_name,
 	if (err)
 		return err;
 	if (!blob || !blob->data || !blob->size) {
-		pr_err("embedded unload template missing");
+		pr_err("%s: embedded unload template missing", build_cmd);
 		return -ENOENT;
 	}
 
 	obj = bpf_object__open_mem(blob->data, blob->size, NULL);
 	err = libbpf_get_error(obj);
 	if (err) {
-		pr_err("open embedded unload template: %d", err);
+		pr_err("%s: open embedded unload template: %d", build_cmd, err);
 		return err;
 	}
 
 	rodata = find_rodata(obj);
 	if (!rodata) {
-		pr_err("unload template has no .rodata map");
+		pr_err("%s: unload template has no .rodata map", build_cmd);
 		bpf_object__close(obj);
 		return -EINVAL;
 	}
@@ -2409,7 +2419,7 @@ int build_package_unload(const char *upatch_name,
 	       sizeof(params.expected_sha256));
 	err = bpf_map__set_initial_value(rodata, &params, sizeof(params));
 	if (err) {
-		pr_err("set_initial_value(.rodata): %d", err);
+		pr_err("%s: set_initial_value(.rodata): %d", build_cmd, err);
 		bpf_object__close(obj);
 		return err;
 	}
@@ -2469,7 +2479,7 @@ static int finalize_java(const char *out_path, const char *upatch_name,
 	sio.signature_sz = MAX_SIG_SIZE;
 	err = cms_sign(&sio, pkey_path, cert_path);
 	if (err) {
-		pr_err("cms_sign: %d", err);
+		pr_err("%s: cms_sign: %d", build_cmd, err);
 		goto out;
 	}
 	if (check_add_overflow(sizeof(hdr), sio.signature_sz, &data_off) ||
@@ -2488,10 +2498,11 @@ static int finalize_java(const char *out_path, const char *upatch_name,
 		err = write_artifact(out_path, &hdr, NULL, 0, sig_buf,
 				     sio.signature_sz, signed_data,
 				     signed_data_len);
-	if (!err)
-		pr_info("wrote %s (java sig=%zu data=%u name=%s%s)", out_path,
-			sio.signature_sz, signed_data_len, upatch_name,
-			(flags & DIRECTIVE_UNLOAD) ? " UNLOAD" : "");
+	if (!err && build_cmd_reports)
+		pr_info("%s: wrote %s, %s %s, a Java agent of %u bytes",
+			build_cmd, out_path,
+			(flags & DIRECTIVE_UNLOAD) ? "unload directive of" :
+			"upatch", upatch_name, signed_data_len);
 out:
 	xfree(sig_buf, MAX_SIG_SIZE);
 	xfree(signed_data, signed_data_len);
@@ -2507,15 +2518,15 @@ static int check_agent_jar(const char *path, const __u8 *buf, size_t len)
 	int err = jar_premain_class(buf, len);
 
 	if (err == -ENOENT)
-		pr_err("%s has no Premain-Class in its manifest: a JVM does not start with it as -javaagent",
-		       path);
+		pr_err("%s: %s has no Premain-Class in its manifest: a JVM does not start with it as -javaagent",
+		       build_cmd, path);
 	else if (err == -ENOTSUP)
 		pr_err("%s: a zip64 jar or a manifest neither stored nor deflated is not supported",
 		       path);
 	else if (err == -EFBIG)
 		pr_err("%s: the manifest is too large", path);
 	else if (err)
-		pr_err("%s is not a jar", path);
+		pr_err("%s: %s is not a jar", build_cmd, path);
 	return err;
 }
 
@@ -2533,7 +2544,7 @@ int build_package_java_load(const char *jar_path, const char *out_path,
 		return err;
 	err = read_file(jar_path, UPATCH_FILE_MAX, &buf, &len);
 	if (err) {
-		pr_err("read %s: %s", jar_path, strerror(-err));
+		pr_err("%s: read %s: %s", build_cmd, jar_path, strerror(-err));
 		return err;
 	}
 	err = check_agent_jar(jar_path, buf, len);
@@ -2596,17 +2607,18 @@ int build_package_bpf_object(const char *obj_path, const char *out_path,
 		return err;
 	err = read_file(obj_path, UPATCH_FILE_MAX - sizeof(hdr), &buf, &len);
 	if (err) {
-		pr_err("read %s: %s", obj_path, strerror(-err));
+		pr_err("%s: read %s: %s", build_cmd, obj_path, strerror(-err));
 		return err;
 	}
 	if (!is_bpf_object(buf, len)) {
-		pr_err("%s is not a relocatable BPF ELF object", obj_path);
+		pr_err("%s: %s is not a relocatable BPF ELF object", build_cmd,
+		       obj_path);
 		err = -EINVAL;
 		goto out;
 	}
 	if (EVP_Digest(buf, len, digest, &digest_len, EVP_sha256(), NULL) != 1 ||
 	    digest_len != sizeof(digest)) {
-		pr_err("build: cannot hash BPF object %s", obj_path);
+		pr_err("%s: cannot hash BPF object %s", build_cmd, obj_path);
 		err = -EIO;
 		goto out;
 	}
@@ -2615,8 +2627,8 @@ int build_package_bpf_object(const char *obj_path, const char *out_path,
 	if (!err)
 		err = write_artifact(out_path, &hdr, NULL, 0, NULL, 0, buf, len);
 	if (!err)
-		pr_info("wrote %s (bpf data=%zu name=%s)", out_path, len,
-			upatch_name);
+		pr_info("%s: wrote %s, upatch %s, an unsigned BPF object of %zu bytes",
+			build_cmd, out_path, upatch_name, len);
 out:
 	xfree(buf, len + 1);
 	return err;

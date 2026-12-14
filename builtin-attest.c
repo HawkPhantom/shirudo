@@ -538,7 +538,7 @@ static int predict_parse(struct predict *pr, int argc, const char **argv,
 		}
 	}
 	if (!pr->n_certs) {
-		opt_usage(&p, "--cert is required");
+		opt_usage(&p, "takes --cert <cert.der>");
 		return EXIT_USAGE;
 	}
 	if ((pr->have_bind[0] || pr->have_bind[1] || pr->have_writer) &&

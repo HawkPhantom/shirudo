@@ -182,8 +182,6 @@ Build the package for the target's libssl
       operator$ shirudo bpm build build/tutorial/tls-pqc-kex --version 1.0.0 --keys-dir "$KEYS" --uprobe-file /usr/lib/x86_64-linux-gnu/libssl.so.3=build/test-vm/vms/quickstart/result/libssl.so.3
       uprobe target /usr/lib/x86_64-linux-gnu/libssl.so.3: reading /home/user/shirudo/build/test-vm/vms/quickstart/result/libssl.so.3
       uprobe target /usr/lib/x86_64-linux-gnu/libssl.so.3: reading /home/user/shirudo/build/test-vm/vms/quickstart/result/libssl.so.3
-      wrote /tmp/shirudo-bpm-build.zwzotr/0.upatch (insns=2352 sig=4853 data=22408 sections=4 maps=5 progs=2 decoders=1 name=tls-pqc-kex)
-      wrote /tmp/shirudo-bpm-build.zwzotr/0.unload.upatch (insns=1320 sig=4853 data=2840 sections=2 maps=1 progs=1 decoders=0 name=tls-pqc-kex UNLOAD)
       /home/user/shirudo/tls-pqc-kex-1.0.0.bee
 
    ``--uprobe-file`` has the builder read the copy wherever a section

@@ -164,8 +164,6 @@ Build the package
    .. code-block:: console
 
       operator$ shirudo bpm build build/tutorial/java-pqc-tls --version 1.0.0 --keys-dir "$KEYS"
-      wrote /tmp/shirudo-bpm-build.WRxgQR/0.upatch (java sig=4853 data=7772008 name=java-pqc-tls)
-      wrote /tmp/shirudo-bpm-build.WRxgQR/0.unload.upatch (java sig=4853 data=360 name=java-pqc-tls UNLOAD)
       /home/user/shirudo/java-pqc-tls-1.0.0.bee
 
    A Java upatch is a signed agent jar. Its unload directive replaces

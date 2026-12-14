@@ -1469,8 +1469,10 @@ static int tree_append_signing_keys(struct tree_append *ta)
 			ta->cert = ta->cert_path;
 		}
 	}
-	if (build_check_keys(ta->key, ta->cert))
+	if (build_check_keys(ta->key, ta->cert)) {
+		publish_said = true;
 		return -EACCES;
+	}
 	if (!ta->previous_cert)
 		ta->previous_cert = ta->cert;
 	return 0;

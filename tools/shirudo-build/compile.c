@@ -19,6 +19,7 @@
 #include <shirudo/string.h>
 
 #include "compile.h"
+#include "package.h"
 #include "log.h"
 #include "malloc.h"
 
@@ -99,8 +100,8 @@ static int bpf_includes(const char *source, char *libbpf, char *own,
 		return strscpy(libbpf, "-I" BPF_INCDIR, cap) < 0 ?
 		       -ENAMETOOLONG : 0;
 	}
-	pr_err("no BPF headers for %s: no shirudo checkout holds it or the current directory, and %s has none",
-	       source, BPF_INCDIR);
+	pr_err("%s: no BPF headers for %s: no shirudo checkout holds it or the current directory, and %s has none",
+	       build_cmd, source, BPF_INCDIR);
 	return -ENOENT;
 }
 
@@ -118,13 +119,13 @@ int build_compile(const char *source, const char *output,
 	pid_t pid;
 
 	if (access(CLANG_PATH, X_OK) != 0) {
-		pr_err("clang not at hardcoded path %s: %s",
-		       CLANG_PATH, strerror(errno));
+		pr_err("%s: clang not at hardcoded path %s: %s",
+		       build_cmd, CLANG_PATH, strerror(errno));
 		return -ENOENT;
 	}
 
 	if (strscpy(vmlinux_dir, vmlinux_h, sizeof(vmlinux_dir)) < 0) {
-		pr_err("vmlinux.h path too long: %s", vmlinux_h);
+		pr_err("%s: vmlinux.h path too long: %s", build_cmd, vmlinux_h);
 		return -ENAMETOOLONG;
 	}
 	{
@@ -201,13 +202,13 @@ int build_compile(const char *source, const char *output,
 	pid = fork();
 	if (pid < 0) {
 		ret = -errno;
-		pr_err("fork: %s", strerror(errno));
+		pr_err("%s: fork: %s", build_cmd, strerror(errno));
 		goto out;
 	}
 	if (pid == 0) {
 		execv(CLANG_PATH, (char *const *)argv);
-		fprintf(stderr, "exec %s: %s\n",
-			CLANG_PATH, strerror(errno));
+		pr_err("%s: run %s: %s", build_cmd, CLANG_PATH,
+		       strerror(errno));
 		_exit(127);
 	}
 	while (waitpid(pid, &status, 0) < 0) {
@@ -222,11 +223,11 @@ int build_compile(const char *source, const char *output,
 		if (es == 0) {
 			ret = 0;
 		} else {
-			pr_err("clang exited with status %d", es);
+			pr_err("%s: clang exited with status %d", build_cmd, es);
 			ret = -EIO;
 		}
 	} else if (WIFSIGNALED(status)) {
-		pr_err("clang killed by signal %d", WTERMSIG(status));
+		pr_err("%s: clang killed by signal %d", build_cmd, WTERMSIG(status));
 		ret = -EINTR;
 	} else {
 		ret = -EIO;

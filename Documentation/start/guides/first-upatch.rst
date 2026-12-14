@@ -90,7 +90,7 @@ Build and sign it
    .. code-block:: console
 
       operator$ shirudo build build/tutorial/sleep-count.bpf.c --keys-dir "$KEYS" -o build/tutorial/sleep-count.upatch
-      wrote build/tutorial/sleep-count.upatch (insns=1184 sig=4853 data=3024 sections=2 maps=1 progs=1 decoders=0 name=sleep-count)
+      build: wrote build/tutorial/sleep-count.upatch, upatch sleep-count, 1 programs, 1 maps, 0 decoders, 1184 loader instructions
 
    Run from the checkout root, the helper finds the libbpf headers in
    :src:`vendor/libbpf` and the kernel types in ``vendor/linux/vmlinux.h``.
@@ -124,7 +124,7 @@ Build and sign it
    .. code-block:: console
 
       operator$ shirudo build --unload sleep-count --payload-sha256 "$COUNT_PAYLOAD" --keys-dir "$KEYS" -o build/tutorial/sleep-count.unload.upatch
-      wrote build/tutorial/sleep-count.unload.upatch (insns=1320 sig=4853 data=2808 sections=2 maps=1 progs=1 decoders=0 name=sleep-count UNLOAD)
+      build: wrote build/tutorial/sleep-count.unload.upatch, unload directive of sleep-count, 1 programs, 1 maps, 0 decoders, 1320 loader instructions
 
 Load it and read the map
 ------------------------

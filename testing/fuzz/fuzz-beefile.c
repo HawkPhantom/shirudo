@@ -18,6 +18,9 @@
 #include "tools/shirudo-build/vmlinux.h"
 
 /* What bpm build does with a parsed Beefile is out of reach from here. */
+const char *build_cmd = "bpm build";
+bool build_cmd_reports;
+
 int build_bpm_push(int argc, const char **argv)
 {
 	return -ENOSYS;
