@@ -440,7 +440,7 @@ enum rewrite_opt {
 };
 
 static const struct opt_spec rewrite_opts[] = {
-	[REWRITE_OUTPUT] = { "--output", 'o', 0, "<output.upatch>",
+	[REWRITE_OUTPUT] = { "--output", 'o', 0, "<path>",
 		"where to write the re-signed upatch" },
 	[REWRITE_DATA_RANGE] = { "--data-range", 0, OPT_REPEAT,
 		"<offset:length>",
@@ -460,12 +460,18 @@ static const struct help_section rewrite_sections[] = {
 static const struct help rewrite_help = {
 	.usage	    = "shirudo-build upatch rewrite-rodata <original.upatch> "
 		      "<modified.upatch>\n"
-		      "              -o <output.upatch> "
+		      "              -o <path> "
 		      "--data-range <offset:length>... [options]",
-	.summary    = "Re-sign an upatch whose loader data changed inside the "
-		      "given ranges.",
+	.summary    = "Re-sign a upatch whose loader data changed inside the "
+		      "given ranges. Runs\non the operator host, with the "
+		      "signing key.",
 	.sections   = rewrite_sections,
 	.n_sections = ARRAY_SIZE(rewrite_sections),
+	.footer	    = "Examples:\n"
+		      "  shirudo-build upatch rewrite-rodata probe.upatch "
+		      "probe-edited.upatch \\\n"
+		      "      -o probe-new.upatch --data-range 64:8 "
+		      "--keys-dir <keys-dir>",
 };
 
 /* An <offset:length> of --data-range, both in 32 bits, length not 0. */

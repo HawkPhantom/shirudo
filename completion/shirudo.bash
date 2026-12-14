@@ -39,7 +39,8 @@ _shirudo_value()
 	*dir*)
 		COMPREPLY=( $(compgen -d -- "$cur") ) ;;
 	'<hex>'|'<64-hex>'|'<n>'|'<0-10>'|'<id>'|'<url>'|'<uri>'|'<version>'|\
-	'<ref>'|'<list>'|'<upatch-name>'|*'=<hex>'|*':'*|sha256:*|"'<flags>'")
+	'<ref>'|'<list>'|'<upatch-name>'|'<repository>'|*'=<hex>'|*':'*|\
+	sha256:*|"'<flags>'")
 		;;
 	*)
 		COMPREPLY=( $(compgen -f -- "$cur") ) ;;

@@ -23,9 +23,10 @@ test_expect_success 'bpm exposes native subcommands to completion' '
 
 test_expect_success 'bpm help describes the target package workflow' '
 	out=$($SHIRUDO bpm --help 2>&1) &&
-	echo "$out" | grep -q "signed target-local BPM packages" &&
-	echo "$out" | grep -q "refresh signed repository indexes" &&
-	echo "$out" | grep -q "download an OCI package"
+	echo "$out" | grep -q "signed packages of upatches" &&
+	echo "$out" | grep -q "refresh the signed indexes" &&
+	echo "$out" | grep -q "download a package" &&
+	echo "$out" | grep -q "^Examples:"
 '
 
 test_expect_success 'target bpm does not expose operator-only commands' '
@@ -55,10 +56,23 @@ test_expect_success 'bpm rejects an unknown subcommand' '
 
 test_expect_success 'bpm tree help covers sync, create and append' '
 	out=$($SHIRUDO bpm tree --help 2>&1) &&
-	echo "$out" | grep -q "tree sync \[--dry-run\]" &&
-	echo "$out" | grep -q "tree create <repository> --tree-id <id>" &&
-	echo "$out" | grep -q "tree append <package-file> <repository>" &&
+	echo "$out" | grep -q "^  sync " &&
+	echo "$out" | grep -q "^  create " &&
+	echo "$out" | grep -q "^  append " &&
+	$SHIRUDO bpm tree sync --help 2>&1 | grep -q "tree sync \[--dry-run\]" &&
 	! $SHIRUDO bpm tree not-a-command >/dev/null 2>&1
+'
+
+test_expect_success 'every bpm subcommand has its own help with examples' '
+	for sub in "config register add" "config register list" \
+		"config register remove" "key add" "key fingerprint" \
+		"key list" "tree sync" "repo update" pull info install \
+		upgrade list uninstall
+	do
+		out=$($SHIRUDO bpm $sub --help 2>&1) &&
+		echo "$out" | grep -q "^usage: shirudo bpm $sub" &&
+		echo "$out" | grep -q "^Examples:" || return 1
+	done
 '
 
 test_expect_success 'bpm config register add takes --cert and refuses other options' '
@@ -67,7 +81,8 @@ test_expect_success 'bpm config register add takes --cert and refuses other opti
 		--key-file x.der 2>&1) || rc=$? &&
 	[ "$rc" -eq 2 ] &&
 	echo "$out" | grep -q "unknown option .--key-file." &&
-	$SHIRUDO bpm config --help 2>&1 | grep -q -- "--cert <certificate>"
+	$SHIRUDO bpm config register add --help 2>&1 |
+		grep -q -- "--cert <cert.der>"
 '
 
 test_expect_success 'bpm config register add refuses a certificate that is not ML-DSA-87' '
@@ -108,7 +123,7 @@ test_expect_success 'bpm uninstall and list validate their arguments' '
 	! $SHIRUDO bpm uninstall >/dev/null 2>&1 &&
 	! $SHIRUDO bpm uninstall ../etc >/dev/null 2>&1 &&
 	! $SHIRUDO bpm list extra >/dev/null 2>&1 &&
-	$SHIRUDO bpm uninstall --help 2>&1 | grep -q "usage: shirudo bpm uninstall <package>"
+	$SHIRUDO bpm uninstall --help 2>&1 | grep -q "usage: shirudo bpm uninstall <name>"
 '
 
 # A host that ran no init has nothing to load a package into. The suite

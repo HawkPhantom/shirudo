@@ -1278,7 +1278,7 @@ enum bpm_register_add_opt {
 };
 
 static const struct opt_spec bpm_register_add_opts[] = {
-	[REGISTER_ADD_CERT] = { "--cert", 0, 0, "<certificate>",
+	[REGISTER_ADD_CERT] = { "--cert", 0, 0, "<cert.der>",
 		"the certificate the source's index and packages are signed for" },
 	[REGISTER_ADD_INDEX_REPOSITORY] = { "--index-repository", 0, 0,
 		"<repository>", "the repository of the signed index "
@@ -1291,40 +1291,83 @@ enum bpm_register_list_opt {
 
 static const struct opt_spec bpm_register_list_opts[] = {
 	[REGISTER_LIST_JSON] = { "--json", 0, 0, NULL,
-		"print the registered sources as JSON" },
+		"print one JSON document" },
 };
 
 static const struct help_item bpm_config_subcmds[] = {
-	{ "register", "register, list and remove OCI repositories" },
+	{ "register", "add, list and remove OCI repositories (target)" },
 	{ "update", "build a config update package (operator)" },
+};
+
+static const struct help bpm_config_help = {
+	.usage	    = "shirudo bpm config <subcommand> [<args>...]",
+	.summary    = "Register the OCI repositories packages come from, or "
+		      "build the next\nversion of a config package.",
+	.sections   = (const struct help_section[]) {
+		HELP_ITEMS("subcommands:", bpm_config_subcmds),
+	},
+	.n_sections = 1,
+	.footer	    = "Examples:\n"
+		      "  shirudo bpm config register list\n"
+		      "  shirudo bpm config update --version 1.0.1 \\\n"
+		      "      --base-package ./site-config-1.0.0.bee",
 };
 
 static const struct help_item bpm_register_actions[] = {
 	{ "add", "register a source and its certificate" },
 	{ "list", "list the registered sources" },
-	{ "remove", "remove a source and its certificate" },
+	{ "remove", "remove a source and its certificate; rm for short" },
 };
 
-static const struct help_section bpm_config_sections[] = {
-	HELP_ITEMS("subcommands:", bpm_config_subcmds),
-	HELP_ITEMS("register actions:", bpm_register_actions),
-	HELP_OPTIONS("register add options:", bpm_register_add_opts),
-	HELP_OPTIONS("register list options:", bpm_register_list_opts),
+static const struct help bpm_register_help = {
+	.usage	    = "shirudo bpm config register <action> [<args>...]",
+	.summary    = "Add, list and remove the OCI repositories packages "
+		      "come from. A target\nwith a config image takes them "
+		      "from the image, and refuses add and\nremove.",
+	.sections   = (const struct help_section[]) {
+		HELP_ITEMS("actions:", bpm_register_actions),
+	},
+	.n_sections = 1,
+	.footer	    = "Examples:\n"
+		      "  shirudo bpm config register add upstream oci://quay.io "
+		      "--cert upstream.der\n"
+		      "  shirudo bpm config register list",
 };
 
-static const struct help bpm_config_help = {
-	.usage	    = "shirudo bpm config register add <source> oci://<registry> "
-		      "--cert <certificate>\n"
-		      "           [--index-repository <repository>]\n"
-		      "       shirudo bpm config register list [--json]\n"
-		      "       shirudo bpm config register remove <source>\n"
-		      "       shirudo bpm config update --base-package "
-		      "<package.bee|oci://host/repo:tag> --version <version> "
-		      "[--file <name>.bee] [options]",
-	.summary    = "Register the OCI repositories packages come from, or "
-		      "build a config\nupdate package (operator).",
-	.sections   = bpm_config_sections,
-	.n_sections = ARRAY_SIZE(bpm_config_sections),
+static const struct help bpm_register_add_help = {
+	.usage	    = "shirudo bpm config register add <source> oci://<registry>\n"
+		      "           --cert <cert.der> "
+		      "[--index-repository <repository>]",
+	.summary    = "Register a source: the registry its packages come from "
+		      "and the\ncertificate its signed index and packages "
+		      "verify under. Runs on a target.",
+	.sections   = (const struct help_section[]) {
+		HELP_OPTIONS("options:", bpm_register_add_opts),
+	},
+	.n_sections = 1,
+	.footer	    = "Examples:\n"
+		      "  shirudo bpm config register add upstream oci://quay.io "
+		      "--cert upstream.der",
+};
+
+static const struct help bpm_register_list_help = {
+	.usage	    = "shirudo bpm config register list [--json]",
+	.summary    = "List the registered sources.",
+	.sections   = (const struct help_section[]) {
+		HELP_OPTIONS("options:", bpm_register_list_opts),
+	},
+	.n_sections = 1,
+	.footer	    = "Examples:\n"
+		      "  shirudo bpm config register list\n"
+		      "  shirudo bpm config register list --json",
+};
+
+static const struct help bpm_register_remove_help = {
+	.usage	    = "shirudo bpm config register remove <source>",
+	.summary    = "Remove a source and its certificate. rm is the same "
+		      "action. Runs on a\ntarget.",
+	.footer	    = "Examples:\n"
+		      "  shirudo bpm config register remove upstream",
 };
 
 static int bpm_register_list(int argc, const char **argv)
@@ -1339,7 +1382,7 @@ static int bpm_register_list(int argc, const char **argv)
 	int ret;
 
 	OPT_INIT(&p, "bpm config register list", bpm_register_list_opts,
-		 &bpm_config_help, argc, argv, 3);
+		 &bpm_register_list_help, argc, argv, 3);
 	ret = bpm_args(&p, NULL, NULL, 0, 0, NULL, &n);
 	if (ret != OPT_END)
 		return bpm_exit(ret);
@@ -1390,7 +1433,8 @@ static int bpm_register_remove(int argc, const char **argv,
 	size_t n;
 	int ret;
 
-	opt_init(&p, command, NULL, 0, &bpm_config_help, argc, argv, 3);
+	opt_init(&p, command, NULL, 0, &bpm_register_remove_help, argc, argv,
+		 3);
 	ret = bpm_args(&p, NULL, &name, 1, 1, "<source>", &n);
 	if (ret != OPT_END)
 		return bpm_exit(ret);
@@ -1451,7 +1495,7 @@ static int bpm_register_add(int argc, const char **argv)
 	int ret;
 
 	OPT_INIT(&p, "bpm config register add", bpm_register_add_opts,
-		 &bpm_config_help, argc, argv, 3);
+		 &bpm_register_add_help, argc, argv, 3);
 	ret = bpm_args(&p, values, args, 2, 2, "<source> and oci://<registry>",
 		       &n);
 	if (ret != OPT_END)
@@ -1519,7 +1563,7 @@ static int cmd_bpm_config(int argc, const char **argv)
 				ARRAY_SIZE(bpm_config_subcmds)))
 		return EXIT_USAGE;
 	if (!action || is_help(action)) {
-		print_help(&bpm_config_help);
+		print_help(&bpm_register_help);
 		return action ? 0 : EXIT_USAGE;
 	}
 	if (is_list_cmds(action)) {
@@ -2898,30 +2942,30 @@ static int package_resume(struct bpm_state_entry *state, int *n,
 }
 
 static const struct help_item bpm_subcmds[] = {
-	{ "config", "manage package inputs and OCI repositories" },
-	{ "repo", "refresh signed repository indexes" },
-	{ "tree", "synchronize or publish the signed upatch tree" },
-	{ "key", "add, fingerprint, and list package certificates" },
-	{ "pull", "download an OCI package into the current directory" },
-	{ "info", "print a local or OCI package README" },
-	{ "push", "publish an OCI package and its signed index entry" },
-	{ "build", "build a signed OCI package from a Beefile" },
-	{ "install", "download and activate a repository or OCI package" },
-	{ "upgrade", "activate newer cached package versions" },
-	{ "list", "list installed packages" },
-	{ "uninstall", "unload and remove an installed package" },
+	{ "config", "register OCI repositories (target); build a config update (operator)" },
+	{ "repo", "refresh the signed indexes of the registered sources (target)" },
+	{ "tree", "sync the signed upatch tree (target); publish and show it (operator)" },
+	{ "key", "add, fingerprint and list package certificates" },
+	{ "pull", "download a package into the current directory" },
+	{ "info", "print a package's README, upatches or initial data" },
+	{ "push", "publish a package and its signed index entry (operator)" },
+	{ "build", "build a signed package from a Beefile (operator)" },
+	{ "install", "download and activate a package (target)" },
+	{ "upgrade", "activate the newer versions the cached indexes offer (target)" },
+	{ "list", "list the installed packages (target)" },
+	{ "uninstall", "unload and remove an installed package (target)" },
 };
 
 static const struct help_item bpm_target_subcmds[] = {
-	{ "config", "register and manage OCI repositories" },
-	{ "repo", "refresh signed repository indexes" },
-	{ "tree", "synchronize the optional signed upatch tree" },
-	{ "key", "add, fingerprint, and list package certificates" },
-	{ "pull", "download an OCI package into the current directory" },
-	{ "info", "print a local or OCI package README" },
-	{ "install", "download and activate a repository or OCI package" },
-	{ "upgrade", "activate newer cached package versions" },
-	{ "list", "list installed packages" },
+	{ "config", "register OCI repositories" },
+	{ "repo", "refresh the signed indexes of the registered sources" },
+	{ "tree", "sync the signed upatch tree" },
+	{ "key", "add, fingerprint and list package certificates" },
+	{ "pull", "download a package into the current directory" },
+	{ "info", "print a package's README, upatches or initial data" },
+	{ "install", "download and activate a package" },
+	{ "upgrade", "activate the newer versions the cached indexes offer" },
+	{ "list", "list the installed packages" },
 	{ "uninstall", "unload and remove an installed package" },
 };
 
@@ -2939,22 +2983,33 @@ static int bpm_exec_operator(const char *sub, int argc, const char **argv)
 			     argc - 2, argv + 2);
 }
 
+#define BPM_EXAMPLES							\
+	"Examples:\n"							\
+	"  shirudo bpm install upstream/kernel-obs\n"			\
+	"  shirudo bpm list --json\n"					\
+	"  shirudo help bpm install"
+
 static const struct help bpm_target_help = {
-	.usage = "shirudo bpm <config|repo|tree|key|pull|info|install|upgrade|list|uninstall>",
-	.summary = "Manage signed target-local BPM packages backed by OCI repositories.",
+	.usage = "shirudo bpm <subcommand> [<args>...]",
+	.summary = "Install, upgrade and remove signed packages of upatches "
+		   "from OCI\nregistries.",
 	.sections = (const struct help_section[]) {
 		HELP_ITEMS("subcommands:", bpm_target_subcmds),
 	},
 	.n_sections = 1,
+	.footer = BPM_EXAMPLES,
 };
 
 static const struct help bpm_operator_help = {
-	.usage = "shirudo bpm <config|repo|tree|key|pull|info|push|build|install|upgrade|list|uninstall>",
-	.summary = "Manage signed OCI packages and publish packages from the operator.",
+	.usage = "shirudo bpm <subcommand> [<args>...]",
+	.summary = "Install, upgrade and remove signed packages of upatches "
+		   "from OCI\nregistries on a target, and build and publish "
+		   "them on the operator host.",
 	.sections = (const struct help_section[]) {
 		HELP_ITEMS("subcommands:", bpm_subcmds),
 	},
 	.n_sections = 1,
+	.footer = BPM_EXAMPLES,
 };
 
 /*
@@ -2985,9 +3040,9 @@ static int bpm_finish(int lock, int ret, const char *action)
 }
 
 static const struct help_item bpm_key_subcmds[] = {
-	{ "add", "install a trusted package certificate and print its fingerprint" },
+	{ "add", "trust a package certificate and print its fingerprint (target)" },
 	{ "fingerprint", "print the SHA-256 fingerprint of a certificate's SPKI" },
-	{ "list", "list installed certificate fingerprints" },
+	{ "list", "list the fingerprints of the trusted package certificates" },
 };
 
 enum bpm_key_list_opt {
@@ -2996,25 +3051,54 @@ enum bpm_key_list_opt {
 
 static const struct opt_spec bpm_key_list_opts[] = {
 	[KEY_LIST_JSON] = { "--json", 0, 0, NULL,
-		"print the certificates as JSON" },
-};
-
-static const struct help_section bpm_key_sections[] = {
-	HELP_ITEMS("subcommands:", bpm_key_subcmds),
-	HELP_OPTIONS("list options:", bpm_key_list_opts),
+		"print one JSON document" },
 };
 
 static const struct help bpm_key_help = {
-	.usage = "shirudo bpm key <add|fingerprint|list>",
-	.summary = "Manage package signing certificates.",
-	.sections = bpm_key_sections,
-	.n_sections = ARRAY_SIZE(bpm_key_sections),
-	.footer = "add and fingerprint accept a certificate file, .bee package, or\n"
-		  "oci://registry/repository:tag. list reads /var/lib/shirudo/keys.\n"
-		  "Examples:\n"
-		  "  shirudo bpm key fingerprint ./package.bee\n"
-		  "  shirudo bpm key add oci://quay.io/namespace/package:tag\n"
+	.usage = "shirudo bpm key <subcommand> [<args>...]",
+	.summary = "Trust, fingerprint and list the certificates packages "
+		   "are signed under.",
+	.sections = (const struct help_section[]) {
+		HELP_ITEMS("subcommands:", bpm_key_subcmds),
+	},
+	.n_sections = 1,
+	.footer = "Examples:\n"
+		  "  shirudo bpm key fingerprint ./kernel-obs-1.0.0.bee\n"
 		  "  shirudo bpm key list",
+};
+
+static const struct help bpm_key_add_help = {
+	.usage = "shirudo bpm key add <cert.der|package>",
+	.summary = "Trust the certificate a file holds, or the one a package "
+		   "carries, for\npackages, and print its fingerprint. A "
+		   "package is a local .bee file or an\noci:// reference. "
+		   "The certificate goes into /var/lib/shirudo/keys. Runs on\n"
+		   "a target.",
+	.footer = "Examples:\n"
+		  "  shirudo bpm key add upstream.der\n"
+		  "  shirudo bpm key add oci://quay.io/namespace/kernel-obs:1.0.0",
+};
+
+static const struct help bpm_key_fingerprint_help = {
+	.usage = "shirudo bpm key fingerprint <cert.der|package>",
+	.summary = "Print the SHA-256 fingerprint of a certificate's SPKI: "
+		   "of the certificate\na file holds, or of the one a "
+		   "package carries. A package is a local .bee\nfile or an "
+		   "oci:// reference.",
+	.footer = "Examples:\n"
+		  "  shirudo bpm key fingerprint ./kernel-obs-1.0.0.bee",
+};
+
+static const struct help bpm_key_list_help = {
+	.usage = "shirudo bpm key list [--json]",
+	.summary = "List the fingerprints of the package certificates in "
+		   "/var/lib/shirudo/keys.",
+	.sections = (const struct help_section[]) {
+		HELP_OPTIONS("options:", bpm_key_list_opts),
+	},
+	.n_sections = 1,
+	.footer = "Examples:\n"
+		  "  shirudo bpm key list --json",
 };
 
 static int cmd_bpm_key(int argc, const char **argv)
@@ -3042,16 +3126,20 @@ static int cmd_bpm_key(int argc, const char **argv)
 	if (!sub)
 		return EXIT_USAGE;
 	if (!strcmp(sub, "list")) {
-		OPT_INIT(&p, "bpm key list", bpm_key_list_opts, &bpm_key_help,
-			 argc, argv, 2);
+		OPT_INIT(&p, "bpm key list", bpm_key_list_opts,
+			 &bpm_key_list_help, argc, argv, 2);
 		ret = bpm_args(&p, NULL, NULL, 0, 0, NULL, &n);
 		if (ret != OPT_END)
 			return bpm_exit(ret);
 		ret = list_keys(opt_given(&p, KEY_LIST_JSON));
 		return ret ? bpm_fail("key list", ret) : 0;
 	}
-	opt_init(&p, !strcmp(sub, "add") ? "bpm key add" : "bpm key fingerprint",
-		 NULL, 0, &bpm_key_help, argc, argv, 2);
+	if (!strcmp(sub, "add"))
+		opt_init(&p, "bpm key add", NULL, 0, &bpm_key_add_help, argc,
+			 argv, 2);
+	else
+		opt_init(&p, "bpm key fingerprint", NULL, 0,
+			 &bpm_key_fingerprint_help, argc, argv, 2);
 	ret = bpm_args(&p, NULL, &source, 1, 1,
 		       "a certificate, a .bee package or an oci:// reference",
 		       &n);
@@ -3237,7 +3325,7 @@ static const struct opt_spec bpm_info_opts[] = {
 	[INFO_ALL] = { "--all", 0, 0, NULL,
 		"with upatches: the .unload.upatch directives too" },
 	[INFO_JSON] = { "--json", 0, 0, NULL,
-		"with data: the decoded .rodata as JSON" },
+		"with data: print one JSON document" },
 };
 
 static const struct help_section bpm_info_sections[] = {
@@ -3245,7 +3333,7 @@ static const struct help_section bpm_info_sections[] = {
 };
 
 static const struct help bpm_info_help = {
-	.usage	    = "shirudo bpm info <package-file|package-reference>\n"
+	.usage	    = "shirudo bpm info <package>\n"
 		      "       shirudo bpm info upatches <package> [--all]\n"
 		      "       shirudo bpm info data <package> <upatch-member> "
 		      "[--json]",
@@ -3256,9 +3344,9 @@ static const struct help bpm_info_help = {
 	.sections   = bpm_info_sections,
 	.n_sections = ARRAY_SIZE(bpm_info_sections),
 	.footer     = "Examples:\n"
-		      "  shirudo bpm info ./package.bee\n"
-		      "  shirudo bpm info upatches ./package.bee --all\n"
-		      "  shirudo bpm info data ./package.bee "
+		      "  shirudo bpm info ./kernel-obs-1.0.0.bee\n"
+		      "  shirudo bpm info upatches ./kernel-obs-1.0.0.bee --all\n"
+		      "  shirudo bpm info data ./kernel-obs-1.0.0.bee "
 		      "upatches/kernel-obs.upatch --json",
 };
 
@@ -3275,64 +3363,80 @@ static const struct opt_spec bpm_tree_sync_opts[] = {
 };
 
 static const struct help_item bpm_tree_subcmds[] = {
-	{ "sync", "apply the configured tree on a target" },
+	{ "sync", "apply the configured tree (target)" },
 	{ "create", "publish a tree without operations (operator)" },
 	{ "append", "publish a package's tree entries (operator)" },
 	{ "show", "print a verified publication (operator)" },
 };
 
-static const struct help_section bpm_tree_sections[] = {
-	HELP_ITEMS("subcommands:", bpm_tree_subcmds),
-	HELP_OPTIONS("sync options:", bpm_tree_sync_opts),
+static const struct help bpm_tree_help = {
+	.usage	    = "shirudo bpm tree <subcommand> [<args>...]",
+	.summary    = "Apply the signed upatch tree on a target, or publish "
+		      "and read it on the\noperator host. create, append and "
+		      "show run in the shirudo-build helper.",
+	.sections   = (const struct help_section[]) {
+		HELP_ITEMS("subcommands:", bpm_tree_subcmds),
+	},
+	.n_sections = 1,
+	.footer	    = "Examples:\n"
+		      "  shirudo bpm tree sync --dry-run\n"
+		      "  shirudo help bpm tree append",
 };
 
-static const struct help bpm_tree_help = {
-	.usage	    = "shirudo bpm tree sync [--dry-run] [--report=<path>]\n"
-		      "       shirudo bpm tree create <repository> "
-		      "--tree-id <id> [options]\n"
-		      "       shirudo bpm tree append <package-file> "
-		      "<repository> [options]\n"
-		      "       shirudo bpm tree show <repository> --cert <file> "
-		      "[--reference <ref>] [--walk]",
-	.summary    = "sync applies the configured tree on a target. create, "
-		      "append and show\nare operator-only and run in "
-		      "shirudo-build: create publishes a signed\ntree "
-		      "without operations, append publishes the "
-		      "[upatches.tree] entries of\na built package as the "
-		      "next operations of a signed tree, show prints a\n"
-		      "verified publication; see their --help where the "
-		      "operator package is\ninstalled.",
-	.sections   = bpm_tree_sections,
-	.n_sections = ARRAY_SIZE(bpm_tree_sections),
+static const struct help bpm_tree_sync_help = {
+	.usage	    = "shirudo bpm tree sync [--dry-run] [--report <path>]",
+	.summary    = "Apply the operations of the configured upatch tree "
+		      "that this target has\nnot applied yet: load and unload "
+		      "its upatches. Runs on a target.",
+	.sections   = (const struct help_section[]) {
+		HELP_OPTIONS("options:", bpm_tree_sync_opts),
+	},
+	.n_sections = 1,
+	.footer	    = "Examples:\n"
+		      "  shirudo bpm tree sync --dry-run\n"
+		      "  shirudo bpm tree sync --report /run/shirudo/tree-sync.json",
 };
 
 static const struct help bpm_pull_help = {
-	.usage	 = "shirudo bpm pull <package-reference>",
-	.summary = "Download an OCI package into the current directory. The "
-		   "reference\nstarts with oci://.",
-	.footer	 = "Example:\n"
-		   "  shirudo bpm pull oci://quay.io/namespace/package:tag",
+	.usage	 = "shirudo bpm pull oci://<registry>/<repository>:<tag>",
+	.summary = "Download a package into the current directory.",
+	.footer	 = "Examples:\n"
+		   "  shirudo bpm pull oci://quay.io/namespace/kernel-obs:1.0.0",
 };
 
 static const struct help_item bpm_repo_subcmds[] = {
 	{ "update", "refresh the signed index of a source, or of all" },
 };
 
-static const struct help_section bpm_repo_sections[] = {
-	HELP_ITEMS("subcommands:", bpm_repo_subcmds),
+static const struct help bpm_repo_help = {
+	.usage	    = "shirudo bpm repo <subcommand> [<args>...]",
+	.summary    = "Refresh the signed indexes of the registered sources.",
+	.sections   = (const struct help_section[]) {
+		HELP_ITEMS("subcommands:", bpm_repo_subcmds),
+	},
+	.n_sections = 1,
+	.footer	    = "Examples:\n"
+		      "  shirudo bpm repo update",
 };
 
-static const struct help bpm_repo_help = {
+static const struct help bpm_repo_update_help = {
 	.usage	    = "shirudo bpm repo update [<source>]",
 	.summary    = "Refresh the signed index of one registered source, or "
-		      "of all of them.",
-	.sections   = bpm_repo_sections,
-	.n_sections = ARRAY_SIZE(bpm_repo_sections),
+		      "of all of them.\nRuns on a target.",
+	.footer	    = "Examples:\n"
+		      "  shirudo bpm repo update\n"
+		      "  shirudo bpm repo update upstream",
 };
 
 static const struct help bpm_install_help = {
-	.usage	 = "shirudo bpm install <package>",
-	.summary = "Download and activate a repository or OCI package.",
+	.usage	 = "shirudo bpm install <source>/<name>[@<version>]\n"
+		   "       shirudo bpm install oci://<registry>/<repository>:<tag>",
+	.summary = "Download a package from a registered source or a "
+		   "registry, verify it\nand load its upatches. Runs on a "
+		   "target.",
+	.footer	 = "Examples:\n"
+		   "  shirudo bpm install upstream/kernel-obs\n"
+		   "  shirudo bpm install upstream/kernel-obs@1.0.0",
 };
 
 enum bpm_list_opt {
@@ -3341,7 +3445,7 @@ enum bpm_list_opt {
 
 static const struct opt_spec bpm_list_opts[] = {
 	[LIST_JSON] = { "--json", 0, 0, NULL,
-		"print the installed packages as JSON" },
+		"print one JSON document" },
 };
 
 static const struct help_section bpm_list_sections[] = {
@@ -3350,20 +3454,28 @@ static const struct help_section bpm_list_sections[] = {
 
 static const struct help bpm_list_help = {
 	.usage	    = "shirudo bpm list [--json]",
-	.summary    = "List the installed packages.",
+	.summary    = "List the installed packages. Runs on a target.",
 	.sections   = bpm_list_sections,
 	.n_sections = ARRAY_SIZE(bpm_list_sections),
+	.footer	    = "Examples:\n"
+		      "  shirudo bpm list\n"
+		      "  shirudo bpm list --json",
 };
 
 static const struct help bpm_uninstall_help = {
-	.usage	 = "shirudo bpm uninstall <package>",
-	.summary = "Unload and remove an installed package.",
+	.usage	 = "shirudo bpm uninstall <name>",
+	.summary = "Unload the upatches of an installed package and remove "
+		   "it. Runs on a\ntarget.",
+	.footer	 = "Examples:\n"
+		   "  shirudo bpm uninstall kernel-obs",
 };
 
 static const struct help bpm_upgrade_help = {
 	.usage	 = "shirudo bpm upgrade",
 	.summary = "Activate the newer package versions the cached indexes "
-		   "offer.",
+		   "offer. Runs on a\ntarget.",
+	.footer	 = "Examples:\n"
+		   "  shirudo bpm repo update && shirudo bpm upgrade",
 };
 
 enum bpm_info_show {
@@ -4361,8 +4473,8 @@ static int bpm_tree_cmd(int argc, const char **argv)
 	if (!strcmp(sub, "create") || !strcmp(sub, "append") ||
 	    !strcmp(sub, "show"))
 		return bpm_exec_operator("tree", argc, argv);
-	OPT_INIT(&p, "bpm tree sync", bpm_tree_sync_opts, &bpm_tree_help, argc,
-		 argv, 3);
+	OPT_INIT(&p, "bpm tree sync", bpm_tree_sync_opts, &bpm_tree_sync_help,
+		 argc, argv, 3);
 	ret = bpm_args(&p, values, NULL, 0, 0, NULL, &n);
 	if (ret != OPT_END)
 		return bpm_exit(ret);
@@ -4434,7 +4546,8 @@ static int bpm_repo_cmd(int argc, const char **argv)
 	if (!resolve_subcommand("bpm repo", argv[2], bpm_repo_subcmds,
 				ARRAY_SIZE(bpm_repo_subcmds)))
 		return EXIT_USAGE;
-	opt_init(&p, "bpm repo update", NULL, 0, &bpm_repo_help, argc, argv, 3);
+	opt_init(&p, "bpm repo update", NULL, 0, &bpm_repo_update_help, argc,
+		 argv, 3);
 	ret = bpm_args(&p, NULL, &named, 0, 1, NULL, &n);
 	if (ret != OPT_END)
 		return bpm_exit(ret);

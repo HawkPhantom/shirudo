@@ -1806,7 +1806,7 @@ enum bpm_build_opt {
 };
 
 static const struct opt_spec bpm_build_opts[] = {
-	[BPM_BUILD_FILE] = { "--file", 0, 0, "<name>.bee",
+	[BPM_BUILD_FILE] = { "--file", 0, 0, "<file.bee>",
 		"the Beefile to build, in the context directory" },
 	[BPM_BUILD_VERSION] = { "--version", 0, 0, "<version>",
 		"the SemVer 2.0.0 version of the package" },
@@ -1829,24 +1829,25 @@ static const struct help_section bpm_build_sections[] = {
 };
 
 static const struct help bpm_build_help = {
-	.usage	    = "shirudo bpm build [context] --version <version> "
-		      "[--file <name>.bee]\n"
+	.usage	    = "shirudo bpm build [<context>] --version <version> "
+		      "[--file <file.bee>]\n"
 		      "                         [--keys-dir <dir>] "
 		      "[--vmlinux <vmlinux.h>]\n"
 		      "                         [--rodata-input <name>=<path>]...\n"
 		      "                         [--sysroot <dir>] "
 		      "[--uprobe-file <path>=<file>]...",
-	.summary    = "Build a signed .bee package from a Beefile. Operator-only; "
-		      "needs the\nsigning keys.",
+	.summary    = "Build a signed .bee package from the Beefile of a "
+		      "context directory.\nRuns on the operator host, with "
+		      "the signing key.",
 	.sections   = bpm_build_sections,
 	.n_sections = ARRAY_SIZE(bpm_build_sections),
 	.footer	    = "Examples:\n"
 		      "  shirudo bpm build upatches/kernel-obs --version 1.0.0 "
 		      "--keys-dir <keys-dir>\n"
 		      "  shirudo bpm build upatches/tls-pqc-kex --version 1.0.0 "
-		      "--keys-dir <keys-dir> \\\n"
-		      "      --uprobe-file "
-		      "/usr/lib/x86_64-linux-gnu/libssl.so.3=<libssl.so.3>",
+		      "\\\n"
+		      "      --keys-dir <keys-dir> --uprobe-file \\\n"
+		      "      /usr/lib/x86_64-linux-gnu/libssl.so.3=<libssl.so.3>",
 };
 
 enum config_update_opt {
@@ -1859,13 +1860,14 @@ enum config_update_opt {
 };
 
 static const struct opt_spec config_update_opts[] = {
-	[CONFIG_UPDATE_FILE] = { "--file", 0, 0, "<name>.bee",
+	[CONFIG_UPDATE_FILE] = { "--file", 0, 0, "<file.bee>",
 		"the Beefile, instead of the base package's" },
 	[CONFIG_UPDATE_BASE_PACKAGE] = { "--base-package", 0, 0,
-		"<package.bee|oci://host/repo:tag>",
-		"the package the update builds on" },
+		"<package>",
+		"the package the update builds on, a .bee file or an oci:// "
+		"reference" },
 	[CONFIG_UPDATE_BASE_DIGEST] = { "--base-digest", 0, 0,
-		"sha256:<manifest>",
+		"sha256:<hex>",
 		"the manifest digest of an oci:// base package" },
 	[CONFIG_UPDATE_VERSION] = { "--version", 0, 0, "<version>",
 		"the SemVer 2.0.0 version of the update" },
@@ -1880,17 +1882,21 @@ static const struct help_section config_update_sections[] = {
 };
 
 static const struct help config_update_help = {
-	.usage	    = "shirudo bpm config update --base-package "
-		      "<package.bee|oci://host/repo:tag>\n"
-		      "                                 --version <version> "
-		      "[options]",
+	.usage	    = "shirudo bpm config update --base-package <package> "
+		      "--version <version>\n"
+		      "                                 [options]",
 	.summary    = "Build a config update package on a base package. Without "
 		      "--file, the\nBeefile and the updater inputs come from "
 		      "--base-package and are trusted\nas operator-side code. "
 		      "An oci:// base package needs --base-digest, the\n"
-		      "manifest digest bpm push printed for it.",
+		      "manifest digest bpm push printed for it. Runs on the "
+		      "operator host, with\nthe signing key.",
 	.sections   = config_update_sections,
 	.n_sections = ARRAY_SIZE(config_update_sections),
+	.footer	    = "Examples:\n"
+		      "  shirudo bpm config update --version 1.0.1 \\\n"
+		      "      --base-package ./site-config-1.0.0.bee "
+		      "--keys-dir <keys-dir>",
 };
 
 static int __build_bpm_build(int argc, const char **argv,
@@ -2575,17 +2581,23 @@ static int build_bpm_config_update(int argc, const char **argv)
 }
 
 static const struct help bpm_operator_help = {
-	.usage	 = "shirudo bpm build [context] --version <version> [options]\n"
-		   "       shirudo bpm config update --base-package "
-		   "<package> --version <version> [options]\n"
-		   "       shirudo bpm push <package-file> <repository> "
+	.usage	 = "shirudo bpm build [<context>] --version <version> "
 		   "[options]\n"
-		   "       shirudo bpm tree append <package-file> <repository> "
+		   "       shirudo bpm config update --base-package "
+		   "<package> --version <version>\n"
+		   "                                 [options]\n"
+		   "       shirudo bpm push <file.bee> <repository> [options]\n"
+		   "       shirudo bpm tree create <repository> --tree-id <id> "
+		   "[options]\n"
+		   "       shirudo bpm tree append <package> <repository> "
 		   "[options]\n"
 		   "       shirudo bpm tree show <repository> --cert <cert.der> "
 		   "[options]",
-	.summary = "Operator-only BPM commands, implemented in shirudo-build "
-		   "and reached\nthrough `shirudo bpm`. Each takes --help.",
+	.summary = "The bpm commands of the operator host, which the "
+		   "shirudo-build helper\nruns for `shirudo bpm`. Each takes "
+		   "--help.",
+	.footer	 = "Examples:\n"
+		   "  shirudo help bpm build",
 };
 
 int build_bpm(int argc, const char **argv)

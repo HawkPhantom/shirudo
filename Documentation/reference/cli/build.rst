@@ -171,10 +171,10 @@ and tooling call:
 
    shirudo-build keys check <cert.der>...
    shirudo-build image sign-root <root-hash-file> -o <signature>
-                 [--keys-dir <dir>] [--key <signing-key>] [--cert <certificate>]
-   shirudo-build upatch rewrite-rodata <original> <modified> -o <output>
+                 [--keys-dir <dir>] [--key <signing_key.pem>] [--cert <cert.der>]
+   shirudo-build upatch rewrite-rodata <original.upatch> <modified.upatch> -o <path>
                  --data-range <offset>:<length> [--data-range ...]
-                 [--keys-dir <dir>] [--key <signing-key>] [--cert <certificate>]
+                 [--keys-dir <dir>] [--key <signing_key.pem>] [--cert <cert.der>]
 
 ``keys check`` exits 0 when every DER certificate named holds an
 ML-DSA-87 key and 1 otherwise, after a line for each that does not or

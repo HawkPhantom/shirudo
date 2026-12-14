@@ -50,15 +50,21 @@ static const struct help_section tree_show_sections[] = {
 };
 
 static const struct help tree_show_help = {
-	.usage	    = "shirudo bpm tree show <repository> --cert <cert.der> "
-		      "[--reference <ref>] [--walk]",
+	.usage	    = "shirudo bpm tree show <repository> --cert <cert.der>\n"
+		      "                             [--reference <ref>] "
+		      "[--walk]",
 	.summary    = "Fetch the tree publication at <repository>:<ref>, verify "
 		      "it against the\ncertificate as tree sync does, and print\n"
 		      "{\"manifest_digest\":\"sha256:<hex>\",\"document\":"
 		      "<document>} with the document's\nbytes verbatim, then a "
-		      "newline.",
+		      "newline. Runs on the operator host.",
 	.sections   = tree_show_sections,
 	.n_sections = ARRAY_SIZE(tree_show_sections),
+	.footer	    = "Examples:\n"
+		      "  shirudo bpm tree show oci://quay.io/namespace/upatch-tree "
+		      "--cert cert.der\n"
+		      "  shirudo bpm tree show --walk --cert cert.der \\\n"
+		      "      oci://quay.io/namespace/upatch-tree",
 };
 
 int build_tree_fetch_checked(struct bpm_oci_client *c, const char *repository,

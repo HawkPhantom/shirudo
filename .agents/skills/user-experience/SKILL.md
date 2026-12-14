@@ -176,7 +176,7 @@ in the message itself.
   same sentence form ("upatch load: %s loaded, %u programs, keyring %d").
 - A usage error reads `<command>: <what is wrong>` and the command
   returns `EXIT_USAGE`. Say what the command takes, as its usage line
-  names it: "takes <file>", "takes <package-file> and <repository>",
+  names it: "takes <file>", "takes <file.bee> and <repository>",
   "unexpected argument '%s'", "--all goes with upatches alone".
   `opt_next()` already says "unknown option", "takes a value", "takes
   no value", "given twice".

@@ -74,7 +74,7 @@ static const struct opt_spec tree_append_opts[] = {
 	[TREE_APPEND_TREE_ID] = { "--tree-id", 0, 0, "<id>",
 		"the tree to extend, which an existing tree needs" },
 	[TREE_APPEND_PARENT_DIGEST] = { "--parent-digest", 0, 0,
-		"<sha256:hex>",
+		"sha256:<hex>",
 		"the manifest the reference has to hold, for the append to extend it" },
 	[TREE_APPEND_REFERENCE] = { "--reference", 0, 0, "<ref>",
 		"the tag of the publication (default stable)" },
@@ -87,7 +87,7 @@ static const struct opt_spec tree_append_opts[] = {
 		__stringify(TREE_MAX_OPS) " (default "
 		__stringify(TREE_SEGMENT_OPS) ")" },
 	[TREE_APPEND_PACKAGE_DIGEST] = { "--package-digest", 0, 0,
-		"<sha256:hex>", "the manifest digest of an oci:// package" },
+		"sha256:<hex>", "the manifest digest of an oci:// package" },
 	[TREE_APPEND_ACCEPT_FROM] = { "--accept-from", 0, OPT_REPEAT,
 		"<tree-id>",
 		"a tree whose nodes may leave it for this one (repeatable)" },
@@ -100,15 +100,21 @@ static const struct help_section tree_append_sections[] = {
 };
 
 static const struct help tree_append_help = {
-	.usage	    = "shirudo bpm tree append <package-file|oci://host/repo:tag> "
-		      "<repository> [options]",
+	.usage	    = "shirudo bpm tree append <package> <repository> "
+		      "[options]",
 	.summary    = "Publish the [upatches.tree] entries of a built package "
 		      "as the next\noperations of the signed tree at "
-		      "<repository>:<ref>. The key defaults to\n--keys-dir, "
-		      KEYS_DIR_ENV " or " KEYS_DIR ". An oci:// package needs "
-		      "--package-digest,\nthe digest of its manifest.",
+		      "<repository>:<ref>. A package is a .bee\nfile or an "
+		      "oci:// reference, which needs --package-digest, the "
+		      "digest of\nits manifest. The key defaults to --keys-dir, "
+		      KEYS_DIR_ENV " or\n" KEYS_DIR ". Runs on the operator "
+		      "host.",
 	.sections   = tree_append_sections,
 	.n_sections = ARRAY_SIZE(tree_append_sections),
+	.footer	    = "Examples:\n"
+		      "  shirudo bpm tree append ./kernel-obs-1.0.0.bee \\\n"
+		      "      oci://quay.io/namespace/upatch-tree "
+		      "--keys-dir <keys-dir>",
 };
 
 /* Indexed by what each stands for, so that a value names itself. */
@@ -1412,7 +1418,7 @@ static int tree_append_parse(struct tree_append *ta, int argc,
 		}
 	}
 	if (!ta->package || !ta->raw_repository) {
-		opt_usage(&p, "takes <package-file> and <repository>");
+		opt_usage(&p, "takes <package> and <repository>");
 		return EXIT_USAGE;
 	}
 	if (!!str_has_prefix(ta->package, "oci://") != !!ta->package_digest) {
@@ -2025,7 +2031,8 @@ static const struct help tree_create_help = {
 		      "that follows it loads nothing until bpm tree\nappend "
 		      "adds one. A reference that holds a publication is "
 		      "refused. The key\ndefaults to --keys-dir, "
-		      KEYS_DIR_ENV " or " KEYS_DIR ".",
+		      KEYS_DIR_ENV " or " KEYS_DIR ".\nRuns on the operator "
+		      "host.",
 	.sections   = tree_create_sections,
 	.n_sections = ARRAY_SIZE(tree_create_sections),
 	.footer	    = "Examples:\n"
@@ -2168,22 +2175,22 @@ static const struct help_section push_sections[] = {
 };
 
 static const struct help push_help = {
-	.usage	    = "shirudo bpm push <package-file> <repository> [options]",
+	.usage	    = "shirudo bpm push <file.bee> <repository> [options]",
 	.summary    = "Publish a package to an oci:// repository without a tag. "
 		      "With signing\nmaterial, the signed index at "
 		      "<namespace>/bpm-index:stable gains the\npackage's "
 		      "entry; without it, only the package is published. A "
 		      "namespace\nwithout an index is refused unless "
 		      "--new-index starts one, which is\nrefused where an "
-		      "index exists.",
+		      "index exists. Runs on the operator host.",
 	.sections   = push_sections,
 	.n_sections = ARRAY_SIZE(push_sections),
 	.footer	    = "Examples:\n"
-		      "  shirudo bpm push ./package.bee "
-		      "oci://quay.io/namespace/package\n"
-		      "  shirudo bpm push ./package.bee "
-		      "oci://quay.io/namespace/package \\\n"
-		      "      --keys-dir /var/lib/shirudo/keys",
+		      "  shirudo bpm push ./kernel-obs-1.0.0.bee "
+		      "oci://quay.io/namespace/kernel-obs\n"
+		      "  shirudo bpm push ./kernel-obs-1.0.0.bee "
+		      "oci://quay.io/namespace/kernel-obs \\\n"
+		      "      --keys-dir <keys-dir>",
 };
 
 int build_bpm_push(int argc, const char **argv)
@@ -2228,7 +2235,7 @@ int build_bpm_push(int argc, const char **argv)
 		}
 	}
 	if (!package || !repository) {
-		opt_usage(&p, "takes <package-file> and <repository>");
+		opt_usage(&p, "takes <file.bee> and <repository>");
 		return EXIT_USAGE;
 	}
 	if (keys_dir_arg) {

@@ -231,7 +231,7 @@ class InfoTests(BpmTestCase):
         self.assertEqual(self.run_info("one", "two").returncode, 2)
         result = self.run_info("--help")
         self.assertEqual(result.returncode, 0)
-        self.assertIn(b"package-file|package-reference", result.stderr)
+        self.assertIn(b"usage: shirudo bpm info <package>\n", result.stderr)
 
     def test_invalid_oci_reference(self):
         result = self.run_info("oci://registry.example/package")

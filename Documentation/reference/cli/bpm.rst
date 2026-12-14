@@ -21,30 +21,31 @@ Usage
 
 .. code-block:: none
 
-   shirudo bpm config register add <source> oci://<registry> [--index-repository <repository>] (--cert <certificate> | --cert=<certificate>)
-   shirudo bpm config register list
+   shirudo bpm config register add <source> oci://<registry> --cert <cert.der>
+                                   [--index-repository <repository>]
+   shirudo bpm config register list [--json]
    shirudo bpm config register (remove | rm) <source>
    shirudo bpm config update --base-package <package> --version <version>
-                             [--base-digest sha256:<manifest>]
-                             [--file <beefile>]
+                             [--base-digest sha256:<hex>]
+                             [--file <file.bee>]
                              [--rodata-input <name>=<path>]... [--keys-dir <dir>]
    shirudo bpm repo update [<source>]
-   shirudo bpm tree sync [--dry-run] [--report <path> | --report=<path>]
+   shirudo bpm tree sync [--dry-run] [--report <path>]
    shirudo bpm tree create oci://<registry>/<repository> --tree-id <id> [<create-options>]
    shirudo bpm tree append <package> oci://<registry>/<repository> [<append-options>]
-   shirudo bpm tree show oci://<registry>/<repository> (--cert <certificate> | --cert=<certificate>)
-                         [--reference <reference> | --reference=<reference>] [--walk]
-   shirudo bpm key (add | fingerprint) <certificate | package | oci-reference>
+   shirudo bpm tree show oci://<registry>/<repository> --cert <cert.der>
+                         [--reference <ref>] [--walk]
+   shirudo bpm key (add | fingerprint) <cert.der|package>
    shirudo bpm key list [--json]
    shirudo bpm pull oci://<registry>/<repository>:<tag>
    shirudo bpm info <package>
    shirudo bpm info upatches <package> [--all]
    shirudo bpm info data <package> <member> [--json]
-   shirudo bpm push <package> oci://<registry>/<repository>
-                    [--keys-dir <dir> | --index-cert <certificate> --index-key <signing-key>]
+   shirudo bpm push <file.bee> oci://<registry>/<repository>
+                    [--keys-dir <dir> | --index-cert <cert.der> --index-key <signing_key.pem>]
                     [--new-index]
-   shirudo bpm build [<context>] --version <version> [--file <beefile>]
-                     [--keys-dir <dir>] [--vmlinux <vmlinux-h>]
+   shirudo bpm build [<context>] --version <version> [--file <file.bee>]
+                     [--keys-dir <dir>] [--vmlinux <vmlinux.h>]
                      [--rodata-input <name>=<path>]...
                      [--sysroot <dir>] [--uprobe-file <path>=<file>]...
    shirudo bpm install <source>/<name>[@<version>]
