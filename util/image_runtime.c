@@ -1237,6 +1237,23 @@ int image_config_state(__u8 root[32])
 	return image.config_state;
 }
 
+int image_config_next_boot(__u8 root[32])
+{
+	struct config_update_record record;
+	struct config_update_target staged;
+	int ret;
+
+	if (image.update.lock_fd < 0)
+		return -ENODEV;
+	ret = config_update_read(&image.update, &record);
+	if (ret)
+		return ret;
+	ret = config_update_next_boot(&image.update, &record, &staged);
+	if (ret == 1)
+		memcpy(root, staged.root_hash, 32);
+	return ret;
+}
+
 /* A host without activation state, before init or an operator's. */
 static int image_status_absent(bool json)
 {

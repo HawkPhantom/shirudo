@@ -39,6 +39,7 @@ Print the report
       Roles:                 target
       Status:                ok
       Version ID:            f6bdf3bac00f389e530f79e9c13ecb59df583dd60b6c2e491fb641f7c3e9b7d3
+      Initialized:           2026-12-11T16:41:31Z, in the initrd
 
       Conditions:
         TYPE               STATUS  DETAIL
@@ -70,10 +71,11 @@ Print the report
         2026-12-11T16:41:31Z  init           -                   781f2bbe0f725a1d..
         2026-12-11T16:41:48Z  upatch_load    shirudo-test-basic  e318631b0aa5c94e..
 
-      Folded: keyrings, TPM measurement, assets (--show-full)
+      Folded: keyrings, TPM measurement, config, assets (--show-full)
 
 2. The report folds the sections whose condition is ``OK``: the
-   keyrings, the TPM measurement and the assets. To print them all, and
+   keyrings, the TPM measurement, the config, the upatch tree and the
+   assets. To print them all, and
    the system and eventlog sections with them:
 
    .. code-block:: console
@@ -88,9 +90,9 @@ Read the report
 
 This is the full report of a healthy production target with one upatch
 loaded, captured from the test VM with ``--show-full``. Without the
-option the report ends after the loaded upatches and names the folded
-sections, the keyrings, the TPM measurement and the assets, on its last
-line; a section unfolds on its own when its condition is not ``OK``.
+option the report ends after this boot's events and names the folded
+sections, the keyrings, the TPM measurement, the config and the assets,
+on its last line; a section unfolds on its own when its condition is not ``OK``.
 
 .. code-block:: console
 
@@ -99,6 +101,7 @@ line; a section unfolds on its own when its condition is not ``OK``.
    Roles:                 target
    Status:                ok
    Version ID:            f6bdf3bac00f389e530f79e9c13ecb59df583dd60b6c2e491fb641f7c3e9b7d3
+   Initialized:           2026-12-11T16:41:31Z, in the initrd
 
    Conditions:
      TYPE               STATUS  DETAIL
@@ -164,6 +167,11 @@ line; a section unfolds on its own when its condition is not ``OK``.
      Chain vs eventlog:     matches
      Eventlog:              /var/lib/shirudo/eventlog  (2 entries, 2324 bytes)
 
+   Config:
+     Root hash:             0bf6491fdc7bf8035c6a2ab68f205e966fd6e930003968d76b68c7cd357ad1cc
+     Next boot root hash:   none
+     Activation pending:    no
+
    Assets (/var/lib/shirudo):
      Certificate:           present  (keys/cert.der)
      Signing key:           absent  (keys/signing_key.pem)
@@ -208,6 +216,16 @@ Header
 ``Version ID``
     The identifier of the shirudo build that runs. Compare it with the
     build you deployed, see :doc:`/operate/maintain/upgrade`.
+
+``Initialized``
+    On a target, the time of this boot's ``init`` event and whether
+    ``init`` bound the register in the initrd or the root file system;
+    ``not this boot`` when the eventlog holds no ``init`` event of this
+    boot.
+
+``Enrollment`` and ``AK name``
+    With ``enroll.url`` set, what the enrollment service answered and
+    the TPM name of the attestation key it enrolled.
 
 Conditions
 ~~~~~~~~~~
@@ -541,6 +559,38 @@ TPM measurement
 ``Eventlog``
     The path of the eventlog, its number of entries over all boots and
     its size.
+
+Config
+~~~~~~
+
+On a target with config activation state, folded while
+``ConfigActive`` is ``OK``.
+
+``Root hash``
+    The root hash of the active config image, or of the pending one.
+
+``Next boot root hash``
+    The root a staged config selects at the next boot, ``none`` without
+    one.
+
+``Activation pending``
+    ``yes, until the next reboot`` while an activation waits for it.
+
+``Error``
+    Shown only when the active config fails its check, with the reason
+    ``ConfigActive`` reports.
+
+Upatch tree
+~~~~~~~~~~~
+
+Shown when a tree is configured, its state exists or the node is
+leaving a tree, folded while ``TreeApplied`` is ``OK``: ``Configured``,
+then ``Tree ID``, ``Generation``, ``Last seq`` and ``Projection root``
+of the tree state, or ``State: none`` without one, and ``Pending``,
+``yes`` while a tree operation waits to finish. ``Leaving`` names the
+tree a leave in progress leaves, the sequence number it left it at and
+the tree it leaves it for, as ``<tree-id> at seq <n>, for <tree-id>``,
+and is ``none`` without a leave.
 
 Assets
 ~~~~~~

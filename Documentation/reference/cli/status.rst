@@ -44,19 +44,23 @@ The report shows nine conditions, each ``OK``, ``WARN`` or ``ALERT``:
 ``degraded`` and ``ok``, and its reason the first cause that applies:
 :ref:`status-json-verdicts` lists them with the condition each raises.
 
-The human report follows the verdict with the conditions, the tamper
-and integrity counters that moved this boot and the loaded upatches. Three sections
-are folded unless ``--show-full`` asks for them: the ``.bpf`` and
-``.dm-verity`` keyrings with the certificates each should hold and the
-key that holds each one, the TPM measurement state and the assets under
-``/var/lib/shirudo``. On a target the keyrings unfold when
-``KeyringSealed`` is not ``OK``, and the TPM measurement when
-``ChainIntact`` or ``TpmMeasured`` is not. The last line names the
-sections that stayed folded. :doc:`/operate/run/read-status` explains
+The human report follows the verdict, the time of this boot's ``init``
+and where it ran, with the conditions, the tamper and integrity
+counters that moved this boot, the loaded upatches and this boot's
+events. Five sections are folded unless ``--show-full`` asks for them:
+the ``.bpf`` and ``.dm-verity`` keyrings with the certificates each
+should hold and the key that holds each one, the TPM measurement state,
+the config activation, the upatch tree where one is configured, has
+state or is being left, and the assets under ``/var/lib/shirudo``. On a
+target the keyrings unfold when ``KeyringSealed`` is not ``OK``, the TPM
+measurement when ``ChainIntact`` or ``TpmMeasured`` is not, the config
+when ``ConfigActive`` is not and the upatch tree when ``TreeApplied``
+is not. The last line names the sections that stayed folded. :doc:`/operate/run/read-status` explains
 each field and :doc:`/reference/formats/status-json` the JSON document.
 
 With ``enroll.url`` set, the summary has an ``Enrollment:`` line:
-``enrolled as <node>, as reported by <url>`` when
+``enrolled as <node>, as reported by <url>``, followed by ``AK name:``
+with the attestation key's TPM name, when
 ``/var/lib/shirudo/enrolled`` names the configured enrollment service,
 the tenant token ``tenant.token_file`` holds, or none while it is
 unset, and the attestation key of this TPM, ``not enrolled`` otherwise.
@@ -232,6 +236,7 @@ Show the state of a target:
    Roles:                 target
    Status:                ok
    Version ID:            f6bdf3bac00f389e530f79e9c13ecb59df583dd60b6c2e491fb641f7c3e9b7d3
+   Initialized:           2026-12-11T16:41:31Z, in the initrd
 
    Conditions:
      TYPE               STATUS  DETAIL
@@ -263,7 +268,7 @@ Show the state of a target:
      2026-12-11T16:41:31Z  init           -                   781f2bbe0f725a1d..
      2026-12-11T16:41:48Z  upatch_load    shirudo-test-basic  e318631b0aa5c94e..
 
-   Folded: keyrings, TPM measurement, assets (--show-full)
+   Folded: keyrings, TPM measurement, config, assets (--show-full)
 
 Show the folded sections too. ``--show-full`` adds the eventlog and the
 system as well:
@@ -275,6 +280,7 @@ system as well:
    Roles:                 target
    Status:                ok
    Version ID:            f6bdf3bac00f389e530f79e9c13ecb59df583dd60b6c2e491fb641f7c3e9b7d3
+   Initialized:           2026-12-11T16:41:31Z, in the initrd
 
    Conditions:
      TYPE               STATUS  DETAIL
@@ -339,6 +345,11 @@ system as well:
      Bound in:              initrd
      Chain vs eventlog:     matches
      Eventlog:              /var/lib/shirudo/eventlog  (2 entries, 2324 bytes)
+
+   Config:
+     Root hash:             0bf6491fdc7bf8035c6a2ab68f205e966fd6e930003968d76b68c7cd357ad1cc
+     Next boot root hash:   none
+     Activation pending:    no
 
    Assets (/var/lib/shirudo):
      Certificate:           present  (keys/cert.der)

@@ -1381,12 +1381,21 @@ struct status_view {
 	struct guard_counts	counts;
 	int			config_state;
 	char			config_root_hex[65];
+	int			next_boot_rc;	/* 1, 0 or -errno */
+	char			next_boot_hex[65];
+	/* The time of this boot's init event, "" without one. */
+	char			init_ts[40];
 	struct status_enrollment	enrollment;
 	struct status_tpm	tpm;
 	bool			tree_configured;
 	bool			tree_pending;
+	struct tree_state	tree;
+	int			tree_state_rc;
 	struct tree_pending	tree_op;
 	int			tree_op_rc;
+	/* On the heap: the view is near the frame limit. NULL unless rc 0. */
+	struct tree_leaving	*tree_leaving;
+	int			tree_leaving_rc;
 	struct sysinfo		sysi;
 };
 
@@ -1578,6 +1587,41 @@ static void status_read_config(struct status_view *v)
 	if (v->config_state != -ENODEV)
 		hex_encode(config_root, sizeof(config_root),
 			   v->config_root_hex);
+	v->next_boot_rc = image_config_next_boot(config_root);
+	if (v->next_boot_rc == 1)
+		hex_encode(config_root, sizeof(config_root),
+			   v->next_boot_hex);
+}
+
+struct init_event {
+	char	boot_id[64];
+	char	ts[40];
+};
+
+static void find_init(const struct ev_proj *ev, void *ctx)
+{
+	struct init_event *i = ctx;
+
+	if (!i->ts[0] && ev && !strcmp(ev->type, "init") &&
+	    !strcmp(ev->boot_id, i->boot_id))
+		memcpy(i->ts, ev->ts, sizeof(i->ts));
+}
+
+/* When init recorded this boot, from its event; "" when it did not. */
+static void status_read_init(struct status_view *v)
+{
+	struct init_event i = {};
+	size_t len;
+	char *buf;
+
+	BUILD_BUG_ON(sizeof(i.ts) != sizeof(v->init_ts) ||
+		     sizeof(i.ts) != sizeof(((struct ev_proj *)0)->ts));
+	if (read_file(eventlog_path(), JSON_MAX_BYTES, &buf, &len))
+		return;
+	eventlog_boot_id(i.boot_id, sizeof(i.boot_id));
+	eventlog_each(buf, len, find_init, &i);
+	xfree(buf, len + 1);
+	memcpy(v->init_ts, i.ts, sizeof(v->init_ts));
 }
 
 /*
@@ -1593,6 +1637,26 @@ static void status_read_tree(struct status_view *v)
 	}
 	v->tree_pending = true;
 	v->tree_op_rc = tree_pending_read(&v->tree_op);
+}
+
+static void status_read_tree_state(struct status_view *v)
+{
+	v->tree_state_rc = tree_state_read(&v->tree);
+}
+
+static void status_read_tree_leaving(struct status_view *v)
+{
+	struct tree_leaving *l = xmalloc(sizeof(*l));
+
+	if (!l) {
+		v->tree_leaving_rc = -ENOMEM;
+		return;
+	}
+	v->tree_leaving_rc = tree_leaving_read(l);
+	if (v->tree_leaving_rc)
+		xfree(l, sizeof(*l));
+	else
+		v->tree_leaving = l;
 }
 
 /*
@@ -1779,6 +1843,9 @@ static void status_gather(struct status_view *v, bool include_system)
 	status_read_enrollment(&v->enrollment);
 	status_read_tpm(&v->tpm);
 	status_read_tree(v);
+	status_read_tree_state(v);
+	status_read_tree_leaving(v);
+	status_read_init(v);
 	status_cond_input(v);
 }
 
@@ -1792,6 +1859,7 @@ static void status_view_free(struct status_view *v)
 		libc_free(v->ups[i]);
 	libc_free(v->ups);
 	xfree(v->java.rows, v->java.n * sizeof(*v->java.rows));
+	xfree(v->tree_leaving, sizeof(*v->tree_leaving));
 }
 
 static void emit_verdict_json(struct json_emit *e,
@@ -1953,12 +2021,18 @@ static void emit_guard_counts_json(struct json_emit *e,
 	}
 }
 
-static void emit_config_json(struct json_emit *e, int config_state,
-			     const char *config_root_hex)
+static void emit_config_json(struct json_emit *e, const struct status_view *v)
 {
+	int config_state = v->config_state;
+
 	if (config_state != -ENODEV) {
 		json_obj_open_key(e, "config");
-		json_kv_string(e, "root_hash", config_root_hex);
+		json_kv_string(e, "root_hash", v->config_root_hex);
+		if (v->next_boot_rc == 1)
+			json_kv_string(e, "next_boot_root_hash",
+				       v->next_boot_hex);
+		else
+			json_kv_null(e, "next_boot_root_hash");
 		json_kv_bool(e, "activation_pending",
 			     config_state == -EINPROGRESS);
 		if (config_state && config_state != -EINPROGRESS)
@@ -2073,6 +2147,10 @@ static void status_emit_json(struct json_emit *e, const struct status_view *v,
 		json_kv_string_lossy(e, "image_version", img.version);
 	else
 		json_kv_null(e, "image_version");
+	if (v->init_ts[0])
+		json_kv_string(e, "initialized", v->init_ts);
+	else
+		json_kv_null(e, "initialized");
 	json_kv_bool(e, "is_target", v->is_target);
 	json_kv_bool(e, "is_operator", v->is_operator);
 	emit_verdict_json(e, &v->cin);
@@ -2083,7 +2161,7 @@ static void status_emit_json(struct json_emit *e, const struct status_view *v,
 	emit_upatches_json(e, v);
 	emit_assets_json(e, &v->assets);
 	emit_guard_counts_json(e, &v->counts);
-	emit_config_json(e, v->config_state, v->config_root_hex);
+	emit_config_json(e, v);
 	if (a->include_system)
 		sysinfo_emit_json(e, &v->sysi);
 	emit_tpm_json(e, &v->tpm, a->include_eventlog);
@@ -2145,8 +2223,16 @@ static int status_print_json(const struct status_view *v,
 	return ret;
 }
 
+/* The sections a condition vouches for, which fold while it is OK. */
+struct status_open {
+	bool	keyrings;
+	bool	tpm;
+	bool	config;
+	bool	tree;
+};
+
 static void unfold_sections(const struct condition *conds, size_t nc,
-			    bool *keyrings_open, bool *tpm_open)
+			    struct status_open *open)
 {
 	size_t ci;
 
@@ -2154,16 +2240,22 @@ static void unfold_sections(const struct condition *conds, size_t nc,
 		if (!strcmp(conds[ci].status, "OK"))
 			continue;
 		if (!strcmp(conds[ci].type, "KeyringSealed"))
-			*keyrings_open = true;
+			open->keyrings = true;
 		else if (!strcmp(conds[ci].type, "ChainIntact") ||
 			 !strcmp(conds[ci].type, "TpmMeasured"))
-			*tpm_open = true;
+			open->tpm = true;
+		else if (!strcmp(conds[ci].type, "ConfigActive"))
+			open->config = true;
+		else if (!strcmp(conds[ci].type, "TreeApplied"))
+			open->tree = true;
 	}
 }
 
 /* The service's word for it, which the line says. */
 static void print_enrollment(const struct status_enrollment *enrollment)
 {
+	char ak_name[2 * TPM_NAME_LEN + 1];
+
 	printf("%-22s ", "Enrollment:");
 	if (enrollment->state == ENROLLMENT_UNCONFIRMED) {
 		puts("unconfirmed, the TPM did not answer for its attestation key");
@@ -2178,6 +2270,9 @@ static void print_enrollment(const struct status_enrollment *enrollment)
 	fputs(", as reported by ", stdout);
 	fputs_sanitized(enrollment->marker.url, stdout);
 	putchar('\n');
+	hex_encode(enrollment->marker.ak_name,
+		   sizeof(enrollment->marker.ak_name), ak_name);
+	printf("%-22s %s\n", "AK name:", ak_name);
 }
 
 static void print_summary(const struct status_view *v, const char *verdict,
@@ -2191,6 +2286,13 @@ static void print_summary(const struct status_view *v, const char *verdict,
 	else
 		printf("%-22s %s\n", "Status:", verdict);
 	printf("%-22s %s\n", "Version ID:", shirudo_version_id);
+	if (v->is_target && !v->init_ts[0])
+		printf("%-22s %s\n", "Initialized:", "not this boot");
+	else if (v->is_target && v->tpm.cst.logged)
+		printf("%-22s %s, in the %s\n", "Initialized:", v->init_ts,
+		       v->tpm.cst.init.initrd ? "initrd" : "root file system");
+	else if (v->is_target)
+		printf("%-22s %s\n", "Initialized:", v->init_ts);
 	if (v->enrollment.state != ENROLLMENT_NOT_CONFIGURED)
 		print_enrollment(&v->enrollment);
 	printf("\n");
@@ -2308,6 +2410,54 @@ static void print_assets(const struct asset_view *assets)
 	       assets->bpffs_mounted ? "mounted" : "not mounted", BPFFS_DIR);
 }
 
+static void print_config(const struct status_view *v)
+{
+	printf("\nConfig:\n");
+	printf("  %-22s %s\n", "Root hash:", v->config_root_hex);
+	if (v->next_boot_rc == 1)
+		printf("  %-22s %s\n", "Next boot root hash:",
+		       v->next_boot_hex);
+	else if (!v->next_boot_rc)
+		printf("  %-22s %s\n", "Next boot root hash:", "none");
+	else
+		printf("  %-22s ?  (%s)\n", "Next boot root hash:",
+		       strerror(-v->next_boot_rc));
+	printf("  %-22s %s\n", "Activation pending:",
+	       v->config_state == -EINPROGRESS ?
+	       "yes, until the next reboot" : "no");
+	if (v->config_state && v->config_state != -EINPROGRESS)
+		printf("  %-22s %s\n", "Error:", strerror(-v->config_state));
+}
+
+static void print_tree(const struct status_view *v)
+{
+	const struct tree_leaving *l = v->tree_leaving;
+	const struct tree_state *s = &v->tree;
+
+	printf("\nUpatch tree:\n");
+	printf("  %-22s %s\n", "Configured:",
+	       v->tree_configured ? "yes" : "no");
+	if (v->tree_state_rc) {
+		printf("  %-22s %s\n", "State:", v->tree_state_rc == -ENOENT ?
+		       "none" : strerror(-v->tree_state_rc));
+	} else {
+		print_system_text("  ", "Tree ID:", s->tree_id);
+		printf("  %-22s %lld\n", "Generation:",
+		       (long long)s->generation);
+		printf("  %-22s %lld\n", "Last seq:", (long long)s->last_seq);
+		printf("  %-22s %s\n", "Projection root:", s->projection_root);
+	}
+	printf("  %-22s %s\n", "Pending:", v->tree_pending ? "yes" : "no");
+	if (v->tree_leaving_rc == -ENOENT)
+		printf("  %-22s %s\n", "Leaving:", "none");
+	else if (v->tree_leaving_rc)
+		printf("  %-22s ?  (%s)\n", "Leaving:",
+		       strerror(-v->tree_leaving_rc));
+	else
+		printf("  %-22s %s at seq %lld, for %s\n", "Leaving:",
+		       l->tree_id, (long long)l->last_seq, l->to);
+}
+
 static void print_folded(const char *const *folded, size_t nf)
 {
 	size_t i;
@@ -2323,8 +2473,9 @@ static void status_print_text(const struct status_view *v,
 {
 	struct condition conds[CONDITIONS_MAX];
 	struct upatch_table_row *rows = NULL;
-	bool keyrings_open, tpm_open;
-	const char *folded[3];
+	struct status_open open;
+	bool has_tree;
+	const char *folded[5];
 	size_t n_rows = 0;
 	size_t nc, nf = 0;
 	const char *verdict, *reason;
@@ -2338,10 +2489,12 @@ static void status_print_text(const struct status_view *v,
 	 * condition did not: it unfolds when that condition is not
 	 * OK on a target, or on request.
 	 */
-	keyrings_open = a->show_full;
-	tpm_open = a->show_full;
+	open = (struct status_open){ a->show_full, a->show_full, a->show_full,
+				     a->show_full };
 	if (v->is_target)
-		unfold_sections(conds, nc, &keyrings_open, &tpm_open);
+		unfold_sections(conds, nc, &open);
+	has_tree = v->tree_configured || v->tree_state_rc != -ENOENT ||
+		   v->tree_leaving_rc != -ENOENT;
 	print_summary(v, verdict, reason);
 	conditions_print(conds, nc);
 	print_guard_counts(&v->counts);
@@ -2349,14 +2502,22 @@ static void status_print_text(const struct status_view *v,
 	xfree(rows, n_rows * sizeof(*rows));
 	rows = NULL;
 	print_events(a->include_eventlog);
-	if (keyrings_open)
+	if (open.keyrings)
 		print_keyrings(v);
 	else
 		folded[nf++] = "keyrings";
-	if (tpm_open)
+	if (open.tpm)
 		print_tpm(&v->tpm);
 	else
 		folded[nf++] = "TPM measurement";
+	if (v->config_state != -ENODEV && open.config)
+		print_config(v);
+	else if (v->config_state != -ENODEV)
+		folded[nf++] = "config";
+	if (has_tree && open.tree)
+		print_tree(v);
+	else if (has_tree)
+		folded[nf++] = "upatch tree";
 	if (a->show_full)
 		print_assets(&v->assets);
 	else

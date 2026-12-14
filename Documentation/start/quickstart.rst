@@ -219,6 +219,7 @@ Change to your checkout inside the guest:
       Roles:                 target
       Status:                ok
       Version ID:            f6bdf3bac00f389e530f79e9c13ecb59df583dd60b6c2e491fb641f7c3e9b7d3
+      Initialized:           2026-12-11T16:41:31Z, in the initrd
 
       Conditions:
         TYPE               STATUS  DETAIL
@@ -249,7 +250,7 @@ Change to your checkout inside the guest:
         TIME                  TYPE           NAME  DIGEST
         2026-12-11T16:41:31Z  init           -     781f2bbe0f725a1d..
 
-      Folded: keyrings, TPM measurement, assets (--show-full)
+      Folded: keyrings, TPM measurement, config, assets (--show-full)
 
    Your serials, digests and counts differ: the bundle generates its own
    keys, and the TPM and the guest are your own. Look at these parts:

@@ -47,6 +47,10 @@ determined, as noted.
    * - ``host``
      - string
      - The host name, with U+FFFD for each byte that is no UTF-8.
+   * - ``initialized``
+     - string or ``null``
+     - The time of this boot's ``init`` event in the eventlog. ``null``
+       without one.
    * - ``image_id``, ``image_version``
      - string or ``null``
      - ``IMAGE_ID`` and ``IMAGE_VERSION`` of ``/etc/os-release``, as the
@@ -587,6 +591,10 @@ config
    * - ``root_hash``
      - string
      - Root hash of the selected config image, 64 hex digits.
+   * - ``next_boot_root_hash``
+     - string or ``null``
+     - The root a staged config selects at the next boot. ``null``
+       without one.
    * - ``activation_pending``
      - boolean
      - ``true`` while an activation waits for the next reboot.
@@ -872,6 +880,7 @@ indented here:
      "host": "docs",
      "image_id": null,
      "image_version": null,
+     "initialized": "2026-12-11T16:41:31Z",
      "is_target": true,
      "is_operator": false,
      "status": "ok",
@@ -1086,6 +1095,7 @@ indented here:
      },
      "config": {
        "root_hash": "0bf6491fdc7bf8035c6a2ab68f205e966fd6e930003968d76b68c7cd357ad1cc",
+       "next_boot_root_hash": null,
        "activation_pending": false,
        "error": null
      },

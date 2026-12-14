@@ -74,6 +74,10 @@ last column, never aligned with the names here.
 | What an event is about | | NAME | `upatch.name`, `tree.id`, `key.fingerprint` | `status` eventlog | |
 | Name of the register's NV index | `NV name:` | | `nv_name` | `status` | |
 | Root hash of the active config | `Root hash:` | | `root_hash` | `image status`, `status` | `config_root` in the keepalive |
+| Root the next boot selects | `Next boot root hash:` | | `next_boot_root_hash` | `image status`, `status` | |
+| Time of this boot's init | `Initialized:` | | `initialized` | `status` | |
+| Attestation key's TPM name | `AK name:` | | `ak_name` | `status`, attest evidence | |
+| Upatch tree state | `Tree ID:`, `Generation:`, `Last seq:`, `Projection root:` | | `tree_id`, `generation`, `last_seq`, `projection_root` | `status` | |
 | TPM resets so far | `Reset count:` | | `reset_count` | `image status`, `status` | |
 
 ## Packages
@@ -84,7 +88,7 @@ last column, never aligned with the names here.
 | Package version | `Version:` | VERSION | `version` | `bpm list` | |
 | Where it came from | `Source:` | SOURCE | `source` | `bpm list` | |
 | Manifest digest of a package | | | `manifest_digest` | `bpm tree show`, the signed index | the options `--package-digest` and `--base-digest` take it |
-| Leave of a upatch tree, recorded or found by a dry run | | | `leaving`, with `tree_id`, `last_seq` and `to` | `status`, the `bpm tree sync` report | |
+| Leave of a upatch tree, recorded or found by a dry run | `Leaving:` | | `leaving`, with `tree_id`, `last_seq` and `to` | `status`, the `bpm tree sync` report | |
 | Whether the tree service assigned a tree | | | `assigned` | the `bpm tree sync` report | `status`, `assigned` or `unassigned`, in the service's answer |
 
 ## Results

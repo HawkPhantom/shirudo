@@ -182,6 +182,7 @@ test_expect_success 'the leave is over, and recorded for a later rejoin' '
 	[ ! -e "$BPM/tree-leaving.json" ] &&
 	[ ! -e "$BPM/upatch-tree.left" ] &&
 	[ "$(status_tree leaving)" = None ] &&
+	"$SHIRUDO_BIN" status --show-full | grep -q "^  Leaving:  *none$" &&
 	[ "$(left_marks)" = "shirudo-test-tree 2 3" ] &&
 	[ ! -e "/var/lib/shirudo/upatches/$MATCH.upatch" ]
 '

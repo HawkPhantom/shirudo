@@ -43,6 +43,9 @@ int image_status(bool json);
  */
 int image_config_state(__u8 root[32]);
 
+/* 1 with the root the next boot selects in root, 0 without one, or -errno. */
+int image_config_next_boot(__u8 root[32]);
+
 __u32 shirudo_image_config_pcr(void);
 
 #endif /* SHIRUDO_IMAGE_RUNTIME_H */

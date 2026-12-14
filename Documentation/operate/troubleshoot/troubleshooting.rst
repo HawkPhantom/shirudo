@@ -34,6 +34,7 @@ Before you begin
      Roles:                 target
      Status:                ok
      Version ID:            f6bdf3bac00f389e530f79e9c13ecb59df583dd60b6c2e491fb641f7c3e9b7d3
+     Initialized:           2026-12-11T16:41:31Z, in the initrd
 
      Conditions:
        TYPE               STATUS  DETAIL

@@ -79,6 +79,7 @@ Check that init worked
       Roles:                 target
       Status:                ok
       Version ID:            f6bdf3bac00f389e530f79e9c13ecb59df583dd60b6c2e491fb641f7c3e9b7d3
+      Initialized:           2026-12-11T16:41:31Z, in the initrd
 
       Conditions:
         TYPE               STATUS  DETAIL
@@ -110,7 +111,7 @@ Check that init worked
         2026-12-11T16:41:31Z  init           -                   781f2bbe0f725a1d..
         2026-12-11T16:41:48Z  upatch_load    shirudo-test-basic  e318631b0aa5c94e..
 
-      Folded: keyrings, TPM measurement, assets (--show-full)
+      Folded: keyrings, TPM measurement, config, assets (--show-full)
 
    ``Status: ok`` and every condition ``OK`` mean that enforcement is
    attached, the ``.bpf`` keyring is the one init sealed, the register
