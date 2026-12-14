@@ -223,7 +223,7 @@ enum upatch_info_opt {
 
 static const struct opt_spec upatch_info_opts[] = {
 	[UPATCH_INFO_JSON] = { "--json", 0, 0, NULL,
-		"print one JSON object" },
+		"print one JSON document" },
 };
 
 static const struct help_section upatch_info_sections[] = {
@@ -236,7 +236,7 @@ enum upatch_list_opt {
 
 static const struct opt_spec upatch_list_opts[] = {
 	[UPATCH_LIST_JSON] = { "--json", 0, 0, NULL,
-		"print one JSON object" },
+		"print one JSON document" },
 };
 
 static const struct help_section upatch_list_sections[] = {
@@ -252,16 +252,16 @@ enum upatch_op_opt {
 };
 
 static const struct opt_spec upatch_op_opts[] = {
-	[UPATCH_OP_EXPECT_CHAIN] = { "--expect-chain", 0, 0, "<hex>",
-		"refuse unless the register holds this value before" },
-	[UPATCH_OP_EXPECT_VERSION_ID] = { "--expect-version-id", 0, 0, "<hex>",
-		"refuse unless this binary's SHIRUDO_VERSION_ID is this" },
+	[UPATCH_OP_EXPECT_CHAIN] = { "--expect-chain", 0, 0, "<register>",
+		"refuse unless the register holds this" },
+	[UPATCH_OP_EXPECT_VERSION_ID] = { "--expect-version-id", 0, 0,
+		"<version-id>", "refuse unless SHIRUDO_VERSION_ID is this" },
 	[UPATCH_OP_NO_PRECHECK] = { "--no-precheck", 0, 0, NULL,
-		"skip the pre-flight checks, --expect-chain included" },
+		"skip the pre-flight, --expect-chain too" },
 	[UPATCH_OP_NO_VERSION_CHECK] = { "--no-version-check", 0, 0, NULL,
 		"skip the --expect-version-id comparison" },
 	[UPATCH_OP_REPORT] = { "--report", 0, 0, "<path>",
-		"write the JSON report there, - for standard output" },
+		"write the JSON report; - for standard output" },
 };
 
 static const struct help_section upatch_op_sections[] = {
@@ -269,66 +269,67 @@ static const struct help_section upatch_op_sections[] = {
 };
 
 static const struct help upatch_info_help = {
-	.usage   = "shirudo upatch info [--json] <file.upatch>",
-	.summary = "Describe a .upatch file: header, signature, payload "
-		   "digest,\nattach metadata and signed decoders. Offline: "
-		   "no kernel state\nread, runs on any host. For the program as "
-		   "actually loaded\n(authoritative, via kernel BTF line_info) "
-		   "use `shirudo upatch get`.",
+	.usage   = "shirudo upatch info [--json] <file>",
+	.summary = "Describe a .upatch file: its header, signature, payload "
+		   "digest, attach\nmetadata and signed decoders. Reads only "
+		   "the file, on any host;\n`shirudo upatch get` describes a "
+		   "upatch as the target kernel has it.",
 	.footer  =
 "Examples:\n"
-"  shirudo upatch info cve-2026-31431.upatch\n"
-"  shirudo upatch info --json /var/lib/shirudo/upatches/foo.upatch",
+"  shirudo upatch info cve-2026-31431-af-alg-block.upatch\n"
+"  shirudo upatch info --json /var/lib/shirudo/upatches/kernel-obs.upatch",
 	.sections   = upatch_info_sections,
 	.n_sections = ARRAY_SIZE(upatch_info_sections),
 };
 
 static const struct help upatch_list_help = {
 	.usage   = "shirudo upatch list [--json]",
-	.summary = "List the upatches archived under /var/lib/shirudo/upatches,\n"
-		   "which init restores at boot, with whether each is loaded now,\n"
-		   "and any upatch loaded without an archive.",
+	.summary = "List the upatches archived under /var/lib/shirudo/upatches, "
+		   "which init\nrestores at boot, with whether each is loaded "
+		   "now, and any upatch\nloaded without an archive (target).",
 	.footer  =
 "Examples:\n"
 "  shirudo upatch list\n"
-"  shirudo upatch list --json | jq",
+"  shirudo upatch list --json",
 	.sections   = upatch_list_sections,
 	.n_sections = ARRAY_SIZE(upatch_list_sections),
 };
 
 static const struct help upatch_load_help = {
-	.usage   = "shirudo upatch load [--expect-chain=<hex>] "
-		   "[--expect-version-id=<hex>]\n"
-		   "                       [--no-precheck] [--no-version-check] "
-		   "[--report=<path>]\n"
-		   "                       <file.upatch>",
-	.summary = "Load a signed LOAD .upatch into the target kernel: verify "
-		   "the\nsignature, run the loader, pin the resulting link, "
-		   "and extend this\nboot's TPM measurement register. "
-		   "Target-only.",
+	.usage   = "shirudo upatch load [--expect-chain <register>]\n"
+		   "                           [--expect-version-id <version-id>] "
+		   "[--no-precheck]\n"
+		   "                           [--no-version-check] "
+		   "[--report <path>] <file>",
+	.summary = "Load a signed .upatch into the kernel: verify its "
+		   "signature, run its\nloader, pin what it attached and "
+		   "extend this boot's TPM measurement\nregister (target).",
 	.footer  =
 "Examples:\n"
-"  shirudo upatch load cve-2026-31431.upatch\n"
-"  shirudo upatch load --expect-chain=$(...) foo.upatch\n"
-"  shirudo upatch load --report=- foo.upatch | jq",
+"  shirudo upatch load cve-2026-31431-af-alg-block.upatch\n"
+"  shirudo upatch load --expect-chain \\\n"
+"    c50b22ac27c5bb6a90ee5ff9b440fbbd5bb60b84a2aa7b395daec3f330886fcd \\\n"
+"    cve-2026-31431-af-alg-block.upatch\n"
+"  shirudo upatch load --report - cve-2026-31431-af-alg-block.upatch",
 	.sections   = upatch_op_sections,
 	.n_sections = ARRAY_SIZE(upatch_op_sections),
 };
 
 static const struct help upatch_unload_help = {
-	.usage   = "shirudo upatch unload [--expect-chain=<hex>] "
-		   "[--expect-version-id=<hex>]\n"
-		   "                       [--no-precheck] [--no-version-check] "
-		   "[--report=<path>]\n"
-		   "                       <unload-directive.upatch>",
-	.summary = "Apply a signed UNLOAD directive: detach the named upatch,\n"
-		   "remove its pin, and extend the TPM measurement register "
-		   "(unloads\nmove the register forward, never roll it back). "
-		   "Target-only.",
+	.usage   = "shirudo upatch unload [--expect-chain <register>]\n"
+		   "                             [--expect-version-id <version-id>] "
+		   "[--no-precheck]\n"
+		   "                             [--no-version-check] "
+		   "[--report <path>] <directive>",
+	.summary = "Apply a signed unload directive: detach the upatch it "
+		   "names, remove its\npins and archive, and extend this "
+		   "boot's TPM measurement register, which\nan unload moves "
+		   "forward like a load (target).",
 	.footer  =
 "Examples:\n"
-"  shirudo upatch unload cve-2026-31431.unload.upatch\n"
-"  shirudo upatch unload --report=- foo.unload.upatch | jq",
+"  shirudo upatch unload cve-2026-31431-af-alg-block.unload.upatch\n"
+"  shirudo upatch unload --report - \\\n"
+"    cve-2026-31431-af-alg-block.unload.upatch",
 	.sections   = upatch_op_sections,
 	.n_sections = ARRAY_SIZE(upatch_op_sections),
 };
@@ -348,21 +349,21 @@ enum upatch_map_opt {
 
 static const struct opt_spec upatch_map_opts[] = {
 	[UPATCH_MAP_ALL] = { "--all", 0, 0, NULL,
-		"export every map from every loaded upatch" },
+		"show or export every map of every loaded upatch" },
 	[UPATCH_MAP_JSON] = { "--json", 0, OPT_OPTIONAL, "<path>",
-		"print JSON or append it to path" },
+		"print one JSON document per map, or append to <path>" },
 	[UPATCH_MAP_SHOW_FULL] = { "--show-full", 0, 0, NULL,
-		"lift the per-map 256-entry truncation cap" },
+		"show every entry of a map, not the first 256" },
 	[UPATCH_MAP_PEEK] = { "--peek", 0, 0, NULL,
 		"export serializer-backed maps without draining them" },
 	[UPATCH_MAP_RAW] = { "--raw", 0, 0, NULL,
 		"show the map as read, not what its decoder returns" },
 	[UPATCH_MAP_OTEL] = { "--otel", 0, 0, NULL,
-		"export maps through signed decoders or automatic classification" },
+		"send the maps to an OTLP collector" },
 	[UPATCH_MAP_OTEL_ENDPOINT] = { "--otel-endpoint", 0, 0, "<url>",
 		"OTLP base URL (signal path is appended)" },
 	[UPATCH_MAP_OTEL_INSECURE] = { "--otel-insecure", 0, 0, NULL,
-		"allow cleartext remote OTLP or disable HTTPS verification" },
+		"allow remote cleartext OTLP, or unverified HTTPS" },
 	[UPATCH_MAP_OTEL_RETRIES] = { "--otel-retries", 0, 0, "<0-10>",
 		"OTLP retries after the first attempt (default: 3)" },
 	[UPATCH_MAP_S3_URI] = { "--s3-uri", 0, 0, "<uri>",
@@ -374,12 +375,14 @@ static const struct help_section upatch_map_sections[] = {
 };
 
 static const struct help upatch_map_help = {
-	.usage      = "shirudo upatch map [--all] [<upatch>] [<map>] "
-		      "[--json[=<path>]] [--show-full] [--peek] [--raw]\n"
-		      "                          [--otel] "
-		      "[--otel-endpoint=<url>]\n"
+	.usage      = "shirudo upatch map [--all] [--json[=<path>]] "
+		      "[--show-full] [--peek]\n"
+		      "                          [--raw] [--otel] "
+		      "[--otel-endpoint <url>]\n"
 		      "                          [--otel-insecure] "
-		      "[--otel-retries=<0-10>] [--s3-uri=<uri>]",
+		      "[--otel-retries <0-10>]\n"
+		      "                          [--s3-uri <uri>] "
+		      "[<upatch> [<map>]]",
 	.summary    = "Read the pinned maps of loaded upatches. With no "
 		      "arguments, list every\npinned map; with <upatch>, the "
 		      "maps of that upatch. With <upatch> <map>,\nshow what "
@@ -387,22 +390,20 @@ static const struct help upatch_map_help = {
 		      "when it\nhas none: its entries typed from BTF where the "
 		      "build kept it, or the\npages its serializer returns. "
 		      "With --all, show or export every loaded\nmap as the "
-		      "command line and the map_export settings say.",
+		      "command line and the map_export settings say (target).",
 	.sections   = upatch_map_sections,
 	.n_sections = ARRAY_SIZE(upatch_map_sections),
 	.footer     =
 "Examples:\n"
 "  shirudo upatch map\n"
-"  shirudo upatch map --all\n"
+"  shirudo upatch map kernel-obs\n"
+"  shirudo upatch map kernel-obs exec\n"
 "  shirudo upatch map kernel-obs exec --json\n"
-"  shirudo upatch map cve-2026-31431-counter\n"
-"  shirudo upatch map cve-2026-31431-counter blocked_af_alg\n"
-"  shirudo upatch map cve-2026-31431-counter blocked_af_alg \\\n"
-"    --json=/var/log/shirudo/maps.ndjson\n"
-"  shirudo upatch map cve-2026-31431-counter blocked_af_alg --otel\n"
-"  shirudo upatch map foo values --otel \\\n"
-"    --otel-endpoint=https://collector:4318\n"
-"  shirudo upatch map cve-2026-31431-counter big_hash --show-full",
+"  shirudo upatch map cve-2026-63984-rpl-detector hits --raw --show-full\n"
+"  shirudo upatch map kernel-obs exec --json=/var/log/shirudo/maps.ndjson\n"
+"  shirudo upatch map kernel-obs exec --otel \\\n"
+"    --otel-endpoint https://collector.example:4318\n"
+"  shirudo upatch map --all",
 };
 
 enum upatch_get_opt {
@@ -412,9 +413,9 @@ enum upatch_get_opt {
 
 static const struct opt_spec upatch_get_opts[] = {
 	[UPATCH_GET_JSON] = { "--json", 0, 0, NULL,
-		"machine-readable JSON output" },
+		"print one JSON document" },
 	[UPATCH_GET_SHOW_FULL] = { "--show-full", 0, 0, NULL,
-		"lift the per-map 256-entry truncation cap" },
+		"show every entry of a map, not the first 256" },
 };
 
 static const struct help_section upatch_get_sections[] = {
@@ -423,19 +424,16 @@ static const struct help_section upatch_get_sections[] = {
 
 static const struct help upatch_get_help = {
 	.usage   = "shirudo upatch get <name> [--json] [--show-full]",
-	.summary = "Describe a loaded upatch from the target kernel:\n"
-		   "  - the SEC()-style attach hook (e.g. fexit/tcp_v4_connect),\n"
-		   "  - the prog source via BTF line_info installed by the\n"
-		   "    signed loader (authoritative, but sparse),\n"
-		   "  - every pinned map: BTF key/value type definitions plus\n"
-		   "    the live key/value contents.\n"
-		   "Read-only; uses only LSM-allowed bpf() ops, xattr and stat.",
+	.summary = "Describe a loaded upatch as the kernel has it: where it "
+		   "attaches, the\nsource lines its BTF line_info keeps, and "
+		   "every pinned map with its\ntypes and contents. Reads "
+		   "only, and drains no serializer (target).",
 	.sections   = upatch_get_sections,
 	.n_sections = ARRAY_SIZE(upatch_get_sections),
 	.footer  =
 "Examples:\n"
-"  shirudo upatch get cve-2026-31431\n"
-"  shirudo upatch get cve-2026-31431 --json | jq",
+"  shirudo upatch get kernel-obs\n"
+"  shirudo upatch get cve-2026-63984-rpl-detector --json",
 };
 
 /*
@@ -482,7 +480,7 @@ static int cmd_upatch_info(int argc, const char **argv)
 		}
 	}
 	if (!path) {
-		opt_usage(&p, "takes <file.upatch>");
+		opt_usage(&p, "takes <file>");
 		return EXIT_USAGE;
 	}
 
@@ -3412,7 +3410,8 @@ static int parse_op_args(int argc, const char **argv, const char *verb,
 		}
 	}
 	if (!*file) {
-		opt_usage(&p, "takes the .upatch file");
+		opt_usage(&p, "takes %s", help == &upatch_load_help ?
+			  "<file>" : "<directive>");
 		return EXIT_USAGE;
 	}
 	return 0;
@@ -5267,7 +5266,7 @@ static int cmd_upatch_get(int argc, const char **argv)
 		}
 	}
 	if (!want) {
-		opt_usage(&p, "takes the name of a loaded upatch");
+		opt_usage(&p, "takes <name>");
 		return EXIT_USAGE;
 	}
 	if (!upatch_name_valid(want)) {
@@ -5311,7 +5310,7 @@ enum upatch_reconcile_opt {
 
 static const struct opt_spec upatch_reconcile_opts[] = {
 	[UPATCH_RECONCILE_REPORT] = { "--report", 0, 0, "<path>",
-		"write the operation report as JSON, - for standard output" },
+		"write the JSON report; - for standard output" },
 };
 
 static const struct help_section upatch_reconcile_sections[] = {
@@ -5319,13 +5318,17 @@ static const struct help_section upatch_reconcile_sections[] = {
 };
 
 static const struct help upatch_reconcile_help = {
-	.usage   = "shirudo upatch reconcile [--report=<path>]",
+	.usage   = "shirudo upatch reconcile [--report <path>]",
 	.summary = "Attach each loaded XDP upatch to the devices its signed "
 		   "classes select\nand that it is not attached to yet, and "
 		   "remove the pins of devices that\nare gone. One pass; udev "
-		   "and a timer run it.",
+		   "and a timer run it (target).",
 	.sections   = upatch_reconcile_sections,
 	.n_sections = ARRAY_SIZE(upatch_reconcile_sections),
+	.footer  =
+"Examples:\n"
+"  shirudo upatch reconcile\n"
+"  shirudo upatch reconcile --report -",
 };
 
 struct xdp_work {
@@ -5758,13 +5761,13 @@ done:
 }
 
 static const struct help_item upatch_subcmds[] = {
-	{ "load",   "load a signed .upatch into the target kernel (target-only)" },
-	{ "unload", "apply a signed UNLOAD directive (forward chain extension)" },
-	{ "list",   "list the archived and the loaded upatches on this host" },
-	{ "info",   "describe a .upatch file (any host; offline, no kernel state)" },
-	{ "get",    "dump source of a loaded upatch from the target kernel (BTF line_info)" },
-	{ "map",    "read pinned map contents (target-only; BTF type-aware)" },
-	{ "reconcile", "attach loaded XDP upatches to devices that appeared later (target-only)" },
+	{ "load",   "load a signed .upatch and measure it (target)" },
+	{ "unload", "apply a signed unload directive and measure it (target)" },
+	{ "list",   "list the archived and the loaded upatches (target)" },
+	{ "info",   "describe a .upatch file, on any host" },
+	{ "get",    "describe a loaded upatch (target)" },
+	{ "map",    "show or export the maps of loaded upatches (target)" },
+	{ "reconcile", "attach loaded XDP upatches to new devices (target)" },
 };
 
 static const struct help_section upatch_help_sections[] = {
@@ -5773,9 +5776,9 @@ static const struct help_section upatch_help_sections[] = {
 
 static const struct help upatch_help = {
 	.usage      = "shirudo upatch <subcommand> [<args>...]",
-	.summary    = "Manage signed BPF programs (.upatch). load/unload are "
-		      "target-only;\nlist/info/get are read-only and run on "
-		      "either side.",
+	.summary    = "Load, unload and inspect signed BPF upatches. info reads "
+		      "a .upatch file\non any host; the other subcommands act "
+		      "on this target's kernel and state.",
 	.sections   = upatch_help_sections,
 	.n_sections = ARRAY_SIZE(upatch_help_sections),
 };
