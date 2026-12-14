@@ -35,6 +35,9 @@ static const struct help version_help = {
 		      "operator's signed artifacts.",
 	.sections   = version_help_sections,
 	.n_sections = ARRAY_SIZE(version_help_sections),
+	.footer	    = "Examples:\n"
+		      "  shirudo version\n"
+		      "  shirudo version --version-id",
 };
 
 int cmd_version(int argc, const char **argv)

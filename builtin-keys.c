@@ -493,9 +493,10 @@ enum keys_opt {
 
 static const struct opt_spec keys_opts[] = {
 	[KEYS_KEYS_DIR] = { "--keys-dir", 0, 0, "<dir>",
-		"read signing_key.pem and cert.der from <dir>" },
+		"read signing_key.pem and cert.der from <dir>, by default "
+		"$" KEYS_DIR_ENV " or " KEYS_DIR },
 	[KEYS_JSON] = { "--json", 0, 0, NULL,
-		"print the key material as JSON" },
+		"print the key material as one JSON document" },
 };
 
 static const struct help_section keys_help_sections[] = {
@@ -505,20 +506,21 @@ static const struct help_section keys_help_sections[] = {
 
 static const struct help keys_help = {
 	.usage   = "shirudo keys [--keys-dir <dir>] [--json]\n"
-		   "       shirudo keys add <cert.der> --vouch <file>\n"
+		   "       shirudo keys add <cert.der> --vouch <file> "
+		   "[--keys-dir <dir>]\n"
 		   "       shirudo keys revoke [<fingerprint>]\n"
-		   "       shirudo keys vouch <cert.der> [-o <file>]",
-	.summary = "Inspect the shirudo key material this host holds: the "
-		   "on-disk cert and\nsigning key (if present), the trusted "
-		   "set a target enrols, and the kernel\nkeyring holding it "
-		   "(if init'd). Local-only on either side.",
+		   "       shirudo keys vouch <cert.der> [-o <file>] "
+		   "[--keys-dir <dir>]",
+	.summary = "Show the key material this host holds: the certificate "
+		   "and signing key of\nthe keys directory, the trusted set "
+		   "a target enrolls, and the .bpf and\n.dm-verity keyrings "
+		   "init froze. Changes nothing, on an operator host or a\n"
+		   "target.",
 	.sections   = keys_help_sections,
 	.n_sections = ARRAY_SIZE(keys_help_sections),
-	.footer  = "Default paths:\n"
-		   "  " CERT_PATH "\n"
-		   "  " SIGNING_KEY_PATH "\n\n"
-		   "Or set the " KEYS_DIR_ENV
-		   " environment variable.",
+	.footer  = "Examples:\n"
+		   "  shirudo keys\n"
+		   "  shirudo keys --keys-dir ~/shirudo-keys --json",
 };
 
 enum keys_add_opt {
@@ -530,7 +532,8 @@ static const struct opt_spec keys_add_opts[] = {
 	[KEYS_ADD_VOUCH] = { "--vouch", 0, 0, "<file>",
 		"the vouch an enrolled key signed for the certificate" },
 	[KEYS_ADD_KEYS_DIR] = { "--keys-dir", 0, 0, "<dir>",
-		"the keys directory (default " KEYS_DIR ")" },
+		"the keys directory, by default $" KEYS_DIR_ENV " or "
+		KEYS_DIR },
 };
 
 static const struct help_section keys_add_sections[] = {
@@ -539,12 +542,17 @@ static const struct help_section keys_add_sections[] = {
 
 static const struct help keys_add_help = {
 	.usage   = "shirudo keys add <cert.der> --vouch <file> [--keys-dir <dir>]",
-	.summary = "Add a certificate to the trusted set this target enrols at "
-		   "its next boot.\nThe vouch must verify under a certificate "
-		   "already in the set; regenerate\nthe initrd afterwards "
-		   "(shirudo-gen-initrd). Prints the fingerprint.",
+	.summary = "Add a certificate to the trusted set of a keys "
+		   "directory, which init enrolls\nonce the initrd is built "
+		   "again with it (shirudo-gen-initrd). The vouch must\n"
+		   "verify under a certificate already in the set. Refused on "
+		   "a target with a\nconfig image. Prints the fingerprint.",
 	.sections   = keys_add_sections,
 	.n_sections = ARRAY_SIZE(keys_add_sections),
+	.footer  = "Examples:\n"
+		   "  shirudo keys add second-operator.der "
+		   "--vouch second-operator.der.vouch \\\n"
+		   "      --keys-dir ~/shirudo-keys",
 };
 
 /*
@@ -696,8 +704,8 @@ static int keys_add(int argc, const char **argv)
 	}
 	/* A set past the limit would fail to load at all, init included. */
 	if (set.n >= KEYS_MAX) {
-		pr_err("keys add: the trusted set holds %d certificates, the "
-		       "most a target enrols", KEYS_MAX);
+		pr_err("keys add: the trusted set holds %d certificates, the most a target enrolls",
+		       KEYS_MAX);
 		ret = -E2BIG;
 		goto out;
 	}

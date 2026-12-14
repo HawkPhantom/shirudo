@@ -60,10 +60,13 @@ static const struct help vouch_help = {
 		      "[--cert <cert.der>]",
 	.summary    = "Sign a vouch for another operator's certificate with "
 		      "this operator's key,\nfor `shirudo keys add --vouch` on "
-		      "the targets that enrol this key.\nPrints the vouched "
-		      "certificate's fingerprint.",
+		      "the targets that enroll this key.\nPrints the vouched "
+		      "certificate's fingerprint. Runs on the operator host.",
 	.sections   = vouch_sections,
 	.n_sections = ARRAY_SIZE(vouch_sections),
+	.footer	    = "Examples:\n"
+		      "  shirudo keys vouch second-operator.der "
+		      "--keys-dir ~/shirudo-keys",
 };
 
 static int write_file(const char *path, const void *data, size_t len)

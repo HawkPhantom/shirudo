@@ -1564,7 +1564,7 @@ static const struct opt_spec init_opts[] = {
 	[INIT_CHECK_ONLY] = { "--check-only", 0, 0, NULL,
 		"run the pre-flight only; never touch kernel state" },
 	[INIT_JSON] = { "--json", 0, 0, NULL,
-		"with --check-only, print the checks as JSON" },
+		"with --check-only, print the checks as one JSON document" },
 };
 
 static const struct help_section init_help_sections[] = {
@@ -1577,6 +1577,10 @@ static const struct help init_help = {
 		      "to re-run.\nThe pinned link survives the process exit.",
 	.sections   = init_help_sections,
 	.n_sections = ARRAY_SIZE(init_help_sections),
+	.footer	    = "Examples:\n"
+		      "  shirudo init --check-only\n"
+		      "  shirudo init --check-only --json\n"
+		      "  shirudo init",
 };
 
 /* Where the state tree is on the root file system, which the initrd binds. */

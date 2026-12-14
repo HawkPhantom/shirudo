@@ -514,9 +514,10 @@ enum genkey_opt {
 
 static const struct opt_spec genkey_opts[] = {
 	[GENKEY_FORCE] = { "--force", 'f', 0, NULL,
-		"overwrite an existing key/cert (refused otherwise)" },
+		"overwrite an existing key and certificate, which it refuses otherwise" },
 	[GENKEY_KEYS_DIR] = { "--keys-dir", 0, 0, "<dir>",
-		"write signing_key.pem and cert.der under <dir> instead of the default" },
+		"write signing_key.pem and cert.der in <dir>, where "
+		KEYS_DIR_ENV " points otherwise" },
 };
 
 static const struct help_section genkey_help_sections[] = {
@@ -525,16 +526,16 @@ static const struct help_section genkey_help_sections[] = {
 
 static const struct help genkey_help = {
 	.usage   = "shirudo genkey [--force] [--keys-dir <dir>]",
-	.summary = "Generate a self-signed X.509 certificate and an ML-DSA-87 (FIPS 204) "
-		   "private key\nfor signing .upatch loader bytes. "
-		   "Operator-only; needs OpenSSL >= 3.5.",
+	.summary = "Generate an ML-DSA-87 (FIPS 204) signing key and a "
+		   "self-signed X.509\ncertificate for it, the pair that "
+		   "build signs upatches with. Without\n--keys-dir or "
+		   KEYS_DIR_ENV " they go in " KEYS_DIR ". Runs on\nthe "
+		   "operator host.",
 	.sections   = genkey_help_sections,
 	.n_sections = ARRAY_SIZE(genkey_help_sections),
-	.footer  = "Default output paths:\n"
-		   "  " SIGNING_KEY_PATH "\n"
-		   "  " CERT_PATH "\n"
-		   "If unset on the command line, the " KEYS_DIR_ENV
-		   " environment variable\noverrides the default directory.",
+	.footer  = "Examples:\n"
+		   "  shirudo genkey --keys-dir ~/.shirudo/keys\n"
+		   "  SHIRUDO_KEYS_DIR=~/.shirudo/keys shirudo build probe.bpf.c",
 };
 
 int cmd_genkey(int argc, const char **argv)

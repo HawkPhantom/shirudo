@@ -25,8 +25,10 @@ static const struct help config_help = {
 	.usage   = "shirudo config",
 	.summary = "Print the effective shirudo configuration in shirudo.conf "
 		   "syntax.\nWhen " CONF_PATH " is absent, prints "
-		   "the defaults.\nLocal-only.",
-	.footer  = "Starting point for a new config file:\n"
+		   "the defaults,\na starting point for a new file. "
+		   "Local-only.",
+	.footer  = "Examples:\n"
+		   "  shirudo config\n"
 		   "  shirudo config > " CONF_PATH,
 };
 

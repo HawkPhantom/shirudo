@@ -20,7 +20,7 @@ Usage
 
 .. code-block:: none
 
-   shirudo genkey [--force | -f] [--keys-dir <dir> | --keys-dir=<dir>]
+   shirudo genkey [--force | -f] [--keys-dir <dir>]
 
 Description
 -----------

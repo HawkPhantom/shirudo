@@ -455,6 +455,11 @@ static const struct help status_help = {
 		      "or an operator host.",
 	.sections   = status_help_sections,
 	.n_sections = ARRAY_SIZE(status_help_sections),
+	.footer	    = "Examples:\n"
+		      "  shirudo status\n"
+		      "  shirudo status --show-full\n"
+		      "  shirudo status --json | jq -r .status\n"
+		      "  shirudo status --check",
 };
 
 struct java_rows {

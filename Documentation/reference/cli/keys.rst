@@ -20,12 +20,10 @@ Usage
 
 .. code-block:: none
 
-   shirudo keys [--keys-dir <dir> | --keys-dir=<dir>] [--json]
-   shirudo keys add <certificate> (--vouch <vouch> | --vouch=<vouch>)
-                    [--keys-dir <dir> | --keys-dir=<dir>]
-   shirudo keys vouch <certificate> [-o <vouch> | --output <vouch>]
-                      [--keys-dir <dir> | --keys-dir=<dir>]
-                      [--key <signing-key>] [--cert <certificate>]
+   shirudo keys [--keys-dir <dir>] [--json]
+   shirudo keys add <cert.der> --vouch <file> [--keys-dir <dir>]
+   shirudo keys vouch <cert.der> [-o <file>] [--keys-dir <dir>]
+                      [--key <signing_key.pem>] [--cert <cert.der>]
    shirudo keys revoke [<fingerprint>]
    shirudo keys --list-cmds
 
@@ -119,7 +117,7 @@ Options
      - Default
      - Description
    * - ``--keys-dir``
-     - ``<dir>``, next argument or after ``=``
+     - ``<dir>``
      - ``$SHIRUDO_KEYS_DIR``, else ``/var/lib/shirudo/keys``
      - Display, ``add`` and ``vouch``: the keys directory.
    * - ``--json``
@@ -132,19 +130,19 @@ Options
        ``.dm-verity``, each with ``present``, ``serial``,
        ``frozen_serial`` and ``members``).
    * - ``--vouch``
-     - ``<vouch>``, next argument or after ``=``
+     - ``<file>``
      - none, required
      - ``add``: the vouch an enrolled key signed for the certificate.
    * - ``-o``, ``--output``
-     - ``<vouch>``
-     - ``<certificate>.vouch``
+     - ``<file>``
+     - ``<cert.der>.vouch``
      - ``vouch``: where to write the vouch.
    * - ``--key``
-     - ``<signing-key>``
+     - ``<signing_key.pem>``
      - from the keys directory
      - ``vouch``: the signing key.
    * - ``--cert``
-     - ``<certificate>``
+     - ``<cert.der>``
      - from the keys directory
      - ``vouch``: the signing certificate.
    * - ``--list-cmds``
@@ -152,8 +150,7 @@ Options
      -
      - Print ``add``, ``revoke`` and ``vouch``, one per line.
 
-``vouch`` takes ``-o``, ``--output``, ``--key`` and ``--cert`` with the
-value as the next argument only.
+An option takes its value as the next argument or after ``=``.
 
 Exit status
 -----------
