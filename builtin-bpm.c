@@ -286,6 +286,8 @@ static int download_package(const char *cmd, const char *raw, int fd)
 				      seal_output_publish(&staged, !active);
 			}
 			seal_output_close(&staged);
+			if (!ret)
+				puts(filename);
 		}
 		goto out;
 	}
@@ -1548,11 +1550,14 @@ static int bpm_register_remove(int argc, const char **argv,
 	if (ret != OPT_END)
 		return bpm_exit(ret);
 	if (image_config_active()) {
-		bpm_err("bpm config register remove: in image mode the sources come from the signed config image; change them there, then run `shirudo image update`");
+		bpm_err("%s: in image mode the sources come from the signed config image; change them there, then run `shirudo image update`",
+			command);
 		return 1;
 	}
-	if (source_path(name, p_conf, sizeof(p_conf)))
+	if (source_path(name, p_conf, sizeof(p_conf))) {
+		bpm_err("%s: %s is not a source name", command, name);
 		return EXIT_USAGE;
+	}
 	if (load_source(name, &s) == 0 && s.key_file[0])
 		unlink(s.key_file);
 	if (unlink(p_conf)) {
@@ -1566,6 +1571,7 @@ static int bpm_register_remove(int argc, const char **argv,
 	}
 	if (strsprintf(key, sizeof(key), "%s/%s.der", BPM_KEYS_DIR, name) >= 0)
 		unlink(key);
+	pr_audit("%s: source %s removed", command, name);
 	return 0;
 }
 
@@ -1644,10 +1650,18 @@ static int bpm_register_add(int argc, const char **argv)
 	 * ML-DSA-87 key alone.
 	 */
 	ret = keys_require_mldsa87(der, len, key);
-	if (!ret)
+	if (!ret) {
 		ret = source_install(&s, der, len);
+		if (ret)
+			bpm_err("bpm config register add: install source %s: %s",
+				s.name, strerror(-ret));
+	}
 	xfree(der, len);
-	return ret ? 1 : 0;
+	if (ret)
+		return 1;
+	pr_audit("bpm config register add: source %s registered, %s %s, certificate %s",
+		 s.name, s.endpoint, s.index_repository, key);
+	return 0;
 }
 
 static int cmd_bpm_config(int argc, const char **argv)
@@ -3276,8 +3290,12 @@ static int cmd_bpm_key(int argc, const char **argv)
 			ret = keys_require_mldsa87(der, len, source);
 		if (!ret)
 			ret = key_fingerprint(der, len, hex);
-		if (!ret && !strcmp(sub, "add"))
+		if (!ret && !strcmp(sub, "add")) {
 			ret = install_key(der, len);
+			if (!ret)
+				pr_audit("bpm key add: package certificate %s trusted, from %s",
+					 hex, source);
+		}
 		if (!ret)
 			puts(hex);
 		xfree(der, cap);
@@ -3357,7 +3375,11 @@ static int bpm_install(const char *ref, struct bpm_tables *t)
 			 * for a package that is already active.  Use
 			 * `bpm upgrade` to change versions.
 			 */
+		{
+			pr_info("bpm install: %s %s is already installed",
+				state[i].name, state[i].version);
 			return bpm_finish(lock, 0, "install");
+		}
 	}
 	if (!direct) {
 		ret = load_source(source, &source_cfg);
@@ -3376,6 +3398,9 @@ static int bpm_install(const char *ref, struct bpm_tables *t)
 		ret = package_install(&source_cfg, &selected, &next);
 	if (!ret)
 		ret = package_resume(state, &n_state, NULL);
+	if (!ret)
+		pr_audit("bpm install: %s %s installed from %s", next.name,
+			 next.version, direct ? ref : next.source);
 	return bpm_finish(lock, ret, "install");
 }
 
@@ -3399,6 +3424,7 @@ static int bpm_upgrade(const char *unused, struct bpm_tables *t)
 		return bpm_finish(lock, ret, "resume package change");
 	for (i = 0; i < n_state; i++) {
 		struct bpm_index_entry *entries = t->entries, selected;
+		char old[BPM_MAX_NAME];
 		struct bpm_source source_cfg;
 		struct bpm_state_entry next;
 		int n_entries;
@@ -3419,6 +3445,7 @@ static int bpm_upgrade(const char *unused, struct bpm_tables *t)
 			break;
 		if (bpm_semver_compare(selected.version, state[i].version) <= 0)
 			continue;
+		bpm_copy_string(old, sizeof(old), state[i].version);
 		ret = package_next(&next, state[i].source, &selected);
 		if (!ret)
 			ret = package_install(&source_cfg, &selected, &next);
@@ -3426,6 +3453,8 @@ static int bpm_upgrade(const char *unused, struct bpm_tables *t)
 			ret = package_resume(state, &n_state, NULL);
 		if (ret)
 			break;
+		pr_audit("bpm upgrade: %s upgraded from %s to %s", next.name,
+			 old, next.version);
 	}
 	return bpm_finish(lock, ret, "upgrade");
 }
@@ -4824,6 +4853,7 @@ static int bpm_list_cmd(int argc, const char **argv)
 static int bpm_uninstall_cmd(int argc, const char **argv)
 {
 	struct bpm_state_entry *state;
+	char version[BPM_MAX_NAME];
 	int n_state, lock, ret, i;
 	struct opt_parser p;
 	const char *package;
@@ -4860,12 +4890,18 @@ static int bpm_uninstall_cmd(int argc, const char **argv)
 		if (!strcmp(state[i].name, package))
 			break;
 	}
-	if (!ret && i == n_state)
+	if (!ret && i == n_state) {
+		bpm_err("bpm uninstall: %s is not installed", package);
 		ret = -ENOENT;
-	if (!ret)
+	}
+	if (!ret) {
+		bpm_copy_string(version, sizeof(version), state[i].version);
 		ret = bpm_pending_write(&state[i], BPM_PENDING_REMOVE);
+	}
 	if (!ret)
 		ret = package_resume(state, &n_state, NULL);
+	if (!ret)
+		pr_audit("bpm uninstall: %s %s removed", package, version);
 out:
 	xfree(state, BPM_MAX_STATE * sizeof(*state));
 	return bpm_finish(lock, ret, "uninstall");

@@ -363,6 +363,7 @@ Install it
       upatch load: map 0 (execs) pinned at /run/shirudo/bpffs/upatches/exec-count/maps/execs
       upatch load: exec-count loaded, 1 programs, keyring 335804852
       upatch load: exec-count measured, register 23d80b8e3a30de1d5a556616d9d3eb388bbdb4bbc97f4e9fa81311909a3437ca
+      bpm install: exec-count 1.0.0 installed from dev
 
    The target checks the package against the signed index, requires its
    certificate to match the target's, and loads the upatch. The kernel
@@ -465,6 +466,7 @@ Update it
       upatch load: map 0 (execs) pinned at /run/shirudo/bpffs/upatches/exec-count/maps/execs
       upatch load: exec-count loaded, 1 programs, keyring 335804852
       upatch load: exec-count measured, register 5d01da4114c32805d9863fb76cf7d760c1d86a1839ef4d5f79b41685b833d46b
+      bpm upgrade: exec-count upgraded from 1.0.0 to 1.1.0
       target# shirudo bpm list
       Installed packages (1):
         NAME                      VERSION       SOURCE
@@ -494,6 +496,7 @@ Remove it
       upatch unload: exec-count carries the directive's payload
       upatch unload: exec-count measured, register 2bf2d8fda256c469544e6d33638bb23fc0801e650bba4068411a779c698ab131
       upatch unload: exec-count detached and unpinned
+      bpm uninstall: exec-count 1.1.0 removed
 
    The target runs the package's signed unload directive, measures the
    unload and deletes the package. ``shirudo bpm list`` and ``shirudo

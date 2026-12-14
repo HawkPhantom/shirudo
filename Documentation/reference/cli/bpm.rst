@@ -585,11 +585,11 @@ pull and info
 
 ``pull`` downloads the package layer of an ``oci://`` reference into an
 temporary file in the current directory. The final name appears after
-the size and digest checks pass. A stopped transfer can leave a
-``.shirudo-pull-*`` file, which can be removed. The registry chooses the
-layer title without a signature, so
-the file takes that title only when it is a package name ending in
-``.bee``, and is named ``<name>-<tag>.bee`` otherwise. ``pull`` never
+the size and digest checks pass, and ``pull`` prints it. A stopped
+transfer can leave a ``.shirudo-pull-*`` file, which can be removed. The
+registry chooses the layer title without a signature, so the file takes
+that title only when it is a package name ending in ``.bee``, and is
+named ``<name>-<tag>.bee`` otherwise. ``pull`` never
 replaces a file: when one of that name exists, it fails with ``bpm
 pull: File exists``, so remove or rename the old one first.
 
@@ -670,15 +670,25 @@ install, upgrade, uninstall and list
 ``install``, ``upgrade`` and ``uninstall`` run only where enforcement is
 active. On a host that ran no ``shirudo init``, or whose ``init``
 failed, each prints ``bpm <action>: enforcement is not active; run
-shirudo init first`` and exits with status 1, before it reads or changes
-anything.
+`shirudo init` first`` and exits with status 1, before it reads or
+changes anything.
 
 ``install <source>/<name>[@<version>]`` takes the package from the index
 cached by ``repo update``: the given version, else the greatest. ``install
 oci://<registry>/<repository>:<tag>`` takes the package directly, with the
 tag as its version and the source ``direct``. The manifest is then fetched
 by tag and not checked against a digest. ``install`` does nothing when a
-package of that name is installed, whatever its version.
+package of that name is installed, whatever its version, and says so.
+
+Each change ends with one line to standard error and the journal:
+``bpm install: <name> <version> installed from <source>``, ``bpm
+upgrade: <name> upgraded from <old> to <new>`` for each package
+upgraded, and ``bpm uninstall: <name> <version> removed``. ``key add``
+logs ``bpm key add: package certificate <fingerprint> trusted, from
+<certificate>``, ``config register add`` logs ``bpm config register add:
+source <source> registered, <endpoint> <index repository>, certificate
+<path>`` and ``remove`` ``bpm config register remove: source <source>
+removed``.
 
 For each package ``install`` and ``upgrade``:
 

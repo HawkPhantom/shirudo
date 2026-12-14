@@ -215,6 +215,7 @@ def main():
             assert not (root / "download.bee").exists()
             result = pull("valid")
             assert result.returncode == 0, result
+            assert result.stdout == "download.bee\n", result
             assert (root / "download.bee").read_bytes() == payload
             # The registry names the file, so a pull never replaces one, nor
             # removes it when the download then fails its digest.
@@ -225,6 +226,7 @@ def main():
                 assert (root / "download.bee").read_bytes() == payload
             result = pull("escape-title")
             assert result.returncode == 0, result
+            assert result.stdout == "package-escape-title.bee\n", result
             assert (root / "package-escape-title.bee").read_bytes() == payload
             assert not any("\x1b" in p.name for p in root.iterdir())
             print("OCI keys, descriptor rejection, private downloads, and pull: passed")

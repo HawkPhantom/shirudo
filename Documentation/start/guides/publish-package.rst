@@ -154,6 +154,7 @@ none, so here the target installs by direct reference.
       upatch load: program 0 (fentry) pinned at /run/shirudo/bpffs/upatches/hello/link
       upatch load: hello loaded, 1 programs, keyring 272801410
       upatch load: hello measured, register 55a8c670eb10d9bc6a9dc7475e3fc94407066016798dddbc59870138525f61b6
+      bpm install: hello 1.0.0 installed from oci://10.0.2.2:5000/example/hello:1.0.0
 
    The target honors ``BPM_OCI_SCHEME`` as the operator does. It
    downloads the package and checks its digest against the registry's
@@ -203,6 +204,7 @@ Remove it
       upatch unload: hello carries the directive's payload
       upatch unload: hello measured, register f4f9b2f7cb9b442d78acc3b0527ad79a4cf9dd1eae1eaedffce9263c53571c05
       upatch unload: hello detached and unpinned
+      bpm uninstall: hello 1.0.0 removed
 
    The target runs the unload directives that shipped in the package and
    removes the package. ``shirudo bpm list`` no longer lists it.
