@@ -674,7 +674,7 @@ rc=<rc> (<strerror>)`` and exits 1:
      - The endpoint of the assignment is no repository
        ``upatch-tree.conf`` could name.
    * - ``tree_rejoin``
-     - The node has no tree state and left this tree at a later
+     - The node has applied nothing of this tree and left it at a later
        generation or cursor than the publication holds (``ERANGE``).
        Nothing is recorded or applied.
    * - ``leave_check``
@@ -698,7 +698,8 @@ rc=<rc> (<strerror>)`` and exits 1:
        ``leave_commit``
      - A step of a leave failed: an unload of what the tree loaded, the
        ``tree_leave`` event, the write of ``tree-left.json``, or the
-       removal of the tree's state. ``tree-leaving.json`` stays, and the
+       removal of the tree's state and the write of the state of the
+       tree joined. ``tree-leaving.json`` stays, and the
        next sync makes the steps again. Under ``leave_unload`` also
        when what the tree loaded cannot be told, with nothing unloaded:
        a cached artifact cannot be read or no longer hashes to its name

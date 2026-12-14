@@ -2268,7 +2268,10 @@ R28 A tree service is trusted with the choice of a tree
    set as any tree is, the tree ID it names is held against the
    publication, and a target that follows a tree leaves it only for a
    tree whose signed publication lists that tree in ``accepts``
-   (``t7119``). Within
+   (``t7119``). A leave records the tree it joins as the target's tree
+   before it applies anything of it, so a join that stops or fails
+   leaves no target without a tree for the service to place anywhere,
+   and none on an older generation than the leave checked. Within
    that, the service decides. A target that follows
    no tree yet takes whichever signed tree it names, an old or an empty
    one included. Between trees that accept each other it can move a

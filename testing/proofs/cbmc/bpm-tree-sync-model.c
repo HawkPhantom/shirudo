@@ -24,8 +24,8 @@
  * install or the pins say, and the history root, a fold the sync starts
  * from the root its record holds at the cursor. And run() refuses a
  * publication of another tree than the subscription names and, for a
- * node without a state, one from before the node left its tree, both
- * before any write, which the Lean run leaves out. checked() also holds
+ * node that has applied nothing, one from before the node left its tree,
+ * both before any write, which the Lean run leaves out. checked() also holds
  * a publication to the list of trees it accepts nodes from, which Checked
  * leaves out.
  */
@@ -292,8 +292,8 @@ void *xcalloc(size_t nmemb, size_t size)
 }
 
 /*
- * The record of the trees the node left, which a node without a state is
- * held against: it refuses the fetched publication, or not.
+ * The record of the trees the node left, which a node that has applied
+ * nothing is held against: it refuses the fetched publication, or not.
  */
 static bool left_refuses;
 
@@ -1232,7 +1232,7 @@ static bool run(void)
 	    (subscription.tree_id[0] &&
 	     subscription.tree_id[0] != fetched.tree_id[0]) ||
 	    follows_pub(&fetched, fetched_manifest, have ? &st : NULL) < 0 ||
-	    (!have && left_refuses))
+	    (!st.last_seq && left_refuses))
 		return false;
 	want_write(W_TRUNCATE, 0, st.last_seq, NULL, NULL);
 	/* Back to the segment the cursor lies in. */

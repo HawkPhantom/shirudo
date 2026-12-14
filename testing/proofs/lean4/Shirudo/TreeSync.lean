@@ -31,7 +31,10 @@ those inside one sync included.
 A node leaves its tree for another one through `tree_leave_run()`, which
 `History` adds to the steps as a return to the node before its first sync
 (`history_reach`): what follows is stated of the history since the node's
-last leave.
+last leave. The state `tree_leave_run()` then writes of the tree joined,
+that tree's first segment with nothing applied, is the first write of a
+sync of that segment, which stopped there: a step of the history like any
+other.
 
 For every such history the node never goes back: the generation and the
 cursor never decrease and the tree eventlog only grows (`generation_mono`,

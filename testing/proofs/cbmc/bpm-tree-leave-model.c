@@ -17,14 +17,19 @@
  * measured, on an artifact that changed in the cache; it measures the
  * leave once, and not again when the leave is this boot's last tree
  * record; it marks the tree as left only once the leave is measured,
- * renames the tree's directory away only once it is marked, and removes
- * the record of the leave last; it does nothing after a call that
- * failed, and returns that failure. A second run that
- * nothing fails then ends with the directory and the record gone, nothing
- * of the tree loaded, and the leave measured as often as one run would
- * have. A run that the TPM extended for and whose eventlog append then
- * failed has no second run here: the register is then ahead of the log,
- * which every command refuses on until the next boot.
+ * renames the tree's directory away only once it is marked, writes the
+ * state of the tree joined, at the segment the record names and with
+ * nothing applied, only once the left tree's directory is gone, and
+ * removes the record of the leave last, with that state there; it does
+ * nothing after a call that failed, and returns that failure. A run that
+ * finds the state of the tree joined takes nothing away and removes the
+ * record, and one that cannot read that state makes every step again. A
+ * second run that nothing fails then ends with the left tree's directory
+ * and the record gone, the node on the tree joined, nothing of the left
+ * tree loaded, and the leave measured as often as one run would have. A
+ * run that the TPM extended for and whose eventlog append then failed has
+ * no second run here: the register is then ahead of the log, which every
+ * command refuses on until the next boot.
  */
 
 /* As proof.h, before the system headers can include <ctype.h>. */
@@ -44,12 +49,19 @@
 #include "../../../builtin-bpm.c"
 
 #define ITEMS	2
+#define JOIN_GENERATION	7
+#define JOIN_HEAD	3
 
 static __u32 fail_at, fail_call;
 static bool failed;
 
-/* The node: the two directories, the record, the cache and the register. */
-static bool dir_present, left_present, intent_present;
+/*
+ * The node: the left tree's directory and the name it is renamed to, the
+ * state of the tree joined, which is a directory under the first name
+ * again, the record, the cache and the register.
+ */
+static bool dir_present, left_present, intent_present, joined;
+static bool state_unreadable;
 static bool loaded[ITEMS], other_payload[ITEMS], directive[ITEMS];
 static bool garbage[ITEMS], changed[ITEMS], archived[ITEMS];
 static bool swapped;
@@ -101,7 +113,7 @@ char *strerror(int err)
 
 int access(const char *path, int mode)
 {
-	if (dir_present)
+	if (dir_present || joined)
 		return 0;
 	errno = ENOENT;
 	return -1;
@@ -113,6 +125,11 @@ static struct dirent dir_entry;
 
 DIR *opendir(const char *name)
 {
+	/* The tree joined has fetched nothing yet. */
+	if (joined) {
+		errno = ENOENT;
+		return NULL;
+	}
 	__CPROVER_assert(dir_present, "the cache is read while it is there");
 	if (fail_here()) {
 		errno = EIO;
@@ -405,9 +422,44 @@ int bpm_pkg_remove_at(int parent, const char *name)
 	return 0;
 }
 
+/* bpm-oci-strings proves the copy; the strings here have one byte. */
+void bpm_copy_string(char *dst, size_t dst_sz, const char *src)
+{
+	dst[0] = src[0];
+	dst[1] = '\0';
+}
+
+int tree_state_read(struct tree_state *out)
+{
+	*out = (struct tree_state){};
+	if ((!dir_present && !joined) || state_unreadable)
+		return dir_present || joined ? -EIO : -ENOENT;
+	out->tree_id[0] = joined ? 'b' : 'a';
+	return 0;
+}
+
+int tree_state_write(const struct tree_state *s)
+{
+	__CPROVER_assert(!dir_present && !left_present,
+			 "the tree joined is recorded once the left one's state is gone");
+	__CPROVER_assert(s->schema == 1 && s->tree_id[0] == 'b' &&
+			 !s->tree_id[1] && !s->last_seq &&
+			 s->generation == JOIN_GENERATION &&
+			 s->head_seq == JOIN_HEAD &&
+			 s->manifest_digest[0] == 'm' &&
+			 s->projection_root[0] == '0' &&
+			 s->projection_root[63] == '0' &&
+			 !s->projection_root[64],
+			 "at the segment the record names, with nothing applied");
+	if (fail_here())
+		return -EIO;
+	joined = true;
+	return 0;
+}
+
 int renameat(int from_dir, const char *from, int to_dir, const char *to)
 {
-	if (!dir_present) {
+	if (!dir_present && !joined) {
 		errno = ENOENT;
 		return -1;
 	}
@@ -418,6 +470,7 @@ int renameat(int from_dir, const char *from, int to_dir, const char *to)
 		return -1;
 	}
 	dir_present = false;
+	joined = false;
 	left_present = true;
 	return 0;
 }
@@ -433,8 +486,8 @@ int fsync(int fd)
 
 int unlinkat(int dir, const char *name, int flags)
 {
-	__CPROVER_assert(!dir_present && !left_present,
-			 "the record of the leave goes last");
+	__CPROVER_assert(!dir_present && !left_present && joined,
+			 "the record of the leave goes last, with the node on the tree joined");
 	if (!intent_present) {
 		errno = ENOENT;
 		return -1;
@@ -450,16 +503,19 @@ int unlinkat(int dir, const char *name, int flags)
 /* Any state a leave that was recorded and then stopped can be in. */
 static void any_leave(void)
 {
-	bool dir, left, measured, mark;
+	bool dir, left, measured, mark, join;
 	int k;
 
 	/* The rename moves the directory; both names never hold it. */
 	__CPROVER_assume(!(dir && left));
+	/* The state of the tree joined follows the removal of the left one's. */
+	__CPROVER_assume(!join || (!dir && !left && measured && mark));
 	/* The mark follows the measurement, and the rename the mark. */
 	__CPROVER_assume(!mark || measured);
 	__CPROVER_assume(dir || (measured && mark));
 	dir_present = dir;
 	left_present = left;
+	joined = join;
 	intent_present = true;
 	leave_measured = measured;
 	marked = mark;
@@ -482,12 +538,16 @@ static void any_leave(void)
 
 void harness(void)
 {
-	struct tree_leaving l = {};
+	struct tree_leaving l = { .tree_id = "a", .to = "b",
+				  .join_generation = JOIN_GENERATION,
+				  .join_manifest_digest = "m",
+				  .join_head_seq = JOIN_HEAD };
+	bool order, due, stuck, unreadable, unreadable_again;
 	__u32 first_failure;
-	bool order, due, stuck;
 	int ret, k;
 
 	any_leave();
+	state_unreadable = unreadable;
 	swapped = order;
 	due = dir_present && !leave_measured;
 	stuck = dir_present && (changed[0] || changed[1]);
@@ -505,8 +565,8 @@ void harness(void)
 			 "fails exactly when a call below it failed");
 	if (!failed) {
 		__CPROVER_assert(!dir_present && !left_present &&
-				 !intent_present,
-				 "a leave nothing stops is over");
+				 !intent_present && joined,
+				 "a leave nothing stops is over, on the tree joined");
 		__CPROVER_assert(extends == due,
 				 "measured once, unless it was before");
 		return;
@@ -518,9 +578,11 @@ void harness(void)
 	fail_call = 0;
 	failed = false;
 	last_unloaded = -1;
+	state_unreadable = unreadable_again;
 	ret = tree_leave_run(&l);
 	__CPROVER_assert(!ret && !dir_present && !left_present &&
-			 !intent_present, "a second run finishes the leave");
+			 !intent_present && joined,
+			 "a second run finishes the leave, on the tree joined");
 	for (k = 0; k < ITEMS; k++)
 		__CPROVER_assert(!of_the_tree(k),
 				 "with nothing of the tree left on the node");

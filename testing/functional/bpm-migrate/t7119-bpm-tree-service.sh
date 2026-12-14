@@ -14,8 +14,11 @@
 # was; a service does not move the node to a tree that does not accept
 # the one it follows; the node syncs the tree a service assigns it,
 # asking with the name of its attestation key and its tenant's token;
-# and a service moves the node to a tree that accepts the one it follows,
-# with the unloads and the tree_leave event of any leave.
+# a move stopped after the leave has the node on the tree it joins, at
+# the generation the leave checked and with nothing applied, from where
+# a service sends it neither to a tree that does not accept that one nor
+# to an older generation of it; and the next sync finishes the move, with
+# the unloads and the one tree_leave event of any leave.
 # After t7118, on the tree it left the node on.
 
 cd "$(dirname "$0")/../.."
@@ -30,6 +33,9 @@ MOCK=$(pwd)/helper/tree-mock.py
 PINS=/run/shirudo/bpffs/upatches
 EVENTLOG=/var/lib/shirudo/eventlog
 WORK=$(mktemp -d)
+SERVED="$WORK/registry"
+MOVE="$SERVED/shirudo/upatch-tree-move/manifests/accepting"
+STOPPED=
 
 for image in service-down service-up service-reference service-outside \
 	oci-ca migrate-a2; do
@@ -64,7 +70,9 @@ cleanup()
 	rm -rf "$WORK"
 }
 trap cleanup EXIT
-tree_registry_start "$REGISTRY" "$WORK"
+# A copy, which takes the file that holds a request of the registry.
+cp -R "$REGISTRY" "$SERVED"
+tree_registry_start "$SERVED" "$WORK"
 cp "$TREE_STATE_FILE" "$WORK/state"
 
 # What is loaded, by name.
@@ -152,6 +160,16 @@ for line in open(sys.argv[1]).read().splitlines()[int(sys.argv[2]):]:
     r = json.loads(line)
     if r["type"] == "tree_leave":
         print(r["leave"]["tree_id"], r["leave"]["last_seq"])' "$EVENTLOG" "$1"
+}
+
+# Wait until the registry holds the request the file $1 marks.
+request_held()
+{
+	for _ in $(seq 100); do
+		[ -e "$1" ] && return 0
+		sleep 0.1
+	done
+	return 1
 }
 
 # service_sync <file>: a sync, with all it says kept in the file.
@@ -262,16 +280,60 @@ print(json.load(open(sys.argv[1]))[\"ak\"][\"name\"])" \
 		"$(cat "$KEYS/tenant-token")"
 '
 
-test_expect_success 'a service moves the node to a tree that accepts its own' '
-	before=$(wc -l <"$EVENTLOG") &&
+# The leave fetches the publication of the tree it joins once, to check
+# it, and the sync that follows a second time: the registry holds that
+# one, and the sync is killed with the leave done and nothing applied.
+BEFORE=$(wc -l <"$EVENTLOG")
+mock_start assign shirudo-test-move "$REPOSITORY-move" accepting || true
+echo 2 >"$MOVE.hold"
+BPM_OCI_SCHEME=http "$SHIRUDO_BIN" bpm tree sync \
+	--report "$WORK/stopped.json" >/dev/null 2>&1 &
+SYNC_PID=$!
+request_held "$MOVE.held" && STOPPED=yes
+kill -9 "$SYNC_PID" 2>/dev/null || true
+wait "$SYNC_PID" 2>/dev/null || true
+rm -f "$MOVE.hold"
+
+test_expect_success 'a move stopped after the leave has the node on the tree it joins, with nothing applied' '
+	test "$STOPPED" = yes &&
+	test ! -e "$WORK/stopped.json" &&
+	test "$(tree_state_field tree_id)" = shirudo-test-move &&
+	test "$(tree_state_field generation)" = 2 &&
+	test "$(tree_state_field last_seq)" = 0 &&
+	test "$(tree_state_field head_seq)" = 1 &&
+	test "$(tree_state_field segment_base_seq)" = 0 &&
+	test -z "$(loaded)" &&
+	test ! -e /var/lib/shirudo/bpm/tree-leaving.json &&
+	test "$(leaves_from "$BEFORE")" = "shirudo-test-tree 3" &&
+	cp "$TREE_STATE_FILE" "$WORK/joined"
+'
+
+test_expect_success 'a service does not send that node on to a tree that does not accept the one it joined' '
+	mock_start assign &&
+	! tree_sync_err "$WORK/onward.err" &&
+	grep -q "does not accept nodes from tree shirudo-test-move" \
+		"$WORK/onward.err" &&
+	cmp -s "$TREE_STATE_FILE" "$WORK/joined" &&
+	test -z "$(loaded)"
+'
+
+test_expect_success 'nor to an older generation of the tree it joined' '
+	mock_start assign shirudo-test-move "$REPOSITORY-move" stable &&
+	! tree_sync_err "$WORK/older.err" &&
+	cmp -s "$TREE_STATE_FILE" "$WORK/joined" &&
+	test -z "$(loaded)"
+'
+
+test_expect_success 'the next sync applies the tree from there, and the leave is measured once' '
 	mock_start assign shirudo-test-move "$REPOSITORY-move" accepting &&
 	tree_sync "$WORK/moved.json" &&
 	test "$(queries)" = 1 &&
 	test "$(tree_state_field tree_id)" = shirudo-test-move &&
 	test "$(report_field last_seq <"$WORK/moved.json")" = 1 &&
+	test "$(report_field applied <"$WORK/moved.json")" = 1 &&
 	test "$(loaded)" = shirudo-test-tree-skip &&
 	test ! -e /var/lib/shirudo/bpm/tree-leaving.json &&
-	test "$(leaves_from "$before")" = "shirudo-test-tree 3"
+	test "$(leaves_from "$BEFORE")" = "shirudo-test-tree 3"
 '
 
 test_expect_success 'and the node follows its tree again after them' '

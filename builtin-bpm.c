@@ -2515,9 +2515,11 @@ static int tree_expected_check(const struct tree_publication *pub,
 }
 
 /*
- * A node without a state takes a publication from its first operation,
- * with nothing to hold an older one against. For a tree it left, the
- * record of that leave is what refuses a publication from before it.
+ * A node that has applied nothing takes a publication from its first
+ * operation. Without a state it has nothing to hold an older one against,
+ * and with the state a leave wrote only that tree's first segment. For a
+ * tree it left, the record of that leave is what refuses a publication
+ * from before it.
  */
 static int tree_rejoin_check(const struct tree_publication *pub)
 {
@@ -2573,7 +2575,9 @@ static int cmd_bpm_tree_sync(const struct bpm_tree_config *cfg, bool dry_run,
 				       manifest_digest);
 	if (ret < 0)
 		goto out;
-	if (!sync.have_state) {
+	if (!sync.have_state)
+		tree_state_start(&sync.state, pub.tree_id);
+	if (!sync.state.last_seq) {
 		ret = tree_rejoin_check(&pub);
 		if (ret) {
 			pr_err("bpm tree sync: the node left tree %s at a later generation or cursor than this publication holds",
@@ -2581,7 +2585,6 @@ static int cmd_bpm_tree_sync(const struct bpm_tree_config *cfg, bool dry_run,
 			tree_sync_report_error("tree_rejoin", NULL, ret);
 			goto out;
 		}
-		tree_state_start(&sync.state, pub.tree_id);
 	}
 	ret = tree_outcomes_resume(sync.state.last_seq, sync.history_root);
 	if (ret) {
@@ -3571,11 +3574,26 @@ static int tree_bpm_dir_open(void)
 	return bpm;
 }
 
+/* The state of a node on the tree l joins, before its first operation. */
+static int tree_leave_join(const struct tree_leaving *l)
+{
+	struct tree_state st;
+
+	tree_state_start(&st, l->to);
+	st.generation = l->join_generation;
+	st.head_seq = l->join_head_seq;
+	bpm_copy_string(st.manifest_digest, sizeof(st.manifest_digest),
+			l->join_manifest_digest);
+	return tree_state_write(&st);
+}
+
 /*
- * The rename takes the whole of the tree's state away at once: from it on
- * the node follows no tree, and a reboot starts from a zero tree root.
+ * The rename takes the whole of the tree's state away at once, and the
+ * state written after it names the tree the node joins, at the first
+ * segment the leave checked: a sync finds the node on one tree or the
+ * other, never on none, and a reboot starts from a zero tree root.
  */
-static int tree_leave_commit(void)
+static int tree_leave_commit(const struct tree_leaving *l)
 {
 	int bpm, ret;
 
@@ -3595,7 +3613,26 @@ static int tree_leave_commit(void)
 		if (ret == -ENOENT)
 			ret = 0;
 	}
-	if (!ret && unlinkat(bpm, BPM_TREE_LEAVING_NAME, 0) && errno != ENOENT)
+	close(bpm);
+	return ret ? ret : tree_leave_join(l);
+}
+
+/* Whether the state is already the one tree_leave_join() writes for l. */
+static bool tree_leave_joined(const struct tree_leaving *l)
+{
+	struct tree_state st;
+
+	return !tree_state_read(&st) && !strcmp(st.tree_id, l->to);
+}
+
+static int tree_leave_forget(void)
+{
+	int bpm, ret = 0;
+
+	bpm = tree_bpm_dir_open();
+	if (bpm < 0)
+		return bpm;
+	if (unlinkat(bpm, BPM_TREE_LEAVING_NAME, 0) && errno != ENOENT)
 		ret = -errno;
 	if (!ret && fsync(bpm))
 		ret = -errno;
@@ -3603,36 +3640,47 @@ static int tree_leave_commit(void)
 	return ret;
 }
 
+/* The steps of a leave up to the state of the tree joined. */
+static int tree_leave_steps(const struct tree_leaving *l, const char **phase)
+{
+	int ret = 0;
+
+	if (!access(BPM_TREE_VAR_DIR, F_OK)) {
+		*phase = "leave_unload";
+		ret = tree_leave_unload();
+		if (!ret) {
+			*phase = "leave_measure";
+			ret = tree_leave_measure(l);
+		}
+		if (!ret) {
+			*phase = "leave_mark";
+			ret = tree_leave_mark(l);
+		}
+		if (!ret)
+			*phase = "leave_commit";
+	} else if (errno != ENOENT) {
+		ret = -errno;
+	}
+	return ret ? ret : tree_leave_commit(l);
+}
+
 /*
  * Make, or finish, the leave l. A run that stops leaves l in place, and
  * the next one makes every step again: an unload finds nothing loaded, the
  * measurement finds its record, the mark is the same and the commit takes
  * away what is left. Once the tree's directory is gone only the commit
- * remains.
+ * remains, and once the state names the tree joined only l is left to
+ * remove: that state's directory is not the left tree's to take away.
  */
 static int tree_leave_run(const struct tree_leaving *l)
 {
 	const char *phase = "leave_commit";
 	int ret = 0;
 
-	if (!access(BPM_TREE_VAR_DIR, F_OK)) {
-		phase = "leave_unload";
-		ret = tree_leave_unload();
-		if (!ret) {
-			phase = "leave_measure";
-			ret = tree_leave_measure(l);
-		}
-		if (!ret) {
-			phase = "leave_mark";
-			ret = tree_leave_mark(l);
-		}
-		if (!ret)
-			phase = "leave_commit";
-	} else if (errno != ENOENT) {
-		ret = -errno;
-	}
+	if (!tree_leave_joined(l))
+		ret = tree_leave_steps(l, &phase);
 	if (!ret)
-		ret = tree_leave_commit();
+		ret = tree_leave_forget();
 	if (ret) {
 		tree_sync_report_error(phase, NULL, ret);
 		return ret;
@@ -3701,10 +3749,12 @@ static int tree_leave_point(const struct tree_state *state,
 /*
  * The node can join the tree it is told to follow, checked before it
  * leaves anything: a leave that could not be followed by a join would
- * end with the node's upatches gone and none in their place.
+ * end with the node's upatches gone and none in their place. *first is
+ * the segment that tree starts with, which the walk back ends at.
  */
 static int tree_leave_check(const struct bpm_tree_config *cfg,
-			    const struct tree_state *state)
+			    const struct tree_state *state,
+			    struct tree_segment *first)
 {
 	struct tree_publication pub = {};
 	char digest[BPM_MAX_DIGEST];
@@ -3734,6 +3784,8 @@ static int tree_leave_check(const struct bpm_tree_config *cfg,
 		ret = tree_left_allows(left, &pub);
 	if (!ret)
 		ret = tree_walk_back(&src, &pub, digest, 0, &walk);
+	if (!ret)
+		*first = walk.segments[walk.n - 1];
 	xfree(left, sizeof(*left));
 	tree_walk_free(&walk);
 	tree_publication_free(&pub);
@@ -3750,9 +3802,10 @@ static int tree_leave(const struct bpm_tree_config *cfg,
 		      const struct tree_state *state, bool dry_run, bool *due)
 {
 	struct tree_leaving l = {};
+	struct tree_segment first;
 	int ret;
 
-	ret = tree_leave_check(cfg, state);
+	ret = tree_leave_check(cfg, state, &first);
 	if (ret) {
 		pr_err("bpm tree sync: the node follows tree %s and cannot join tree %s; it stays",
 		       state->tree_id, cfg->tree_id);
@@ -3765,6 +3818,9 @@ static int tree_leave(const struct bpm_tree_config *cfg,
 		return ret;
 	}
 	bpm_copy_string(l.to, sizeof(l.to), cfg->tree_id);
+	l.join_generation = first.generation;
+	l.join_head_seq = first.head_seq;
+	sha256_digest_encode(first.manifest_digest, l.join_manifest_digest);
 	if (dry_run) {
 		pr_info("bpm tree sync: would leave tree %s at seq %lld for tree %s",
 			l.tree_id, (__s64)l.last_seq, l.to);

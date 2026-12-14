@@ -143,7 +143,8 @@ for name in config-boot-keys config-live-new-key config-live-revoke-a config-rsa
 	config-tree-service-reference \
 	config-tree-service-outside config-tree-oci-ca \
 	config-tree-segments config-tree-segments-other \
-	config-tree-segments-none config-tree-empty \
+	config-tree-segments-none config-tree-segments-named \
+	config-tree-empty \
 	config-otel config-jsonl config-jsonl-bad config-interrupted config-end2end \
 	config-edge config-core config-enroll-local config-enroll-badtoken \
 	config-local-stack \
@@ -196,6 +197,9 @@ for name in config-boot-keys config-live-new-key config-live-revoke-a config-rsa
 		# t7120 follows the tree bpm tree create published beside
 		# the segment tree.
 		config-tree-empty) reference=empty tree_id=shirudo-test-empty ;;
+		# t7121 leaves that tree for the segment tree, which a
+		# subscription has to name for a node to leave its own.
+		config-tree-segments-named) tree_id=shirudo-test-segments ;;
 		esac
 		sed "s/@reference@/$reference/g" \
 			"$templates/upatch-tree.conf.in" \

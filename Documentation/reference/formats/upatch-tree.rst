@@ -404,9 +404,9 @@ Target acceptance
 #. ``tree_id`` equals the one ``upatch-tree.conf`` names, when it names
    one, and the one the node recorded. A node whose state names another
    tree than the file leaves that tree first, see `Leaving a tree`_.
-#. A node without a state that left this tree before takes a publication
-   whose ``generation`` is not below the one it left the tree at and
-   whose ``head.seq`` is not below its cursor then.
+#. A node that has applied nothing of this tree and left it before
+   takes a publication whose ``generation`` is not below the one it left
+   the tree at and whose ``head.seq`` is not below its cursor then.
 #. A publication other than the recorded one has a higher
    ``generation``. A direct successor that names a
    ``parent_manifest_digest`` names the recorded manifest.
@@ -670,7 +670,9 @@ tree loaded still loaded. The sync then makes these steps, in this order:
 
 #. It writes ``/var/lib/shirudo/bpm/tree-leaving.json``: the tree it
    leaves, the generation, cursor and projection root it leaves it at,
-   and the tree it leaves it for. An operation a stopped sync left in
+   the tree it leaves it for, and the generation, manifest digest and
+   ``head.seq`` of that tree's first segment, as the check walked back
+   to it. An operation a stopped sync left in
    ``pending.json`` counts when the tree eventlog or this boot's eventlog
    records it; the cursor and the root are then the ones after it.
 #. It unloads every upatch the tree loaded that is still loaded as the
@@ -681,12 +683,21 @@ tree loaded still loaded. The sync then makes these steps, in this order:
    (:doc:`/reference/eventlog`).
 #. It records the tree, the generation and the cursor in
    ``/var/lib/shirudo/bpm/tree-left.json``.
-#. It renames ``upatch-tree/`` to ``upatch-tree.left/``, removes that
-   directory and then ``tree-leaving.json``.
+#. It renames ``upatch-tree/`` to ``upatch-tree.left/`` and removes
+   that directory.
+#. It writes the ``state.json`` of the tree it joins: that tree's ID,
+   the generation, manifest digest and ``head.seq`` the record of the
+   leave holds, and a cursor of 0. It then removes
+   ``tree-leaving.json``.
 
-The same run then joins the new tree as a node without a state does,
-from its first operation. A upatch both trees carry is unloaded by the
-leave and loaded again by the join.
+A node that left its tree is on the tree it joined from that step on,
+with nothing of it applied. The same run then syncs that tree from its
+first operation, and a sync stopped before it, or one that fails, leaves
+the node on the new tree. The rules of `Target acceptance`_ then hold for it
+as for any node: it takes no older generation of the tree than the one
+the leave checked, and a tree service moves it on only to a tree whose
+publication accepts the one it joined. A upatch both trees carry is
+unloaded by the leave and loaded again by the join.
 
 The node keeps no record of which command loaded a upatch. What the tree
 loaded is taken to be each artifact in ``artifacts/`` that is no unload
@@ -711,8 +722,9 @@ reads ``upatch-tree.conf``, whatever the file names by then. Every step
 can be made again: an unload finds nothing loaded, the ``tree_leave``
 event is not measured twice in one boot when it is the last tree record
 of the eventlog, the mark is the same, and the rename and the removals
-take away what is left. After a reboot in between, the event is measured
-again in the new boot. ``bpm tree sync --dry-run`` reports a leave it
+take away what is left. A sync that finds the state of the tree joined
+beside the record only removes the record. After a reboot in between,
+the event is measured again in the new boot. ``bpm tree sync --dry-run`` reports a leave it
 would make or finish and makes none; it then prints no report.
 
 ``tree-left.json`` holds one mark for each tree the node left,
@@ -720,7 +732,9 @@ would make or finish and makes none; it then prints no report.
 left a tree more than once. It holds at most 64 trees, and a node that
 has left 64 other trees does not leave its tree. The node keeps the file
 for good: without the state it dropped, the mark is what refuses a
-publication from before the leave when the node joins the tree again.
+publication from before the leave when the node joins the tree again,
+at the check of the leave and at every sync until the node has applied
+an operation of the tree.
 
 :doc:`/reference/files` lists every file shirudo keeps.
 

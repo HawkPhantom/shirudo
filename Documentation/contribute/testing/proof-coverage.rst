@@ -707,7 +707,8 @@ Package tree
        unloads, the ``tree_leave`` measurement, the mark and the commit
        under it
      - Every state a recorded leave can stop in, with the tree's
-       directory there or gone and a leftover of the rename or none; a
+       directory there or gone, a leftover of the rename or none and
+       the state of the tree joined written or not, readable or not; a
        cache of two artifacts in either order, each loaded as the tree
        loaded it, loaded with another payload, not loaded, not loaded
        and still archived as the tree loaded it, an unload directive, a blob that is no upatch or one that is no longer the
@@ -719,11 +720,15 @@ Package tree
        leave is measured; measures the leave once, and not
        again when it is this boot's last tree record; marks the tree as
        left only once the leave is measured, renames the directory away
-       only once it is marked, and removes the record of the leave last;
-       does nothing after a call that failed and returns the failure;
-       a second run ends with the directory and the record gone,
-       nothing of the tree loaded and the leave measured as often as
-       one run would have. A run whose eventlog append failed after
+       only once it is marked, writes the state of the tree joined, at
+       the segment the record names and a cursor of 0, only once that
+       directory is gone, and removes the record of the leave last,
+       with that state there; does nothing after a call that failed and
+       returns the failure; a run that finds the state of the tree
+       joined only removes the record; a second run ends with the left
+       tree's directory and the record gone, the node on the tree
+       joined, nothing of the left tree loaded and the leave measured
+       as often as one run would have. A run whose eventlog append failed after
        its extend has no second run
    * - ``bpm-tree-overlap-model``
      - ``tree_selectors_disjoint()``, ``selector_covers()`` and the list,
@@ -783,14 +788,18 @@ Package tree
      - ``tree_leaving_parse()``, ``tree_leaving_write()``
      - Any record ``json_parse()`` hands over and every leave of a tree
        for another one with a generation and a cursor that are not
-       negative and a root of 64 hex digits, tree IDs up to 8 bytes; the
+       negative, a root of 64 hex digits and the generation, head and
+       manifest digest of the first segment of the tree joined, tree
+       IDs up to 8 bytes; the
        emitter, the directory or the write failing. ``util/json.c`` is a
        stub that passes keys and values, and ``bpm_package_name_ok()``
        one that takes plain words
      - Takes exactly a whole record of schema 1 that names two different
-       trees, with a generation and a cursor that are not negative and a
-       root of 64 hex digits; writes schema 1 and the leave's trees,
-       generation, cursor and root once, which read back as the leave's
+       trees, with a generation and a cursor that are not negative, a
+       root of 64 hex digits and, of the tree joined, a generation and
+       a head that are not negative and a ``sha256:`` digest of 64 hex
+       digits; writes schema 1, the leave's trees, generation, cursor
+       and root and those three once, which read back as the leave's
    * - ``bpm-tree-state-replay``
      - ``tree_event_replay()``
      - Tree eventlogs of 0 to 3 lines of any records; the read or the

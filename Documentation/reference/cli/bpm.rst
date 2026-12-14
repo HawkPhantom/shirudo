@@ -198,8 +198,9 @@ once, without reading its options.
    ``/var/lib/shirudo/bpm/tree-leaving.json`` and did not finish, also
    without a ``upatch-tree.conf``. When the file's ``tree_id`` names
    another tree than the state does, it leaves the tree of the state:
-   it unloads what that tree loaded, measures the leave and drops the
-   tree's state, as "Leaving a tree" in
+   it unloads what that tree loaded, measures the leave, drops the
+   tree's state and records the tree named as the one it follows, with
+   nothing applied, as "Leaving a tree" in
    :doc:`/reference/formats/upatch-tree` has it. It leaves nothing when
    it cannot join the tree named.
 
@@ -220,8 +221,8 @@ once, without reading its options.
    file's ``tree_id`` names, when it names one, and checks the
    publication's tree ID, generation, parent and sequence numbers
    against the state in ``/var/lib/shirudo/bpm/upatch-tree/state.json``.
-   A node without a state is refused a publication from before it left
-   that tree.
+   A node that has applied nothing of the tree is refused a publication
+   from before it left that tree.
 #. It drops from ``upatch-tree/outcomes`` what a sync that stopped left
    past the recorded ``last_seq`` and refuses a record that does not
    cover it.

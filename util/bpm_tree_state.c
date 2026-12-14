@@ -556,7 +556,15 @@ int tree_leaving_parse(const char *body, size_t len,
 		{ "projection_root", JSON_T_STRING, out->projection_root,
 		  sizeof(out->projection_root), 0, NULL, 0 },
 		{ "to", JSON_T_STRING, out->to, sizeof(out->to), 0, NULL, 0 },
+		{ "join_generation", JSON_T_INT, &out->join_generation, 0, 0,
+		  NULL, 0 },
+		{ "join_manifest_digest", JSON_T_STRING,
+		  out->join_manifest_digest,
+		  sizeof(out->join_manifest_digest), 0, NULL, 0 },
+		{ "join_head_seq", JSON_T_INT, &out->join_head_seq, 0, 0, NULL,
+		  0 },
 	};
+	__u8 digest[32];
 	size_t i;
 	int ret;
 
@@ -571,7 +579,9 @@ int tree_leaving_parse(const char *body, size_t len,
 	if (schema != 1 || out->generation < 0 || out->last_seq < 0 ||
 	    !bpm_package_name_ok(out->tree_id) ||
 	    !bpm_package_name_ok(out->to) || !strcmp(out->tree_id, out->to) ||
-	    !hex32_valid(out->projection_root))
+	    !hex32_valid(out->projection_root) || out->join_generation < 0 ||
+	    out->join_head_seq < 0 ||
+	    sha256_digest_decode(out->join_manifest_digest, digest))
 		return -EINVAL;
 	return 0;
 }
@@ -603,6 +613,9 @@ int tree_leaving_write(const struct tree_leaving *l)
 	json_kv_int(&e, "last_seq", l->last_seq);
 	json_kv_string(&e, "projection_root", l->projection_root);
 	json_kv_string(&e, "to", l->to);
+	json_kv_int(&e, "join_generation", l->join_generation);
+	json_kv_string(&e, "join_manifest_digest", l->join_manifest_digest);
+	json_kv_int(&e, "join_head_seq", l->join_head_seq);
 	json_obj_close(&e);
 	if (e.err)
 		return e.err;

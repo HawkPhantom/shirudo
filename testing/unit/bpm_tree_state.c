@@ -197,10 +197,17 @@ static void pending_is_an_operation_in_flight(void)
 
 #define LEAVING_ROOT \
 	"00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
-#define LEAVING(schema, from, generation, seq, root, to) \
+#define LEAVING_JOIN(schema, from, generation, seq, root, to, join) \
 	"{\"schema\":" schema ",\"tree_id\":\"" from "\",\"generation\":" \
 	generation ",\"last_seq\":" seq ",\"projection_root\":\"" root \
-	"\",\"to\":\"" to "\"}"
+	"\",\"to\":\"" to "\"," join "}"
+#define JOIN(generation, manifest, head) \
+	"\"join_generation\":" generation ",\"join_manifest_digest\":\"" \
+	manifest "\",\"join_head_seq\":" head
+#define LEAVING_MANIFEST "sha256:" LEAVING_ROOT
+#define LEAVING(schema, from, generation, seq, root, to) \
+	LEAVING_JOIN(schema, from, generation, seq, root, to, \
+		     JOIN("7", LEAVING_MANIFEST, "3"))
 
 static int leaving(const char *doc, struct tree_leaving *out)
 {
@@ -219,6 +226,9 @@ static void leaving_is_a_leave_in_progress(void)
 	EXPECT_EQ(l.last_seq, 12);
 	EXPECT_STREQ(l.projection_root, LEAVING_ROOT);
 	EXPECT_STREQ(l.to, "fleet-canary");
+	EXPECT_EQ(l.join_generation, 7);
+	EXPECT_STREQ(l.join_manifest_digest, LEAVING_MANIFEST);
+	EXPECT_EQ(l.join_head_seq, 3);
 	/* A tree left before it applied anything is left at 0. */
 	EXPECT_EQ(leaving(LEAVING("1", "a", "0", "0", LEAVING_ROOT, "b"), &l),
 		  0);
@@ -239,6 +249,21 @@ static void leaving_is_a_leave_in_progress(void)
 	EXPECT_EQ(leaving("{\"schema\":1,\"tree_id\":\"a\",\"generation\":5,"
 			  "\"last_seq\":12,\"projection_root\":\""
 			  LEAVING_ROOT "\"}", &l), -EINVAL);
+	/* The tree joined, at a first segment that may hold no operation. */
+	EXPECT_EQ(leaving(LEAVING_JOIN("1", "a", "5", "12", LEAVING_ROOT, "b",
+				       JOIN("1", LEAVING_MANIFEST, "0")), &l),
+		  0);
+	EXPECT_EQ(leaving(LEAVING_JOIN("1", "a", "5", "12", LEAVING_ROOT, "b",
+				       JOIN("-1", LEAVING_MANIFEST, "3")), &l),
+		  -EINVAL);
+	EXPECT_EQ(leaving(LEAVING_JOIN("1", "a", "5", "12", LEAVING_ROOT, "b",
+				       JOIN("7", LEAVING_MANIFEST, "-1")), &l),
+		  -EINVAL);
+	EXPECT_EQ(leaving(LEAVING_JOIN("1", "a", "5", "12", LEAVING_ROOT, "b",
+				       JOIN("7", LEAVING_ROOT, "3")), &l),
+		  -EINVAL);
+	EXPECT_EQ(leaving(LEAVING_JOIN("1", "a", "5", "12", LEAVING_ROOT, "b",
+				       "\"join_generation\":7"), &l), -EINVAL);
 	EXPECT_NE(leaving("", &l), 0);
 }
 
@@ -247,13 +272,16 @@ static void drop_tree(void);
 
 static void leaving_reads_back_as_written(void)
 {
-	struct tree_leaving l = { .generation = 5, .last_seq = 12 }, back;
+	struct tree_leaving l = { .generation = 5, .last_seq = 12,
+				  .join_generation = 7, .join_head_seq = 3 };
+	struct tree_leaving back;
 
 	use_tree();
 	EXPECT_EQ(tree_leaving_read(&back), -ENOENT);
 	strscpy_literal(l.tree_id, "fleet-base");
 	strscpy_literal(l.projection_root, LEAVING_ROOT);
 	strscpy_literal(l.to, "fleet-canary");
+	strscpy_literal(l.join_manifest_digest, LEAVING_MANIFEST);
 	ASSERT_EQ(tree_leaving_write(&l), 0);
 	ASSERT_EQ(tree_leaving_read(&back), 0);
 	EXPECT_STREQ(back.tree_id, "fleet-base");
@@ -261,6 +289,9 @@ static void leaving_reads_back_as_written(void)
 	EXPECT_EQ(back.last_seq, 12);
 	EXPECT_STREQ(back.projection_root, LEAVING_ROOT);
 	EXPECT_STREQ(back.to, "fleet-canary");
+	EXPECT_EQ(back.join_generation, 7);
+	EXPECT_STREQ(back.join_manifest_digest, LEAVING_MANIFEST);
+	EXPECT_EQ(back.join_head_seq, 3);
 	drop_tree();
 }
 

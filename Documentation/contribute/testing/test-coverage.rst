@@ -1064,7 +1064,12 @@ signed config image.
        query, fail under ``assignment_fetch``; a service does not move
        the node to a tree whose publication does not accept the one it
        follows, and moves it to one that does, with a ``tree_leave``
-       event for the tree it leaves; the node syncs the tree the
+       event for the tree it leaves; a move killed after the leave has
+       the node on the tree it joins at the generation the leave
+       checked, with nothing applied, from where a service sends it
+       neither to a tree that does not accept that one nor to an older
+       generation of it, and the next sync applies the tree without a
+       second ``tree_leave`` event; the node syncs the tree the
        service assigns it, and its query names its attestation key and
        its tenant's token
    * - ``t7120-bpm-tree-empty``
@@ -1076,6 +1081,15 @@ signed config image.
        nothing; the first operation ``bpm tree append`` adds is applied
        as sequence number 1, with ``status`` ``ok`` and evidence that
        verifies, and a delete takes the upatch out again
+   * - ``t7121-bpm-tree-leave-segments``
+     - In ``functional/bpm-migrate/``, after ``t7120``. A node told to
+       follow a tree of three segments leaves its tree, and a sync
+       killed after the leave has it on the new tree at the first
+       segment's generation, manifest and head, with nothing applied,
+       no record of a leave in progress and one ``tree_leave`` event;
+       the next sync fetches that segment again and applies the six
+       operations of the three segments in order, with ``status``
+       ``ok``
 
 ``otel`` (8)
 ~~~~~~~~~~~~
