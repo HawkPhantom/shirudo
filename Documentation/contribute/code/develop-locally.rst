@@ -374,9 +374,9 @@ Install it
         NAME                      VERSION       SOURCE
         exec-count                1.0.0         dev
       target# shirudo upatch list
-      Archived upatches (/var/lib/shirudo/upatches):
-        NAME                      LOADED  TYPE    KIND  PAYLOAD
-        exec-count                yes     load    bpf   00357162c0dfd6dc..
+      Upatches (1):
+        NAME                      LOADED  ARCHIVED  TYPE    KIND  PAYLOAD
+        exec-count                yes     yes       load    bpf   00357162c0dfd6dc..
 
 Watch the data
 --------------

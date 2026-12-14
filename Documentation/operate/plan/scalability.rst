@@ -160,10 +160,11 @@ shirudo limits
        ``eventlog_full`` first. See U6 in the
        :doc:`/security/threat-model`.
    * - ``upatch list --json``
-     - 64 KiB, 162 bytes plus the name per upatch: about 360 upatches with
-       20-character names.
-     - ``upatch list: json encode failed``, exit status 1. The text
-       listing has no limit.
+     - 8 MiB, about 170 bytes plus the name per upatch: some 44,000
+       upatches with 20-character names, more than the packages below
+       can hold.
+     - ``upatch list: cannot encode the JSON: <error>``, exit status 1.
+       The text listing has no limit.
    * - ``shirudo status --json``
      - 8 MiB
      - ``status: json encode failed``

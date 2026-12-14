@@ -452,9 +452,9 @@ Change to your checkout inside the guest:
    .. code-block:: console
 
       target# shirudo upatch list
-      Archived upatches (/var/lib/shirudo/upatches):
-        NAME                      LOADED  TYPE    KIND  PAYLOAD
-        basic                     yes     load    bpf   15a249de073f439e..
+      Upatches (1):
+        NAME                      LOADED  ARCHIVED  TYPE    KIND  PAYLOAD
+        basic                     yes     yes       load    bpf   15a249de073f439e..
 
    The target keeps a copy of the artifact and loads it again at the next
    boot.
@@ -624,7 +624,7 @@ Change to your checkout inside the guest:
    .. code-block:: console
 
       target# shirudo upatch list
-      Archived upatches (/var/lib/shirudo/upatches):
+      Upatches (0):
         none
 
    The register did not return to its boot value. It moved forward to a

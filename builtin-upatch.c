@@ -665,37 +665,144 @@ static int is_not_dot(const struct dirent *e)
 	return strcmp(e->d_name, ".") && strcmp(e->d_name, "..");
 }
 
+/* One upatch of the list; NULL or -1 where it cannot be read. */
 struct list_row {
-	char		name[NAME_MAX + 1];
-	const char	*loaded;
+	char		name[UPATCH_NAME_MAX + 1];
+	int		loaded;		/* 1, 0, or -errno */
+	bool		archived;
 	const char	*type;
 	const char	*kind;
-	char		payload[32];
+	char		payload[2 * 32 + 1];	/* "" when unknown */
+	int		err;		/* of reading the archive */
 };
 
-static struct list_row *list_row_new(struct list_row *rows, size_t *n_rows,
-				     const char *name)
+static void list_row_loaded(struct list_row *row, bool java)
 {
-	struct list_row *row = &rows[(*n_rows)++];
+	row->loaded = java ? java_agent_loaded(row->name) :
+			     upatch_pinned(row->name);
+	if (row->loaded < 0)
+		pr_err("upatch list: cannot read the pins of %s: %s",
+		       row->name, strerror(-row->loaded));
+}
 
+static int list_archived(const char *file, struct list_row *row)
+{
+	char path[PATH_MAX];
+	struct upatch u;
+	size_t len;
+	int ret;
+
+	if (strsprintf(path, sizeof(path), "%s/%s", UPATCHES_DIR, file) < 0)
+		return -ENAMETOOLONG;
+	row->archived = true;
+	ret = upatch_open(path, &u);
+	if (ret) {
+		/* The file is named after its upatch: <name>.upatch. */
+		len = strlen(file) - strlen(".upatch");
+		if (strscpy(row->name, file, min(len + 1, sizeof(row->name))) < 0)
+			strscpy_literal(row->name, "?");
+		row->err = ret;
+		pr_err("upatch list: cannot read %s: %s", path, strerror(-ret));
+		if (upatch_name_valid(row->name))
+			list_row_loaded(row, false);
+		else
+			row->loaded = -EINVAL;
+		return 0;
+	}
+	upatch_header_name(&u, row->name);
+	hex_encode(u.hdr.payload_sha256, 32, row->payload);
+	row->type = upatch_is_unload(&u) ? "unload" : "load";
+	row->kind = upatch_type_str(&u);
+	list_row_loaded(row, u.hdr.type == UPATCH_TYPE_JAVA);
+	upatch_close(&u);
+	return 0;
+}
+
+/* A pinned upatch is a BPF load; its digest is on the pin. */
+static void list_pinned(const char *name, struct list_row *row)
+{
 	if (strscpy(row->name, name, sizeof(row->name)) < 0)
 		strscpy_literal(row->name, "?");
-	return row;
+	row->loaded = 1;
+	row->type = "load";
+	row->kind = "bpf";
+	upatch_payload_sha256(name, row->payload, sizeof(row->payload));
 }
 
 static void list_rows_print(const struct list_row *rows, size_t n_rows)
 {
 	size_t width = NAME_COLUMN_MIN;
+	char payload[19];
 	size_t i;
 
+	printf("Upatches (%zu):\n", n_rows);
+	if (!n_rows) {
+		printf("  none\n");
+		return;
+	}
 	for (i = 0; i < n_rows; i++)
 		width = max(width, strlen(rows[i].name));
-	printf("  %-*s  %-6s  %-6s  %-4s  %s\n", (int)width, "NAME", "LOADED",
-	       "TYPE", "KIND", "PAYLOAD");
-	for (i = 0; i < n_rows; i++)
-		printf("  %-*s  %-6s  %-6s  %-4s  %s\n", (int)width, rows[i].name,
-		       rows[i].loaded, rows[i].type, rows[i].kind,
-		       rows[i].payload);
+	printf("  %-*s  %-6s  %-8s  %-6s  %-4s  %s\n", (int)width, "NAME",
+	       "LOADED", "ARCHIVED", "TYPE", "KIND", "PAYLOAD");
+	for (i = 0; i < n_rows; i++) {
+		const struct list_row *r = &rows[i];
+
+		if (strsprintf(payload, sizeof(payload), "%.16s..",
+			       r->payload) < 0 || !r->payload[0])
+			strscpy_literal(payload, "?");
+		printf("  %-*s  %-6s  %-8s  %-6s  %-4s  %s\n", (int)width,
+		       r->name, r->loaded < 0 ? "?" : r->loaded ? "yes" : "no",
+		       r->archived ? "yes" : "no", r->type ? r->type : "?",
+		       r->kind ? r->kind : "?", payload);
+	}
+}
+
+static void json_kv_string_or_null(struct json_emit *e, const char *key,
+				   const char *s)
+{
+	if (s && s[0])
+		json_kv_string(e, key, s);
+	else
+		json_kv_null(e, key);
+}
+
+static int list_rows_json(const struct list_row *rows, size_t n_rows)
+{
+	struct json_emit e = { .max = JSON_MAX_BYTES };
+	int ret = 0;
+	size_t i;
+
+	json_obj_open(&e);
+	json_kv_int(&e, "schema", 1);
+	json_arr_open(&e, "upatches");
+	for (i = 0; i < n_rows; i++) {
+		const struct list_row *r = &rows[i];
+
+		json_obj_open(&e);
+		json_kv_string(&e, "name", r->name);
+		if (r->loaded < 0)
+			json_kv_null(&e, "loaded");
+		else
+			json_kv_bool(&e, "loaded", r->loaded);
+		json_kv_bool(&e, "archived", r->archived);
+		json_kv_string_or_null(&e, "type", r->type);
+		json_kv_string_or_null(&e, "payload_type", r->kind);
+		json_kv_string_or_null(&e, "payload_sha256", r->payload);
+		json_kv_string_or_null(&e, "error",
+				       r->err ? strerror(-r->err) : NULL);
+		json_obj_close(&e);
+	}
+	json_arr_close(&e);
+	json_obj_close(&e);
+	if (e.err) {
+		pr_err("upatch list: cannot encode the JSON: %s",
+		       strerror(-e.err));
+		ret = 1;
+	} else {
+		printf("%s\n", e.buf);
+	}
+	xfree(e.buf, e.cap);
+	return ret;
 }
 
 /*
@@ -706,13 +813,11 @@ static void list_rows_print(const struct list_row *rows, size_t n_rows)
 static int cmd_upatch_list(int argc, const char **argv)
 {
 	struct dirent **persisted = NULL, **active = NULL;
-	struct json_emit e = { .buf = NULL };
-	int np, na, i, j, ret = 0, opt;
 	struct list_row *rows = NULL;
+	int np, na, i, ret = 0, opt;
 	size_t n_rows = 0;
 	struct opt_parser p;
 	bool json = false;
-	char *jbuf = NULL;
 
 	OPT_INIT(&p, "upatch list", upatch_list_opts, &upatch_list_help, argc,
 		 argv, 1);
@@ -731,154 +836,61 @@ static int cmd_upatch_list(int argc, const char **argv)
 		}
 	}
 
-	np = scandir(UPATCHES_DIR, &persisted, upatch_select,
-		     alphasort);
+	np = scandir(UPATCHES_DIR, &persisted, upatch_select, alphasort);
 	if (np < 0)
 		np = 0;
 	na = scandir(BPFFS_UPATCHES_DIR, &active, is_not_dot, alphasort);
 	if (na < 0)
 		na = 0;
-
-	if (json) {
-		jbuf = xmalloc(65536);
-		if (!jbuf) {
-			ret = 1;
-			goto out;
-		}
-		e.buf = jbuf;
-		e.cap = 65536;
-		json_obj_open(&e);
-		json_kv_int(&e, "schema", 1);
-		json_arr_open(&e, "upatches");
-	} else {
-		printf("Archived upatches (%s):\n", UPATCHES_DIR);
+	if (np || na) {
 		rows = xcalloc((size_t)np + (size_t)na, sizeof(*rows));
 		if (!rows) {
+			pr_err("upatch list: out of memory");
 			ret = 1;
 			goto out;
 		}
 	}
 
 	for (i = 0; i < np; i++) {
-		char path[1024], name[UPATCH_NAME_MAX + 1];
-		char payload_hex[2 * 32 + 1];
-		const char *type, *payload_type;
-		struct list_row *row;
-		struct upatch u;
-		int loaded;
+		struct list_row *row = &rows[n_rows];
 
-		if (strsprintf(path, sizeof(path), "%s/%s",
-			       UPATCHES_DIR,
-			       persisted[i]->d_name) < 0)
+		if (list_archived(persisted[i]->d_name, row))
 			continue;
-		if (upatch_open(path, &u) != 0) {
-			if (!json) {
-				row = list_row_new(rows, &n_rows,
-						   persisted[i]->d_name);
-				row->loaded = "?";
-				row->type = "?";
-				row->kind = "?";
-				strscpy_literal(row->payload, "unreadable");
-			}
-			continue;
-		}
-		upatch_header_name(&u, name);
-		hex_encode(u.hdr.payload_sha256, 32, payload_hex);
-		type = upatch_is_unload(&u) ? "unload" : "load";
-		payload_type = upatch_type_str(&u);
-		loaded = u.hdr.type == UPATCH_TYPE_JAVA ?
-			 java_agent_loaded(name) : upatch_pinned(name);
-		upatch_close(&u);
-		if (loaded < 0) {
-			pr_err("upatch list: cannot read the pins of %s: %s",
-			       name, strerror(-loaded));
+		if (row->err || row->loaded < 0)
 			ret = 1;
-		}
-
-		if (json) {
-			json_obj_open(&e);
-			json_kv_string(&e, "name", name);
-			json_kv_string(&e, "type", type);
-			json_kv_string(&e, "payload_type", payload_type);
-			if (loaded < 0)
-				json_kv_null(&e, "loaded");
-			else
-				json_kv_bool(&e, "loaded", loaded);
-			json_kv_bool(&e, "archived", 1);
-			json_kv_string(&e, "payload_sha256", payload_hex);
-			json_obj_close(&e);
-		} else {
-			row = list_row_new(rows, &n_rows, name);
-			if (loaded < 0)
-				row->loaded = "?";
-			else
-				row->loaded = loaded ? "yes" : "no";
-			row->type = type;
-			row->kind = payload_type;
-			memcpy(row->payload, payload_hex, 16);
-			memcpy(row->payload + 16, "..", 3);
-		}
+		n_rows++;
 	}
 
 	for (i = 0; i < na; i++) {
-		char persist[1024];
+		char persist[PATH_MAX];
 		char raw_name[UPATCH_NAME_MAX + 1];
-		const char *nm = active[i]->d_name;
 		struct stat st;
 
-		if (upatch_name_from_bpffs(raw_name, sizeof(raw_name), nm))
+		if (upatch_name_from_bpffs(raw_name, sizeof(raw_name),
+					   active[i]->d_name))
 			continue;
 		if (strsprintf(persist, sizeof(persist), "%s/%s.upatch",
 			       UPATCHES_DIR, raw_name) < 0)
 			continue;
 		if (stat(persist, &st) == 0)
 			continue;
-
-		if (json) {
-			json_obj_open(&e);
-			json_kv_string(&e, "name", raw_name);
-			json_kv_null(&e, "type");
-			json_kv_bool(&e, "loaded", 1);
-			json_kv_bool(&e, "archived", 0);
-			json_kv_null(&e, "payload_sha256");
-			json_obj_close(&e);
-		} else {
-			struct list_row *row;
-
-			row = list_row_new(rows, &n_rows, raw_name);
-			row->loaded = "yes";
-			row->type = "-";
-			row->kind = "-";
-			strscpy_literal(row->payload,
-					"not archived, gone at reboot");
-		}
+		list_pinned(raw_name, &rows[n_rows++]);
 	}
 
-	if (!json && np == 0 && na == 0)
-		printf("  none\n");
-	else if (!json && n_rows)
-		list_rows_print(rows, n_rows);
-
 	if (json) {
-		json_arr_close(&e);
-		json_obj_close(&e);
-		if (e.err) {
-			fprintf(stderr, "upatch list: json encode failed: %s\n",
-				strerror(-e.err));
+		if (list_rows_json(rows, n_rows))
 			ret = 1;
-		} else {
-			printf("%s\n", jbuf);
-		}
+	} else {
+		list_rows_print(rows, n_rows);
 	}
 
 out:
 	for (i = 0; i < np; i++)
 		libc_free(persisted[i]);
 	libc_free(persisted);
-	for (j = 0; j < na; j++)
-		libc_free(active[j]);
+	for (i = 0; i < na; i++)
+		libc_free(active[i]);
 	libc_free(active);
-	xfree(jbuf, 65536);
 	xfree(rows, size_mul((size_t)np + (size_t)na, sizeof(*rows)));
 	return ret;
 }

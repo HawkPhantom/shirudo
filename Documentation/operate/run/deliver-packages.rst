@@ -278,9 +278,9 @@ Install a package
    .. code-block:: console
 
       target# shirudo upatch list
-      Archived upatches (/var/lib/shirudo/upatches):
-        NAME                      LOADED  TYPE    KIND  PAYLOAD
-        shirudo-test-basic        yes     load    bpf   8aee7072a1a15e4d..
+      Upatches (1):
+        NAME                      LOADED  ARCHIVED  TYPE    KIND  PAYLOAD
+        shirudo-test-basic        yes     yes       load    bpf   8aee7072a1a15e4d..
 
    This target holds one upatch, loaded by hand. A package's upatches
    appear the same way, one line each.

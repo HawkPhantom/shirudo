@@ -27,7 +27,7 @@ to that command brings in line.
 | Verifier log size the writer set | `Log buffer size:` | | `log_buffer_size` | `upatch info` | `log_buf_sz` in the header, as the format names it |
 | Size of the file | `File size:` | | `file_size` | `upatch info` | |
 | Whether it is loaded | `Loaded:` | LOADED | `loaded` | `upatch list` | |
-| Whether it is archived | `Archived:` | | `archived` | `upatch list` | |
+| Whether it is archived | `Archived:` | ARCHIVED | `archived` | `upatch list` | |
 | Where a program attaches | `Location:` | LOCATION | `location` | `upatch get`, `status` | |
 | Runs the kernel skipped | `Missed runs:` | MISSED | `missed_runs` | `upatch get`, `status` | |
 | Kernel program ID | `Program ID:` | PROGRAM ID | `program_id` | `upatch get` | |

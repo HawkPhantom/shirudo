@@ -113,9 +113,9 @@ Publish and deliver kernel-obs
    .. code-block:: console
 
       target# shirudo upatch list
-      Archived upatches (/var/lib/shirudo/upatches):
-        NAME                      LOADED  TYPE    KIND  PAYLOAD
-        kernel-obs                yes     load    bpf   c96d3d59730d5aa1..
+      Upatches (1):
+        NAME                      LOADED  ARCHIVED  TYPE    KIND  PAYLOAD
+        kernel-obs                yes     yes       load    bpf   c96d3d59730d5aa1..
       target# shirudo upatch map kernel-obs
       Pinned maps (9):
         UPATCH                    MAP         TYPE          MAX ENTRIES
@@ -276,7 +276,7 @@ Stop observing
    .. code-block:: console
 
       target# shirudo upatch list
-      Archived upatches (/var/lib/shirudo/upatches):
+      Upatches (0):
         none
       target# shirudo upatch map
       Pinned maps (0):

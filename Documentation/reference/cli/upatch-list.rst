@@ -27,23 +27,28 @@ Description
 
 ``list`` reads the archive ``/var/lib/shirudo/upatches/*.upatch``, which
 ``init`` restores at boot, and the pin directories under
-``/run/shirudo/bpffs/upatches/``:
+``/run/shirudo/bpffs/upatches/``, and prints ``Upatches (<n>):`` with a
+row for each archived artifact and each pinned upatch without one:
 
-- one row per archived artifact: its name, ``LOADED`` ``yes``, ``no``
-  or ``?``, its type (``load`` or ``unload``), its payload kind (``bpf``
-  or ``java``) and the first 16 hexadecimal characters of its payload
-  digest. A BPF upatch is loaded while it has a pin directory, as
-  ``status`` lists it, whatever programs it attaches: a upatch of
-  serializers and maps alone is loaded too. A Java upatch is loaded
-  while its installed jar is the archived one.
-- one row per pinned upatch without an archive copy, marked
-  ``not archived, gone at reboot``
+- ``NAME``.
+- ``LOADED``: ``yes``, ``no`` or ``?``. A BPF upatch is loaded while it
+  has a pin directory, as ``status`` lists it, whatever programs it
+  attaches: a upatch of serializers and maps alone is loaded too. A Java
+  upatch is loaded while its installed jar is the archived one.
+- ``ARCHIVED``: ``yes``, or ``no`` for a upatch loaded without an
+  archive copy, which is gone at the next boot.
+- ``TYPE``: ``load`` or ``unload``.
+- ``KIND``: the payload kind, ``bpf`` or ``java``.
+- ``PAYLOAD``: the first 16 hexadecimal characters of the payload
+  digest, from the archive or, for a upatch without one, from its pin.
 
-An archived artifact that cannot be read is listed as ``unreadable``.
-An archived upatch whose pin directory cannot be read, for a reason
-other than its absence, has ``LOADED`` ``?``: ``list`` reports ``upatch
-list: cannot read the pins of <name>`` with the error, lists the other
-upatches and exits 1.
+A value that cannot be read is ``?``. An archived artifact that cannot
+be read keeps the name of its file, ``upatch list: cannot read <path>:
+<error>`` says why, and the other columns are ``?``. An archived upatch
+whose pin directory cannot be read, for a reason other than its absence,
+has ``LOADED`` ``?``, and ``list`` reports ``upatch list: cannot read
+the pins of <name>`` with the error. Either way, ``list`` lists the
+other upatches and exits 1.
 The ``NAME`` column is as wide as the longest name it holds, and 24
 characters at least.
 
@@ -61,12 +66,11 @@ Options
    * - ``--json``
      - none
      - off
-     - Print one JSON object: ``schema`` (1) and ``upatches``, a list of
-       ``name``, ``type``, ``payload_type``, ``loaded``, ``archived`` and
-       ``payload_sha256``. A upatch without an archive has ``type`` and
-       ``payload_sha256`` ``null`` and no ``payload_type``. ``loaded`` is
-       ``null`` for an archived upatch whose pin directory cannot be
-       read.
+     - Print one JSON document: ``schema`` (1) and ``upatches``, one
+       object per row with ``name``, ``loaded``, ``archived``, ``type``,
+       ``payload_type``, ``payload_sha256`` and ``error``. A value that
+       cannot be read is ``null``; ``error`` is ``null`` unless the
+       archived artifact cannot be read, and then says why.
 
 Exit status
 -----------
@@ -80,9 +84,9 @@ Exit status
    * - 0
      - The list was printed.
    * - 1
-     - The pin directory of an archived upatch could not be read: the
-       list was printed, with ``LOADED`` ``?`` for that upatch. Or the
-       JSON document could not be built.
+     - An archived artifact or the pin directory of an archived upatch
+       could not be read: the list was printed, with ``?`` for what
+       could not be read. Or the JSON document could not be built.
    * - 2
      - A usage error: an unknown option, ``--json`` given twice, or an
        argument.
@@ -95,16 +99,16 @@ List the upatches of a target with one loaded upatch:
 .. code-block:: console
 
    target# shirudo upatch list
-   Archived upatches (/var/lib/shirudo/upatches):
-     NAME                      LOADED  TYPE    KIND  PAYLOAD
-     shirudo-test-basic        yes     load    bpf   8aee7072a1a15e4d..
+   Upatches (1):
+     NAME                      LOADED  ARCHIVED  TYPE    KIND  PAYLOAD
+     shirudo-test-basic        yes     yes       load    bpf   8aee7072a1a15e4d..
 
 The same target after the unload:
 
 .. code-block:: console
 
    target# shirudo upatch list
-   Archived upatches (/var/lib/shirudo/upatches):
+   Upatches (0):
      none
 
 Related

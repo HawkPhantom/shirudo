@@ -181,9 +181,9 @@ Block the kernel flaw
    .. code-block:: console
 
       target# shirudo upatch list
-      Archived upatches (/var/lib/shirudo/upatches):
-        NAME                             LOADED  TYPE    KIND  PAYLOAD
-        cve-2026-31431-alg-splice-block  yes     load    bpf   42dc3be289a0f3d7..
+      Upatches (1):
+        NAME                             LOADED  ARCHIVED  TYPE    KIND  PAYLOAD
+        cve-2026-31431-alg-splice-block  yes     yes       load    bpf   42dc3be289a0f3d7..
 
    ``shirudo-bpm-tree-sync.timer`` ran ``shirudo bpm tree sync``, which
    fetched the tree, verified its signature against the sealed keyring,
@@ -239,10 +239,10 @@ Guard the JVM
    .. code-block:: console
 
       target# shirudo upatch list
-      Archived upatches (/var/lib/shirudo/upatches):
-        NAME                             LOADED  TYPE    KIND  PAYLOAD
-        cve-2026-31431-alg-splice-block  yes     load    bpf   42dc3be289a0f3d7..
-        java-base64                      yes     load    java  fea9e483dd384ec7..
+      Upatches (2):
+        NAME                             LOADED  ARCHIVED  TYPE    KIND  PAYLOAD
+        cve-2026-31431-alg-splice-block  yes     yes       load    bpf   42dc3be289a0f3d7..
+        java-base64                      yes     yes       load    java  fea9e483dd384ec7..
 
    A Java upatch is a signed agent jar. The target verified it as it
    verifies a BPF upatch, sealed the jar and named it in
@@ -283,7 +283,7 @@ Take the shields back
    .. code-block:: console
 
       target# shirudo upatch list
-      Archived upatches (/var/lib/shirudo/upatches):
+      Upatches (0):
         none
       target# sh /workspace/shirudo/testing/end2end/guarded-jvm.sh /workspace/shirudo/upatches/test/badDecoder.jar
       badDecoder: no guard, the JDK refused: Last unit does not have enough valid bits
