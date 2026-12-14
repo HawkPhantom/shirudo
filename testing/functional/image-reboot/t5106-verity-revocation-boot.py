@@ -48,7 +48,7 @@ def main():
         signer.check_members(signer.keyring())
         require(not PIN.exists() and not ARCHIVE.exists(),
                 "stale upatch of the boot signer")
-        config.run("load", "upatch", "load", revocation.UPATCH, "--no-precheck")
+        config.run("load", "upatch", "load", revocation.UPATCH)
         require((PIN / "link").exists() and ARCHIVE.is_file(),
                 "upatch not installed")
         revocation.snapshot("loaded", 2)
@@ -105,7 +105,7 @@ def main():
     elif mode == "refused":
         before = revocation.snapshot("before-refused", 1)
         config.run("revoked-load", "upatch", "load", revocation.UPATCH,
-                   "--no-precheck", success=False)
+                   success=False)
         require(not PIN.exists() and not ARCHIVE.exists(),
                 "a refused load left a pin or an archive")
         require(before == revocation.snapshot("refused", 1),

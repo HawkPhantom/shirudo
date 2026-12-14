@@ -20,7 +20,7 @@ LOAD="$FIXTURES/$NAME.upatch"
 UNLOAD="$FIXTURES/$NAME.unload.upatch"
 DIR="/run/shirudo/bpffs/upatches/$NAME"
 WORK=$(mktemp -d)
-trap 'if [ -e "$DIR/link_0" ]; then "$SHIRUDO_BIN" upatch unload "$UNLOAD" --no-precheck >/dev/null 2>&1 || true; fi; rm -rf "$WORK"' EXIT
+trap 'if [ -e "$DIR/link_0" ]; then "$SHIRUDO_BIN" upatch unload "$UNLOAD" >/dev/null 2>&1 || true; fi; rm -rf "$WORK"' EXIT
 
 for fixture in "$LOAD" "$UNLOAD"; do
 	[ -s "$fixture" ] || test_skip_all "missing sleepable fixture: $fixture"
@@ -46,7 +46,7 @@ test_expect_success 'the path does not exist before the load' '
 '
 
 test_expect_success 'the three links are pinned' '
-	"$SHIRUDO_BIN" upatch load "$LOAD" --no-precheck >/dev/null 2>&1 &&
+	"$SHIRUDO_BIN" upatch load "$LOAD" >/dev/null 2>&1 &&
 	[ -e "$DIR/link_0" ] && [ -e "$DIR/link_1" ] && [ -e "$DIR/link_2" ]
 '
 
@@ -88,7 +88,7 @@ PY
 '
 
 test_expect_success 'unload removes the links and the refusal' '
-	"$SHIRUDO_BIN" upatch unload "$UNLOAD" --no-precheck >/dev/null 2>&1 &&
+	"$SHIRUDO_BIN" upatch unload "$UNLOAD" >/dev/null 2>&1 &&
 	[ ! -e "$DIR/link_0" ] && [ ! -e "$DIR/link_2" ] &&
 	status=0 &&
 	{ change_dir "$TEST_PATH" || status=$?; } &&

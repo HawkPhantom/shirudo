@@ -17,7 +17,7 @@ BOGUS="/tmp/shirudo-nonexistent-$$.upatch"
 
 test_expect_success 'mismatched --expect-version-id -> version_mismatch' '
 	cat=$($SHIRUDO_BIN upatch load "$BOGUS" \
-	      --expect-version-id=deadbeefdeadbeef --no-precheck --report=- \
+	      --expect-version-id=deadbeefdeadbeef --report=- \
 	      2>/dev/null | report_field category) &&
 	[ "$cat" = "version_mismatch" ]
 '
@@ -26,7 +26,7 @@ test_expect_success 'matching --expect-version-id passes the version gate' '
 	vid=$($SHIRUDO_BIN status --json 2>/dev/null | report_field version_id) &&
 	[ -n "$vid" ] &&
 	cat=$($SHIRUDO_BIN upatch load "$BOGUS" --expect-version-id="$vid" \
-	      --no-precheck --report=- 2>/dev/null | report_field category) &&
+	      --report=- 2>/dev/null | report_field category) &&
 	[ "$cat" != "version_mismatch" ]
 '
 

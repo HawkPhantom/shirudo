@@ -35,7 +35,7 @@ cp "$HELPER" "$WORK/socket-a"
 cp "$HELPER" "$WORK/socket-b"
 chmod 0755 "$WORK"/*
 
-"$SHIRUDO_BIN" upatch load "$LOAD" --no-precheck >/dev/null 2>&1 ||
+"$SHIRUDO_BIN" upatch load "$LOAD" >/dev/null 2>&1 ||
 	exit 1
 if "$WORK/unlabeled" verify; then
 	UNLABELED_RESULT=ok
@@ -45,6 +45,6 @@ fi
 "$WORK/exec-1" run "$UNLABELED_RESULT" || exit 1
 "$SHIRUDO_BIN" attest --nonce="$NONCE" --output="$OUT/evidence.json" ||
 	exit 1
-"$SHIRUDO_BIN" upatch unload "$UNLOAD" --no-precheck >/dev/null 2>&1 ||
+"$SHIRUDO_BIN" upatch unload "$UNLOAD" >/dev/null 2>&1 ||
 	exit 1
 "$POLICY_PROBE" remove-policy "$WORK/exec-1" || exit 1

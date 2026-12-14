@@ -41,7 +41,7 @@ case ${SHIRUDO_TEST_BOOT:-1} in
 	mkdir -p "${TARGET%/*}"
 	cp "$SHIRUDO_TEST_FIXTURES_DIR/shirudo-test-uprobe-target" "$TARGET"
 	test_expect_success 'a load probes and labels a file of the root disk' '
-		"$SHIRUDO_BIN" upatch load "$LOAD" --no-precheck &&
+		"$SHIRUDO_BIN" upatch load "$LOAD" &&
 		[ -e "$PIN" ] &&
 		"$TARGET" &&
 		[ "$(hits)" = "1 1" ]
@@ -55,8 +55,7 @@ case ${SHIRUDO_TEST_BOOT:-1} in
 	;;
 2)
 	restore() {
-		"$SHIRUDO_BIN" upatch unload "$UNLOAD" --no-precheck \
-			>/dev/null 2>&1 || true
+		"$SHIRUDO_BIN" upatch unload "$UNLOAD" >/dev/null 2>&1 || true
 		rm -rf "${TARGET%/*}"
 	}
 	trap restore EXIT HUP INT TERM

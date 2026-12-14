@@ -18,7 +18,7 @@ export SHIRUDO_TEST_OTEL_PORT=5444
 restore() {
 	[ -n "$SERVER" ] && kill "$SERVER" >/dev/null 2>&1 || true
 	[ -n "$SERVER" ] && wait "$SERVER" 2>/dev/null || true
-	if [ -e "$PIN" ]; then "$SHIRUDO_BIN" upatch unload "$UNLOAD" --no-precheck >/dev/null 2>&1 || true; fi
+	if [ -e "$PIN" ]; then "$SHIRUDO_BIN" upatch unload "$UNLOAD" >/dev/null 2>&1 || true; fi
 	rm -rf "$JSON_DIR" "$WORK"
 }
 trap restore EXIT
@@ -62,7 +62,7 @@ assert sum(p.endswith("/v1/metrics") for p in meta["paths"]) == 2
 PY
 
 test_expect_success '--all exports one detailed JSON record per loaded map' '
-	"$SHIRUDO_BIN" upatch load "$LOAD" --no-precheck >/dev/null 2>&1 &&
+	"$SHIRUDO_BIN" upatch load "$LOAD" >/dev/null 2>&1 &&
 	"$SHIRUDO_BIN" upatch map --all --json="$WORK/maps.ndjson" &&
 	python3 "$WORK/check-maps.py" "$WORK/maps.ndjson" "$NAME"
 '

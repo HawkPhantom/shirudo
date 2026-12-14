@@ -38,8 +38,7 @@ HAVE_KPROBE=0
 restore() {
 	! mountpoint -q "$KPROBE_TYPE" || umount "$KPROBE_TYPE" || true
 	for f in "$NF" "$CG" "$KP"; do
-		"$SHIRUDO_BIN" upatch unload "${f%.upatch}.unload.upatch" \
-			--no-precheck >/dev/null 2>&1 || true
+		"$SHIRUDO_BIN" upatch unload "${f%.upatch}.unload.upatch" >/dev/null 2>&1 || true
 	done
 	rmdir /sys/fs/cgroup/t6116 2>/dev/null || true
 	rm -rf "$WORK"
@@ -47,11 +46,11 @@ restore() {
 trap restore EXIT
 
 category() {
-	"$@" --no-precheck --report=- 2>/dev/null | report_field category
+	"$@" --report=- 2>/dev/null | report_field category
 }
 
 test_expect_success 'a netfilter load in another network namespace is refused' '
-	[ "$(unshare -n "$SHIRUDO_BIN" upatch load "$NF" --no-precheck \
+	[ "$(unshare -n "$SHIRUDO_BIN" upatch load "$NF" \
 		--report=- 2>/dev/null | report_field category)" = attach_scope_mismatch ] &&
 	[ ! -e "$B/shirudo-test-scope-netfilter" ]
 '
@@ -64,7 +63,7 @@ test_expect_success 'a cgroup_skb load under a cgroup namespace root is refused'
 	mkdir -p "$WORK" /sys/fs/cgroup/t6116 &&
 	cat >"$WORK/inner.sh" <<-EOF &&
 	umount /sys/fs/cgroup && mount -t cgroup2 cgroup2 /sys/fs/cgroup || exit 1
-	exec "$SHIRUDO_BIN" upatch load "$CG" --no-precheck --report=-
+	exec "$SHIRUDO_BIN" upatch load "$CG" --report=-
 	EOF
 	cat >"$WORK/cgns.sh" <<-EOF &&
 	echo \$\$ >/sys/fs/cgroup/t6116/cgroup.procs

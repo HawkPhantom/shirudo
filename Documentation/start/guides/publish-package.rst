@@ -145,7 +145,6 @@ none, so here the target installs by direct reference.
    .. code-block:: console
 
       target# BPM_OCI_SCHEME=http shirudo bpm install oci://10.0.2.2:5000/example/hello:1.0.0
-      upatch load: --no-precheck, pre-flight state check skipped
       upatch load: signed loader accepted, keyring 272801410, 124 instructions
       upatch load: loader ran, 0 maps and 1 programs
       upatch load: program 0 (fentry) pinned at /run/shirudo/bpffs/upatches/hello/link
@@ -158,8 +157,8 @@ none, so here the target installs by direct reference.
    manifest. It refuses the package unless the package's certificate
    holds the same public key as the target's
    ``/var/lib/shirudo/keys/cert.der``. Then it loads every upatch in the
-   package as ``shirudo upatch load --no-precheck`` does: the kernel checks
-   each signature and the target measures each load.
+   package as ``shirudo upatch load`` does without its pre-flight checks:
+   the kernel checks each signature and the target measures each load.
 
 2. List the installed packages:
 
@@ -196,7 +195,6 @@ Remove it
    .. code-block:: console
 
       target# shirudo bpm uninstall hello
-      upatch unload: --no-precheck, pre-flight state check skipped
       upatch unload: signed loader accepted, keyring 272801410, 165 instructions
       upatch unload: hello carries the directive's payload
       upatch unload: hello measured, register f4f9b2f7cb9b442d78acc3b0527ad79a4cf9dd1eae1eaedffce9263c53571c05

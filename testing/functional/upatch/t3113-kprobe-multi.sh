@@ -19,13 +19,13 @@ UNLOAD="$FIXTURES/$NAME.unload.upatch"
 MISSING="$FIXTURES/shirudo-test-kprobe-multi-missing.upatch"
 DIR="/run/shirudo/bpffs/upatches/$NAME"
 WORK=$(mktemp -d)
-trap 'if [ -e "$DIR/link_0" ]; then "$SHIRUDO_BIN" upatch unload "$UNLOAD" --no-precheck >/dev/null 2>&1 || true; fi; rm -rf "$WORK"' EXIT
+trap 'if [ -e "$DIR/link_0" ]; then "$SHIRUDO_BIN" upatch unload "$UNLOAD" >/dev/null 2>&1 || true; fi; rm -rf "$WORK"' EXIT
 
 for fixture in "$LOAD" "$UNLOAD" "$MISSING"; do
 	[ -s "$fixture" ] || test_skip_all "missing kprobe multi fixture: $fixture"
 done
 
-"$SHIRUDO_BIN" upatch load "$LOAD" --no-precheck >"$WORK/load.log" 2>&1 ||
+"$SHIRUDO_BIN" upatch load "$LOAD" >"$WORK/load.log" 2>&1 ||
 	test_skip_all "kernel does not support this kprobe.multi load"
 
 test_expect_success 'both links are pinned' '
@@ -79,13 +79,13 @@ PY
 '
 
 test_expect_success 'unload removes the links' '
-	"$SHIRUDO_BIN" upatch unload "$UNLOAD" --no-precheck >/dev/null 2>&1 &&
+	"$SHIRUDO_BIN" upatch unload "$UNLOAD" >/dev/null 2>&1 &&
 	[ ! -e "$DIR/link_0" ] && [ ! -e "$DIR/link_1" ]
 '
 
 test_expect_success 'a name the kernel lacks fails the link as a missing target' '
 	status=0 &&
-	{ "$SHIRUDO_BIN" upatch load "$MISSING" --no-precheck \
+	{ "$SHIRUDO_BIN" upatch load "$MISSING" \
 		--report="$WORK/report.json" >/dev/null 2>&1 || status=$?; } &&
 	[ "$status" = 1 ] &&
 	[ "$(report_field category <"$WORK/report.json")" = attach_target_missing ] &&

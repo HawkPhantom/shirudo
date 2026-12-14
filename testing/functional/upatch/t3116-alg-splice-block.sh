@@ -21,8 +21,7 @@ PIN="/run/shirudo/bpffs/upatches/$NAME/link"
 
 restore() {
 	if [ -e "$PIN" ]; then
-		"$SHIRUDO_BIN" upatch unload "$UNLOAD" --no-precheck \
-			>/dev/null 2>&1 || true
+		"$SHIRUDO_BIN" upatch unload "$UNLOAD" >/dev/null 2>&1 || true
 	fi
 	rm -f "/var/lib/shirudo/upatches/$NAME.upatch"
 }
@@ -41,7 +40,7 @@ test_expect_success 'a zero-copy splice into AF_ALG is allowed before the load' 
 '
 
 test_expect_success 'the mitigation loads' '
-	"$SHIRUDO_BIN" upatch load "$LOAD" --no-precheck >/dev/null 2>&1 &&
+	"$SHIRUDO_BIN" upatch load "$LOAD" >/dev/null 2>&1 &&
 	[ -e "$PIN" ]
 '
 
@@ -54,7 +53,7 @@ test_expect_success 'a socket of another family is unaffected' '
 '
 
 test_expect_success 'the unload lets the splice through again' '
-	"$SHIRUDO_BIN" upatch unload "$UNLOAD" --no-precheck >/dev/null 2>&1 &&
+	"$SHIRUDO_BIN" upatch unload "$UNLOAD" >/dev/null 2>&1 &&
 	[ ! -e "$PIN" ] &&
 	[ "$(python3 "$PROBE" 2>/dev/null </dev/null)" = SPLICE_OK ]
 '

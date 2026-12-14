@@ -80,7 +80,7 @@ PY
 }
 
 category() {
-	"$SHIRUDO_BIN" "$@" --no-precheck --report=- 2>/dev/null | report_field category
+	"$SHIRUDO_BIN" "$@" --report=- 2>/dev/null | report_field category
 }
 
 test_expect_success 'the kernel refuses a load whose kprobe symbol was edited' '

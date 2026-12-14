@@ -35,7 +35,7 @@ cleanup() {
 	result=$?
 	trap - EXIT
 	if [ -e "$PIN" ]; then
-		"$SHIRUDO_BIN" upatch unload "$UNLOAD" --no-precheck || result=1
+		"$SHIRUDO_BIN" upatch unload "$UNLOAD" || result=1
 	fi
 	rm -f "$W/status.json" "$W/preopened.log" "$W/cphash.log" || result=1
 	rmdir "$W" || result=1
@@ -95,13 +95,13 @@ test_expect_success 'an unrelated NV index passes the LSM check' '
 
 test_expect_success 'trusted loads still measure around a denied extension' '
 	before=$(writer_chain) &&
-	"$SHIRUDO_BIN" upatch load "$LOAD" --no-precheck &&
+	"$SHIRUDO_BIN" upatch load "$LOAD" &&
 	[ -e "$PIN" ] &&
 	loaded=$(writer_chain) &&
 	[ "$loaded" != "$before" ] &&
 	./helper/test-nv-writer raw-extend /dev/tpmrm0 &&
 	[ "$(writer_chain)" = "$loaded" ] &&
-	"$SHIRUDO_BIN" upatch unload "$UNLOAD" --no-precheck &&
+	"$SHIRUDO_BIN" upatch unload "$UNLOAD" &&
 	[ ! -e "$PIN" ] &&
 	after=$(writer_chain) &&
 	[ "$after" != "$loaded" ]

@@ -52,7 +52,7 @@ mount --bind /run/shirudo/runtime "$W/run/shirudo/runtime"
 mount --bind /run/shirudo/config "$W/run/shirudo/config"
 cp "$W/pending" "$W/run/shirudo/eventlog.pending"
 mount --rbind "$W/run" /run
-"$RUNTIME" upatch load --no-precheck "$W/bad.upatch" >"$W/out" 2>&1 || :
+"$RUNTIME" upatch load "$W/bad.upatch" >"$W/out" 2>&1 || :
 EOF
 mkdir -p "$W/run"
 
@@ -69,8 +69,7 @@ test_expect_success 'and its record never reaches the eventlog' '
 test_expect_success 'another boot ID bound over /proc changes nothing either' '
 	echo 00000000-0000-0000-0000-000000000000 >"$W/boot_id" &&
 	unshare -m sh -c "mount --bind \"$W/boot_id\" /proc/sys/kernel/random/boot_id &&
-		\"$RUNTIME\" upatch load --no-precheck \"$W/bad.upatch\"" \
-		>"$W/out" 2>&1 || :
+		\"$RUNTIME\" upatch load \"$W/bad.upatch\"" >"$W/out" 2>&1 || :
 	! grep -q "was pinned without a record" "$W/out" &&
 	[ -e "$PINDIR/link" ] &&
 	[ -s "$ARCHIVE" ]

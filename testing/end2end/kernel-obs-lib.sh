@@ -21,14 +21,13 @@ kernel_obs_unload()
 {
 	if [ -e "/run/shirudo/bpffs/upatches/$1/link_0" ] ||
 	   [ -e "/run/shirudo/bpffs/upatches/$1/link" ]; then
-		"$SHIRUDO_BIN" upatch unload "$2" --no-precheck \
-			>/dev/null 2>&1 || true
+		"$SHIRUDO_BIN" upatch unload "$2" >/dev/null 2>&1 || true
 	fi
 }
 
 kernel_obs_load()
 {
-	if "$SHIRUDO_BIN" upatch load "$1" --no-precheck --report=- \
+	if "$SHIRUDO_BIN" upatch load "$1" --report=- \
 		>"$WORK/load.log" 2>&1; then
 		return 0
 	fi

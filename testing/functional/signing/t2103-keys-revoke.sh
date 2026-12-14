@@ -37,7 +37,7 @@ events_of_type() {
 
 test_expect_success 'the upatch signed by the second key is loaded' '
 	if ! [ -e "$OWN_PIN" ]; then
-		"$SHIRUDO_BIN" upatch load "$OWN" --no-precheck >/dev/null 2>&1
+		"$SHIRUDO_BIN" upatch load "$OWN" >/dev/null 2>&1
 	fi &&
 	[ -e "$OWN_PIN" ] && [ -s "$ARCHIVE" ]
 '

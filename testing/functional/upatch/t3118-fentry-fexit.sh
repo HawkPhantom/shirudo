@@ -20,14 +20,14 @@ LOAD="$FIXTURES/$NAME.upatch"
 UNLOAD="$FIXTURES/$NAME.unload.upatch"
 DIR="/run/shirudo/bpffs/upatches/$NAME"
 WORK=$(mktemp -d)
-trap 'if [ -e "$DIR/link_0" ]; then "$SHIRUDO_BIN" upatch unload "$UNLOAD" --no-precheck >/dev/null 2>&1 || true; fi; rm -rf "$WORK"' EXIT
+trap 'if [ -e "$DIR/link_0" ]; then "$SHIRUDO_BIN" upatch unload "$UNLOAD" >/dev/null 2>&1 || true; fi; rm -rf "$WORK"' EXIT
 
 for fixture in "$LOAD" "$UNLOAD"; do
 	[ -s "$fixture" ] || test_skip_all "missing fentry and fexit fixture: $fixture"
 done
 
 test_expect_success 'both links are pinned, and the load names each kind' '
-	"$SHIRUDO_BIN" upatch load "$LOAD" --no-precheck >"$WORK/load.log" 2>&1 &&
+	"$SHIRUDO_BIN" upatch load "$LOAD" >"$WORK/load.log" 2>&1 &&
 	[ -e "$DIR/link_0" ] && [ -e "$DIR/link_1" ] &&
 	grep -q "program 0 (fentry) pinned at $DIR/link_0" "$WORK/load.log" &&
 	grep -q "program 1 (fexit) pinned at $DIR/link_1" "$WORK/load.log"
@@ -86,7 +86,7 @@ PY
 '
 
 test_expect_success 'unload removes the links' '
-	"$SHIRUDO_BIN" upatch unload "$UNLOAD" --no-precheck >/dev/null 2>&1 &&
+	"$SHIRUDO_BIN" upatch unload "$UNLOAD" >/dev/null 2>&1 &&
 	[ ! -e "$DIR/link_0" ] && [ ! -e "$DIR/link_1" ]
 '
 

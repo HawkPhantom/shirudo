@@ -92,7 +92,7 @@ def main():
         before = config.load("before")
         info = json.loads(config.run("upatch-info", "upatch", "info", UPATCH, "--json"))
         config.save("upatch", info)
-        config.run("load", "upatch", "load", UPATCH, "--no-precheck")
+        config.run("load", "upatch", "load", UPATCH)
         require((PIN / "link").exists() and ARCHIVE.is_file(), "upatch not installed")
         after = snapshot("loaded", 2)
         require(before["config"] == after["config"], "load changed CONFIG")
@@ -103,7 +103,7 @@ def main():
             subprocess.run(["ip", "link", "set", device, "up"], check=True)
         xdp_info = json.loads(config.run("xdp-info", "upatch", "info",
                                          XDP_UPATCH, "--json"))
-        config.run("xdp-load", "upatch", "load", XDP_UPATCH, "--no-precheck")
+        config.run("xdp-load", "upatch", "load", XDP_UPATCH)
         require((XDP_PIN / "link_0").exists() and XDP_ARCHIVE.is_file(),
                 "XDP upatch not installed")
         attached = []
@@ -141,7 +141,7 @@ def main():
                 "revocation removed the wrong signer")
         revocation_extensions(before, after)
         config.run("revoked-load", "upatch", "load", UPATCH,
-                   "--no-precheck", success=False)
+                   success=False)
         repeat = snapshot("refused-load", 1)
         require(after == repeat, "refused load changed state")
     else:

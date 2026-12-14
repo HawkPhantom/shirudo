@@ -26,8 +26,7 @@ WORK=
 
 restore() {
 	if [ -e "$PIN" ]; then
-		"$SHIRUDO_BIN" upatch unload "$UNLOAD" --no-precheck \
-			>/dev/null 2>&1 || true
+		"$SHIRUDO_BIN" upatch unload "$UNLOAD" >/dev/null 2>&1 || true
 	fi
 	rm -rf "${TARGET%/*}" || true
 	[ -z "$WORK" ] || rm -rf "$WORK"
@@ -92,7 +91,7 @@ EOF
 }
 
 test_expect_success 'a loaded upatch covers the file it labels and probes' '
-	"$SHIRUDO_BIN" upatch load "$LOAD" --no-precheck &&
+	"$SHIRUDO_BIN" upatch load "$LOAD" &&
 	covered >"$WORK/got" &&
 	[ "$(sed -n 3p "$WORK/got")" = OK ] &&
 	[ "$(sed -n 5p "$WORK/got")" = 1 ] &&
@@ -121,8 +120,8 @@ test_expect_success 'another build in its place is told from a copy' '
 
 test_expect_success 'a load of the upatch again covers the file' '
 	replace_with "$BUILD" &&
-	"$SHIRUDO_BIN" upatch unload "$UNLOAD" --no-precheck &&
-	"$SHIRUDO_BIN" upatch load "$LOAD" --no-precheck &&
+	"$SHIRUDO_BIN" upatch unload "$UNLOAD" &&
+	"$SHIRUDO_BIN" upatch load "$LOAD" &&
 	covered >"$WORK/got" &&
 	[ "$(sed -n 3p "$WORK/got")" = OK ] &&
 	[ "$(sed -n 5p "$WORK/got")" = 1 ]

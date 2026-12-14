@@ -25,8 +25,7 @@ WORK=$(mktemp -d)
 
 cleanup() {
 	if [ -e "$PIN" ]; then
-		"$SHIRUDO_BIN" upatch unload "$UNLOAD" --no-precheck \
-			>/dev/null 2>&1 || true
+		"$SHIRUDO_BIN" upatch unload "$UNLOAD" >/dev/null 2>&1 || true
 	fi
 	rm -rf "$WORK"
 }
@@ -138,7 +137,7 @@ print(int(m["entries"][0]["sum"], 0))' "$1"
 }
 
 test_expect_success 'the detector loads with both of its programs pinned' '
-	"$SHIRUDO_BIN" upatch load "$LOAD" --no-precheck >/dev/null 2>&1 &&
+	"$SHIRUDO_BIN" upatch load "$LOAD" >/dev/null 2>&1 &&
 	[ -e "$PIN" ] &&
 	[ -e "$PIN1" ]
 '
@@ -164,7 +163,7 @@ test_expect_success 'an ordinary copying failing decrypt moves only activity' '
 '
 
 test_expect_success 'the detector unloads' '
-	"$SHIRUDO_BIN" upatch unload "$UNLOAD" --no-precheck >/dev/null 2>&1 &&
+	"$SHIRUDO_BIN" upatch unload "$UNLOAD" >/dev/null 2>&1 &&
 	[ ! -e "$PIN" ]
 '
 

@@ -163,8 +163,8 @@ made inside the test run, reach it with ``kernel`` true.
        the record. A failed copy or a refused extension undoes the load.
 
 ``shirudo bpm`` installs, upgrades and tree operations skip the
-pre-flight row (they pass ``--no-precheck``); the keyring comparison runs
-again inside the load, so those paths keep it.
+pre-flight row; the keyring comparison runs again inside the load, so
+those paths keep it.
 
 When the signed ``SHPL`` section is present, shirudo opens its pinned
 ``shirudo_task_policy`` and ``shirudo_sock_policy`` before the test run

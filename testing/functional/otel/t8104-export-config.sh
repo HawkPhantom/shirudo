@@ -46,8 +46,7 @@ cleanup() {
 	systemctl reset-failed shirudo-map-export.service >/dev/null 2>&1 || true
 	stop_sinks
 	if [ -e "$PIN" ]; then
-		"$SHIRUDO_BIN" upatch unload "$UNLOAD" --no-precheck \
-			>/dev/null 2>&1 || true
+		"$SHIRUDO_BIN" upatch unload "$UNLOAD" >/dev/null 2>&1 || true
 	fi
 	if [ "$TIMER_WAS_ACTIVE" = 1 ]; then
 		systemctl start shirudo-map-export.timer >/dev/null 2>&1 || true
@@ -115,7 +114,7 @@ PY
 test_expect_success 'the config names the endpoint, over the environment' '
 	sink "$CONFIG_PORT" config && sink 0 env &&
 	env_url="http://127.0.0.1:$(cat "$W/env.port")" &&
-	"$SHIRUDO_BIN" upatch load "$LOAD" --no-precheck >/dev/null 2>&1 &&
+	"$SHIRUDO_BIN" upatch load "$LOAD" >/dev/null 2>&1 &&
 	OTEL_EXPORTER_OTLP_ENDPOINT="$env_url" \
 	OTEL_EXPORTER_OTLP_LOGS_ENDPOINT="$env_url/v1/logs" \
 	OTEL_EXPORTER_OTLP_METRICS_ENDPOINT="$env_url/v1/metrics" \
@@ -140,8 +139,8 @@ test_expect_success 'the command line wins over the config' '
 stop_sinks
 
 test_expect_success 'with the collector down, a run of the service fails' '
-	"$SHIRUDO_BIN" upatch unload "$UNLOAD" --no-precheck >/dev/null 2>&1 &&
-	"$SHIRUDO_BIN" upatch load "$LOAD" --no-precheck >/dev/null 2>&1 &&
+	"$SHIRUDO_BIN" upatch unload "$UNLOAD" >/dev/null 2>&1 &&
+	"$SHIRUDO_BIN" upatch load "$LOAD" >/dev/null 2>&1 &&
 	! systemctl start shirudo-map-export.service 2>/dev/null &&
 	[ "$(systemctl show -p Result --value shirudo-map-export.service)" = exit-code ]
 '

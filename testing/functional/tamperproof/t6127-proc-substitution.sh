@@ -28,8 +28,7 @@ mkdir -p "$W"
 
 cleanup() {
 	if [ -e "$PIN" ]; then
-		"$SHIRUDO_BIN" upatch unload "$UNLOAD" --no-precheck \
-			>/dev/null 2>&1 || true
+		"$SHIRUDO_BIN" upatch unload "$UNLOAD" >/dev/null 2>&1 || true
 	fi
 	rm -rf "$W"
 }
@@ -64,15 +63,14 @@ mkdir -p "$W/proc"
 
 test_expect_success 'a load under a substituted /proc takes the image configuration' '
 	rc=0; unshare -m sh "$W/fake.sh" "$W" "$SHIRUDO_BIN" upatch load "$LOAD" \
-		--no-precheck >/dev/null 2>"$W/err" || rc=$?;
+		>/dev/null 2>"$W/err" || rc=$?;
 	! grep -q "eventlog.max_bytes=1" "$W/err" &&
 	[ "$rc" = 0 ] &&
 	[ -e "$PIN/link" ]
 '
 
 test_expect_success 'and the same unload under it' '
-	unshare -m sh "$W/fake.sh" "$W" "$SHIRUDO_BIN" upatch unload "$UNLOAD" \
-		--no-precheck >/dev/null 2>&1 &&
+	unshare -m sh "$W/fake.sh" "$W" "$SHIRUDO_BIN" upatch unload "$UNLOAD" >/dev/null 2>&1 &&
 	[ ! -e "$PIN" ]
 '
 

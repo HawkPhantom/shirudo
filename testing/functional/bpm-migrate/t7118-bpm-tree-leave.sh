@@ -51,8 +51,7 @@ cleanup()
 	for name in $MATCH $SKIP; do
 		[ ! -e "/run/shirudo/bpffs/upatches/$name/link" ] ||
 			"$SHIRUDO_BIN" upatch unload \
-				"$FIXTURES/$name.unload.upatch" \
-				--no-precheck >/dev/null 2>&1 || true
+				"$FIXTURES/$name.unload.upatch" >/dev/null 2>&1 || true
 	done
 	rm -rf "$WORK"
 }

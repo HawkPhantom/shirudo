@@ -98,8 +98,7 @@ cleanup()
 	clear_config || true
 	if [ -e "$MATCH_PIN" ]; then
 		"$SHIRUDO_BIN" upatch unload \
-			"$FIXTURES/shirudo-test-tree-match.unload.upatch" \
-			--no-precheck >/dev/null 2>&1 || true
+			"$FIXTURES/shirudo-test-tree-match.unload.upatch" >/dev/null 2>&1 || true
 	fi
 	tree_cleanup_config
 	rm -rf "$WORK"

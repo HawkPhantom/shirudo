@@ -80,7 +80,7 @@ assert r[\"cert_sha256\"] not in r[\"certs\"], r
 '
 
 test_expect_success 'a upatch signed by the second key loads' '
-	"$SHIRUDO_BIN" upatch load "$OWN" --no-precheck >/dev/null 2>&1 &&
+	"$SHIRUDO_BIN" upatch load "$OWN" >/dev/null 2>&1 &&
 	test -e "$OWN_PIN"
 '
 

@@ -38,9 +38,8 @@ the rest of the artifact in ``parse``, and then goes from
      - The ``--expect-version-id`` check, the signed-loader ABI check, the
        comparison of the ``.bpf`` keyring with the frozen record, the
        ``lsm_link`` pin, the ``--expect-chain`` comparison and the
-       ``eventlog.max_bytes`` check. ``--no-precheck`` skips the ABI,
-       ``lsm_link`` and ``--expect-chain`` checks, not the keyring
-       comparison.
+       ``eventlog.max_bytes`` check. The loads and unloads of ``bpm``
+       skip the ABI and ``lsm_link`` checks, not the keyring comparison.
    * - ``parse``
      - Reading and staging the artifact, the header checks, the upatch
        name, the signed name, ``payload_sha256`` against the loader and

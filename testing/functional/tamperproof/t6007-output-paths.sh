@@ -24,21 +24,21 @@ ln -s "$WORK/target" "$WORK/link"
 mkdir "$WORK/dir"
 
 test_expect_success 'a report is not written through a symbolic link' '
-	! $S upatch load "$WORK/missing.upatch" --no-precheck \
+	! $S upatch load "$WORK/missing.upatch" \
 		--report="$WORK/link" >/dev/null 2>"$WORK/err" &&
 	grep -q "report: open .*symbolic links" "$WORK/err" &&
 	[ "$(cat "$WORK/target")" = keep ]
 '
 
 test_expect_success 'a report is not written over a directory' '
-	! $S upatch load "$WORK/missing.upatch" --no-precheck \
+	! $S upatch load "$WORK/missing.upatch" \
 		--report="$WORK/dir" >/dev/null 2>"$WORK/err" &&
 	grep -q "^report: open" "$WORK/err" &&
 	[ -d "$WORK/dir" ]
 '
 
 test_expect_success 'a report is written to a plain path' '
-	! $S upatch load "$WORK/missing.upatch" --no-precheck \
+	! $S upatch load "$WORK/missing.upatch" \
 		--report="$WORK/report.json" >/dev/null 2>&1 &&
 	grep -q "\"category\":\"parser_rejected\"" "$WORK/report.json"
 '

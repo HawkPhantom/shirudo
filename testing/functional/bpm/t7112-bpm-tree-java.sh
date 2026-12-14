@@ -43,8 +43,7 @@ cleanup()
 {
 	tree_registry_stop
 	if [ -e "$ARCHIVE" ]; then
-		"$SHIRUDO_BIN" upatch unload "$FIXTURES/$NAME.unload.upatch" \
-			--no-precheck >/dev/null 2>&1 || true
+		"$SHIRUDO_BIN" upatch unload "$FIXTURES/$NAME.unload.upatch" >/dev/null 2>&1 || true
 	fi
 	tree_cleanup_config
 	rm -rf "$WORK"

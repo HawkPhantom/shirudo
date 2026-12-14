@@ -98,8 +98,8 @@ share.
 - The tests of a family share one VM in number order, and state under
   `/var/lib/shirudo` is sealed, so nothing a test leaves there goes
   away. Unload in the `EXIT` trap what the test loaded, with
-  `"$SHIRUDO_BIN" upatch unload <fixture>.unload.upatch --no-precheck`
-  as `t8101` does. A probe that may damage labeled state works on the scratch
+  `"$SHIRUDO_BIN" upatch unload <fixture>.unload.upatch` as `t8101`
+  does. A probe that may damage labeled state works on the scratch
   image of `t6111-seal-scratch.sh`, never on `/var/lib/shirudo`.
 - A target test never skips: `run-target-tests.sh` fails a test that
   prints `1..0 # SKIP` with `required target test was skipped`. Its

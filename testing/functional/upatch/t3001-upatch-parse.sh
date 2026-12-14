@@ -107,7 +107,7 @@ assert name == "a\x1b[2Jb\x9bc\ufffd", repr(name)
 PY
 '
 test_expect_success 'a refused load reports a name that is no UTF-8' '
-	! "$S" upatch load --no-precheck --report=- "$WORK/controls-in-name" \
+	! "$S" upatch load --report=- "$WORK/controls-in-name" \
 		>"$WORK/report.json" 2>"$WORK/report.err" &&
 	python3 - "$WORK/report.json" <<"PY"
 import json, sys

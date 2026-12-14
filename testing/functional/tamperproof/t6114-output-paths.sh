@@ -28,7 +28,7 @@ trap restore EXIT
 BEFORE=$(sha256sum "$EVENTLOG" | cut -d" " -f1)
 
 test_expect_success 'a load report is not written over the eventlog' '
-	! "$SHIRUDO_BIN" upatch load /nonexistent.upatch --no-precheck \
+	! "$SHIRUDO_BIN" upatch load /nonexistent.upatch \
 		--report="$EVENTLOG" >/dev/null 2>"$LINK.err" &&
 	grep -q "refusing to write sealed state" "$LINK.err" &&
 	[ "$(sha256sum "$EVENTLOG" | cut -d" " -f1)" = "$BEFORE" ]
@@ -36,14 +36,14 @@ test_expect_success 'a load report is not written over the eventlog' '
 
 test_expect_success 'a load report is not written through a link to the eventlog' '
 	ln -sf "$EVENTLOG" "$LINK" &&
-	! "$SHIRUDO_BIN" upatch load /nonexistent.upatch --no-precheck \
+	! "$SHIRUDO_BIN" upatch load /nonexistent.upatch \
 		--report="$LINK" >/dev/null 2>"$LINK.err" &&
 	grep -q "symbolic links" "$LINK.err" &&
 	[ "$(sha256sum "$EVENTLOG" | cut -d" " -f1)" = "$BEFORE" ]
 '
 
 test_expect_success 'a load report does not plant a file in the archive' '
-	! "$SHIRUDO_BIN" upatch load /nonexistent.upatch --no-precheck \
+	! "$SHIRUDO_BIN" upatch load /nonexistent.upatch \
 		--report="$PLANTED" >/dev/null 2>"$LINK.err" &&
 	grep -q "refusing to write sealed state" "$LINK.err" &&
 	[ ! -e "$PLANTED" ]

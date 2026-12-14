@@ -29,8 +29,7 @@ for f in "$LOAD" "$UNLOAD" "$BPF_UNLOAD" "$FOREIGN" "$FIXTURES/$NAME.jar"; do
 done
 
 restore() {
-	"$SHIRUDO_BIN" upatch unload "$UNLOAD" --no-precheck \
-		>/dev/null 2>&1 || true
+	"$SHIRUDO_BIN" upatch unload "$UNLOAD" >/dev/null 2>&1 || true
 	rm -rf "$WORK"
 }
 trap restore EXIT HUP INT TERM
@@ -43,13 +42,13 @@ print(r["type"], r.get("upatch", {}).get("name", ""))'
 }
 
 load_report() {
-	"$SHIRUDO_BIN" upatch load "$1" --no-precheck --report=- 2>/dev/null |
+	"$SHIRUDO_BIN" upatch load "$1" --report=- 2>/dev/null |
 		report_field category
 }
 
 test_expect_success 'load installs the jar sealed and measures a java_load' '
 	( umask 077 &&
-	  "$SHIRUDO_BIN" upatch load "$LOAD" --no-precheck >/dev/null 2>&1 ) &&
+	  "$SHIRUDO_BIN" upatch load "$LOAD" >/dev/null 2>&1 ) &&
 	cmp "$JAR" "$FIXTURES/$NAME.jar" &&
 	[ "$(stat -c %a "$JAR")" = 644 ] &&
 	[ "$(last_event)" = "java_load $NAME" ] &&
@@ -121,7 +120,7 @@ open(sys.argv[2], \"wb\").write(b)
 '
 
 test_expect_success 'a BPF unload directive that names the agent is refused' '
-	[ "$("$SHIRUDO_BIN" upatch unload "$BPF_UNLOAD" --no-precheck \
+	[ "$("$SHIRUDO_BIN" upatch unload "$BPF_UNLOAD" \
 		--report=- 2>/dev/null | report_field category)" = \
 		payload_mismatch ] &&
 	cmp "$JAR" "$FIXTURES/$NAME.jar" &&
@@ -130,8 +129,7 @@ test_expect_success 'a BPF unload directive that names the agent is refused' '
 '
 
 test_expect_success 'unload takes the agent and the options out and measures a java_unload' '
-	"$SHIRUDO_BIN" upatch unload "$UNLOAD" --no-precheck \
-		>/dev/null 2>&1 &&
+	"$SHIRUDO_BIN" upatch unload "$UNLOAD" >/dev/null 2>&1 &&
 	[ ! -e "$ENV_FILE" ] &&
 	[ ! -e /var/lib/shirudo/upatches/$NAME.upatch ] &&
 	[ "$(last_event)" = "java_unload $NAME" ]

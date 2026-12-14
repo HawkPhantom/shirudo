@@ -29,8 +29,7 @@ FILL=/var/tmp/t6122-fill
 cleanup() {
 	rm -f "$FILL".* 2>/dev/null || true
 	if [ -e "$PIN" ]; then
-		"$SHIRUDO_BIN" upatch unload "$UNLOAD" --no-precheck \
-			>/dev/null 2>&1 || true
+		"$SHIRUDO_BIN" upatch unload "$UNLOAD" >/dev/null 2>&1 || true
 	fi
 }
 trap cleanup EXIT
@@ -55,7 +54,7 @@ fill() {
 
 test_expect_success 'a load whose archive copy fails is undone, pins included' '
 	phase= &&
-	{ fill && phase=$("$SHIRUDO_BIN" upatch load "$LOAD" --no-precheck \
+	{ fill && phase=$("$SHIRUDO_BIN" upatch load "$LOAD" \
 		--report=- 2>/dev/null | report_field phase); } ; rc=$? ;
 	rm -f "$FILL".* &&
 	[ "$rc" = 0 ] &&
@@ -65,9 +64,9 @@ test_expect_success 'a load whose archive copy fails is undone, pins included' '
 '
 
 test_expect_success 'the same load succeeds with room again' '
-	"$SHIRUDO_BIN" upatch load "$LOAD" --no-precheck >/dev/null 2>&1 &&
+	"$SHIRUDO_BIN" upatch load "$LOAD" >/dev/null 2>&1 &&
 	[ -e "$PIN/link" ] &&
-	"$SHIRUDO_BIN" upatch unload "$UNLOAD" --no-precheck >/dev/null 2>&1 &&
+	"$SHIRUDO_BIN" upatch unload "$UNLOAD" >/dev/null 2>&1 &&
 	[ ! -e "$PIN" ]
 '
 

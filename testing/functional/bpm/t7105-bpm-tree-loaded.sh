@@ -36,8 +36,7 @@ cleanup()
 	tree_registry_stop
 	if [ -e "$MATCH_PIN" ]; then
 		"$SHIRUDO_BIN" upatch unload \
-			"$FIXTURES/shirudo-test-tree-match.unload.upatch" \
-			--no-precheck >/dev/null 2>&1 || true
+			"$FIXTURES/shirudo-test-tree-match.unload.upatch" >/dev/null 2>&1 || true
 	fi
 	tree_cleanup_config
 	rm -rf "$WORK"
@@ -48,13 +47,12 @@ tree_configure reloaded
 tree_registry_start "$REGISTRY" "$WORK"
 
 test_expect_success 'the upatch of the next add is loaded by hand first' '
-	"$SHIRUDO_BIN" upatch load "$MATCH" --no-precheck >/dev/null 2>&1 &&
+	"$SHIRUDO_BIN" upatch load "$MATCH" >/dev/null 2>&1 &&
 	[ -e "$MATCH_PIN" ]
 '
 
 test_expect_success 'a direct load of the same artifact is still refused' '
-	! "$SHIRUDO_BIN" upatch load "$MATCH" --no-precheck \
-		>/dev/null 2>"$WORK/again.err" &&
+	! "$SHIRUDO_BIN" upatch load "$MATCH" >/dev/null 2>"$WORK/again.err" &&
 	grep -q "is already loaded; unload it" "$WORK/again.err"
 '
 

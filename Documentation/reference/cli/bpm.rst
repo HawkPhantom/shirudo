@@ -698,8 +698,8 @@ For each package ``install`` and ``upgrade``:
    ``/var/lib/shirudo/bpm/packages/<name>/<version>``.
 #. Require the package's ``cert.der`` to hold the same public key as
    ``/var/lib/shirudo/keys/cert.der``.
-#. Load each ``upatches/*.upatch`` in name order, as ``upatch load
-   --no-precheck`` does, each load measured.
+#. Load each ``upatches/*.upatch`` in name order, as ``upatch load``
+   does without its pre-flight, each load measured.
 #. Record the package in ``/var/lib/shirudo/bpm/state.json``.
 
 Both open the package's directory and ``/var/lib/shirudo/bpm/staging``

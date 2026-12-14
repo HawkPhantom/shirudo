@@ -241,7 +241,6 @@ static const struct help_section upatch_list_sections[] = {
 enum upatch_op_opt {
 	UPATCH_OP_EXPECT_CHAIN,
 	UPATCH_OP_EXPECT_VERSION_ID,
-	UPATCH_OP_NO_PRECHECK,
 	UPATCH_OP_REPORT,
 };
 
@@ -250,8 +249,6 @@ static const struct opt_spec upatch_op_opts[] = {
 		"refuse unless the register holds this" },
 	[UPATCH_OP_EXPECT_VERSION_ID] = { "--expect-version-id", 0, 0,
 		"<version-id>", "refuse unless SHIRUDO_VERSION_ID is this" },
-	[UPATCH_OP_NO_PRECHECK] = { "--no-precheck", 0, 0, NULL,
-		"skip the pre-flight, --expect-chain too" },
 	[UPATCH_OP_REPORT] = { "--report", 0, 0, "<path>",
 		"write the JSON report; - for standard output" },
 };
@@ -289,8 +286,7 @@ static const struct help upatch_list_help = {
 
 static const struct help upatch_load_help = {
 	.usage   = "shirudo upatch load [--expect-chain <register>]\n"
-		   "                           [--expect-version-id <version-id>] "
-		   "[--no-precheck]\n"
+		   "                           [--expect-version-id <version-id>]\n"
 		   "                           [--report <path>] <file>",
 	.summary = "Load a signed .upatch into the kernel: verify its "
 		   "signature, run its\nloader, pin what it attached and "
@@ -308,8 +304,7 @@ static const struct help upatch_load_help = {
 
 static const struct help upatch_unload_help = {
 	.usage   = "shirudo upatch unload [--expect-chain <register>]\n"
-		   "                             [--expect-version-id <version-id>] "
-		   "[--no-precheck]\n"
+		   "                             [--expect-version-id <version-id>]\n"
 		   "                             [--report <path>] <directive>",
 	.summary = "Apply a signed unload directive: detach the upatch it "
 		   "names, remove its\npins and archive, and extend this "
@@ -3379,7 +3374,7 @@ struct op_args {
 	const char	*expect_chain;
 	const char	*expect_version_id;
 	const char	*report;
-	bool		no_precheck;
+	bool		skip_preflight;
 	bool		loaded_is_done;
 };
 
@@ -3410,9 +3405,6 @@ static int parse_op_args(int argc, const char **argv, const char *verb,
 			break;
 		case UPATCH_OP_EXPECT_VERSION_ID:
 			args->expect_version_id = p.value;
-			break;
-		case UPATCH_OP_NO_PRECHECK:
-			args->no_precheck = true;
 			break;
 		case UPATCH_OP_REPORT:
 			args->report = p.value;
@@ -3731,10 +3723,8 @@ static int upatch_load(const struct op_args *args, int fd)
 		goto done;
 	}
 
-	if (args->no_precheck) {
-		pr_warn("upatch load: --no-precheck, pre-flight state check skipped");
-	} else if (upatch_preflight("upatch load", args->expect_chain,
-				    &rep) != 0) {
+	if (!args->skip_preflight &&
+	    upatch_preflight("upatch load", args->expect_chain, &rep) != 0) {
 		if (!rep.category)
 			rep_fail(&rep, "pre_flight", "tampered", EPERM,
 				 "pre-flight check failed");
@@ -3981,10 +3971,8 @@ static int upatch_unload(const struct op_args *args, int fd)
 		       UPATCHES_DIR, name) < 0)
 		goto done;
 
-	if (args->no_precheck) {
-		pr_warn("upatch unload: --no-precheck, pre-flight state check skipped");
-	} else if (upatch_preflight("upatch unload", args->expect_chain,
-				    &rep) != 0) {
+	if (!args->skip_preflight &&
+	    upatch_preflight("upatch unload", args->expect_chain, &rep) != 0) {
 		if (!rep.category)
 			rep_fail(&rep, "pre_flight", "tampered", EPERM,
 				 "pre-flight check failed");
@@ -4400,7 +4388,7 @@ int upatch_install_fd(const char *path, int fd)
 {
 	const struct op_args args = {
 		.file		= path,
-		.no_precheck	= true,
+		.skip_preflight	= true,
 		.loaded_is_done	= true,
 	};
 
@@ -4416,7 +4404,7 @@ int upatch_remove_fd(const char *path, int fd)
 {
 	const struct op_args args = {
 		.file		= path,
-		.no_precheck	= true,
+		.skip_preflight	= true,
 	};
 
 	return upatch_unload(&args, fd);

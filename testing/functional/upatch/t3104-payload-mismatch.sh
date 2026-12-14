@@ -20,7 +20,7 @@ require_loaded "$UP" || test_skip_all "cannot load the basic fixture"
 [ -s "$UNLOAD" ] || test_skip_all "missing prebuilt mismatch unload fixture"
 
 test_expect_success 'wrong expected payload -> payload_mismatch, pin intact' '
-	cat=$($SHIRUDO_BIN upatch unload "$UNLOAD" --no-precheck \
+	cat=$($SHIRUDO_BIN upatch unload "$UNLOAD" \
 	      --report=- 2>/dev/null | report_field category) &&
 	[ "$cat" = "payload_mismatch" ] &&
 	[ -e "$PIN" ]

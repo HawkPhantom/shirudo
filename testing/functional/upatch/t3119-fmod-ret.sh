@@ -25,19 +25,17 @@ PINS=/run/shirudo/bpffs/upatches
 WORK=$(mktemp -d)
 
 load() {
-	"$SHIRUDO_BIN" upatch load "$FIXTURES/$1.upatch" --no-precheck \
-		>/dev/null 2>&1
+	"$SHIRUDO_BIN" upatch load "$FIXTURES/$1.upatch" >/dev/null 2>&1
 }
 
 unload() {
-	"$SHIRUDO_BIN" upatch unload "$FIXTURES/$1.unload.upatch" \
-		--no-precheck >/dev/null 2>&1
+	"$SHIRUDO_BIN" upatch unload "$FIXTURES/$1.unload.upatch" >/dev/null 2>&1
 }
 
 # Load a fixture the kernel has to refuse, and check how the load failed.
 refused() {
 	status=0
-	"$SHIRUDO_BIN" upatch load "$FIXTURES/$1.upatch" --no-precheck \
+	"$SHIRUDO_BIN" upatch load "$FIXTURES/$1.upatch" \
 		--report="$WORK/report.json" >/dev/null 2>&1 || status=$?
 	[ "$status" = 1 ] &&
 	[ "$(report_field category <"$WORK/report.json")" = verifier_rejected ] &&

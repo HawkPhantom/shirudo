@@ -37,10 +37,10 @@ for f in "$LOAD" "$UNLOAD" "$TARGET" "$KM_LOAD" "$KM_UNLOAD"; do
 done
 cleanup() {
 	if [ -e "$PIN" ]; then
-		"$SHIRUDO_BIN" upatch unload "$UNLOAD" --no-precheck >/dev/null 2>&1 || true
+		"$SHIRUDO_BIN" upatch unload "$UNLOAD" >/dev/null 2>&1 || true
 	fi
 	if [ -e "$KM_DIR/link_0" ]; then
-		"$SHIRUDO_BIN" upatch unload "$KM_UNLOAD" --no-precheck >/dev/null 2>&1 || true
+		"$SHIRUDO_BIN" upatch unload "$KM_UNLOAD" >/dev/null 2>&1 || true
 	fi
 }
 trap cleanup EXIT
@@ -54,7 +54,7 @@ print(json.load(sys.stdin)["tamper_attempts"]["counters"][sys.argv[1]])
 }
 
 cp "$TARGET" "$RUNTIME"
-"$SHIRUDO_BIN" upatch load "$LOAD" --no-precheck >/dev/null 2>&1 ||
+"$SHIRUDO_BIN" upatch load "$LOAD" >/dev/null 2>&1 ||
 	test_skip_all "kernel does not support this uprobe.multi load"
 
 test_expect_success 'root cannot bind the loaded program to a perf event of its own' '
@@ -65,7 +65,7 @@ test_expect_success 'root cannot bind the loaded program to a perf event of its 
 '
 
 test_expect_success 'the kprobe multi upatch loads' '
-	"$SHIRUDO_BIN" upatch load "$KM_LOAD" --no-precheck >/dev/null &&
+	"$SHIRUDO_BIN" upatch load "$KM_LOAD" >/dev/null &&
 	[ -e "$KM_DIR/link_0" ]
 '
 
@@ -77,7 +77,7 @@ test_expect_success 'root cannot create a kprobe multi link for a loaded program
 '
 
 test_expect_success 'the kprobe multi upatch unloads' '
-	"$SHIRUDO_BIN" upatch unload "$KM_UNLOAD" --no-precheck >/dev/null &&
+	"$SHIRUDO_BIN" upatch unload "$KM_UNLOAD" >/dev/null &&
 	[ ! -e "$KM_DIR/link_0" ]
 '
 

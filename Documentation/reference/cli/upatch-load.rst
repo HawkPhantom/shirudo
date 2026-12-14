@@ -22,7 +22,7 @@ Usage
 .. code-block:: none
 
    shirudo upatch load [--expect-chain <register>]
-                       [--expect-version-id <version-id>] [--no-precheck]
+                       [--expect-version-id <version-id>]
                        [--report <path>] <file>
 
 Every option with a value takes it after ``=`` or as the next argument.
@@ -39,13 +39,12 @@ Description
 #. It copies the file to a private staging file and reads it once. Every
    later step uses that copy. It refuses an unload directive and an
    unsafe name (``parser_rejected``).
-#. Pre-flight, unless ``--no-precheck``: the kernel has the
-   signed-loader interface (``kernel_abi_unsupported``), ``init`` froze a
-   trust anchor this boot (``keyring_missing``), the ``.bpf`` keyring is
-   the frozen one and the LSM link is pinned (``tampered``), and with
-   ``--expect-chain`` the register holds that value (``tampered``,
-   message ``chain_drift``, or ``tpm_error`` when the register cannot be
-   read).
+#. Pre-flight: the kernel has the signed-loader interface
+   (``kernel_abi_unsupported``), ``init`` froze a trust anchor this boot
+   (``keyring_missing``), the ``.bpf`` keyring is the frozen one and the
+   LSM link is pinned (``tampered``), and with ``--expect-chain`` the
+   register holds that value (``tampered``, message ``chain_drift``, or
+   ``tpm_error`` when the register cannot be read).
 #. It refuses when the eventlog would exceed ``eventlog.max_bytes``
    (``eventlog_full``).
 #. It takes the register lock, an ``flock`` on the root of the private
@@ -103,9 +102,8 @@ stopped between its pins and its extend leaves the pins: ``status``
 reports them as ``tampered`` and the next ``load`` or ``unload`` undoes
 them before it acts.
 
-``--no-precheck`` skips step 3 only. The kernel signature check and the
-LSM still apply. ``bpm`` passes it when it loads the upatches of a
-package.
+``bpm`` skips step 3 when it loads the upatches of a package. The
+kernel signature check and the LSM still apply.
 
 For XDP, the signed device-class mask selects interfaces present in the
 initial network namespace at load time, with one endpoint per veth pair.
@@ -139,11 +137,6 @@ Options
      - none
      - Refuse unless this binary's ``SHIRUDO_VERSION_ID`` equals the
        value (string comparison).
-   * - ``--no-precheck``
-     - none
-     - off
-     - Skip the pre-flight checks, ``--expect-chain`` included, with a
-       warning.
    * - ``--report``
      - ``<path>`` or ``-``
      - none

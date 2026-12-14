@@ -19,11 +19,11 @@ for name in "$NAME" "$CONFLICT" "$VM_PATCH"; do
 done
 
 load() {
-	"$SHIRUDO_BIN" upatch load "$FIXTURES/$1.upatch" --no-precheck
+	"$SHIRUDO_BIN" upatch load "$FIXTURES/$1.upatch"
 }
 
 unload() {
-	"$SHIRUDO_BIN" upatch unload "$FIXTURES/$1.unload.upatch" --no-precheck
+	"$SHIRUDO_BIN" upatch unload "$FIXTURES/$1.unload.upatch"
 }
 
 objget_counter() {
@@ -129,7 +129,7 @@ test_xdp_success 'a driver refusing the program fails the load as xdp_driver_ref
 		peer name xdpc index 30001 numtxqueues 2 &&
 	ip link set xdpa up && ip link set xdpc up &&
 	category=$("$SHIRUDO_BIN" upatch load "$FIXTURES/$NAME.upatch" \
-		--no-precheck --report=- 2>/dev/null | report_field category) &&
+		--report=- 2>/dev/null | report_field category) &&
 	[ "$category" = xdp_driver_refused ] &&
 	[ ! -e "$B/$NAME" ] &&
 	[ "$("$H" query xdpa)" = 0 ]
@@ -166,7 +166,7 @@ test_xdp_success 'a later occupied device rolls back earlier successful links' '
 	ip link add xdpa index 30000 type veth peer name xdpc index 30001 &&
 	ip link set xdpa up && ip link set xdpc up &&
 	category=$("$SHIRUDO_BIN" upatch load "$FIXTURES/$NAME.upatch" \
-		--no-precheck --report=- 2>/dev/null | report_field category) &&
+		--report=- 2>/dev/null | report_field category) &&
 	[ "$category" = xdp_device_occupied ] &&
 	[ ! -e "$B/$NAME" ] &&
 	[ "$("$H" query xdpa)" = 0 ] &&

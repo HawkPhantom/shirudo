@@ -18,11 +18,11 @@ for name in "$NAME" "$CONFLICT"; do
 done
 
 load() {
-	"$SHIRUDO_BIN" upatch load "$FIXTURES/$1.upatch" --no-precheck
+	"$SHIRUDO_BIN" upatch load "$FIXTURES/$1.upatch"
 }
 
 unload() {
-	"$SHIRUDO_BIN" upatch unload "$FIXTURES/$1.unload.upatch" --no-precheck
+	"$SHIRUDO_BIN" upatch unload "$FIXTURES/$1.unload.upatch"
 }
 
 reconcile() {

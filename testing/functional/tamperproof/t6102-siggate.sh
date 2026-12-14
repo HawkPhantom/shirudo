@@ -19,7 +19,7 @@ WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
 test_expect_success 'foreign-signed upatch is rejected (cert not in keyring)' '
-	$SHIRUDO_BIN upatch load "$FOREIGN" --no-precheck \
+	$SHIRUDO_BIN upatch load "$FOREIGN" \
 	    --report=- >"$WORK/out" 2>/dev/null || true
 	res=$(report_field result <"$WORK/out") &&
 	cat=$(report_field category <"$WORK/out") &&

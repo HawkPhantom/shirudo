@@ -20,8 +20,7 @@ PIN=/run/shirudo/bpffs/upatches/policy-labels/link
 restore()
 {
 	if [ -e "$PIN" ]; then
-		"$SHIRUDO_BIN" upatch unload "$UNLOAD" --no-precheck \
-			>/dev/null 2>&1 || true
+		"$SHIRUDO_BIN" upatch unload "$UNLOAD" >/dev/null 2>&1 || true
 	fi
 	rm -rf "$WORK"
 }
@@ -49,7 +48,7 @@ ln -s ordinary "$WORK/match-link"
 	test_skip_all "scratch filesystem cannot store policy xattrs"
 
 test_expect_success 'policy section binds task and socket maps and labels files' '
-	"$SHIRUDO_BIN" upatch load "$LOAD" --no-precheck &&
+	"$SHIRUDO_BIN" upatch load "$LOAD" &&
 	{ ! "$WORK/executable" >/dev/null 2>&1 || {
 		echo "policy executable was allowed" >&2; false;
 	}; } &&

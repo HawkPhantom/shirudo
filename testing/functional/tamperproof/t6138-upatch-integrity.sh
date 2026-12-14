@@ -46,7 +46,7 @@ data[272:304] = hashlib.sha256(payload).digest()
 dst.write_bytes(data)
 PY
 test_expect_success 'trusted certificate cannot authorize a mutated loader' '
-	"$SHIRUDO_BIN" upatch load "$WORK/mutated.upatch" --no-precheck \
+	"$SHIRUDO_BIN" upatch load "$WORK/mutated.upatch" \
 		--report="$WORK/report.json" >/dev/null 2>&1 || true
 	cat=$(report_field category <"$WORK/report.json") &&
 	[ "$cat" = signature_rejected ] &&

@@ -21,7 +21,7 @@ cleanup()
 	for f in "$MANY"/shirudo-test-many-*.unload.upatch; do
 		n=$(basename "$f" .unload.upatch)
 		[ -e "/run/shirudo/bpffs/upatches/$n" ] || continue
-		"$SHIRUDO_BIN" upatch unload "$f" --no-precheck >/dev/null 2>&1 ||
+		"$SHIRUDO_BIN" upatch unload "$f" >/dev/null 2>&1 ||
 			echo "cleanup: cannot unload $n" >&2
 	done
 	rm -rf "$W"
@@ -31,7 +31,7 @@ trap cleanup EXIT HUP INT TERM
 test_expect_success 'eighty upatches load' '
 	failed=0 &&
 	for f in "$MANY"/shirudo-test-many-??.upatch; do
-		"$SHIRUDO_BIN" upatch load "$f" --no-precheck >/dev/null 2>&1 ||
+		"$SHIRUDO_BIN" upatch load "$f" >/dev/null 2>&1 ||
 			failed=$((failed + 1))
 	done &&
 	[ "$failed" -eq 0 ]

@@ -29,18 +29,18 @@ SLEEP_PIN="/run/shirudo/bpffs/upatches/$SLEEP_NAME/link"
 WORK=$(mktemp -d)
 cleanup() {
 	if [ -e "$PIN" ]; then
-		"$SHIRUDO_BIN" upatch unload "$UNLOAD" --no-precheck >/dev/null 2>&1 || true
+		"$SHIRUDO_BIN" upatch unload "$UNLOAD" >/dev/null 2>&1 || true
 	fi
 	if [ -e "$RET_PIN" ]; then
-		"$SHIRUDO_BIN" upatch unload "$RET_UNLOAD" --no-precheck >/dev/null 2>&1 || true
+		"$SHIRUDO_BIN" upatch unload "$RET_UNLOAD" >/dev/null 2>&1 || true
 	fi
 	if [ -e "$SLEEP_PIN" ]; then
-		"$SHIRUDO_BIN" upatch unload "$SLEEP_UNLOAD" --no-precheck >/dev/null 2>&1 || true
+		"$SHIRUDO_BIN" upatch unload "$SLEEP_UNLOAD" >/dev/null 2>&1 || true
 	fi
 	for single in $SINGLE_NAMES; do
 		if [ -e "/run/shirudo/bpffs/upatches/$single/link" ]; then
 			"$SHIRUDO_BIN" upatch unload "$FIXTURES/$single.unload.upatch" \
-				--no-precheck >/dev/null 2>&1 || true
+				>/dev/null 2>&1 || true
 		fi
 	done
 	rm -rf "$WORK"
@@ -59,7 +59,7 @@ cp "$TARGET" "$RUNTIME"
 cp "$RUNTIME" "$WORK/target.original"
 cp /bin/true "$RUNTIME"
 test_expect_success 'a changed target build ID is rejected before BPF load' '
-	cat=$("$SHIRUDO_BIN" upatch load "$LOAD" --no-precheck \
+	cat=$("$SHIRUDO_BIN" upatch load "$LOAD" \
 		--report=- 2>"$WORK/mismatch.err" | report_field category) &&
 	[ "$cat" = binary_mismatch ] &&
 	grep -Eq "uprobe target $RUNTIME has build ID [0-9a-f]+, the upatch was built for [0-9a-f]+\$" \
@@ -68,7 +68,7 @@ test_expect_success 'a changed target build ID is rejected before BPF load' '
 '
 cp "$WORK/target.original" "$RUNTIME"
 
-"$SHIRUDO_BIN" upatch load "$LOAD" --no-precheck >/dev/null 2>&1 ||
+"$SHIRUDO_BIN" upatch load "$LOAD" >/dev/null 2>&1 ||
 	test_skip_all "kernel does not support this uprobe.multi load"
 
 test_expect_success 'status reports the target path and two functions' '
@@ -101,7 +101,7 @@ PY
 '
 
 test_expect_success 'uretprobe.multi loads, runs on both returns and unloads' '
-	"$SHIRUDO_BIN" upatch load "$RET_LOAD" --no-precheck >/dev/null 2>&1 &&
+	"$SHIRUDO_BIN" upatch load "$RET_LOAD" >/dev/null 2>&1 &&
 	[ -e "$RET_PIN" ] &&
 	"$RUNTIME" &&
 	"$SHIRUDO_BIN" upatch get "$RET_NAME" --json >"$WORK/ret.json" &&
@@ -114,12 +114,12 @@ assert doc["upatch"]["location"] == \
 hits = next(m for m in doc["upatch"]["maps"] if m["name"] == "hits")
 assert int(hits["entries"][0]["value"], 0) == 2, doc
 PY
-	"$SHIRUDO_BIN" upatch unload "$RET_UNLOAD" --no-precheck >/dev/null 2>&1 &&
+	"$SHIRUDO_BIN" upatch unload "$RET_UNLOAD" >/dev/null 2>&1 &&
 	[ ! -e "$RET_PIN" ]
 '
 
 test_expect_success 'a sleepable uprobe.multi.s reads user memory on both calls and unloads' '
-	"$SHIRUDO_BIN" upatch load "$SLEEP_LOAD" --no-precheck >/dev/null 2>&1 &&
+	"$SHIRUDO_BIN" upatch load "$SLEEP_LOAD" >/dev/null 2>&1 &&
 	[ -e "$SLEEP_PIN" ] &&
 	"$RUNTIME" &&
 	"$SHIRUDO_BIN" upatch get "$SLEEP_NAME" --json >"$WORK/sleep.json" &&
@@ -132,7 +132,7 @@ assert doc["upatch"]["location"] == \
 hits = next(m for m in doc["upatch"]["maps"] if m["name"] == "hits")
 assert int(hits["entries"][0]["value"], 0) == 2, doc
 PY
-	"$SHIRUDO_BIN" upatch unload "$SLEEP_UNLOAD" --no-precheck >/dev/null 2>&1 &&
+	"$SHIRUDO_BIN" upatch unload "$SLEEP_UNLOAD" >/dev/null 2>&1 &&
 	[ ! -e "$SLEEP_PIN" ]
 '
 
@@ -141,7 +141,7 @@ PY
 # the load attached through.
 check_single() {
 	pin="/run/shirudo/bpffs/upatches/$1/link"
-	"$SHIRUDO_BIN" upatch load "$FIXTURES/$1.upatch" --no-precheck >/dev/null 2>&1 &&
+	"$SHIRUDO_BIN" upatch load "$FIXTURES/$1.upatch" >/dev/null 2>&1 &&
 	[ -e "$pin" ] &&
 	"$RUNTIME" &&
 	"$SHIRUDO_BIN" upatch get "$1" --json >"$WORK/$1.json" &&
@@ -156,7 +156,7 @@ assert re.fullmatch(want, location), {"pattern": want, "location": location}
 hits = next(m for m in doc["upatch"]["maps"] if m["name"] == "hits")
 assert int(hits["entries"][0]["value"], 0) == 1, doc
 PY
-	"$SHIRUDO_BIN" upatch unload "$FIXTURES/$1.unload.upatch" --no-precheck >/dev/null 2>&1 &&
+	"$SHIRUDO_BIN" upatch unload "$FIXTURES/$1.unload.upatch" >/dev/null 2>&1 &&
 	[ ! -e "$pin" ]
 }
 

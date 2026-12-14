@@ -48,7 +48,7 @@ def main():
     mode = sys.argv[1]
     if mode == "tear":
         require(not PIN.exists() and not ARCHIVE.exists(), "stale upatch")
-        config.run("load", "upatch", "load", UPATCH, "--no-precheck")
+        config.run("load", "upatch", "load", UPATCH)
         require(PIN.is_dir() and ARCHIVE.is_file(), "upatch not installed")
         require(keepalive()["count"] >= 1, "the keepalive counts no upatch")
         subprocess.run([*config.fault_command(), "archive-truncate", NAME],

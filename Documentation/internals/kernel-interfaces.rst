@@ -109,8 +109,8 @@ BTF and requires:
      - ``u8``
 
 The pre-flight runs it as ``signed_loader_kernel_abi``, and every
-``upatch load`` and ``upatch unload`` without ``--no-precheck`` runs it
-before ``BPF_PROG_LOAD``. A failure is ``kernel_abi_unsupported``.
+``upatch load`` and ``upatch unload`` runs it before ``BPF_PROG_LOAD``;
+the loads and unloads of ``bpm`` skip the pre-flight. A failure is ``kernel_abi_unsupported``.
 Beside it the pre-flight runs ``kernel_lsm_hooks``: it reads the hooks
 of every ``lsm`` and ``lsm.s`` program from the embedded ``bpf2`` and
 ``seal`` objects and refuses a kernel whose BTF has no

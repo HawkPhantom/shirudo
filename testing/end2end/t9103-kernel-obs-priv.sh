@@ -94,10 +94,9 @@ test_expect_success 'mprotect does not duplicate an existing executable mapping'
 test_expect_success 'privilege events produce attributed priv records' '
 	run_event generate &&
 	run_module_request &&
-	"$SHIRUDO_BIN" upatch load "$BPF_FILTER_LOAD" --no-precheck \
+	"$SHIRUDO_BIN" upatch load "$BPF_FILTER_LOAD" \
 		--report=- >"$WORK/bpf-filter-load.log" 2>&1 &&
-	"$SHIRUDO_BIN" upatch unload "$BPF_FILTER_UNLOAD" --no-precheck \
-		>/dev/null &&
+	"$SHIRUDO_BIN" upatch unload "$BPF_FILTER_UNLOAD" >/dev/null &&
 	export_priv "$OTEL_OUT/t9103-priv.ndjson" &&
 	otel_export exec "$OTEL_OUT/t9103-exec.ndjson" &&
 	python3 end2end/priv_events.py \
@@ -108,8 +107,7 @@ test_expect_success 'privilege events produce attributed priv records' '
 
 test_expect_success 'credential anomalies are recorded once per task' '
 	[ -s "$ANOMALY_LOAD" ] && [ -s "$ANOMALY_UNLOAD" ] &&
-	"$SHIRUDO_BIN" upatch unload "$UNLOAD" --no-precheck \
-		>/dev/null &&
+	"$SHIRUDO_BIN" upatch unload "$UNLOAD" >/dev/null &&
 	kernel_obs_load "$ANOMALY_LOAD" kernel-obs-priv-load.log &&
 	python3 end2end/priv_events.py anomaly \
 		"$WORK/anomaly-expected.json" &&

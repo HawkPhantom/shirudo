@@ -61,11 +61,9 @@ case ${SHIRUDO_TEST_BOOT:-1} in
 	replace_with "$BUILD"
 	test_expect_success 'two upatches probe a file each' '
 		"$SHIRUDO_BIN" upatch load \
-			"$SHIRUDO_TEST_FIXTURES_DIR/$GONE.upatch" \
-			--no-precheck &&
+			"$SHIRUDO_TEST_FIXTURES_DIR/$GONE.upatch" &&
 		"$SHIRUDO_BIN" upatch load \
-			"$SHIRUDO_TEST_FIXTURES_DIR/$OTHER.upatch" \
-			--no-precheck &&
+			"$SHIRUDO_TEST_FIXTURES_DIR/$OTHER.upatch" &&
 		[ -d "$PINS/$GONE" ] && [ -d "$PINS/$OTHER" ] &&
 		[ -e "$ARCHIVE/$GONE.upatch" ] && [ -e "$ARCHIVE/$OTHER.upatch" ]
 	'
@@ -76,8 +74,7 @@ case ${SHIRUDO_TEST_BOOT:-1} in
 2)
 	restore() {
 		"$SHIRUDO_BIN" upatch unload \
-			"$SHIRUDO_TEST_FIXTURES_DIR/$OTHER.unload.upatch" \
-			--no-precheck >/dev/null 2>&1 || true
+			"$SHIRUDO_TEST_FIXTURES_DIR/$OTHER.unload.upatch" >/dev/null 2>&1 || true
 		rm -rf "${OTHER_TARGET%/*}" || true
 	}
 	trap restore EXIT
@@ -113,8 +110,7 @@ PY
 	'
 	test_expect_success 'the unload directive of one takes its mark away' '
 		"$SHIRUDO_BIN" upatch unload \
-			"$SHIRUDO_TEST_FIXTURES_DIR/$GONE.unload.upatch" \
-			--no-precheck &&
+			"$SHIRUDO_TEST_FIXTURES_DIR/$GONE.unload.upatch" &&
 		covered >"$work/got" &&
 		printf "%s\n" degraded WARN \
 			"1 files run without their upatch: $OTHER on $OTHER_TARGET (not restored at boot: another build)" \
@@ -124,8 +120,7 @@ PY
 	test_expect_success 'a load of the other for its file does the same' '
 		replace_with "$BUILD" &&
 		"$SHIRUDO_BIN" upatch load \
-			"$SHIRUDO_TEST_FIXTURES_DIR/$OTHER.upatch" \
-			--no-precheck &&
+			"$SHIRUDO_TEST_FIXTURES_DIR/$OTHER.upatch" &&
 		[ -d "$PINS/$OTHER" ] &&
 		covered >"$work/got" &&
 		[ "$(sed -n 2p "$work/got")" = OK ]

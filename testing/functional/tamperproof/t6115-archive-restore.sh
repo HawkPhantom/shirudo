@@ -36,7 +36,7 @@ restore() {
 	rm -f /etc/initrd-release
 	[ ! -e "$STAGE/cert-planted" ] || rm -f "$CERT" || true
 	rmdir -p /sysroot/var/lib/shirudo 2>/dev/null || true
-	"$SHIRUDO_BIN" upatch unload "$UNLOAD" --no-precheck >/dev/null 2>&1 || true
+	"$SHIRUDO_BIN" upatch unload "$UNLOAD" >/dev/null 2>&1 || true
 	rm -f "$ARCHIVE/$NAME.upatch"
 	rm -rf "$STAGE"
 	"$SHIRUDO_BIN" init >/dev/null 2>&1 || true

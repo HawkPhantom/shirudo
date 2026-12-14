@@ -23,8 +23,7 @@ WORK=$(mktemp -d)
 
 restore() {
 	if [ -e "$PIN" ]; then
-		"$SHIRUDO_BIN" upatch unload "$UNLOAD" --no-precheck \
-			>/dev/null 2>&1 || true
+		"$SHIRUDO_BIN" upatch unload "$UNLOAD" >/dev/null 2>&1 || true
 	fi
 	rm -f "/var/lib/shirudo/upatches/$NAME.upatch"
 	rm -rf "$WORK"
@@ -33,7 +32,7 @@ trap restore EXIT
 
 [ -s "$LOAD" ] || test_skip_all "missing marker fixture"
 [ -s "$UNLOAD" ] || test_skip_all "missing marker unload fixture"
-"$SHIRUDO_BIN" upatch load "$LOAD" --no-precheck >/dev/null 2>&1 ||
+"$SHIRUDO_BIN" upatch load "$LOAD" >/dev/null 2>&1 ||
 	test_skip_all "load failed"
 
 test_expect_success 'upatch get --source dumps the loaded source line from the kernel' '

@@ -353,7 +353,6 @@ Install it
    .. code-block:: console
 
       target# shirudo bpm install dev/exec-count
-      upatch load: --no-precheck, pre-flight state check skipped
       upatch load: signed loader accepted, keyring 335804852, 208 instructions
       upatch load: loader ran, 2 maps and 1 programs
       upatch load: program 0 (raw_tracepoint) pinned at /run/shirudo/bpffs/upatches/exec-count/link
@@ -451,12 +450,10 @@ Update it
 
       target# shirudo bpm repo update dev
       target# shirudo bpm upgrade
-      upatch unload: --no-precheck, pre-flight state check skipped
       upatch unload: signed loader accepted, keyring 335804852, 165 instructions
       upatch unload: exec-count carries the directive's payload
       upatch unload: exec-count measured, register 422dadf3d3e5b1abbc6a9257ccaabecc5259998ad2ace271b52c62a85e728602
       upatch unload: exec-count detached and unpinned
-      upatch load: --no-precheck, pre-flight state check skipped
       upatch load: signed loader accepted, keyring 335804852, 208 instructions
       upatch load: loader ran, 2 maps and 1 programs
       upatch load: program 0 (raw_tracepoint) pinned at /run/shirudo/bpffs/upatches/exec-count/link
@@ -488,7 +485,6 @@ Remove it
    .. code-block:: console
 
       target# shirudo bpm uninstall exec-count
-      upatch unload: --no-precheck, pre-flight state check skipped
       upatch unload: signed loader accepted, keyring 335804852, 165 instructions
       upatch unload: exec-count carries the directive's payload
       upatch unload: exec-count measured, register 2bf2d8fda256c469544e6d33638bb23fc0801e650bba4068411a779c698ab131

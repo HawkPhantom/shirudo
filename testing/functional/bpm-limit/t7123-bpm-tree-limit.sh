@@ -133,7 +133,7 @@ test_expect_success 'the next sync stops at the same operation and changes nothi
 test_expect_success 'a load by hand is refused with upatches_full before it changes anything' '
 	before=$(wc -l <"$EVENTLOG") &&
 	category=$("$SHIRUDO_BIN" upatch load \
-		"$FIXTURES/many/shirudo-test-many-01.upatch" --no-precheck \
+		"$FIXTURES/many/shirudo-test-many-01.upatch" \
 		--report=- 2>/dev/null | report_field category) &&
 	[ "$category" = upatches_full ] &&
 	[ ! -e "$PINS/shirudo-test-many-01" ] &&
@@ -141,8 +141,7 @@ test_expect_success 'a load by hand is refused with upatches_full before it chan
 '
 
 test_expect_success 'an unload makes room, and the sync applies the operation it stopped at' '
-	"$SHIRUDO_BIN" upatch unload "$FIXTURES/$FIRST.unload.upatch" \
-		--no-precheck >/dev/null &&
+	"$SHIRUDO_BIN" upatch unload "$FIXTURES/$FIRST.unload.upatch" >/dev/null &&
 	[ ! -e "$PINS/$FIRST" ] &&
 	sync_err room &&
 	[ "$(report_field last_seq <"$WORK/room.json")" = $((CAP + 1)) ] &&

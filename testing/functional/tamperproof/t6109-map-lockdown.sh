@@ -24,8 +24,7 @@ WORK=$(mktemp -d)
 cleanup()
 {
 	if [ -e "$PIN" ] || [ -e "/run/shirudo/bpffs/upatches/$NAME/link" ]; then
-		"$SHIRUDO_BIN" upatch unload "$UNLOAD" --no-precheck \
-			>/dev/null 2>&1 || true
+		"$SHIRUDO_BIN" upatch unload "$UNLOAD" >/dev/null 2>&1 || true
 	fi
 	rm -f "/var/lib/shirudo/upatches/$NAME.upatch"
 	rm -rf "$WORK"
@@ -230,7 +229,7 @@ print("root cannot open maps by pin, file or id; test-run denied; "
 PYTHON
 
 test_expect_success 'root cannot open maps or test-run a serializer' '
-	"$SHIRUDO_BIN" upatch load "$LOAD" --no-precheck >/dev/null 2>&1 &&
+	"$SHIRUDO_BIN" upatch load "$LOAD" >/dev/null 2>&1 &&
 	python3 "$WORK/check.py" "$MAPS" "$SHIRUDO_BIN" "$WORK"
 '
 

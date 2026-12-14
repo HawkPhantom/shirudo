@@ -29,8 +29,7 @@ LOCK=/run/shirudo/bpffs
 
 cleanup() {
 	if [ -e "$PIN" ]; then
-		"$SHIRUDO_BIN" upatch unload "$UNLOAD" --no-precheck \
-			>/dev/null 2>&1 || true
+		"$SHIRUDO_BIN" upatch unload "$UNLOAD" >/dev/null 2>&1 || true
 	fi
 }
 trap cleanup EXIT
@@ -54,7 +53,7 @@ test_expect_success 'a load waits while the register lock is held and then measu
 	before=$(lines) &&
 	{ flock "$LOCK" sleep 4 & holder=$!; } &&
 	sleep 1 &&
-	{ "$SHIRUDO_BIN" upatch load "$LOAD" --no-precheck >/dev/null 2>&1 &
+	{ "$SHIRUDO_BIN" upatch load "$LOAD" >/dev/null 2>&1 &
 	  loader=$!; } &&
 	sleep 2 &&
 	[ "$(lines)" = "$before" ] &&
@@ -65,7 +64,7 @@ test_expect_success 'a load waits while the register lock is held and then measu
 '
 
 test_expect_success 'the unload after it leaves the register and the log in step' '
-	"$SHIRUDO_BIN" upatch unload "$UNLOAD" --no-precheck >/dev/null 2>&1 &&
+	"$SHIRUDO_BIN" upatch unload "$UNLOAD" >/dev/null 2>&1 &&
 	[ ! -e "$PIN" ] &&
 	matches
 '
@@ -74,7 +73,7 @@ test_expect_success 'a load in a mount namespace of root'"'"'s own waits for the
 	before=$(lines) &&
 	{ flock "$LOCK" sleep 4 & holder=$!; } &&
 	sleep 1 &&
-	{ unshare -m "$SHIRUDO_BIN" upatch load "$LOAD" --no-precheck \
+	{ unshare -m "$SHIRUDO_BIN" upatch load "$LOAD" \
 		>/dev/null 2>&1 & loader=$!; } &&
 	sleep 2 &&
 	[ "$(lines)" = "$before" ] &&

@@ -20,8 +20,7 @@ PIN="/run/shirudo/bpffs/upatches/$NAME/link"
 
 restore() {
 	if [ -e "$PIN" ]; then
-		"$SHIRUDO_BIN" upatch unload "$UNLOAD" --no-precheck \
-			>/dev/null 2>&1 || true
+		"$SHIRUDO_BIN" upatch unload "$UNLOAD" >/dev/null 2>&1 || true
 	fi
 	rm -f "/var/lib/shirudo/upatches/$NAME.upatch"
 }
@@ -46,7 +45,7 @@ test_expect_success 'the reproducer reaches the algif_aead path before the load'
 '
 
 test_expect_success 'the mitigation loads' '
-	"$SHIRUDO_BIN" upatch load "$LOAD" --no-precheck >/dev/null 2>&1 &&
+	"$SHIRUDO_BIN" upatch load "$LOAD" >/dev/null 2>&1 &&
 	[ -e "$PIN" ]
 '
 
@@ -59,7 +58,7 @@ test_expect_success 'a socket of another family is still created' '
 '
 
 test_expect_success 'the unload lets the reproducer reach the path again' '
-	"$SHIRUDO_BIN" upatch unload "$UNLOAD" --no-precheck >/dev/null 2>&1 &&
+	"$SHIRUDO_BIN" upatch unload "$UNLOAD" >/dev/null 2>&1 &&
 	[ ! -e "$PIN" ] &&
 	[ "$(python3 "$REPRO" 2>/dev/null </dev/null)" = "$BEFORE" ]
 '

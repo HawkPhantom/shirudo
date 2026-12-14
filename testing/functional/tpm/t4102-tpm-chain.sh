@@ -34,7 +34,7 @@ W=$(mktemp -d) || exit 1
 cleanup() {
 	result=$?
 	if [ -e "$PIN" ]; then
-		"$SHIRUDO_BIN" upatch unload "$UNLOAD" --no-precheck || result=1
+		"$SHIRUDO_BIN" upatch unload "$UNLOAD" || result=1
 	fi
 	rm -f "$W"/* || result=1
 	rmdir "$W" || result=1
@@ -84,7 +84,7 @@ test_expect_success 'initialization reuses the kernel writer and register withou
 test_expect_success 'a real signed load extends the register by exactly its measured event' '
 	before=$(tpm_chain chain) &&
 	expected=$(python3 -c "import hashlib; event=hashlib.sha256(b\"shirudo-upatch\0\" + bytes.fromhex(\"$PAYLOAD\") + b\"$NAME\").digest(); print(hashlib.sha256(bytes.fromhex(\"$before\") + event).hexdigest())") &&
-	"$SHIRUDO_BIN" upatch load "$LOAD" --no-precheck &&
+	"$SHIRUDO_BIN" upatch load "$LOAD" &&
 	[ -e "$PIN" ] &&
 	[ "$(tpm_chain chain)" = "$expected" ] &&
 	[ "$(tpm_chain chain_matches_eventlog)" = "True" ] &&
@@ -94,7 +94,7 @@ test_expect_success 'a real signed load extends the register by exactly its meas
 test_expect_success 'a real signed unload extends the register and remains replayable' '
 	before=$(tpm_chain chain) &&
 	expected=$(python3 -c "import hashlib; event=hashlib.sha256(b\"shirudo-unload\0\" + bytes.fromhex(\"$PAYLOAD\") + b\"$NAME\").digest(); print(hashlib.sha256(bytes.fromhex(\"$before\") + event).hexdigest())") &&
-	"$SHIRUDO_BIN" upatch unload "$UNLOAD" --no-precheck &&
+	"$SHIRUDO_BIN" upatch unload "$UNLOAD" &&
 	[ ! -e "$PIN" ] &&
 	[ "$(tpm_chain chain)" = "$expected" ] &&
 	[ "$(tpm_chain chain_matches_eventlog)" = "True" ] &&

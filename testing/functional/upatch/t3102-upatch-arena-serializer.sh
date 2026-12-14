@@ -17,8 +17,7 @@ WORK=/tmp/shirudo-upatch-arena-$$
 TREE_JSON=$WORK.txt
 CHECK=$WORK.py
 restore() {
-	"$SHIRUDO_BIN" upatch unload "$UNLOAD" --no-precheck \
-		>/dev/null 2>&1 || true
+	"$SHIRUDO_BIN" upatch unload "$UNLOAD" >/dev/null 2>&1 || true
 	rm -f "$TREE_JSON" "$CHECK"
 }
 trap restore EXIT
@@ -55,7 +54,7 @@ for key, value, left, right in records:
     assert right == (2 * key + 2 if 2 * key + 2 < 192 else -1), (key, right)
 PY
 test_expect_success 'loaded arena serializer returns all pages and records' '
-	"$SHIRUDO_BIN" upatch load "$LOAD" --no-precheck >/dev/null 2>&1 &&
+	"$SHIRUDO_BIN" upatch load "$LOAD" >/dev/null 2>&1 &&
 	[ -e "$SERIALIZER" ] &&
 	"$SHIRUDO_BIN" upatch map "$NAME" tree_arena >"$TREE_JSON" 2>&1 &&
 	python3 "$CHECK" "$TREE_JSON" &&
@@ -63,6 +62,6 @@ test_expect_success 'loaded arena serializer returns all pages and records' '
 		if "$SHIRUDO_BIN" upatch map "$NAME" tree_error \
 			>/dev/null 2>&1; then false; fi
 	} &&
-	"$SHIRUDO_BIN" upatch unload "$UNLOAD" --no-precheck >/dev/null 2>&1
+	"$SHIRUDO_BIN" upatch unload "$UNLOAD" >/dev/null 2>&1
 '
 test_done

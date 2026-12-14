@@ -29,8 +29,7 @@ cleanup() {
 	[ -s "$W/pid" ] && kill "$(cat "$W/pid")" 2>/dev/null
 	[ -s "$W/proxy-pid" ] && kill "$(cat "$W/proxy-pid")" 2>/dev/null
 	if [ -e "$PIN" ]; then
-		"$SHIRUDO_BIN" upatch unload "$UNLOAD" --no-precheck \
-			>/dev/null 2>&1 || true
+		"$SHIRUDO_BIN" upatch unload "$UNLOAD" >/dev/null 2>&1 || true
 	fi
 	rm -rf "$W"
 }
@@ -61,7 +60,7 @@ test_expect_success 'the emulator answers at the device path' '
 '
 
 test_expect_success 'a load against a TPM init did not bind is refused' '
-	rc=0; at_slave "$SHIRUDO_BIN" upatch load "$LOAD" --no-precheck \
+	rc=0; at_slave "$SHIRUDO_BIN" upatch load "$LOAD" \
 		>/dev/null 2>"$W/load.err" || rc=$?;
 	[ "$rc" != 0 ] &&
 	grep -q "not the TPM init bound" "$W/load.err" &&
@@ -75,9 +74,9 @@ test_expect_success 'status against it is refused the same way' '
 '
 
 test_expect_success 'the same load succeeds against the TPM init bound' '
-	"$SHIRUDO_BIN" upatch load "$LOAD" --no-precheck >/dev/null 2>&1 &&
+	"$SHIRUDO_BIN" upatch load "$LOAD" >/dev/null 2>&1 &&
 	[ -e "$PIN/link" ] &&
-	"$SHIRUDO_BIN" upatch unload "$UNLOAD" --no-precheck >/dev/null 2>&1 &&
+	"$SHIRUDO_BIN" upatch unload "$UNLOAD" >/dev/null 2>&1 &&
 	[ ! -e "$PIN" ]
 '
 
@@ -103,7 +102,7 @@ test_expect_success 'suppressing an extension cannot produce a successful unmeas
 	lines=$(wc -l </var/lib/shirudo/eventlog) &&
 	{
 		rc=0
-		at_slave "$SHIRUDO_BIN" upatch load "$LOAD" --no-precheck \
+		at_slave "$SHIRUDO_BIN" upatch load "$LOAD" \
 			>/dev/null 2>"$W/proxy-load.err" || rc=$?
 		[ "$rc" != 0 ] &&
 		grep -qx "proxy: suppressed NV_Extend" "$W/proxy.out" &&

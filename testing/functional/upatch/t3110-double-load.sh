@@ -24,8 +24,7 @@ done
 restore() {
 	for n in $BASIC $SERIAL; do
 		[ -d "$PINS/$n" ] || continue
-		"$SHIRUDO_BIN" upatch unload "$FIXTURES/$n.unload.upatch" \
-			--no-precheck >/dev/null 2>&1 || true
+		"$SHIRUDO_BIN" upatch unload "$FIXTURES/$n.unload.upatch" >/dev/null 2>&1 || true
 	done
 }
 trap restore EXIT HUP INT TERM
@@ -35,7 +34,7 @@ load_events() {
 }
 
 second_load() {
-	"$SHIRUDO_BIN" upatch load "$FIXTURES/$1.upatch" --no-precheck \
+	"$SHIRUDO_BIN" upatch load "$FIXTURES/$1.upatch" \
 		--report=- 2>/dev/null | report_field category
 }
 

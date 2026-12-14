@@ -32,10 +32,8 @@ restore() {
 	for pid in $PIDS; do
 		kill "$pid" 2>/dev/null || true
 	done
-	"$SHIRUDO_BIN" upatch unload "$FIXTURES/$AGENT.unload.upatch" \
-		--no-precheck >/dev/null 2>&1 || true
-	"$SHIRUDO_BIN" upatch unload "$FIXTURES/$WATCH.unload.upatch" \
-		--no-precheck >/dev/null 2>&1 || true
+	"$SHIRUDO_BIN" upatch unload "$FIXTURES/$AGENT.unload.upatch" >/dev/null 2>&1 || true
+	"$SHIRUDO_BIN" upatch unload "$FIXTURES/$WATCH.unload.upatch" >/dev/null 2>&1 || true
 	rm -rf "$WORK"
 }
 trap restore EXIT HUP INT TERM
@@ -109,8 +107,7 @@ test_expect_success 'a JVM starts before java-watch loads' '
 '
 
 test_expect_success 'java-watch loads' '
-	"$SHIRUDO_BIN" upatch load "$FIXTURES/$WATCH.upatch" --no-precheck \
-		>/dev/null 2>&1 &&
+	"$SHIRUDO_BIN" upatch load "$FIXTURES/$WATCH.upatch" >/dev/null 2>&1 &&
 	jvms >"$WORK/load.json" &&
 	python3 -c "
 import json, sys
@@ -131,8 +128,7 @@ test_expect_success 'a JVM without options is listed without an agent' '
 '
 
 test_expect_success 'the Java upatch of the agent loads' '
-	"$SHIRUDO_BIN" upatch load "$FIXTURES/$AGENT.upatch" --no-precheck \
-		>/dev/null 2>&1 &&
+	"$SHIRUDO_BIN" upatch load "$FIXTURES/$AGENT.upatch" >/dev/null 2>&1 &&
 	[ -s "$SEALED" ]
 '
 
@@ -175,8 +171,7 @@ test_expect_success 'a JVM that exits leaves the list' '
 '
 
 test_expect_success 'java-watch unloads' '
-	"$SHIRUDO_BIN" upatch unload "$FIXTURES/$WATCH.unload.upatch" \
-		--no-precheck >/dev/null 2>&1 &&
+	"$SHIRUDO_BIN" upatch unload "$FIXTURES/$WATCH.unload.upatch" >/dev/null 2>&1 &&
 	[ ! -e "/run/shirudo/bpffs/upatches/$WATCH" ]
 '
 

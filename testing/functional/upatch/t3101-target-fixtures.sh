@@ -39,15 +39,13 @@ cleanup()
 {
 	if [ -e "$MAP_EXPORT_PIN" ]; then
 		"$SHIRUDO_BIN" upatch unload "$FIXTURES/shirudo-test-map-export.unload.upatch" \
-			--no-precheck >/dev/null 2>&1 || true
+			>/dev/null 2>&1 || true
 	fi
 	if [ -e "$MARKER_PIN" ]; then
-		"$SHIRUDO_BIN" upatch unload "$MARKER_UNLOAD" \
-			--no-precheck >/dev/null 2>&1 || true
+		"$SHIRUDO_BIN" upatch unload "$MARKER_UNLOAD" >/dev/null 2>&1 || true
 	fi
 	if [ -e "$LIFECYCLE_PIN" ]; then
-		"$SHIRUDO_BIN" upatch unload "$LIFECYCLE_UNLOAD" \
-			--no-precheck >/dev/null 2>&1 || true
+		"$SHIRUDO_BIN" upatch unload "$LIFECYCLE_UNLOAD" >/dev/null 2>&1 || true
 	fi
 	# Keep the basic fixture loaded for the following remote/keyring tests.
 	rm -rf "$WORK"
@@ -55,36 +53,34 @@ cleanup()
 trap cleanup EXIT
 
 test_expect_success 'prebuilt trusted fixture loads and remains archived' '
-	"$SHIRUDO_BIN" upatch load "$BASIC" --no-precheck >/dev/null 2>&1 &&
+	"$SHIRUDO_BIN" upatch load "$BASIC" >/dev/null 2>&1 &&
 	test -e "$BASIC_PIN" &&
 	test -s /var/lib/shirudo/upatches/shirudo-test-basic.upatch
 '
 
 test_expect_success 'prebuilt unload binding rejects a wrong payload hash' '
-	cat=$($SHIRUDO_BIN upatch unload "$BASIC_MISMATCH" --no-precheck \
+	cat=$($SHIRUDO_BIN upatch unload "$BASIC_MISMATCH" \
 		--report=- 2>/dev/null | report_field category) &&
 	[ "$cat" = payload_mismatch ] &&
 	test -e "$BASIC_PIN"
 '
 
 test_expect_success 'prebuilt lifecycle fixture loads and unloads' '
-	"$SHIRUDO_BIN" upatch load "$LIFECYCLE" --no-precheck >/dev/null 2>&1 &&
+	"$SHIRUDO_BIN" upatch load "$LIFECYCLE" >/dev/null 2>&1 &&
 	test -e "$LIFECYCLE_PIN" &&
-	"$SHIRUDO_BIN" upatch unload "$LIFECYCLE_UNLOAD" --no-precheck \
-		>/dev/null 2>&1 &&
+	"$SHIRUDO_BIN" upatch unload "$LIFECYCLE_UNLOAD" >/dev/null 2>&1 &&
 	test ! -e "$LIFECYCLE_PIN"
 '
 
 test_expect_success 'prebuilt marker fixture exposes kernel source metadata' '
-	"$SHIRUDO_BIN" upatch load "$MARKER" --no-precheck >/dev/null 2>&1 &&
+	"$SHIRUDO_BIN" upatch load "$MARKER" >/dev/null 2>&1 &&
 	"$SHIRUDO_BIN" upatch get shirudo-test-marker --source 2>/dev/null |
 		grep -q shirudo_test_marker &&
-	"$SHIRUDO_BIN" upatch unload "$MARKER_UNLOAD" --no-precheck \
-		>/dev/null 2>&1
+	"$SHIRUDO_BIN" upatch unload "$MARKER_UNLOAD" >/dev/null 2>&1
 '
 
 test_expect_success 'foreign-signed prebuilt fixture is rejected' '
-	"$SHIRUDO_BIN" upatch load "$FOREIGN" --no-precheck --report=- \
+	"$SHIRUDO_BIN" upatch load "$FOREIGN" --report=- \
 		>"$WORK/foreign.json" 2>/dev/null || true
 	res=$(report_field result <"$WORK/foreign.json") &&
 	cat=$(report_field category <"$WORK/foreign.json") &&
@@ -98,7 +94,7 @@ test_expect_success 'valid non-shirudo keyring fixture is denied' '
 '
 
 test_expect_success 'prebuilt map fixture exports mixed log and metric maps' '
-	"$SHIRUDO_BIN" upatch load "$MAP_EXPORT" --no-precheck >/dev/null 2>&1 &&
+	"$SHIRUDO_BIN" upatch load "$MAP_EXPORT" >/dev/null 2>&1 &&
 	"$SHIRUDO_BIN" upatch map --all --json="$WORK/maps.ndjson" &&
 	python3 - "$WORK/maps.ndjson" <<'PY'
 import json

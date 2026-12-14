@@ -29,8 +29,7 @@ mkdir -p "$W/ov"
 
 cleanup() {
 	if [ -e "$PIN" ]; then
-		"$SHIRUDO_BIN" upatch unload "$UNLOAD" --no-precheck \
-			>/dev/null 2>&1 || true
+		"$SHIRUDO_BIN" upatch unload "$UNLOAD" >/dev/null 2>&1 || true
 	fi
 	rm -rf "$W"
 }
@@ -56,7 +55,7 @@ test_expect_success 'a load through an overlay over the state root is refused' '
 	rc=0; unshare -m sh -c "mount --make-rprivate / &&
 		mount -t tmpfs tmpfs $W/ov && mkdir $W/ov/up $W/ov/work &&
 		mount -t overlay overlay -o lowerdir=/var/lib/shirudo,upperdir=$W/ov/up,workdir=$W/ov/work /var/lib/shirudo &&
-		$SHIRUDO_BIN upatch load $LOAD --no-precheck >/dev/null 2>$W/err;
+		$SHIRUDO_BIN upatch load $LOAD >/dev/null 2>$W/err;
 		rc=\$?; find $W/ov/up -mindepth 1 >$W/upper; exit \$rc" || rc=$?;
 	[ "$rc" != 0 ] &&
 	! grep -q -e /eventlog -e "\.upatch" "$W/upper" &&
@@ -67,9 +66,9 @@ test_expect_success 'a load through an overlay over the state root is refused' '
 '
 
 test_expect_success 'the same load succeeds on the sealed tree' '
-	"$SHIRUDO_BIN" upatch load "$LOAD" --no-precheck >/dev/null 2>&1 &&
+	"$SHIRUDO_BIN" upatch load "$LOAD" >/dev/null 2>&1 &&
 	[ -e "$PIN/link" ] &&
-	"$SHIRUDO_BIN" upatch unload "$UNLOAD" --no-precheck >/dev/null 2>&1 &&
+	"$SHIRUDO_BIN" upatch unload "$UNLOAD" >/dev/null 2>&1 &&
 	[ ! -e "$PIN" ]
 '
 
