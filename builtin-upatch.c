@@ -3712,6 +3712,13 @@ static int upatch_load(const struct load_args *args, int fd)
 	memcpy(payload, u.hdr.payload_sha256, sizeof(payload));
 	hex_encode(payload, sizeof(payload), rep.payload_hex);
 	rep.name = name;
+	if (upatch_is_unload(&u)) {
+		pr_err("upatch load: %s is an UNLOAD directive; use `shirudo upatch unload`",
+		       file);
+		rep_fail(&rep, "parse", "parser_rejected", 0,
+			 "is an UNLOAD directive");
+		goto done;
+	}
 
 	if (args->no_precheck) {
 		pr_warn("upatch load: --no-precheck, pre-flight state check "
