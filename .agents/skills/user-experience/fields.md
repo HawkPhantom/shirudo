@@ -6,6 +6,12 @@ the row's names. The last column lists the spellings the tree also
 carries for the same field, which a change copies nowhere and a change
 to that command brings in line.
 
+The keepalive body (`util/keepalive.c`, `reference/formats/keepalive.rst`)
+is a wire format the backend parses, sized for one OTLP log record: its
+string schema `shirudo.keepalive/1` and short keys (`cond`, `flags`,
+`mask`, `verdict`) stay as they are. Its spellings are listed in the
+last column, never aligned with the names here.
+
 - [Upatches](#upatches)
 - [Certificates and keys](#certificates-and-keys)
 - [Measurement](#measurement)
@@ -89,7 +95,7 @@ to that command brings in line.
 | Verdict on the host | `Status:` | | `status` | `status` | `verdict` in the keepalive |
 | State of a condition | | STATUS | `status`, `OK`, `WARN` or `ALERT` | `status` | |
 | Outcome of an operation | | | `result`, `ok` or `failed` | `--report` of `upatch load`, `unload`, `reconcile` | none in the `bpm tree sync` report |
-| Format version | | | `schema` | every JSON document | |
+| Format version | | | `schema` | every JSON document | the string `shirudo.keepalive/1` in the keepalive |
 
 ## Build
 
