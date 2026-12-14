@@ -53,7 +53,8 @@ fixture_failed() {
 	test_done
 }
 
-INIT=$("$S" attest predict --cert="$WORK/keys/cert.der" | sed -n 's/^init_event: //p')
+INIT=$("$S" attest predict --json --cert="$WORK/keys/cert.der" |
+	python3 -c 'import json, sys; print(json.load(sys.stdin)["init_event"])')
 [ -n "$INIT" ] && "$R" init "$INIT" >"$WORK/nv-init" ||
 	fixture_failed "TPM register fixture initialization failed"
 CHAIN=$(sed -n 's/^value=//p' "$WORK/nv-init")

@@ -36,6 +36,10 @@ head -c 700 /dev/urandom >"$WORK/keys/cert.der"
 py() { python3 -c "$1"; }
 sha() { py "import hashlib; print(hashlib.sha256(bytes.fromhex(\"$1\")).hexdigest())"; }
 field() { sed -n "s/^$1=//p"; }
+# A value of attest predict --json, read from standard input.
+pfield() {
+	python3 -c 'import json, sys; print(json.load(sys.stdin)[sys.argv[1]])' "$1"
+}
 Z=0000000000000000000000000000000000000000000000000000000000000000
 PAYLOAD=$(py "print(\"ab\"*32)")
 ENTER=$(py "import hashlib; print(hashlib.sha256(b\"enter-initrd\").hexdigest())")
@@ -71,7 +75,7 @@ test_expect_success 'attest tells no TPM apart from an unbound register' '
 test_expect_success 'init binds the register to PCRs 9 and 11 from the initrd and anchors in PCR 9' '
 	./$R pcr-extend 11 "$ENTER" | grep -qx "rc=0" &&
 	[ "$(./$R pcr 11)" = "$PHASE" ] &&
-	init=$($S attest predict --cert="$WORK/keys/cert.der" | sed -n "s/^init_event: //p") &&
+	init=$($S attest predict --json --cert="$WORK/keys/cert.der" | pfield init_event) &&
 	out=$(./$R init "$init") &&
 	echo "$out" | grep -qx "rc=0" &&
 	echo "$out" | grep -qx "reused=0" &&
@@ -87,10 +91,10 @@ test_expect_success 'init binds the register to PCRs 9 and 11 from the initrd an
 '
 
 test_expect_success 'predict names the register from the binding values and TPM writer' '
-	$S attest predict --cert="$WORK/keys/cert.der" --bind-pcr=9=$Z \
+	$S attest predict --json --cert="$WORK/keys/cert.der" --bind-pcr=9=$Z \
 		--bind-pcr=11=$PHASE --writer-public="$WRITER" >"$WORK/predict" &&
-	grep -qx "register_name: $(cat "$WORK/name")" "$WORK/predict" &&
-	grep -qx "pcr9_after_anchor: $(./$R pcr 9)" "$WORK/predict"
+	[ "$(pfield nv_name <"$WORK/predict")" = "$(cat "$WORK/name")" ] &&
+	[ "$(pfield pcr_after_anchor <"$WORK/predict")" = "$(./$R pcr 9)" ]
 '
 
 test_expect_success 'status reports the register bound, logged and anchored' '
@@ -175,8 +179,9 @@ test_expect_success 'verify computes the state from cert and set, flags runtime 
 
 test_expect_success 'predict reproduces the register after the load' '
 	value=$(./$R read | field value) &&
-	$S attest predict --cert="$WORK/keys/cert.der" --event="load:foo=$PAYLOAD" |
-		grep -qx "register_after_events: $value"
+	[ "$($S attest predict --json --cert="$WORK/keys/cert.der" \
+		--event="load:foo=$PAYLOAD" | pfield register_after_events)" = \
+		"$value" ]
 '
 
 test_expect_success 'a wrong nonce, key name, binding value or tampered value fails' '

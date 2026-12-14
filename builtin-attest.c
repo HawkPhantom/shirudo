@@ -449,7 +449,7 @@ struct predict_values {
 	char	init_event[65];
 	char	register_at_boot[65];
 	char	register_after_events[65];
-	char	register_name[2 * TPM_NAME_LEN + 1];
+	char	nv_name[2 * TPM_NAME_LEN + 1];
 	char	anchor[CHAIN_ANCHOR_MAX];
 	char	pcr_after_anchor[65];
 };
@@ -566,7 +566,7 @@ static int predict_binding(struct predict *pr, struct predict_values *v)
 		pr_err("attest predict: cannot compute the register name");
 		return 1;
 	}
-	hex_encode(name, sizeof(name), v->register_name);
+	hex_encode(name, sizeof(name), v->nv_name);
 	if (chain_anchor(name, v->anchor, sizeof(v->anchor))) {
 		pr_err("attest predict: the anchor does not fit");
 		return 1;
@@ -623,21 +623,21 @@ struct predict_out {
 	struct json_emit e;
 };
 
-static void predict_kv(struct predict_out *po, const char *key,
-		       const char *value)
+/* A value predict has no input for is empty: none in text, null in JSON. */
+static void predict_kv(struct predict_out *po, const char *label,
+		       const char *key, const char *value)
 {
-	if (!*value)
-		return;
-	if (po->json)
+	if (po->json && *value)
 		json_kv_string(&po->e, key, value);
+	else if (po->json)
+		json_kv_null(&po->e, key);
 	else
-		printf("%s: %s\n", key, value);
+		printf("%-22s %s\n", label, *value ? value : "none");
 }
 
 static int predict_print(const struct predict_values *v, bool json)
 {
 	struct predict_out po = { .json = json, .e = { .cap = 4096 } };
-	char pcr_key[32];
 	int ret = 0;
 
 	if (json) {
@@ -647,15 +647,16 @@ static int predict_print(const struct predict_values *v, bool json)
 		json_obj_open(&po.e);
 		json_kv_int(&po.e, "schema", 1);
 	}
-	predict_kv(&po, "set_digest", v->set_digest);
-	predict_kv(&po, "init_event", v->init_event);
-	predict_kv(&po, "register_at_boot", v->register_at_boot);
-	predict_kv(&po, "register_after_events", v->register_after_events);
-	predict_kv(&po, "register_name", v->register_name);
-	predict_kv(&po, "anchor", v->anchor);
-	if (strsprintf(pcr_key, sizeof(pcr_key), "pcr%u_after_anchor",
-		       CHAIN_PCR) >= 0)
-		predict_kv(&po, pcr_key, v->pcr_after_anchor);
+	predict_kv(&po, "Set digest:", "set_digest", v->set_digest);
+	predict_kv(&po, "Init event:", "init_event", v->init_event);
+	predict_kv(&po, "Register at boot:", "register_at_boot",
+		   v->register_at_boot);
+	predict_kv(&po, "Register after events:", "register_after_events",
+		   v->register_after_events);
+	predict_kv(&po, "NV name:", "nv_name", v->nv_name);
+	predict_kv(&po, "Anchor:", "anchor", v->anchor);
+	predict_kv(&po, "PCR after anchor:", "pcr_after_anchor",
+		   v->pcr_after_anchor);
 	if (json) {
 		json_obj_close(&po.e);
 		if (po.e.err) {

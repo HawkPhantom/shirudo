@@ -20,23 +20,28 @@ OTHER=$(printf '%064d' 0 | tr 0 b)
 LONG=$(printf '%0128d' 0 | tr 0 t)
 
 predict() {
-	$S attest predict --cert="$W/keys/cert.der" "$@"
+	$S attest predict --json --cert="$W/keys/cert.der" "$@"
+}
+
+# A value of attest predict --json, read from standard input.
+pfield() {
+	python3 -c 'import json, sys; print(json.load(sys.stdin)[sys.argv[1]])' "$1"
 }
 
 after() {
-	predict "$@" | sed -n 's/^register_after_events: //p'
+	predict "$@" | pfield register_after_events
 }
 
 test_expect_success 'a leave folds its tag, the cursor, the root and the tree ID' '
 	predict --event="tree-leave:fleet-base@258=$ROOT" >"$W/out" &&
-	boot=$(sed -n "s/^register_at_boot: //p" "$W/out") &&
+	boot=$(pfield register_at_boot <"$W/out") &&
 	python3 - "$boot" "$ROOT" >"$W/want" <<-\PY &&
 	import hashlib, sys
 	event = hashlib.sha256(b"shirudo-tree-leave\0" + (258).to_bytes(8, "big") +
 	                       bytes.fromhex(sys.argv[2]) + b"fleet-base").digest()
 	print(hashlib.sha256(bytes.fromhex(sys.argv[1]) + event).hexdigest())
 	PY
-	[ "$(sed -n "s/^register_after_events: //p" "$W/out")" = "$(cat "$W/want")" ]
+	[ "$(pfield register_after_events <"$W/out")" = "$(cat "$W/want")" ]
 '
 
 test_expect_success 'the tree, the cursor and the root each change the register' '

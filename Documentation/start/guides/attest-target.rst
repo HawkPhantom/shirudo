@@ -211,9 +211,13 @@ Predict the register
    .. code-block:: console
 
       operator$ shirudo attest predict --cert="$KEYS/cert.der" --cert="$OWN"
-      set_digest: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
-      init_event: cb206abf8e514bc714fc69f372d464d2c7512f1489431aed2319551c5ed34b9a
-      register_at_boot: d1bdb80f7c0cfc1560f0a5a0b974d282bfd05fc95852b7649d59a054b450aa51
+      Set digest:            e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+      Init event:            cb206abf8e514bc714fc69f372d464d2c7512f1489431aed2319551c5ed34b9a
+      Register at boot:      d1bdb80f7c0cfc1560f0a5a0b974d282bfd05fc95852b7649d59a054b450aa51
+      Register after events: none
+      NV name:               none
+      Anchor:                none
+      PCR after anchor:      none
 
    Your values differ, because the bundle generated your keys. The boot
    event covers the digest of the whole enrolled set. With one
@@ -222,9 +226,13 @@ Predict the register
    .. code-block:: console
 
       operator$ shirudo attest predict --cert="$KEYS/cert.der"
-      set_digest: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
-      init_event: 1014642f2d76b1eb10b4872c4299a70e191be0eb2958de65a7098bfe92a93124
-      register_at_boot: 33ec2c3ed20693c2e40131e693a11b169b91efd8f7438f86313c915e512121e5
+      Set digest:            e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+      Init event:            1014642f2d76b1eb10b4872c4299a70e191be0eb2958de65a7098bfe92a93124
+      Register at boot:      33ec2c3ed20693c2e40131e693a11b169b91efd8f7438f86313c915e512121e5
+      Register after events: none
+      NV name:               none
+      Anchor:                none
+      PCR after anchor:      none
 
    Verifying against that set fails with ``FAIL  state: init event
    covers the expected certificate, set and tree root``.
@@ -236,12 +244,15 @@ Predict the register
    .. code-block:: console
 
       operator$ shirudo attest predict --cert="$KEYS/cert.der" --cert="$OWN" --event=load:basic="$PAYLOAD" --event=unload:basic="$PAYLOAD"
-      set_digest: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
-      init_event: cb206abf8e514bc714fc69f372d464d2c7512f1489431aed2319551c5ed34b9a
-      register_at_boot: d1bdb80f7c0cfc1560f0a5a0b974d282bfd05fc95852b7649d59a054b450aa51
-      register_after_events: fe7bd139c02aca0d6e5efc3940c1cd902adbe676b7875be4c73c878b3f5212b8
+      Set digest:            e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+      Init event:            cb206abf8e514bc714fc69f372d464d2c7512f1489431aed2319551c5ed34b9a
+      Register at boot:      d1bdb80f7c0cfc1560f0a5a0b974d282bfd05fc95852b7649d59a054b450aa51
+      Register after events: fe7bd139c02aca0d6e5efc3940c1cd902adbe676b7875be4c73c878b3f5212b8
+      NV name:               none
+      Anchor:                none
+      PCR after anchor:      none
 
-   ``register_after_events`` is the register value after the load and the
+   ``Register after events`` is the register value after the load and the
    unload: the value the unload printed in the quickstart, and the
    ``Chain`` that ``shirudo status`` shows on the target. If you followed
    other quick guides on this VM, the target measured their loads and

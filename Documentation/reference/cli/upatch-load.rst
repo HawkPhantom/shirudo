@@ -132,7 +132,7 @@ Options
      - ``<register>``, 64 hex characters
      - none
      - Refuse unless the register holds this value before the load, for
-       example ``register_at_boot`` from :doc:`attest-predict`.
+       example ``Register at boot:`` from :doc:`attest-predict`.
    * - ``--expect-version-id``
      - ``<version-id>``
      - none
@@ -254,7 +254,7 @@ Load only when the register holds the value you predicted:
 
    target# shirudo upatch load --expect-chain <register> fix.upatch
 
-``<register>`` is the ``register_at_boot`` or ``register_after_events``
+``<register>`` is the ``Register at boot:`` or ``Register after events:``
 line of :doc:`attest-predict` for the state you expect. When the register
 differs, ``load`` refuses before it touches the kernel:
 

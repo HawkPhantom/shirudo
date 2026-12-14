@@ -528,18 +528,21 @@ nothing but the evidence, your certificates and your artifacts.
    .. code-block:: console
 
       operator$ shirudo attest predict --cert="$KEYS/cert.der" --cert="$OWN" --event=load:basic="$PAYLOAD"
-      set_digest: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
-      init_event: 781f2bbe0f72ef349b4a908c0d31357509d4633dbcfd9d68b01cf829882d76e6
-      register_at_boot: 847d30d222b3d4395daad0b0b7fd80d071a35a57f3b2d704a6e8c296b3991f88
-      register_after_events: e236c5bbe00885676bba0e378162b5fd8302af081918ce241e0457b6c83ba51f
+      Set digest:            e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+      Init event:            781f2bbe0f72ef349b4a908c0d31357509d4633dbcfd9d68b01cf829882d76e6
+      Register at boot:      847d30d222b3d4395daad0b0b7fd80d071a35a57f3b2d704a6e8c296b3991f88
+      Register after events: e236c5bbe00885676bba0e378162b5fd8302af081918ce241e0457b6c83ba51f
+      NV name:               none
+      Anchor:                none
+      PCR after anchor:      none
 
-   ``register_at_boot`` is the ``Chain`` that ``status --show-full``
-   printed before the load, and ``register_after_events`` the ``Chain``
+   ``Register at boot`` is the ``Chain`` that ``status --show-full``
+   printed before the load, and ``Register after events`` the ``Chain``
    after it. The boot event covers the set of certificates ``init``
    enrolled, so the prediction takes every enrolled certificate: the test
    VM enrolls two, the bundle's ``cert.der`` and ``own.der``. It also
    covers the upatches restored at boot, none here, which is why
-   ``set_digest`` is the SHA-256 of empty input.
+   ``Set digest`` is the SHA-256 of empty input.
 
 5. Verify the evidence against the prediction:
 

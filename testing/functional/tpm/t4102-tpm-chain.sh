@@ -123,10 +123,11 @@ NV_NAME=$(evidence_field init.nv_name) || exit 1
 
 test_expect_success 'prediction reconstructs the certified name from the real writer and binding' '
 	[ "${#WRITER}" = 768 ] &&
-	"$PREDICT" attest predict --cert="$CERT" --writer-public="$WRITER" \
+	"$PREDICT" attest predict --json --cert="$CERT" --writer-public="$WRITER" \
 		--bind-pcr=9="$PCR_BEFORE" --bind-pcr=11="$PHASE_BEFORE" >"$W/predict" &&
-	grep -qx "register_name: $NV_NAME" "$W/predict" &&
-	grep -qx "pcr9_after_anchor: $(tr A-F a-f </sys/class/tpm/tpm0/pcr-sha256/9)" "$W/predict"
+	[ "$(report_field nv_name <"$W/predict")" = "$NV_NAME" ] &&
+	[ "$(report_field pcr_after_anchor <"$W/predict")" = \
+		"$(tr A-F a-f </sys/class/tpm/tpm0/pcr-sha256/9)" ]
 '
 
 test_expect_success 'prediction requires the public key and rejects invalid encodings' '

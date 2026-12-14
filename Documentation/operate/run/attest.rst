@@ -476,12 +476,15 @@ records, never from the target's eventlog.
 
    .. code-block:: console
 
-      operator$ shirudo attest predict --cert=cert.der --cert=own.der \
-          --event=load:basic=46f3d9f5f6568bddb7692cad28e99a86a3104192d8a2251f9ef9ec6d593c2035
-      set_digest: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
-      init_event: cb206abf8e514bc714fc69f372d464d2c7512f1489431aed2319551c5ed34b9a
-      register_at_boot: d1bdb80f7c0cfc1560f0a5a0b974d282bfd05fc95852b7649d59a054b450aa51
-      register_after_events: ff0eb201e073fdeeba80a4b268f039bea58ec6dd2998e6651c4834ee99f3e103
+      operator$ shirudo attest predict --cert cert.der --cert own.der \
+          --event load:basic=46f3d9f5f6568bddb7692cad28e99a86a3104192d8a2251f9ef9ec6d593c2035
+      Set digest:            e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+      Init event:            cb206abf8e514bc714fc69f372d464d2c7512f1489431aed2319551c5ed34b9a
+      Register at boot:      d1bdb80f7c0cfc1560f0a5a0b974d282bfd05fc95852b7649d59a054b450aa51
+      Register after events: ff0eb201e073fdeeba80a4b268f039bea58ec6dd2998e6651c4834ee99f3e103
+      NV name:               none
+      Anchor:                none
+      PCR after anchor:      none
 
    Pass one ``--cert=`` for each certificate the target enrolled: the
    runtime primary and each vouched certificate of the selected config,
@@ -493,10 +496,10 @@ records, never from the target's eventlog.
    ``revoke:<label>=<cert-sha256>``, ``tree:<seq>=<digest>`` or
    ``tree-leave:<tree-id>@<seq>=<projection-root>``.
 
-   ``set_digest`` covers the boot set, ``init_event`` is the init
-   record's digest and ``register_at_boot`` is the register right after
-   init. ``register_after_events`` is the value to pin with
-   ``--expect-chain``. Without events, pin ``register_at_boot``. The
+   ``Set digest:`` covers the boot set, ``Init event:`` is the init
+   record's digest and ``Register at boot:`` is the register right after
+   init. ``Register after events:`` is the value to pin with
+   ``--expect-chain``. Without events, pin ``Register at boot:``. The
    test target in the example enrolled two certificates, ``cert.der`` and
    ``own.der``, restored no upatch at boot and loaded one after.
 

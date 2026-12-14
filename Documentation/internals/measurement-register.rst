@@ -608,12 +608,12 @@ It checks, in this order:
    with events after boot, ``--allow-runtime-events`` decides; each
    ``--expect-pcr`` matches the quote.
 
-``predict`` prints ``set_digest``, ``init_event`` and
-``register_at_boot`` from the certificates, the artifacts and the tree
-root, using the target's own functions, and ``register_after_events``
-for ``--event`` arguments. With ``--bind-pcr=9=<hex>``,
-``--bind-pcr=11=<hex>`` and ``--writer-public=<hex>`` it also prints the
-register's name, the anchor string and ``pcr9_after_anchor``.
+``predict`` prints the set digest, the init event and the register at
+boot from the certificates, the artifacts and the tree root, using the
+target's own functions, and the register after events for ``--event``
+arguments. With ``--bind-pcr 9=<hex>``, ``--bind-pcr 11=<hex>`` and
+``--writer-public <hex>`` it also prints the register's NV name, the
+anchor string and PCR 9 after the anchor.
 :doc:`/reference/cli/attest-verify` and
 :doc:`/reference/cli/attest-predict` list the options.
 

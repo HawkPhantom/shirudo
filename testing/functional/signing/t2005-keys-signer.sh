@@ -29,6 +29,10 @@ done
 	--keys-dir "$W/a") >/dev/null 2>&1 ||
 	test_skip_all "cannot build the fixture upatch"
 sha() { sha256sum "$1" | cut -c1-64; }
+# A value of attest predict --json, read from standard input.
+pfield() {
+	python3 -c 'import json, sys; print(json.load(sys.stdin)[sys.argv[1]])' "$1"
+}
 fp_a=$($S bpm key fingerprint "$W/a/cert.der" 2>/dev/null)
 
 test_expect_success 'the signer check names the signing certificate only' '
@@ -37,10 +41,10 @@ test_expect_success 'the signer check names the signing certificate only' '
 '
 
 test_expect_success 'a revoke event is predictable from the certificate digest' '
-	base=$($S attest predict --cert="$W/a/cert.der" --cert="$W/b/cert.der" | sed -n "s/^register_at_boot: //p") &&
-	after=$($S attest predict --cert="$W/a/cert.der" --cert="$W/b/cert.der" --event="revoke:$fp_a=$(sha "$W/a/cert.der")" | sed -n "s/^register_after_events: //p") &&
+	base=$($S attest predict --json --cert="$W/a/cert.der" --cert="$W/b/cert.der" | pfield register_at_boot) &&
+	after=$($S attest predict --json --cert="$W/a/cert.der" --cert="$W/b/cert.der" --event="revoke:$fp_a=$(sha "$W/a/cert.der")" | pfield register_after_events) &&
 	[ -n "$base" ] && [ -n "$after" ] && [ "$base" != "$after" ] &&
-	again=$($S attest predict --cert="$W/a/cert.der" --cert="$W/b/cert.der" --event="revoke:$fp_a=$(sha "$W/a/cert.der")" | sed -n "s/^register_after_events: //p") &&
+	again=$($S attest predict --json --cert="$W/a/cert.der" --cert="$W/b/cert.der" --event="revoke:$fp_a=$(sha "$W/a/cert.der")" | pfield register_after_events) &&
 	[ "$after" = "$again" ]
 '
 

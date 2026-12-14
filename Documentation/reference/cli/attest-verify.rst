@@ -228,7 +228,7 @@ attestation key pinned:
 
 ``$NONCE`` holds the nonce given to ``shirudo attest``, ``<ak-name>`` the
 name pinned at enrollment and ``<register>`` the
-``register_after_events`` line of :doc:`attest-predict`.
+``Register after events:`` line of :doc:`attest-predict`.
 
 Verify against the enrolled certificates and require an initrd binding.
 Events after boot fail the check without ``--allow-runtime-events``:

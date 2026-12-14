@@ -14,6 +14,10 @@ SHB=../tools/shirudo-build/shirudo-build
 [ -x "$SHB" ] || test_skip_all "shirudo-build not built (make shirudo-build)"
 W=$(mktemp -d)
 trap 'rm -rf "$W"' EXIT
+# A value of attest predict --json, read from standard input.
+pfield() {
+	python3 -c 'import json, sys; print(json.load(sys.stdin)[sys.argv[1]])' "$1"
+}
 for k in a b c; do
 	../shirudo genkey --keys-dir "$W/$k" >/dev/null 2>&1 ||
 		test_skip_all "genkey failed (OpenSSL without ML-DSA?)"
@@ -48,10 +52,10 @@ test_expect_success 'the primary alone is the single-certificate set' '
 test_expect_success 'the set digest is order-free and attest predict agrees' '
 	d=$(./$H digest "$W/keys") &&
 	[ "$d" != "$(sha "$W/a/cert.der")" ] &&
-	p1=$(../shirudo attest predict --cert="$W/a/cert.der" --cert="$W/b/cert.der" --cert="$W/c/cert.der" | sed -n "s/^init_event: //p") &&
-	p2=$(../shirudo attest predict --cert="$W/c/cert.der" --cert="$W/a/cert.der" --cert="$W/b/cert.der" | sed -n "s/^init_event: //p") &&
+	p1=$(../shirudo attest predict --json --cert="$W/a/cert.der" --cert="$W/b/cert.der" --cert="$W/c/cert.der" | pfield init_event) &&
+	p2=$(../shirudo attest predict --json --cert="$W/c/cert.der" --cert="$W/a/cert.der" --cert="$W/b/cert.der" | pfield init_event) &&
 	[ -n "$p1" ] && [ "$p1" = "$p2" ] &&
-	p3=$(../shirudo attest predict --cert="$W/a/cert.der" | sed -n "s/^init_event: //p") &&
+	p3=$(../shirudo attest predict --json --cert="$W/a/cert.der" | pfield init_event) &&
 	[ "$p1" != "$p3" ]
 '
 

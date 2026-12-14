@@ -138,8 +138,8 @@ Verify with the TPM
 
    ``<cert>`` is each certificate the target enrolled, ``<upatch>`` each
    upatch it restored at boot, and each ``--event=`` one change after
-   boot that you know of. Use ``register_after_events``, or
-   ``register_at_boot`` when there are no events.
+   boot that you know of. Use ``Register after events:``, or
+   ``Register at boot:`` when there are no events.
 
 2. Verify the evidence with every value pinned:
 
