@@ -13,7 +13,7 @@ cd "$(dirname "$0")/../.."
 target_guard
 
 command -v keyctl >/dev/null 2>&1 || test_skip_all "no keyctl"
-RING=$("$SHIRUDO_BIN" status --json 2>/dev/null | report_field keyring_serial)
+RING=$("$SHIRUDO_BIN" status --json 2>/dev/null | report_field bpf_keyring.serial)
 case "$RING" in
 	''|None|0|-*) test_skip_all "no anchor keyring frozen this boot" ;;
 esac
@@ -155,7 +155,7 @@ test_expect_success 'root cannot change either key or link into the keyring' '
 '
 
 test_expect_success 'status still finds the anchor it froze' '
-	m=$("$SHIRUDO_BIN" status --json 2>/dev/null | report_field keyring_serial_matches) &&
+	m=$("$SHIRUDO_BIN" status --json 2>/dev/null | report_field bpf_keyring.serial_matches) &&
 	[ "$m" = "True" ]
 '
 

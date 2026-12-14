@@ -45,14 +45,14 @@ to that command brings in line.
 | Field | Label | Column | JSON key | Shown by | Also spelled |
 |---|---|---|---|---|---|
 | SHA-256 of the certificate's SPKI | `Fingerprint:` | FINGERPRINT | `fingerprint` | `keys`, `status`, `bpm key fingerprint`, `bpm key list`, `keys vouch`, `keys revoke` | `spki_sha256_fingerprint` in the package format |
-| SHA-256 of the certificate's DER | `Certificate sha256:` | | `cert_sha256` | `keys`, `status`, `init`, `keys revoke`, eventlog | `sha256` in the `certs` list of `status` |
+| SHA-256 of the certificate's DER | `Certificate sha256:` | | `cert_sha256` | `keys`, `status`, `init`, `keys revoke`, eventlog | |
 | Subject | `Subject:` | | `subject`, as `CN=shirudo, O=example` | `keys`, `status` | |
 | Whether the certificate signs itself | `Self-signed:` | | `self_signed` | `keys` | |
 | Issuer | `Issuer:` | | `issuer` | `keys` | |
 | Key algorithm | `Algorithm:` | | `algorithm` | `keys`, `status` | |
 | Start of validity | `Not before:` | | `not_before`, as `YYYY-MM-DD` in UTC | `keys`, `status` | |
-| Keyring serial | `Serial:` | | `serial` | `keys`, `status` | `keyring_serial` in a `status` section |
-| Serial `init` froze | `Frozen serial:` | | `frozen_serial` | `keys`, `status` | `keyring_serial_pinned` in `status` |
+| Keyring serial | `Serial:` | | `serial` | `keys`, `status` | |
+| Serial `init` froze | `Frozen serial:` | | `frozen_serial` | `keys`, `status` | |
 | Key in a keyring | `Serial:`, `Description:` | SERIAL, DESCRIPTION | `serial`, `description` | `keys`, `status` | `key_serial`, `key_description` in `status`; `serial=` cells in `keys` text |
 
 ## Measurement

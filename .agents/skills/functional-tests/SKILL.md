@@ -87,8 +87,8 @@ without root, `$SHIRUDO_BIN` or an attached LSM. The guest's
 | `SHIRUDO_TEST_RESULTS` | `/mnt/shirudo-out/verity`, `result/verity/` on the host |
 
 `integration-lib.sh` gives `require_loaded <fixture>` (loads a signed
-fixture unless its pins exist), `report_field <key>` (a top-level field
-of a `--report=-` document on stdin), `runtime_binary`, `keyring_mode`,
+fixture unless its pins exist), `report_field <key>` (a field of a JSON
+document on stdin, `a.b` for one in an object), `runtime_binary`,
 `fifo_release <fifo>`, and the `tree_*` helpers that `t7101` to `t7103`
 share.
 

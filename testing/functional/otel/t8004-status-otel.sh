@@ -95,50 +95,12 @@ PY
 	rm -rf "$work"
 '
 
-test_expect_success 'status --json --include-system includes kernel config' '
-	work=$(mktemp -d) &&
-	"$S" status --json --include-system >"$work/status.json" 2>"$work/stderr" &&
-	cat >"$work/check.py" <<"PY" &&
-import json
-import os
-import sys
-
-doc = json.load(open(sys.argv[1], encoding="utf-8"))
-system = doc["system"]
-assert isinstance(system["kernel_build_id"], str)
-assert all(c in "0123456789abcdef" for c in system["kernel_build_id"])
-config = system["kernel_config"]
-assert isinstance(config, dict)
-assert all(key.startswith("CONFIG_") for key in config)
-assert list(config) == sorted(config)
-
-path = "/boot/config-" + system["kernel_release"]
-if os.path.isfile(path):
-    for line in open(path, encoding="utf-8", errors="replace"):
-        line = line.rstrip("\r\n")
-        if line.startswith("# CONFIG_") and line.endswith(" is not set"):
-            key = line[2:].split(" is not set", 1)[0]
-            assert config[key] == "n"
-            continue
-        if line.startswith("CONFIG_") and "=" in line:
-            key, value = line.split("=", 1)
-            if len(value) >= 2 and value[0] == value[-1] == "\"":
-                value = value[1:-1]
-            assert config[key] == value
-            break
-    else:
-        raise AssertionError("kernel config has no CONFIG_ entries")
-PY
-	python3 -I "$work/check.py" "$work/status.json" &&
-	rm -rf "$work"
-'
-
-test_expect_success 'status --include-system prints kernel config' '
+test_expect_success 'status --include-system prints the kernel build ID' '
 	work=$(mktemp -d) &&
 	"$S" status --include-system >"$work/status" 2>"$work/stderr" &&
 	grep -Eq "^  Kernel build ID: +([0-9a-f]+)?$" "$work/status" &&
 	"$S" status --json --include-system 2>/dev/null |
-		python3 -c "import json, sys; sys.exit(0 if \"kernel_config\" in json.load(sys.stdin)[\"system\"] else 1)" &&
+		python3 -c "import json, sys; s = json.load(sys.stdin)[\"system\"]; sys.exit(1 if \"kernel_config\" in s or \"hostname\" in s else 0)" &&
 	rm -rf "$work"
 '
 

@@ -154,8 +154,8 @@ Check that init worked
         - Value after a good boot
       * - ``status``
         - ``"ok"``
-      * - ``keyring_mode``
-        - ``"bpf"``
+      * - ``bpf_keyring.serial_matches``
+        - ``true``
       * - ``tpm.bound_in``
         - ``"initrd"``
       * - ``tpm.chain_matches_eventlog``

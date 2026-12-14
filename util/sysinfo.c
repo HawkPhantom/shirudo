@@ -21,7 +21,6 @@
 
 #include "io.h"
 #include "json.h"
-#include "kconfig.h"
 #include "kernel_build_id.h"
 #include "malloc.h"
 #include "sysinfo.h"
@@ -209,115 +208,6 @@ static void read_root_disk(long *total_kb, long *used_kb)
 	*used_kb  = (long)((tot_b - free_b) / 1024);
 }
 
-struct kernel_config_entry {
-	char *key;
-	char *value;
-};
-
-static int kernel_config_entry_cmp(const void *a, const void *b)
-{
-	const struct kernel_config_entry *ea = a;
-	const struct kernel_config_entry *eb = b;
-
-	return strcmp(ea->key, eb->key);
-}
-
-static void kernel_config_entries_free(struct kernel_config_entry *entries,
-				       size_t n, size_t cap)
-{
-	size_t i;
-
-	for (i = 0; i < n; i++) {
-		xstrfree(entries[i].key);
-		xstrfree(entries[i].value);
-	}
-	xfree(entries, cap * sizeof(*entries));
-}
-
-int sysinfo_kernel_config_foreach(const char *kernel_release,
-				  shirudo_kernel_config_cb cb,
-				  void *ctx)
-{
-	struct kernel_config_entry *entries = NULL;
-	size_t n = 0, cap = 0, capacity = 0;
-	char path[PATH_MAX], *line = NULL;
-	FILE *f;
-	size_t i;
-	int got;
-
-	if (!kernel_release || !kernel_release[0] || !cb ||
-	    strsprintf(path, sizeof(path), "/boot/config-%s", kernel_release) < 0)
-		return -1;
-	f = fopen(path, "re");
-	if (!f)
-		return -1;
-	while ((got = read_text_line(f, &line, &capacity,
-				     KCONFIG_LINE_MAX)) != 0) {
-		const char *key, *value;
-
-		if (got == -E2BIG)
-			continue;
-		if (got < 0)
-			break;
-		if (!kconfig_line(line, &key, &value))
-			continue;
-		if (n == cap) {
-			struct kernel_config_entry *next;
-			size_t grown = cap ? 2 * cap : 256;
-
-			next = xreallocarray(entries, cap, grown,
-					     sizeof(*entries));
-			if (!next) {
-				libc_free(line);
-				fclose(f);
-				kernel_config_entries_free(entries, n, cap);
-				return -1;
-			}
-			entries = next;
-			cap = grown;
-		}
-		entries[n].key = xstrdup(key);
-		entries[n].value = xstrdup(value);
-		if (!entries[n].key || !entries[n].value) {
-			xstrfree(entries[n].key);
-			xstrfree(entries[n].value);
-			entries[n].key = NULL;
-			entries[n].value = NULL;
-			libc_free(line);
-			fclose(f);
-			kernel_config_entries_free(entries, n + 1, cap);
-			return -1;
-		}
-		n++;
-	}
-	libc_free(line);
-	fclose(f);
-
-	if (n)
-		qsort(entries, n, sizeof(*entries), kernel_config_entry_cmp);
-	for (i = 0; i < n; i++)
-		cb(ctx, entries[i].key, entries[i].value);
-	kernel_config_entries_free(entries, n, cap);
-	return (int)n;
-}
-
-static void emit_kernel_config_entry(void *ctx, const char *key,
-				     const char *value)
-{
-	json_key_lossy(ctx, key, strlen(key));
-	json_str_lossy(ctx, value, strlen(value));
-}
-
-static void emit_kernel_config(struct json_emit *e,
-			       const char *kernel_release)
-{
-	json_obj_open_key(e, "kernel_config");
-	sysinfo_kernel_config_foreach(kernel_release,
-				      emit_kernel_config_entry, e);
-
-	json_obj_close(e);
-}
-
 void sysinfo_gather(struct sysinfo *si)
 {
 	struct utsname u;
@@ -451,12 +341,10 @@ void sysinfo_emit_json(struct json_emit *e,
 		       const struct sysinfo *si)
 {
 	json_obj_open_key(e, "system");
-	json_kv_string_lossy(e, "hostname", si->hostname);
 	json_kv_string_lossy(e, "os", si->os_pretty);
 	json_kv_string_lossy(e, "kernel_release", si->kernel_release);
 	json_kv_string_lossy(e, "kernel_version", si->kernel_version);
 	json_kv_string(e, "kernel_build_id", si->kernel_build_id);
-	emit_kernel_config(e, si->kernel_release);
 	json_kv_string_lossy(e, "architecture", si->machine);
 	json_kv_string_lossy(e, "machine_id", si->machine_id);
 	json_kv_string_lossy(e, "boot_id", si->boot_id);

@@ -12,9 +12,6 @@ cd "$(dirname "$0")/../.."
 . ./integration-lib.sh
 target_guard
 
-[ "$(keyring_mode)" = bpf ] ||
-	test_skip_all "certificate staged in the user keyring; the set is enrolled in the bpf keyring only"
-
 FIXTURES=${SHIRUDO_TEST_FIXTURES_DIR:?target fixture directory is not set}
 OWN="$FIXTURES/shirudo-test-own-keyring.upatch"
 OWN_CERT="$FIXTURES/own.der"
@@ -30,7 +27,7 @@ test_expect_success 'status lists two enrolled certificates, the primary first b
 	"$SHIRUDO_BIN" status --json | python3 -c "
 import json, sys
 d = json.load(sys.stdin)
-certs = d[\"certs\"]
+certs = d[\"bpf_keyring\"][\"certs\"]
 assert len(certs) == 2, certs
 assert sum(1 for c in certs if c[\"primary\"]) == 1, certs
 assert any(c[\"fingerprint\"] == \"$OWN_FP\" for c in certs), certs

@@ -13,7 +13,7 @@ target_guard
 STATUS=$(mktemp)
 trap 'rm -f "$STATUS"' EXIT
 "$SHIRUDO_BIN" status --json >"$STATUS" 2>/dev/null || test_skip_all "status failed"
-# A top-level field, or one of the tpm object as tpm.<field>.
+# A field, or one of an object as <object>.<field>.
 status_field() {
 	python3 -c '
 import json, sys
@@ -36,7 +36,7 @@ PHASE_MEASURED=1
 test_expect_success 'status reports an attached LSM and a BPF keyring' '
 	[ -z "$(status_field mode)" ] &&
 	[ "$(status_field lsm_attached)" = True ] &&
-	[ "$(status_field keyring_mode)" = bpf ]
+	[ "$(status_field bpf_keyring.serial_matches)" = True ]
 '
 
 test_expect_success 'the initrd unit ran and completed init' '

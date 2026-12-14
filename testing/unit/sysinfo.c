@@ -322,12 +322,12 @@ static void system_text_that_is_no_utf8_is_written(void)
 	sysinfo_emit_json(&e, &si);
 	json_obj_close(&e);
 	ASSERT_EQ(e.err, 0);
-	EXPECT_TRUE(str_contains(buf, "\"hostname\":\"node\\ufffd\""));
+	EXPECT_FALSE(str_contains(buf, "\"hostname\""));
 	EXPECT_TRUE(str_contains(buf, "\"kernel_release\":\"7.0\\ufffd\""));
 	EXPECT_TRUE(str_contains(buf,
 				 "\"architecture\":\"x86_64\\ufffd\\ufffd\""));
 	EXPECT_TRUE(str_contains(buf, "\"boot_id\":\"\\ufffd\""));
-	EXPECT_TRUE(str_contains(buf, "\"kernel_config\":{}"));
+	EXPECT_FALSE(str_contains(buf, "\"kernel_config\""));
 }
 
 static void memory_of_this_host_is_read(void)

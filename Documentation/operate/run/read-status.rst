@@ -1043,8 +1043,6 @@ The fields that matter for monitoring:
      - It is not ``null``. It carries the error of an unverifiable
        config: ``Structure needs cleaning``, ``Stale file handle`` or
        ``Key was rejected by service``.
-   * - ``keyring_serial_matches``
-     - It is ``false``.
    * - ``bpf_keyring.serial_matches`` and
        ``dm_verity_keyring.serial_matches``
      - Either is ``false``.
@@ -1058,7 +1056,7 @@ The fields that matter for monitoring:
      - It is ``true``.
    * - ``tpm.bound_in``
      - It is not ``initrd``.
-   * - ``signing_key_present``
+   * - ``assets.signing_key``
      - It is ``true`` on a target.
    * - ``version_id``
      - It differs from the build you deployed.

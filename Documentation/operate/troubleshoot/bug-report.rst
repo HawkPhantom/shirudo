@@ -102,16 +102,16 @@ Collect on the target
 
       target# cat /proc/cmdline /sys/kernel/security/lsm > bug/cmdline.txt
 
-8. If ``kernel_config`` in ``status.json`` is empty, because there is no
-   ``/boot/config-<release>``, save the configuration the kernel carries
-   instead:
+8. Save the kernel configuration, from ``/boot`` or, without it, the one
+   the kernel carries:
 
    .. code-block:: console
 
-      target# zcat /proc/config.gz > bug/config.txt
+      target# cp /boot/config-$(uname -r) bug/config.txt ||
+              zcat /proc/config.gz > bug/config.txt
 
-   This needs ``CONFIG_IKCONFIG_PROC``. Otherwise take the configuration
-   from the kernel build.
+   ``/proc/config.gz`` needs ``CONFIG_IKCONFIG_PROC``. Otherwise take the
+   configuration from the kernel build.
 
 9. Add the kernel tree, the commit and the patches applied to it. A
    release number does not identify a bpf-next kernel, see
@@ -173,7 +173,7 @@ identify your hosts and your infrastructure:
      - Where
      - Identifies
    * - Host name
-     - ``system.hostname``, the journal
+     - ``host`` in ``status.json``, the journal
      - The host
    * - ``machine_id``, ``boot_id``
      - ``status.json``. ``boot_id`` also in the evidence document

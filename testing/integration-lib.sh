@@ -77,12 +77,10 @@ import sys, json
 raw = sys.stdin.read()
 i = raw.find("{")
 d = json.loads(raw[i:]) if i >= 0 else {}
-print(d.get(sys.argv[1], ""))
+for key in sys.argv[1].split("."):
+    d = d.get(key, "") if isinstance(d, dict) else ""
+print(d)
 ' "$1"
-}
-
-keyring_mode() {
-	"$SHIRUDO_BIN" status --json 2>/dev/null | report_field keyring_mode
 }
 
 # The BPM tree tests (t7101-t7103) walk one append-only tree in order:

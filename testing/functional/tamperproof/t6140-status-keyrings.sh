@@ -17,7 +17,7 @@ W=$(mktemp -d) || exit 1
 trap 'rm -rf "$W"' EXIT
 "$SHIRUDO_BIN" status --json >"$W/status.json" 2>/dev/null ||
 	test_skip_all "status --json failed"
-RING=$(report_field keyring_serial <"$W/status.json")
+RING=$(report_field bpf_keyring.serial <"$W/status.json")
 case "$RING" in
 	''|None|0|-*) test_skip_all "no anchor keyring frozen this boot" ;;
 esac

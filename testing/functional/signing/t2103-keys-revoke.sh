@@ -9,9 +9,6 @@ cd "$(dirname "$0")/../.."
 . ./integration-lib.sh
 target_guard
 
-[ "$(keyring_mode)" = bpf ] ||
-	test_skip_all "certificate staged in the user keyring; revocation needs the bpf keyring"
-
 FIXTURES=${SHIRUDO_TEST_FIXTURES_DIR:?target fixture directory is not set}
 OWN="$FIXTURES/shirudo-test-own-keyring.upatch"
 OWN_CERT="$FIXTURES/own.der"
@@ -62,7 +59,7 @@ test_expect_success 'the bpf keyring and signed trusted set still contain both k
 	"$SHIRUDO_BIN" status --json | python3 -c "
 import json, sys
 d = json.load(sys.stdin)
-assert any(c[\"fingerprint\"] == \"$OWN_FP\" for c in d[\"certs\"]), d
+assert any(c[\"fingerprint\"] == \"$OWN_FP\" for c in d[\"bpf_keyring\"][\"certs\"]), d
 "
 '
 

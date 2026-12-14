@@ -9,9 +9,6 @@ cd "$(dirname "$0")/../.."
 . ./integration-lib.sh
 target_guard
 
-[ "$(keyring_mode)" = bpf ] ||
-	test_skip_all "certificate staged in the user keyring; the set is enrolled in the bpf keyring only"
-
 FIXTURES=${SHIRUDO_TEST_FIXTURES_DIR:?target fixture directory is not set}
 THIRD="$FIXTURES/third.der"
 VOUCH="$FIXTURES/third.vouch"
@@ -26,8 +23,9 @@ trap 'rm -rf "$W"' EXIT
 status_field() {
 	"$SHIRUDO_BIN" status --json | python3 -c "
 import json, sys
-d = json.load(sys.stdin)
-v = d[\"$1\"]
+v = json.load(sys.stdin)
+for k in \"$1\".split(\".\"):
+	v = v[k]
 print(len(v) if isinstance(v, list) else v)
 "
 }
@@ -35,7 +33,7 @@ print(len(v) if isinstance(v, list) else v)
 test_expect_success 'a mismatched live vouch cannot change the signed set' '
 	! "$SHIRUDO_BIN" keys add "$THIRD" --vouch "$OWN_VOUCH" >/dev/null 2>&1 &&
 	! [ -e "$TRUSTED/$THIRD_FP.der" ] &&
-	[ "$(status_field certs)" = 2 ]
+	[ "$(status_field bpf_keyring.certs)" = 2 ]
 '
 
 test_expect_success 'a valid vouch cannot change the signed trusted set' '
@@ -43,7 +41,7 @@ test_expect_success 'a valid vouch cannot change the signed trusted set' '
 	grep -q "signed config" "$W/add" &&
 	! [ -e "$TRUSTED/$THIRD_FP.der" ] &&
 	! [ -e "$TRUSTED/$THIRD_FP.vouch" ] &&
-	[ "$(status_field certs)" = 2 ] &&
+	[ "$(status_field bpf_keyring.certs)" = 2 ] &&
 	[ "$(status_field certs_unvouched)" = 0 ]
 '
 
@@ -55,7 +53,7 @@ test_expect_success 'the bpf keyring keeps the set the boot sealed' '
 test_expect_success 'repeating the live add still leaves the signed set unchanged' '
 	! "$SHIRUDO_BIN" keys add "$THIRD" --vouch "$VOUCH" >/dev/null 2>&1 &&
 	! [ -e "$TRUSTED/$THIRD_FP.der" ] &&
-	[ "$(status_field certs)" = 2 ]
+	[ "$(status_field bpf_keyring.certs)" = 2 ]
 '
 
 test_expect_success 'keys lists only the boot-enrolled members' '

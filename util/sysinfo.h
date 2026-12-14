@@ -37,13 +37,6 @@ void sysinfo_gather(struct sysinfo *si);
 
 struct json_emit;
 
-typedef void (*shirudo_kernel_config_cb)(void *ctx, const char *key,
-					 const char *value);
-
-int sysinfo_kernel_config_foreach(const char *kernel_release,
-				  shirudo_kernel_config_cb cb,
-				  void *ctx);
-
 void sysinfo_emit_json(struct json_emit *e,
 		       const struct sysinfo *si);
 

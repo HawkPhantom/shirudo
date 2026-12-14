@@ -1731,42 +1731,9 @@ static void emit_verdict_json(struct json_emit *e,
 	json_arr_close(e);
 }
 
-static void emit_anchor_json(struct json_emit *e, const struct status_view *v)
-{
-	json_kv_string(e, "keyring_mode", v->keyring_mode);
-	json_kv_bool(e, "keyring_present", v->keyring_present);
-	if (v->keyring_present)
-		json_kv_int(e, "keyring_serial", v->keyring_serial);
-	else
-		json_kv_null(e, "keyring_serial");
-	if (v->keyring_pinned >= 1)
-		json_kv_int(e, "keyring_serial_pinned", v->keyring_pinned);
-	else
-		json_kv_null(e, "keyring_serial_pinned");
-	if (v->keyring_present && v->keyring_pinned >= 1)
-		json_kv_bool(e, "keyring_serial_matches",
-			     v->keyring_serial == v->keyring_pinned);
-	else
-		json_kv_null(e, "keyring_serial_matches");
-}
 
 static void emit_certs_json(struct json_emit *e, const struct status_view *v)
 {
-	int i;
-
-	json_arr_open(e, "certs");
-	for (i = 0; v->certs_rc == 0 && i < (int)v->certs.n; i++) {
-		char sha_hex[65], fp_hex[65];
-
-		hex_encode(v->certs.certs[i].sha256, 32, sha_hex);
-		hex_encode(v->certs.certs[i].fingerprint, 32, fp_hex);
-		json_obj_open(e);
-		json_kv_string(e, "sha256", sha_hex);
-		json_kv_string(e, "fingerprint", fp_hex);
-		json_kv_bool(e, "primary", v->certs.certs[i].primary);
-		json_obj_close(e);
-	}
-	json_arr_close(e);
 	json_kv_int(e, "certs_revoked",
 		    v->certs_rc == 0 ? (int)v->certs.n_revoked : 0);
 	json_kv_int(e, "certs_unvouched",
@@ -1989,12 +1956,9 @@ static void status_emit_json(struct json_emit *e, const struct status_view *v,
 	json_kv_bool(e, "is_operator", v->is_operator);
 	emit_verdict_json(e, &v->cin);
 	json_kv_bool(e, "lsm_attached", v->lsm_attached);
-	emit_anchor_json(e, v);
-	json_kv_bool(e, "cert_present", v->cert_present);
 	emit_certs_json(e, v);
 	keyring_emit_json(e, "bpf_keyring", &v->bpf, "primary");
 	keyring_emit_json(e, "dm_verity_keyring", &v->dmv, "config");
-	json_kv_bool(e, "signing_key_present", v->is_operator);
 	emit_upatches_json(e, v);
 	emit_assets_json(e, &v->assets);
 	emit_guard_counts_json(e, &v->counts);

@@ -68,33 +68,6 @@ determined, as noted.
    * - ``lsm_attached``
      - boolean
      - ``true`` when the pin ``/run/shirudo/bpffs/lsm_link`` opens.
-   * - ``keyring_mode``
-     - string
-     - ``bpf`` when the ``.bpf`` keyring is present, else ``none``.
-   * - ``keyring_present``
-     - boolean
-     - ``true`` when ``init`` recorded a keyring serial and the
-       ``.bpf`` keyring exists.
-   * - ``keyring_serial``
-     - integer or ``null``
-     - Serial of the live ``.bpf`` keyring. ``null`` when it is absent.
-   * - ``keyring_serial_pinned``
-     - integer or ``null``
-     - Serial ``init`` froze in the identity pin. ``null`` before
-       ``init``.
-   * - ``keyring_serial_matches``
-     - boolean or ``null``
-     - ``keyring_serial`` equals ``keyring_serial_pinned``. ``null``
-       unless both are known.
-   * - ``cert_present``
-     - boolean
-     - The primary certificate exists: on an image target
-       ``/run/shirudo/runtime/keys/cert.der``.
-   * - ``certs``
-     - array of object
-     - The trusted certificate set, each with ``sha256`` (of the DER),
-       ``fingerprint`` (SHA-256 of the public key) and ``primary``
-       (boolean). Empty when the set cannot be loaded.
    * - ``certs_revoked``
      - integer
      - Certificates under ``keys/revoked``.
@@ -113,9 +86,6 @@ determined, as noted.
      - object
      - The ``.dm-verity`` keyring, its config certificates and their keys,
        see `Keyrings`_.
-   * - ``signing_key_present``
-     - boolean
-     - Same value as ``is_operator``.
    * - ``upatches_loaded``
      - array of object
      - One object per upatch pinned under
@@ -551,7 +521,8 @@ assets
      - ``/var/lib/shirudo``
    * - ``cert``
      - boolean
-     - Same test as ``cert_present``.
+     - The primary certificate exists: on an image target
+       ``/run/shirudo/runtime/keys/cert.der``.
    * - ``signing_key``
      - boolean
      - Same test as ``is_operator``.
@@ -780,20 +751,16 @@ Optional blocks
    * - Option
      - Adds
    * - ``--include-system``
-     - ``system``: ``hostname``, ``os`` (``PRETTY_NAME`` from
+     - ``system``: ``os`` (``PRETTY_NAME`` from
        ``/etc/os-release``), ``kernel_release``, ``kernel_version``,
        ``kernel_build_id`` (from ``/sys/kernel/notes``),
-       ``kernel_config`` (every ``CONFIG_*`` in
-       ``/boot/config-<release>``, ``n`` for one not set, empty without
-       the file), ``architecture``, ``machine_id``, ``boot_id``,
+       ``architecture``, ``machine_id``, ``boot_id``,
        ``nproc``, ``mem_total_kb``, ``mem_avail_kb``, ``disk_total_kb``
        and ``disk_used_kb`` (of ``/``), ``uptime_seconds``. A number
        that cannot be read is ``-1`` and a text that cannot be read is
-       empty. A NUL byte where a value is read counts as a read error:
-       ``kernel_config`` then ends with the line before it. A line of
-       the kernel config longer than 8191 bytes is left out. The text
-       the kernel and these files give is written with U+FFFD for each
-       byte that is no UTF-8.
+       empty. The text the kernel and these files give is written with
+       U+FFFD for each byte that is no UTF-8. The host name is ``host``
+       at the top level.
    * - ``--include-eventlog``
      - ``tpm.eventlog.events``: one object per line of
        ``/var/lib/shirudo/eventlog``, all boots, with ``ts``, ``type``
@@ -847,9 +814,6 @@ Fields to alert on
    * - ``lsm_attached``
      - ``false``
      - Enforcement is off.
-   * - ``keyring_serial_matches``
-     - ``false``
-     - The ``.bpf`` keyring was replaced.
    * - ``bpf_keyring.serial_matches``, ``dm_verity_keyring.serial_matches``
      - ``false``
      - The keyring was replaced.
@@ -945,24 +909,6 @@ indented here:
        }
      ],
      "lsm_attached": true,
-     "keyring_mode": "bpf",
-     "keyring_present": true,
-     "keyring_serial": 225748000,
-     "keyring_serial_pinned": 225748000,
-     "keyring_serial_matches": true,
-     "cert_present": true,
-     "certs": [
-       {
-         "sha256": "271110ae6c27a6c072bf4b4bb057b7423ef31910630ba7273cacec6979dbfbd1",
-         "fingerprint": "b05c204841940197307fef256b1171ef2bd88f1a86edabf70e6e5979e2aa6be8",
-         "primary": false
-       },
-       {
-         "sha256": "ff9831085d363d840e9273e329932894e5dc941214cc899334ab104a445a46cf",
-         "fingerprint": "af822c422b1f76f693acb053239b5e857065273f56ba2b0fc5bfa15bbee4e158",
-         "primary": true
-       }
-     ],
      "certs_revoked": 0,
      "certs_unvouched": 0,
      "certs_enrolled": 2,
@@ -1028,7 +974,6 @@ indented here:
        ],
        "other_links": []
      },
-     "signing_key_present": false,
      "upatches_loaded": [
        {
          "name": "shirudo-test-basic",
