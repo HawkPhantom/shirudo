@@ -90,7 +90,7 @@ Build and sign it
    .. code-block:: console
 
       operator$ shirudo build build/tutorial/sleep-count.bpf.c --keys-dir "$KEYS" -o build/tutorial/sleep-count.upatch
-      build: wrote build/tutorial/sleep-count.upatch, upatch sleep-count, 1 programs, 1 maps, 0 decoders, 1184 loader instructions
+      build: wrote build/tutorial/sleep-count.upatch, upatch sleep-count, 1 program, 1 map, 0 decoders, 1184 loader instructions
 
    Run from the checkout root, the helper finds the libbpf headers in
    :src:`vendor/libbpf` and the kernel types in ``vendor/linux/vmlinux.h``.
@@ -124,7 +124,7 @@ Build and sign it
    .. code-block:: console
 
       operator$ shirudo build --unload sleep-count --payload-sha256 "$COUNT_PAYLOAD" --keys-dir "$KEYS" -o build/tutorial/sleep-count.unload.upatch
-      build: wrote build/tutorial/sleep-count.unload.upatch, unload directive of sleep-count, 1 programs, 1 maps, 0 decoders, 1320 loader instructions
+      build: wrote build/tutorial/sleep-count.unload.upatch, unload directive of sleep-count, 1 program, 1 map, 0 decoders, 1320 loader instructions
 
 Load it and read the map
 ------------------------
@@ -135,10 +135,10 @@ Load it and read the map
 
       target# shirudo upatch load /workspace/shirudo/build/tutorial/sleep-count.upatch
       upatch load: signed loader accepted, keyring 272801410, 148 instructions
-      upatch load: loader ran, 1 maps and 1 programs
+      upatch load: loader ran, 1 map and 1 program
       upatch load: program 0 (fentry) pinned at /run/shirudo/bpffs/upatches/sleep-count/link
       upatch load: map 0 (calls) pinned at /run/shirudo/bpffs/upatches/sleep-count/maps/calls
-      upatch load: sleep-count loaded, 1 programs, keyring 272801410
+      upatch load: sleep-count loaded, 1 program, keyring 272801410
       upatch load: sleep-count measured, register 88e45b0c80b0ffe83d471b6372402082a5dcf82173adc5c4bdd631039fe4609c
 
    The loader created the map and the program in the kernel. shirudo

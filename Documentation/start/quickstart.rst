@@ -358,7 +358,7 @@ VM enrolled its certificate. You sign with that key on the host.
    .. code-block:: console
 
       operator$ shirudo build testing/fixtures/basic.bpf.c --keys-dir "$KEYS" --vmlinux vendor/linux/vmlinux.h -o basic.upatch
-      build: wrote basic.upatch, upatch basic, 1 programs, 0 maps, 0 decoders, 992 loader instructions
+      build: wrote basic.upatch, upatch basic, 1 program, 0 maps, 0 decoders, 992 loader instructions
 
    The helper compiles the program with clang against the kernel types in
    ``vendor/linux/vmlinux.h``, turns the object into a loader program that
@@ -417,7 +417,7 @@ VM enrolled its certificate. You sign with that key on the host.
    .. code-block:: console
 
       operator$ shirudo build --unload basic --payload-sha256 "$PAYLOAD" --keys-dir "$KEYS" -o basic.unload.upatch
-      build: wrote basic.unload.upatch, unload directive of basic, 1 programs, 1 maps, 0 decoders, 1320 loader instructions
+      build: wrote basic.unload.upatch, unload directive of basic, 1 program, 1 map, 0 decoders, 1320 loader instructions
 
    An unload is a signed artifact too, and the target runs it through the
    same signature check as a load. The directive names the upatch and the
@@ -439,9 +439,9 @@ Change to your checkout inside the guest:
 
       target# shirudo upatch load basic.upatch
       upatch load: signed loader accepted, keyring 447765470, 124 instructions
-      upatch load: loader ran, 0 maps and 1 programs
+      upatch load: loader ran, 0 maps and 1 program
       upatch load: program 0 (fentry) pinned at /run/shirudo/bpffs/upatches/basic/link
-      upatch load: basic loaded, 1 programs, keyring 447765470
+      upatch load: basic loaded, 1 program, keyring 447765470
       upatch load: basic measured, register e236c5bbe00885676bba0e378162b5fd8302af081918ce241e0457b6c83ba51f
 
    The kernel checked the loader's signature against the ``.bpf`` keyring

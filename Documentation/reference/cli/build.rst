@@ -319,14 +319,14 @@ Build and sign a upatch for the kernel whose ``vmlinux.h`` you name:
 .. code-block:: console
 
    operator$ shirudo build basic.bpf.c --keys-dir <keys-dir> --vmlinux <vmlinux-h> -o basic.upatch
-   build: wrote basic.upatch, upatch basic, 1 programs, 0 maps, 0 decoders, 992 loader instructions
+   build: wrote basic.upatch, upatch basic, 1 program, 0 maps, 0 decoders, 992 loader instructions
 
 Sign the directive that unloads it, bound to its payload digest:
 
 .. code-block:: console
 
    operator$ shirudo build --unload basic --payload-sha256 <payload-sha256> --keys-dir <keys-dir> -o basic.unload.upatch
-   build: wrote basic.unload.upatch, unload directive of basic, 1 programs, 1 maps, 0 decoders, 1320 loader instructions
+   build: wrote basic.unload.upatch, unload directive of basic, 1 program, 1 map, 0 decoders, 1320 loader instructions
 
 ``<keys-dir>`` holds the key pair, ``<vmlinux-h>`` is the target kernel's
 ``vmlinux.h`` and ``<payload-sha256>`` is the ``payload_sha256`` that

@@ -2056,11 +2056,13 @@ static int finalize_object(struct bpf_object *obj, const char *out_path,
 		goto out;
 
 	if (build_cmd_reports)
-		pr_info("%s: wrote %s, %s %s, %u programs, %u maps, %u decoders, %u loader instructions",
+		pr_info("%s: wrote %s, %s %s, %u program%s, %u map%s, %u decoder%s, %u loader instructions",
 			build_cmd, out_path,
 			(flags & DIRECTIVE_UNLOAD) ? "unload directive of" :
-			"upatch", upatch_name, nr_progs, nr_maps, nr_decoders,
-			opts.insns_sz);
+			"upatch", upatch_name, nr_progs,
+			nr_progs == 1 ? "" : "s", nr_maps,
+			nr_maps == 1 ? "" : "s", nr_decoders,
+			nr_decoders == 1 ? "" : "s", opts.insns_sz);
 out:
 	xfree(loader_data_buf, loader_data_len);
 	free_decoder_set(&decoders);

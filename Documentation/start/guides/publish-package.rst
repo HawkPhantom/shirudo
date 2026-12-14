@@ -146,9 +146,9 @@ none, so here the target installs by direct reference.
 
       target# BPM_OCI_SCHEME=http shirudo bpm install oci://10.0.2.2:5000/example/hello:1.0.0
       upatch load: signed loader accepted, keyring 272801410, 124 instructions
-      upatch load: loader ran, 0 maps and 1 programs
+      upatch load: loader ran, 0 maps and 1 program
       upatch load: program 0 (fentry) pinned at /run/shirudo/bpffs/upatches/hello/link
-      upatch load: hello loaded, 1 programs, keyring 272801410
+      upatch load: hello loaded, 1 program, keyring 272801410
       upatch load: hello measured, register 55a8c670eb10d9bc6a9dc7475e3fc94407066016798dddbc59870138525f61b6
       bpm install: hello 1.0.0 installed from oci://10.0.2.2:5000/example/hello:1.0.0
 

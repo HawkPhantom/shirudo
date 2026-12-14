@@ -2846,8 +2846,9 @@ static int loader_run(struct signed_load *sl)
 		return 1;
 	}
 
-	pr_info("upatch load: loader ran, %u maps and %u programs",
-		u->hdr.nr_maps, u->hdr.nr_progs);
+	pr_info("upatch load: loader ran, %u map%s and %u program%s",
+		u->hdr.nr_maps, u->hdr.nr_maps == 1 ? "" : "s",
+		u->hdr.nr_progs, u->hdr.nr_progs == 1 ? "" : "s");
 	sl->retval = retval;
 	return 0;
 }
@@ -2908,8 +2909,9 @@ static int signed_load_run(struct signed_load *sl)
 	}
 	apply_policy_labels(u, sl->root_fd);
 
-	pr_audit("upatch load: %s loaded, %u programs, keyring %d",
-		 sl->upatch_name, u->hdr.nr_progs, (int)sl->serial);
+	pr_audit("upatch load: %s loaded, %u program%s, keyring %d",
+		 sl->upatch_name, u->hdr.nr_progs,
+		 u->hdr.nr_progs == 1 ? "" : "s", (int)sl->serial);
 	if (sl->rep)
 		sl->rep->loader_return = (__s32)sl->retval;
 	return 0;

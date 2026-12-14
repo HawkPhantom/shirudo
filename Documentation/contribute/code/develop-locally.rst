@@ -354,10 +354,10 @@ Install it
 
       target# shirudo bpm install dev/exec-count
       upatch load: signed loader accepted, keyring 335804852, 208 instructions
-      upatch load: loader ran, 2 maps and 1 programs
+      upatch load: loader ran, 2 maps and 1 program
       upatch load: program 0 (raw_tracepoint) pinned at /run/shirudo/bpffs/upatches/exec-count/link
       upatch load: map 0 (execs) pinned at /run/shirudo/bpffs/upatches/exec-count/maps/execs
-      upatch load: exec-count loaded, 1 programs, keyring 335804852
+      upatch load: exec-count loaded, 1 program, keyring 335804852
       upatch load: exec-count measured, register 23d80b8e3a30de1d5a556616d9d3eb388bbdb4bbc97f4e9fa81311909a3437ca
       bpm install: exec-count 1.0.0 installed from dev
 
@@ -455,10 +455,10 @@ Update it
       upatch unload: exec-count measured, register 422dadf3d3e5b1abbc6a9257ccaabecc5259998ad2ace271b52c62a85e728602
       upatch unload: exec-count detached and unpinned
       upatch load: signed loader accepted, keyring 335804852, 208 instructions
-      upatch load: loader ran, 2 maps and 1 programs
+      upatch load: loader ran, 2 maps and 1 program
       upatch load: program 0 (raw_tracepoint) pinned at /run/shirudo/bpffs/upatches/exec-count/link
       upatch load: map 0 (execs) pinned at /run/shirudo/bpffs/upatches/exec-count/maps/execs
-      upatch load: exec-count loaded, 1 programs, keyring 335804852
+      upatch load: exec-count loaded, 1 program, keyring 335804852
       upatch load: exec-count measured, register 5d01da4114c32805d9863fb76cf7d760c1d86a1839ef4d5f79b41685b833d46b
       bpm upgrade: exec-count upgraded from 1.0.0 to 1.1.0
       target# shirudo bpm list

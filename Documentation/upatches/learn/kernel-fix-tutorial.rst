@@ -183,7 +183,7 @@ The test VM enrolled the certificate of the key in
 
    operator$ shirudo build cve-2026-63984-rpl.bpf.c --vmlinux vmlinux.h \
        --keys-dir <keys-dir> -o cve-2026-63984-rpl.upatch
-   build: wrote cve-2026-63984-rpl.upatch, upatch cve-2026-63984-rpl, 1 programs, 2 maps, 0 decoders, 1376 loader instructions
+   build: wrote cve-2026-63984-rpl.upatch, upatch cve-2026-63984-rpl, 1 program, 2 maps, 0 decoders, 1376 loader instructions
 
 ``<keys-dir>`` is that directory. ``shirudo build`` compiled the source, generated the
 signed loader around the object, signed it with ML-DSA-87 and named the
@@ -238,7 +238,7 @@ Build the unload directive next, bound to that digest:
    operator$ shirudo build --unload cve-2026-63984-rpl \
        --payload-sha256 "$(shirudo upatch info --json cve-2026-63984-rpl.upatch | jq -r .payload_sha256)" \
        --keys-dir <keys-dir> -o cve-2026-63984-rpl.unload.upatch
-   build: wrote cve-2026-63984-rpl.unload.upatch, unload directive of cve-2026-63984-rpl, 1 programs, 1 maps, 0 decoders, 1320 loader instructions
+   build: wrote cve-2026-63984-rpl.unload.upatch, unload directive of cve-2026-63984-rpl, 1 program, 1 map, 0 decoders, 1320 loader instructions
 
 The directive removes only a loaded upatch with exactly this payload.
 
@@ -260,11 +260,11 @@ runtime image. Load the upatch and print the report:
    target# shirudo-runtime upatch load --report=- \
        /mnt/shirudo-src/build/rpl-shield/cve-2026-63984-rpl.upatch
    upatch load: signed loader accepted, keyring 531121468, 172 instructions
-   upatch load: loader ran, 2 maps and 1 programs
+   upatch load: loader ran, 2 maps and 1 program
    upatch load: program 0 (fentry) pinned at /run/shirudo/bpffs/upatches/cve-2026-63984-rpl/link
    upatch load: map 0 (hits) pinned at /run/shirudo/bpffs/upatches/cve-2026-63984-rpl/maps/hits
    upatch load: map 1 (activity) pinned at /run/shirudo/bpffs/upatches/cve-2026-63984-rpl/maps/activity
-   upatch load: cve-2026-63984-rpl loaded, 1 programs, keyring 531121468
+   upatch load: cve-2026-63984-rpl loaded, 1 program, keyring 531121468
    upatch load: cve-2026-63984-rpl measured, register 3380b0e2d22c066ecba561c182869b1366e5706f73fc3a657b907394953cfbfc
    {"schema":1,"result":"ok","op":"upatch_load","phase":"done","errno":null,"errno_name":null,"category":"ok","message":null,"verifier_log":null,"loader_return":0,"upatch":{"path":"/mnt/shirudo-src/build/rpl-shield/cve-2026-63984-rpl.upatch","name":"cve-2026-63984-rpl","payload_sha256":"f3e2894d7c20d90e759b9d716849fc2acf01ff5de2ad8565b1e0f0320ef9e711"},"kernel":{"release":"7.3.0-bpf-next+"},"tpm":{"nv_index":"0x01818E00","chain_after":"3380b0e2d22c066ecba561c182869b1366e5706f73fc3a657b907394953cfbfc"}}
 
