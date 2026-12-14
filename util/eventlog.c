@@ -347,7 +347,7 @@ static int adopt_pending(void)
  * namespace. A file beside the log is root's to cover with another
  * labeled inode in a namespace of its own, where a command would lock
  * that one and undo the pins of a load still in flight, which then
- * measures an upatch nothing runs. Only a log the environment names,
+ * measures a upatch nothing runs. Only a log the environment names,
  * which image_enter() allows on a host without shirudo's config alone,
  * keeps its lock beside it.
  */

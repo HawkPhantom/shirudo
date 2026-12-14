@@ -58,7 +58,7 @@ printf '[package]\nname = "t7008"\n\n[[upatches]]\nsource = "t7008.bpf.c"\n\n[up
 	>"$WORK/t7008/Beefile" ||
 	test_skip_all "cannot write the package sources"
 
-test_expect_success 'bpm build packages an upatch with fixes' '
+test_expect_success 'bpm build packages a upatch with fixes' '
 	( cd "$WORK" && "$S" bpm build t7008 --version 1.0.0 \
 		--keys-dir "$WORK/keys" ) >&2 &&
 	test -s "$WORK/t7008-1.0.0.bee"

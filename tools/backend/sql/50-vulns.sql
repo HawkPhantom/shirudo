@@ -2,7 +2,7 @@
 -- Copyright (c) 2026 Authors of shirudo
 --
 -- Exposure: which nodes run a vulnerable package or kernel, and whether
--- an upatch of their tree shields them. Packages come from the SBOM of
+-- a upatch of their tree shields them. Packages come from the SBOM of
 -- the image a node says it booted, the kernel from the release it
 -- reports, the shield from its mask and its history in node_ops.
 -- shirudo.node_vulns is what a UI reads; the tables before it are its
@@ -142,7 +142,7 @@ ORDER BY (tenant, node_id, ak_name, vuln_id, package);
 -- node without findings is unknown then, as for a node without an SBOM,
 -- since the findings may have expired with sbom_vulns' TTL.
 --
--- A row says where the node is, not where the tree is. For an upatch
+-- A row says where the node is, not where the tree is. For a upatch
 -- linked to the advisory, the node has applied the operations up to its
 -- last_seq. When the newest of them is an add, the mask says what it
 -- did there, or the node's history when the add is below the window:
@@ -154,7 +154,7 @@ ORDER BY (tenant, node_id, ak_name, vuln_id, package);
 -- shield_withdrawn when it is a delete, which the node will reach
 -- without ever having had the shield.
 --
--- An upatch counts for an advisory when upatch_fixes links the newest
+-- A upatch counts for an advisory when upatch_fixes links the newest
 -- add the node has applied or the newest add of the tree. Only the
 -- first says what is loaded: when just the coming add is linked, what
 -- the node has applied is no shield against this advisory and the row

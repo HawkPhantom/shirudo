@@ -2,7 +2,7 @@
 -- Copyright (c) 2026 Authors of shirudo
 
 /-!
-Which operations of an upatch tree can meet on one node. `disjoint`,
+Which operations of a upatch tree can meet on one node. `disjoint`,
 `covers` and `addLive` follow util/bpm_tree_overlap.c, `selectorMatches`
 follows `tree_selector_matches()` of util/bpm_tree_state.c, and the
 theorems show the first three sound for the fourth: both selectors are

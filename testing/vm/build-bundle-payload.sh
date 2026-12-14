@@ -794,7 +794,7 @@ PY
 
 # A Java agent jar, a load and an unload of it, a BPF unload directive
 # that names its payload, and a load of it that a key the target does not
-# enrol signed.
+# enroll signed.
 build_java_fixture()
 {
 	local builder="$REPO_ROOT/tools/shirudo-build/shirudo-build"

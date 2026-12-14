@@ -4,7 +4,7 @@
 # shirudo initrd unit: the first half of bringing enforcement up.
 #
 # Runs `shirudo init` while the initrd still runs, with the root file
-# system mounted at /sysroot. From here init enrols the initrd's own,
+# system mounted at /sysroot. From here init enrolls the initrd's own,
 # measured copy of the certificate in the kernel's bpf keyring and
 # seals it, which needs the kernel booted with bpf.keyring_unsealed=1;
 # attaches the LSM with its pins in the private bpffs under /run, which

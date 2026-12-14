@@ -30,7 +30,7 @@ test_expect_success 'the exact check counts every link of a keyring' '
 	run exact
 '
 
-test_expect_success 'init enrols and seals, then finds the keyring sealed' '
+test_expect_success 'init enrolls and seals, then finds the keyring sealed' '
 	run fresh
 '
 

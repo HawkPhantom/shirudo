@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: BSD-2-Clause
 # Copyright (c) 2026 Authors of shirudo
 #
-# jobs/tree-ingest -- load every segment of an upatch tree into
+# jobs/tree-ingest -- load every segment of a upatch tree into
 # shirudo.tree_pubs, shirudo.tree_ops and shirudo.upatch_fixes.
 #
 #   jobs/tree-ingest [--tenant <tenant>] [--shirudo <path>] [--reference <ref>]

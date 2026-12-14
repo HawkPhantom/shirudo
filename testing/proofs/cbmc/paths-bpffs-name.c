@@ -3,7 +3,7 @@
  * Copyright (c) 2026 Authors of shirudo
  *
  * upatch_bpffs_name() and upatch_name_from_bpffs() of util/paths.h, which
- * map an upatch name to its pin directory and back, on every string of up
+ * map a upatch name to its pin directory and back, on every string of up
  * to LEN_MAX bytes: a name without the ~ no valid name has maps to one
  * without a dot, which bpffs refuses, and back to itself, and a pin name
  * without a dot that decodes is the encoding of what it decodes to.

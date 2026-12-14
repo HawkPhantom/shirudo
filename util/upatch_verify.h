@@ -125,7 +125,7 @@ bool upatch_pin_measured(const struct measured_set *s, const char *name,
  * reads and hashes each archive once. Each callback that is not NULL
  * runs for a hit, and a non-zero return ends the walk.
  * changed: an XDP upatch whose archive is not what was loaded.
- * lost: an upatch missing a link, or whose archive is gone or unusable.
+ * lost: a upatch missing a link, or whose archive is gone or unusable.
  * uncovered: a device an XDP upatch selects that does not run it, and why.
  * uncovered_binary: a file a upatch labels or probes that runs without
  * it, and why, a upatch boot restore left out for its file included.

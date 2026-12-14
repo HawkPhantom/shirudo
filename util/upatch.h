@@ -144,7 +144,7 @@ __u32 upatch_signed_type(const struct upatch *u);
 const void *upatch_signed_jar(const struct upatch *u, __u32 *len);
 
 /*
- * An upatch name: [A-Za-z0-9._-]+ not starting with '.', so nothing that
+ * A upatch name: [A-Za-z0-9._-]+ not starting with '.', so nothing that
  * leaves the bpffs or the archive directory, and short enough for its pin
  * directory, which spells each '.' in two bytes, to fit NAME_MAX.
  */

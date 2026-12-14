@@ -127,7 +127,7 @@ the registry and the backend, and reaches every node.
 6. Build what it publishes on the host: a Beefile under
    `testing/fixtures/pipeline/<package>/` built with `"$S" bpm build`
    (`t9109` builds `xfs-fix`), or a package published with
-   `tools/put-shields` (`t9113`, `t9114`), or a package built from an
+   `tools/put-shields` (`t9113`, `t9114`), or a package built from a
    upatch's own source with a Beefile of `testing/fixtures/<package>/`
    and pushed with `"$S" bpm push` (`t9115`). What needs a JDK the operator
    VM builds (`build_shield_jars` in `operator.sh`) and `host.sh` copies

@@ -162,7 +162,7 @@ int tree_emit_publication(const struct tree_publication *pub,
 
 /*
  * What tree sync checks before it applies anything. An operation has a
- * positive sequence number, an upatch name, add or delete, well-formed
+ * positive sequence number, a upatch name, add or delete, well-formed
  * digests and the operation digest its fields hash to: 0, -EINVAL, or
  * -EKEYREJECTED for a digest that does not match. A publication names a
  * well-formed parent digest if any, and its operations run from

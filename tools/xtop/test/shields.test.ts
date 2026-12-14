@@ -84,7 +84,7 @@ describe("toShield", () => {
     expect(toShield(row({ op: "delete", seq: 5, pending: 3 })).status).toBe("withdrawn");
   });
 
-  test("an upatch without fixes or a publication", () => {
+  test("a upatch without fixes or a publication", () => {
     const s = toShield(row({ advisories: [], images: [], published_ms: 0 }));
     expect(s.severity).toBe("");
     expect(shieldTarget(s.advisories)).toBe("");

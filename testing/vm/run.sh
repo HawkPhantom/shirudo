@@ -1965,7 +1965,7 @@ KERNEL_COVERAGE_ARGS=""
 [[ ! -d "$TEST_VM_HOST_BUNDLE/coverage" ]] ||
 	KERNEL_COVERAGE_ARGS="systemd.setenv=GCOV_PREFIX=$GCOV_PREFIX_DIR"
 if [[ "$VM_ROLE" == target ]]; then
-	# The bpf keyring is left open for init to enrol the certificate and
+	# The bpf keyring is left open for init to enroll the certificate and
 	# seal it, as a production initrd does.
 	KERNEL_LSM_ARGS="lsm=bpf bpf.keyring_unsealed=1"
 	KERNEL_LSM_ARGS+=" dm_verity.keyring_unsealed=1 initcall_debug ignore_loglevel"

@@ -25,7 +25,7 @@ the array, its length for `s->n`. For every sequence of events the fold
 accepts, the set holds each name at most once (`measuredSet_nodup`), and
 holds a name with a payload exactly when the last event that bears on
 the name, an init or a load or unload of it, is a load of it with that
-payload (`holds_iff`): an upatch is in the set when its last load is
+payload (`holds_iff`): a upatch is in the set when its last load is
 followed by neither an unload of it nor an init record, with that load's
 payload, whatever payload the unload names. An init record starts the
 set over (`measuredSet_init`): what comes before it changes the set only
@@ -365,7 +365,7 @@ theorem holds_last_load {pre post : List Event} {s : List Entry}
   (holds_iff h name p).mpr (lastAbout_tail name pre post _ (by simp [Event.about])
     hpost)
 
-/-- After an unload of an upatch, which no later load of it follows, the
+/-- After an unload of a upatch, which no later load of it follows, the
 set holds it with no payload, whatever payload the unload names. -/
 theorem not_holds_after_unload {pre post : List Event} {s : List Entry}
     {name q : List UInt8}
@@ -400,7 +400,7 @@ def Record.events : Record → List Event
   | .upatchUnload n p => [.unload n p]
   | .other => []
 
-/-- `measured_set_log()` over a log of records: the set holds an upatch
+/-- `measured_set_log()` over a log of records: the set holds a upatch
 with a payload exactly when the last init record, load or unload that
 bears on it is its load with that payload, or an init record that lists
 it, last with that payload. -/

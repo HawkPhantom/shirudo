@@ -569,7 +569,7 @@ WITH
     -- The set of a node whose window starts past seq 0: per upatch the
     -- newest operation it applied, from the window where the window has
     -- one and else from node_sets at or below base_seq. node_sets keeps
-    -- only an upatch's newest operation, which may be in the window; the
+    -- only a upatch's newest operation, which may be in the window; the
     -- window then has it too.
     long_sets AS
     (

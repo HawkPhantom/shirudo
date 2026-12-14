@@ -233,7 +233,7 @@ static bool kprobe_names_match(const struct prog_spec *s, const char *names)
 	return s->nr_kprobe_syms && !*want;
 }
 
-/* Reads back an upatch of one uprobe and one kprobe multi program. */
+/* Reads back a upatch of one uprobe and one kprobe multi program. */
 static int expect_uprobe_and_kprobe_multi(const struct upatch *u, const char *path,
 					  const char *names)
 {

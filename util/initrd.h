@@ -19,7 +19,7 @@ bool in_initrd(void);
 #define SYSROOT	"/sysroot"
 
 /*
- * The keys init enrols: the initrd's own, measured copies while the
+ * The keys init enrolls: the initrd's own, measured copies while the
  * initrd runs, the state tree's otherwise. cert.der is the primary
  * certificate in that directory.
  */

@@ -142,7 +142,7 @@ static int keyring_holds_set(key_serial_t ring,
  * The bpf keyring is the trust anchor a signed loader is verified
  * against once it is sealed. Booted with bpf.keyring_unsealed=1 it
  * takes keys until the first seal, which is init's job from the initrd:
- * enrol every trusted certificate and seal. Found sealed, it was sealed
+ * enroll every trusted certificate and seal. Found sealed, it was sealed
  * by init earlier this boot (-EEXIST: use it) or empty by the kernel at
  * boot (-ENOKEY). Either way it must then hold exactly the trusted set;
  * a key another task linked before the seal, or a restriction init did
@@ -1115,7 +1115,7 @@ static int restore_or_leave_out(const char *name, const char *file,
  * restore: those whose load it records without a later unload. One it
  * does not, an archive root brought back through a hard link after its
  * unload or one a stopped load left without a record, carries the
- * label and is ignored. On a re-run an upatch already pinned this boot
+ * label and is ignored. On a re-run a upatch already pinned this boot
  * with the archived payload is counted and left alone; loading it again
  * would only attach a second link to fail at the pin. Once this boot's
  * init event is on record the restore has happened and the register

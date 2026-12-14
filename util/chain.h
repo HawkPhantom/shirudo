@@ -45,7 +45,7 @@ struct measured_upatch {
 };
 
 /*
- * The domain tag of an upatch event, by payload type and direction:
+ * The domain tag of a upatch event, by payload type and direction:
  * "shirudo-upatch" and "shirudo-unload" for BPF, "shirudo-java" and
  * "shirudo-java-unload" for Java. NULL for a type with none.
  */

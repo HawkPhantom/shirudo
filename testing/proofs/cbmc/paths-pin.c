@@ -2,7 +2,7 @@
 /*
  * Copyright (c) 2026 Authors of shirudo
  *
- * upatch_pin_path() of util/paths.c into a buffer of LEN bytes, for an
+ * upatch_pin_path() of util/paths.c into a buffer of LEN bytes, for a
  * upatch name and up to two parts of a byte each or none: the pin
  * directory, the pin name and the parts with one slash before each,
  * terminated, exactly when they fit, and -ENAMETOOLONG with an empty

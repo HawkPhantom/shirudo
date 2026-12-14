@@ -171,7 +171,7 @@ int keys_digest_der(const __u8 *der, size_t der_sz,
 
 /*
  * The DER of every certificate a set took, by its digest. Whoever needs
- * the bytes later, to enrol, to look in the keyring or to check a vouch,
+ * the bytes later, to enroll, to look in the keyring or to check a vouch,
  * takes them from here: a path reopened then may name other bytes, and
  * a member read from a config image has no path at all.
  */

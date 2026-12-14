@@ -90,7 +90,7 @@ holds: it succeeds or stops the sync. A stop after an install and before its
 measure leaves the operation pending and unmeasured, so the next sync
 applies it again, and that goes on to measure it: `upatch_install()` takes
 the payload already loaded under the name as installed, and
-`upatch_remove()` an upatch already gone as removed.
+`upatch_remove()` a upatch already gone as removed.
 testing/proofs/cbmc/bpm-tree-follows.c proves
 `tree_publication_follows()` returns 0 exactly when `Follows` holds and asks
 for a walk exactly when the publication starts past the cursor.

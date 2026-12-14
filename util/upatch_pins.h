@@ -26,7 +26,7 @@ struct upatch_pins {
 void upatch_pins_note(struct upatch_pins *pins, const char *entry);
 bool upatch_pins_loaded(const struct upatch_pins *pins);
 
-/* Whether the pins are the links of an upatch of nr_attach non-XDP programs. */
+/* Whether the pins are the links of a upatch of nr_attach non-XDP programs. */
 bool upatch_pins_complete(const struct upatch_pins *pins, __u32 nr_attach);
 
 /*

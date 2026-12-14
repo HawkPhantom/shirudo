@@ -511,7 +511,7 @@ print(json.load(open(sys.argv[1]))[\"layers\"][int(sys.argv[2])][\"digest\"])" \
 '
 
 # A package of one XDP upatch named $1 for the device classes $2, with $3
-# as the rest of its tree entry. A second name $4 adds an upatch for the
+# as the rest of its tree entry. A second name $4 adds a upatch for the
 # same classes.
 xdp_package() {
 	mkdir -p "$WORK/$1" &&

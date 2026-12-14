@@ -59,7 +59,7 @@ printf '[package]\nname = "t7013"\n\n[[upatches]]\nsource = "t7013.bpf.c"\n\n[up
 	>"$WORK/t7013/Beefile" ||
 	test_skip_all "cannot write the package sources"
 
-test_expect_success 'bpm build packages an upatch with a tree entry' '
+test_expect_success 'bpm build packages a upatch with a tree entry' '
 	( cd "$WORK" && "$S" bpm build t7013 --version 1.0.0 \
 		--keys-dir "$WORK/keys" ) >&2 &&
 	test -s "$WORK/t7013-1.0.0.bee"

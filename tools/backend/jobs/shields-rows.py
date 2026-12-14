@@ -76,7 +76,7 @@ def shield_of(n, entry):
         raise Refused("shield %d does not have %s"
                       % (n, ", ".join(sorted(KEYS - set(entry)))))
     upatch = string(n, entry, "id", UPATCH,
-                    "an upatch name: 1 to 255 of letters, digits, ., _"
+                    "a upatch name: 1 to 255 of letters, digits, ., _"
                     " and -, not starting with .")
     where = "shield %s" % upatch
     package = string(n, entry, "package", PACKAGE, "a package name")

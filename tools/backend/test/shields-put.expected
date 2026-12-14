@@ -18,7 +18,7 @@ shields-put: shield 1 has the key "extra", which a shield does not have, nothing
 key too many: status 1
 shields-put: shield 1 does not have description, fixes, manifest_digest, package, reference, selector, version, nothing loaded
 key too few: status 1
-shields-put: shield 1: id is not an upatch name: 1 to 255 of letters, digits, ., _ and -, not starting with ., nothing loaded
+shields-put: shield 1: id is not a upatch name: 1 to 255 of letters, digits, ., _ and -, not starting with ., nothing loaded
 dot first: status 1
 shields-put: shield 1: package is not a package name, nothing loaded
 bad package: status 1

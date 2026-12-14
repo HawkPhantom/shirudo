@@ -37,7 +37,7 @@ enum {
 
 static struct bpm_build_spec spec;
 
-/* The tables of an upatch, which the reader allocates at their limits. */
+/* The tables of a upatch, which the reader allocates at their limits. */
 void *xcalloc(size_t nmemb, size_t size)
 {
 	static struct bpm_build_policy policies[BPM_BUILD_MAX_POLICIES];

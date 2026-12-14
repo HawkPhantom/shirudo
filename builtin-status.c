@@ -731,7 +731,7 @@ static int loaded_set_pins(struct loaded_set *l)
 
 /*
  * The member carries no type: the tree operation a collector compares the
- * set with names an upatch and its payload, not what kind it is.
+ * set with names a upatch and its payload, not what kind it is.
  */
 static int loaded_set_java(const char *name,
 			   const __u8 payload[UPATCH_PAYLOAD_HASH_LEN],

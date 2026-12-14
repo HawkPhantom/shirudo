@@ -2,7 +2,7 @@
 /*
  * Copyright (c) 2026 Authors of shirudo
  *
- * tree_parse() on an upatch tree publication, the canonical
+ * tree_parse() on a upatch tree publication, the canonical
  * digest of every operation it accepts and the publication emitted again,
  * bare and with the publisher's fixes, which must read back with the same
  * base, operations and digests and pass tree_publication_check() exactly

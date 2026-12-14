@@ -7,7 +7,7 @@ import Shirudo.Chain
 The upatch load and unload protocol of builtin-upatch.c and the boot
 restore of builtin-init.c, against crashes, concurrent commands and root.
 
-With enforcement active, `image_enter()` admits an upatch command only
+With enforcement active, `image_enter()` admits a upatch command only
 once this boot's config activation is complete, which
 `image_boot_complete()` does after `init` restored the archive and wrote
 its record. A load (`upatch_load()`, which
@@ -102,7 +102,7 @@ For every sequence of steps from a fresh install, in the C's protocol
 
 - `commands_need_init`: with enforcement active, every command runs in
   a boot whose init record is on the log.
-- `undo_pass_sound`: once an upatch command's undo pass is done, every
+- `undo_pass_sound`: once a upatch command's undo pass is done, every
   pin directory holds one link, of the payload its xattr names and this
   boot's measured set holds, and every labeled archive file shirudo wrote
   is one the measured set holds.
@@ -410,7 +410,7 @@ structure Variant where
   purgeLock : Bool := true
   /-- The `measured_holds()` filter of `boot_restore()`. -/
   filter : Bool := true
-  /-- `image_enter()` admits an upatch command only once this boot's
+  /-- `image_enter()` admits a upatch command only once this boot's
   config activation is complete, which `image_boot_complete()` does after
   `init` wrote its record. -/
   gate : Bool := true
@@ -2298,7 +2298,7 @@ theorem commands_need_init {s : State Name Payload} (h : Reach C s) {i : Nat}
     {c : Proc Name Payload} (hi : s.procs i = some c) : hasInit s = true :=
   (reach_inv h).gate i c hi
 
-/-- Once an upatch command's undo pass is done, every pin directory holds
+/-- Once a upatch command's undo pass is done, every pin directory holds
 one link, of the payload its xattr names and this boot's measured set
 holds, and every labeled archive file shirudo wrote is one the measured
 set holds. -/

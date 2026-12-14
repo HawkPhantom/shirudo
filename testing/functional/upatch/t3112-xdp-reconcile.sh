@@ -54,7 +54,7 @@ test_xdp_success 'a pass with no XDP upatch does nothing' '
 	reconcile
 '
 
-test_xdp_success 'an upatch with no device yet attaches when one appears' '
+test_xdp_success 'a upatch with no device yet attaches when one appears' '
 	load "$NAME" &&
 	[ -e "$B/$NAME/xdp_prog_0" ] && [ ! -e "$B/$NAME/link_0" ] &&
 	"$SHIRUDO_BIN" upatch list | grep -q "$NAME" &&

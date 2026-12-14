@@ -1,6 +1,6 @@
 [package]
 name = "seg-match"
-description = "An upatch every node of the test VM selects, for the tree that t7108 walks"
+description = "A upatch every node of the test VM selects, for the tree that t7108 walks"
 license = "GPL-2.0 OR BSD-2-Clause"
 authors = ["Authors of shirudo"]
 

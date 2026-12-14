@@ -5,12 +5,12 @@ description: Writes, builds, signs, inspects and packages a shirudo upatch. Cove
 
 # upatch
 
-When adding or changing an external dependency used by an upatch or its
+When adding or changing an external dependency used by a upatch or its
 build, check `.github/dependabot.yml` and add any uncovered manifest
 directory for an ecosystem Dependabot supports. Keep an explicit update
 path for dependency sources it cannot manage.
 
-Pin every container image used by an upatch build as
+Pin every container image used by a upatch build as
 `<image>:<tag>@sha256:<digest>`. Use the image index digest for a
 multi-architecture image.
 

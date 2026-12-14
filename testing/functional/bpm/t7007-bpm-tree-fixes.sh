@@ -61,7 +61,7 @@ package() {
 		--keys-dir "$WORK/keys" ) >&2
 }
 
-test_expect_success 'bpm build packages an upatch with fixes and one without' '
+test_expect_success 'bpm build packages a upatch with fixes and one without' '
 	package t7007a "fixes = [\"B\", \"A\"]
 " &&
 	package t7007b "" &&

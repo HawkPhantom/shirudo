@@ -19,7 +19,7 @@ struct btf;
 #define UPATCH_LOCATION_MAX	160
 
 /*
- * Open the first pinned link for an upatch. Single-program upatches use
+ * Open the first pinned link for a upatch. Single-program upatches use
  * "link"; multi-program upatches use "link_0", "link_1", ...
  * Returns a link fd on success, negative errno on failure.
  */
@@ -86,7 +86,7 @@ int upatch_each_link_misses(struct btf *vbtf, const char *name,
 
 /*
  * The sum over upatch_each_link_misses(), with the number of links it
- * counted: 0 for an upatch of no kind the kernel counts, whose missed is
+ * counted: 0 for a upatch of no kind the kernel counts, whose missed is
  * then 0 without meaning that nothing was skipped.
  */
 int upatch_missed_runs(const char *name, __u32 *nr_counted, __u64 *missed);

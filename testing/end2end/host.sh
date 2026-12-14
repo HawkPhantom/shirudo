@@ -363,7 +363,7 @@ python3 -c 'import json, sys
 evidence = json.load(open(sys.argv[1]))
 assert not [r for r in evidence["eventlog"] if r["type"] == "upatch_load"]' \
 	"$W/node-b-evidence.json" ||
-	die "node B loaded an upatch while it was prepared"
+	die "node B loaded a upatch while it was prepared"
 # The names come from the builder, never from the node.
 ak_b=$(node_builder_name b ak)
 ek_b=$(node_builder_name b ek)

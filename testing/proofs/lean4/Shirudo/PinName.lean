@@ -3,7 +3,7 @@
 
 /-!
 The pin name codec of util/paths.h. bpffs refuses a dot in a path
-component and an upatch name may carry one, so `upatch_bpffs_name()`
+component and a upatch name may carry one, so `upatch_bpffs_name()`
 writes each `.` of a name as `~d` and every other byte as itself, and
 `upatch_name_from_bpffs()` turns each `~d` back into a dot and refuses a
 `~` before any other byte or the end. No valid upatch name holds a `~`.
@@ -161,7 +161,7 @@ theorem encode_injective (a b : List Nat) (ha : tilde ∉ a) (hb : tilde ∉ b)
   rw [h, decode_encode b hb] at e
   exact (Option.some.inj e).symm
 
-/-- What a pin name decodes to holds no `~`, so it is an upatch name the
+/-- What a pin name decodes to holds no `~`, so it is a upatch name the
 codec covers. -/
 theorem tilde_not_mem_decode : ∀ (p n : List Nat), decode p = some n → tilde ∉ n
   | [], n, h => by

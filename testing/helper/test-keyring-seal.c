@@ -106,7 +106,7 @@ static int exact_case(const struct keyring_cert *a,
 	return fails ? -EKEYREJECTED : 0;
 }
 
-/* <set> is the trusted set init enrols; <other> a certificate outside it. */
+/* <set> is the trusted set init enrolls; <other> a certificate outside it. */
 static int seal_case(const char *mode,
 		     const struct trusted_set *set,
 		     const struct keyring_cert *own,
@@ -119,7 +119,7 @@ static int seal_case(const char *mode,
 	if (test_ring < 0)
 		return test_ring;
 	if (!strcmp(mode, "fresh")) {
-		fails += expect("enrol and seal",
+		fails += expect("enroll and seal",
 				init_bpf_keyring(test_ring, set), 0);
 		fails += expect("found sealed with the set",
 				init_bpf_keyring(test_ring, set), -EEXIST);

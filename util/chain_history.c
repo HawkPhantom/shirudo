@@ -2,7 +2,7 @@
 /*
  * Copyright (c) 2026 Authors of shirudo
  *
- * The history root of an upatch tree, apart from the register code of
+ * The history root of a upatch tree, apart from the register code of
  * chain.c, so that the publisher computes a segment's base without the TPM.
  */
 

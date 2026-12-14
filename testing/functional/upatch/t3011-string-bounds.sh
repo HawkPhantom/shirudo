@@ -4,7 +4,7 @@
 #
 # t3011 -- names keep their terminator and are never cut into others: a
 # pointer type whose name fills the buffer, a signed name section with
-# no terminator, an upatch name the targets refuse or the header cannot
+# no terminator, a upatch name the targets refuse or the header cannot
 # hold, and a tree repository longer than its field. The .rodata view
 # prints no BTF name with a control in it, spells no type that loops and
 # dumps no type nested too deep or with more values than it prints.
@@ -47,14 +47,14 @@ test_expect_success 'a .rodata type too deep or with too many values is not dump
 	done
 '
 
-test_expect_success 'an upatch name the targets refuse is not signed' '
+test_expect_success 'a upatch name the targets refuse is not signed' '
 	! "$B" --unload ../x -o "$WORK/bad.upatch" --payload-sha256 "$PAYLOAD" \
 		--keys-dir "$WORK/keys" >/dev/null 2>"$WORK/bad.err" &&
 	grep -q "is not 1 to 255 characters" "$WORK/bad.err" &&
 	[ ! -e "$WORK/bad.upatch" ]
 '
 
-test_expect_success 'an upatch name the header cannot hold is not cut and signed' '
+test_expect_success 'a upatch name the header cannot hold is not cut and signed' '
 	long=$(printf "n%.0s" $(seq 256)) &&
 	! "$B" --unload "$long" -o "$WORK/long.upatch" --payload-sha256 "$PAYLOAD" \
 		--keys-dir "$WORK/keys" >/dev/null 2>&1 &&
@@ -64,7 +64,7 @@ test_expect_success 'an upatch name the header cannot hold is not cut and signed
 		--keys-dir "$WORK/keys" >/dev/null 2>&1
 '
 
-test_expect_success 'an upatch name whose pin directory would not fit is not signed' '
+test_expect_success 'a upatch name whose pin directory would not fit is not signed' '
 	dotted=n$(printf ".n%.0s" $(seq 127)) &&
 	! "$B" --unload "$dotted" -o "$WORK/dotted.upatch" \
 		--payload-sha256 "$PAYLOAD" --keys-dir "$WORK/keys" \

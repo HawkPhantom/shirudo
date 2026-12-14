@@ -25,7 +25,7 @@ when it named both fields itself. The limits on a key's, a string's and
 a document's length, on depth and on the number of keys, which only
 refuse more, are left out.
 
-For every record the writer gives, with an upatch name that
+For every record the writer gives, with a upatch name that
 `upatch_name_valid()` accepts and its payload's 64 hex digits:
 `read_upatch`, `read_init`, `read_key`, `read_tree`, `read_leave` show
 that the reader returns exactly the events of `Measured.Record.events`,
@@ -661,7 +661,7 @@ theorem read_init (set : List (Str × Str)) (digest ts bootId : Str)
   rw [htop]
   simp [Measured.Record.events]
 
-/-- A record of another type than an upatch's or init reads back as no
+/-- A record of another type than a upatch's or init reads back as no
 upatch event, whatever members follow its first ones. -/
 theorem read_other (type digest ts bootId : Str) (rest : List (Str × JVal))
     (ht : fits type 32 = true) (hb : fits bootId 64 = true)

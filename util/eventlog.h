@@ -102,7 +102,7 @@ enum eventlog_upatch_event {
 };
 
 /*
- * The record type of an upatch load or unload of a payload of type:
+ * The record type of a upatch load or unload of a payload of type:
  * "upatch_load" and "upatch_unload" for BPF, "java_load" and
  * "java_unload" for Java. NULL for a type with none.
  */

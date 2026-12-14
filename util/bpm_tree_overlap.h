@@ -2,7 +2,7 @@
 /*
  * Copyright (c) 2026 Authors of shirudo
  *
- * What a publisher can tell about the nodes two operations of an upatch
+ * What a publisher can tell about the nodes two operations of a upatch
  * tree reach, from their selectors alone.
  */
 
