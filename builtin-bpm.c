@@ -1794,42 +1794,6 @@ static int tree_pull_artifact(const struct tree_operation *op,
 				  !strcmp(op->op, "delete"));
 }
 
-static int tree_write_report(const char *path, const struct tree_state *s,
-			     int selected, int skipped, int applied,
-			     int module_skipped, int dry_run,
-			     int tpm_available)
-{
-	char buf[4096];
-	struct json_emit e = { .buf = buf, .cap = sizeof(buf) };
-
-	json_obj_open(&e);
-	json_kv_int(&e, "schema", 1);
-	json_kv_bool(&e, "dry_run", dry_run);
-	json_kv_int(&e, "selected", selected);
-	json_kv_int(&e, "skipped", skipped);
-	json_kv_int(&e, "applied", applied);
-	json_kv_int(&e, "module_skipped", module_skipped);
-	json_kv_bool(&e, "tpm_available", tpm_available);
-	json_kv_int(&e, "last_seq", s->last_seq);
-	if (tpm_available)
-		json_kv_string(&e, "projection_root_tpm",
-			       s->projection_root_tpm);
-	else
-		json_kv_null(&e, "projection_root_tpm");
-	json_obj_close(&e);
-	if (e.err)
-		return e.err;
-	if (path) {
-		struct seal_output out;
-		int ret;
-
-		ret = seal_output_create(&out, path, 0600);
-		return ret ? ret : seal_output_commit(&out, buf, e.len);
-	}
-	printf("%s\n", buf);
-	return 0;
-}
-
 static int tree_status_write(const char *id, const char *status)
 {
 	char path[PATH_MAX];
@@ -2601,6 +2565,41 @@ static void tree_state_start(struct tree_state *st, const char *tree_id)
 	memset(st->projection_root_tpm, '0', 64);
 }
 
+/* The report of sync, to path, or to standard output for none or "-". */
+static int tree_write_report(const char *path, const struct tree_sync *sync)
+{
+	bool tpm_available = chain_bound();
+	char buf[4096];
+	struct json_emit e = { .buf = buf, .cap = sizeof(buf) };
+
+	json_obj_open(&e);
+	json_kv_int(&e, "schema", 1);
+	json_kv_bool(&e, "dry_run", sync->dry_run);
+	json_kv_int(&e, "selected", sync->selected);
+	json_kv_int(&e, "skipped", sync->skipped);
+	json_kv_int(&e, "applied", sync->applied);
+	json_kv_int(&e, "module_skipped", sync->module_skipped);
+	json_kv_bool(&e, "tpm_available", tpm_available);
+	json_kv_int(&e, "last_seq", sync->state.last_seq);
+	if (tpm_available)
+		json_kv_string(&e, "projection_root_tpm",
+			       sync->state.projection_root_tpm);
+	else
+		json_kv_null(&e, "projection_root_tpm");
+	json_obj_close(&e);
+	if (e.err)
+		return e.err;
+	if (path && path[0] && strcmp(path, "-")) {
+		struct seal_output out;
+		int ret;
+
+		ret = seal_output_create(&out, path, 0600);
+		return ret ? ret : seal_output_commit(&out, buf, e.len);
+	}
+	printf("%s\n", buf);
+	return 0;
+}
+
 static int cmd_bpm_tree_sync(const struct bpm_tree_config *cfg, bool dry_run,
 			     const char *report_path)
 {
@@ -2668,12 +2667,7 @@ static int cmd_bpm_tree_sync(const struct bpm_tree_config *cfg, bool dry_run,
 	} else {
 		sync.state.last_seq = sync.dry_seq;
 	}
-	/* "-" is standard output, where the report goes without --report. */
-	if (report_path && (!report_path[0] || !strcmp(report_path, "-")))
-		report_path = NULL;
-	ret = tree_write_report(report_path, &sync.state, sync.selected,
-				sync.skipped, sync.applied, sync.module_skipped,
-				sync.dry_run, chain_bound());
+	ret = tree_write_report(report_path, &sync);
 out:
 	tree_walk_free(&walk);
 	tree_publication_free(&pub);
