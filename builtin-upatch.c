@@ -4745,7 +4745,7 @@ static int cmd_upatch_map(int argc, const char **argv)
 		}
 		if (!export_cfg.map_export_valid) {
 			pr_err("upatch map: invalid map_export configuration");
-			return 2;
+			return 1;
 		}
 		if (!json_output && export_cfg.map_export_json_path[0]) {
 			json_path = export_cfg.map_export_json_path;

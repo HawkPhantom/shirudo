@@ -405,9 +405,9 @@ every verdict, ``tampered`` included. Parse ``.status`` of
      - 0; 1 when the upatch is not found or cannot be read; 2 for a usage
        error or an invalid name.
    * - ``upatch map``
-     - 0; 1 when the upatch is not loaded or has no such map, and on a
-       read or export failure; 2 for a usage error or an invalid
-       ``map_export`` configuration.
+     - 0; 1 when the upatch is not loaded or has no such map, on a read
+       or export failure, and with ``--all`` for an invalid
+       ``map_export`` configuration; 2 for a usage error.
    * - ``bpm`` without a subcommand
      - 2.
    * - ``bpm install``, ``uninstall``, ``upgrade``, ``list``, ``pull``,

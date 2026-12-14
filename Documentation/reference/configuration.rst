@@ -352,9 +352,9 @@ How each reader treats a bad value:
      - Warning ``config: unknown key '<key>' (ignored)``.
    * - Unknown ``map_export.*`` key, or a ``map_export.*`` value out of
        range
-     - Warning. Map export is invalid: ``status --otel`` and
-       ``upatch map --all`` exit with status 2, ``shirudo config`` with
-       status 1.
+     - Warning. Map export is invalid: ``status --otel`` exits with
+       status 2, ``upatch map --all`` and ``shirudo config`` with status
+       1.
    * - Unknown ``enroll.*`` key, an ``enroll.*`` value that is not one
        of those the settings table allows, or ``enroll.url`` without
        ``enroll.provider``

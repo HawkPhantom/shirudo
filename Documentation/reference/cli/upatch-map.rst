@@ -169,15 +169,15 @@ Exit status
      - ``<upatch>`` is not loaded or has no map ``<map>``, or a map
        could not be read, decoded, written as JSON or sent. With ``--all``
        the other maps are still handled. Also, with ``--all`` or
-       ``--otel``, the configuration cannot be loaded, or with
-       ``--otel`` the tenant settings are invalid or the tenant token
-       cannot be read.
+       ``--otel``, the configuration cannot be loaded; with ``--all``, the
+       ``map_export`` settings are invalid; with ``--otel``, the tenant
+       settings are invalid or the tenant token cannot be read.
    * - 2
      - A usage error: an unknown or repeated option, a value missing,
        empty or invalid, positional arguments with
        ``--all``, ``--otel`` or ``--raw`` without a map, ``--raw`` with
-       ``--otel``, OTLP options without ``--otel``, an invalid upatch
-       name, or with ``--all`` an invalid ``map_export`` configuration.
+       ``--otel``, OTLP options without ``--otel``, or an invalid upatch
+       name.
 
 Files and environment
 ---------------------
