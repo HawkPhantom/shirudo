@@ -36,10 +36,11 @@ Listing
 ~~~~~~~
 
 Without arguments, ``map`` lists every pinned map of every loaded upatch
-with its type and maximum number of entries. With ``<upatch>``, it lists the maps of that
-upatch. ``--json`` prints the list as ``{"schema":1,"maps":[...]}`` with
-``upatch``, ``name``, ``type``, ``max_entries`` and, for a per-CPU map,
-``n_cpus`` per map.
+with its type and maximum number of entries. With ``<upatch>``, it lists
+the maps of that upatch, and refuses one that is not loaded. ``--json``
+prints the list as ``{"schema":1,"maps":[...]}`` with ``upatch``,
+``name``, ``type``, ``max_entries`` and, for a per-CPU map, ``n_cpus``
+per map.
 
 One map
 ~~~~~~~
@@ -165,7 +166,8 @@ Exit status
    * - 0
      - Every map was read and exported.
    * - 1
-     - A map could not be read, decoded, written as JSON or sent. With ``--all``
+     - ``<upatch>`` is not loaded or has no map ``<map>``, or a map
+       could not be read, decoded, written as JSON or sent. With ``--all``
        the other maps are still handled. Also, with ``--all`` or
        ``--otel``, the configuration cannot be loaded, or with
        ``--otel`` the tenant settings are invalid or the tenant token

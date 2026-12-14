@@ -4621,9 +4621,12 @@ static int export_one_map(const char *upatch, const char *map,
 
 	err = upatch_maps_read(upatch, map, cap,
 			       peek ? MAP_READ_PEEK : 0, &v);
-	if (err) {
-		pr_err("upatch map: read %s/%s: %s", upatch, map,
+	if (err == -ENOENT)
+		pr_err("upatch map: %s has no map %s", upatch, map);
+	else if (err)
+		pr_err("upatch map: cannot read %s/%s: %s", upatch, map,
 		       strerror(-err));
+	if (err) {
 		map_view_free(&v);
 		return 1;
 	}
@@ -4798,11 +4801,28 @@ static int cmd_upatch_map(int argc, const char **argv)
 		opt_usage(&p, "--raw requires <upatch> and <map>, and no --otel");
 		return EXIT_USAGE;
 	}
-	if (upatch && map) {
+	if (upatch) {
+		int loaded;
+
 		if (!upatch_name_valid(upatch)) {
 			opt_usage(&p, "invalid upatch name '%s'", upatch);
 			return EXIT_USAGE;
 		}
+		/* A Java upatch is loaded with no pins, and has no maps. */
+		loaded = upatch_pinned(upatch);
+		if (!loaded && java_agent_loaded(upatch))
+			loaded = 1;
+		if (loaded < 0) {
+			pr_err("upatch map: cannot read the pins of %s: %s",
+			       upatch, strerror(-loaded));
+			return 1;
+		}
+		if (!loaded) {
+			pr_err("upatch map: %s is not loaded", upatch);
+			return 1;
+		}
+	}
+	if (upatch && map) {
 		/* --all loaded the configuration above; one map loads it here. */
 		if (otel) {
 			int err = config_load(&export_cfg);
@@ -4835,10 +4855,6 @@ static int cmd_upatch_map(int argc, const char **argv)
 	}
 
 	if (upatch) {
-		if (!upatch_name_valid(upatch)) {
-			opt_usage(&p, "invalid upatch name '%s'", upatch);
-			return EXIT_USAGE;
-		}
 		upatch_maps_list_one(upatch, &list, &n);
 	} else {
 		upatch_maps_list_all(&list, &n);
