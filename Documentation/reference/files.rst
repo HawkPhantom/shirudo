@@ -213,8 +213,9 @@ the label as foreign. In the initrd, ``init`` binds
      - ``bpm tree sync``
      - ``0600``
      - The trees the target left, at most 64, each with the generation
-       and cursor it was left at. Never pruned: it refuses an older
-       publication when the target joins one of them again.
+       and cursor it was left at. It refuses an older publication when
+       the target joins one of them again. A 65th tree takes the place
+       of the one left longest ago.
    * - ``config-update/lock``, ``state``, ``events``
      - ``init``, ``image update``
      - ``0600``

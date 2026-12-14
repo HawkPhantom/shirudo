@@ -736,32 +736,26 @@ int tree_left_write(const struct tree_left *left)
 	return ret;
 }
 
-int tree_left_room(const struct tree_left *left, const char *tree_id)
-{
-	if (left->n < TREE_LEFT_MAX || left_find(left, tree_id) >= 0)
-		return 0;
-	return -ENOSPC;
-}
-
 int tree_left_add(struct tree_left *left, const struct tree_leaving *l)
 {
+	struct tree_left_mark mark = {};
 	int i = left_find(left, l->tree_id);
-	struct tree_left_mark *mark;
 
-	if (i < 0) {
-		struct tree_left_mark added = {};
-
-		if (left->n == TREE_LEFT_MAX)
-			return -ENOSPC;
-		if (strscpy(added.tree_id, l->tree_id,
-			    sizeof(added.tree_id)) < 0)
-			return -EINVAL;
-		i = left->n++;
-		left->marks[i] = added;
+	if (strscpy(mark.tree_id, l->tree_id, sizeof(mark.tree_id)) < 0)
+		return -EINVAL;
+	if (i >= 0)
+		mark = left->marks[i];
+	else if (left->n == TREE_LEFT_MAX)
+		i = 0;
+	/* Out of its place, or the oldest out of a full record. */
+	if (i >= 0) {
+		memmove(&left->marks[i], &left->marks[i + 1],
+			(size_t)(left->n - i - 1) * sizeof(mark));
+		left->n--;
 	}
-	mark = &left->marks[i];
-	mark->generation = max(mark->generation, l->generation);
-	mark->last_seq = max(mark->last_seq, l->last_seq);
+	mark.generation = max(mark.generation, l->generation);
+	mark.last_seq = max(mark.last_seq, l->last_seq);
+	left->marks[left->n++] = mark;
 	return 0;
 }
 

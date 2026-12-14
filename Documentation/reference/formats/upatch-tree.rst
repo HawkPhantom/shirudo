@@ -737,9 +737,11 @@ would make or finish and makes none; it then prints no report.
 
 ``tree-left.json`` holds one mark for each tree the node left,
 ``tree_id``, ``generation`` and ``last_seq``, the highest of each when it
-left a tree more than once. It holds at most 64 trees, and a node that
-has left 64 other trees does not leave its tree. The node keeps the file
-for good: without the state it dropped, the mark is what refuses a
+left a tree more than once, in the order of each tree's last leave. It
+holds at most 64 trees: a node that leaves a 65th drops the mark of the
+tree it left longest ago, and joins that tree later as one it was never
+on, at whichever signed publication it is served. The node keeps the
+file for good: without the state it dropped, the mark is what refuses a
 publication from before the leave when the node joins the tree again,
 at the check of the leave and at every sync until the node has applied
 an operation of the tree.

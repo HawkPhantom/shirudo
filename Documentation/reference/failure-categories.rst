@@ -683,8 +683,7 @@ rc=<rc> (<strerror>)`` and exits 1:
        tree than the one named (``EINVAL``), does not list the node's
        tree in ``accepts`` when a tree service named it (``EPERM``), is
        older than the node left that tree at (``ERANGE``), cannot be
-       walked back to its first operation, or the node has left 64
-       other trees (``ENOSPC``). A
+       walked back to its first operation. A
        line before it names both trees. The node stays on its tree and
        nothing is unloaded.
    * - ``leave_pending``

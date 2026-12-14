@@ -3809,8 +3809,6 @@ static int tree_leave_check(const struct bpm_tree_config *cfg,
 	if (!ret)
 		ret = tree_left_load(&left);
 	if (!ret)
-		ret = tree_left_room(left, state->tree_id);
-	if (!ret)
 		ret = tree_left_allows(left, &pub);
 	if (!ret)
 		ret = tree_walk_back(&src, &pub, digest, 0, &walk);

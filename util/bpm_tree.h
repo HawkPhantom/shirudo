@@ -280,10 +280,15 @@ int tree_leaving_write(const struct tree_leaving *l);
  * the first operation, without the state that refuses an older
  * publication, so this record refuses one in its place.
  *
+ * The marks are in the order of each tree's last leave, and the record
+ * holds TREE_LEFT_MAX of them: a leave of one more tree drops the mark of
+ * the tree left longest ago, which the node then joins as a tree it was
+ * never on. A record that refused the leave instead would keep the node
+ * on its tree for good.
+ *
  * tree_left_read() gives an empty record without the file.
- * tree_left_room() is 0 when the record can take a leave of tree_id and
- * -ENOSPC when it holds TREE_LEFT_MAX other trees. tree_left_add() adds
- * the leave l, or raises the mark of a tree left before. And
+ * tree_left_add() adds the leave l as the last mark, raising the mark of
+ * a tree left before and dropping the first one of a full record. And
  * tree_left_allows() is 0 for a publication the node may join, and
  * -ERANGE for one of a tree it left at a later generation or past its
  * head.
@@ -304,7 +309,6 @@ struct tree_left {
 int tree_left_parse(const char *body, size_t len, struct tree_left *out);
 int tree_left_read(struct tree_left *out);
 int tree_left_write(const struct tree_left *left);
-int tree_left_room(const struct tree_left *left, const char *tree_id);
 int tree_left_add(struct tree_left *left, const struct tree_leaving *l);
 int tree_left_allows(const struct tree_left *left,
 		     const struct tree_publication *pub);

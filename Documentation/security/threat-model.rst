@@ -1845,7 +1845,9 @@ R8 Registry withholding and replay
    has recorded no tree takes the first one it is served. A target that
    left a tree and joins it again has dropped the state that refuses an
    older publication; the mark it kept of the leave refuses one in its
-   place (``t7118``). A target
+   place (``t7118``). A target keeps the marks of the 64 trees it left
+   last, so it takes any signed publication of a tree it left before
+   those. A target
    that processed an operation the second branch does not have refuses
    it, as its operations up to the target's cursor do not fold to the
    ``history_root`` the target holds, in a segment and at a segment's
@@ -1956,7 +1958,7 @@ R14 Configs roll back
    tree by ``tree_id`` takes the target back to that tree: the target
    leaves the one it follows, unloads what it loaded and joins the older
    one again, at no publication older than the one it left that tree
-   at. The selection journal under
+   at while that tree is among the 64 it left last. The selection journal under
    ``/var/lib/shirudo/config-update`` is not authenticated, so a change
    to it between boots selects any config in the cache under
    ``/var/lib/shirudo/images``, its trusted set included. The config

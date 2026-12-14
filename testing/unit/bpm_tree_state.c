@@ -349,25 +349,44 @@ static void left_tree_refuses_an_older_rejoin(void)
 	drop_tree();
 }
 
-static void left_trees_fill_up(void)
+/* A full record drops the tree left longest ago, never the leave. */
+static void left_trees_drop_the_oldest(void)
 {
 	static struct tree_left left;
-	struct tree_leaving l = {};
+	static struct tree_publication pub;
+	struct tree_leaving l = { .generation = 5, .last_seq = 12 };
 	int i;
 
 	for (i = 0; i < TREE_LEFT_MAX; i++) {
 		ASSERT_TRUE(strsprintf(l.tree_id, sizeof(l.tree_id), "tree-%d",
 				       i) > 0);
-		EXPECT_EQ(tree_left_room(&left, l.tree_id), 0);
 		ASSERT_EQ(tree_left_add(&left, &l), 0);
 	}
-	EXPECT_EQ(tree_left_room(&left, "tree-0"), 0);
-	EXPECT_EQ(tree_left_room(&left, "one-more"), -ENOSPC);
-	strscpy_literal(l.tree_id, "one-more");
-	EXPECT_EQ(tree_left_add(&left, &l), -ENOSPC);
-	strscpy_literal(l.tree_id, "tree-0");
-	EXPECT_EQ(tree_left_add(&left, &l), 0);
 	EXPECT_EQ(left.n, TREE_LEFT_MAX);
+	EXPECT_STREQ(left.marks[0].tree_id, "tree-0");
+	/* A tree left again is the one left last, with its mark raised. */
+	strscpy_literal(l.tree_id, "tree-0");
+	l.generation = 7;
+	l.last_seq = 3;
+	ASSERT_EQ(tree_left_add(&left, &l), 0);
+	EXPECT_EQ(left.n, TREE_LEFT_MAX);
+	EXPECT_STREQ(left.marks[0].tree_id, "tree-1");
+	EXPECT_STREQ(left.marks[TREE_LEFT_MAX - 1].tree_id, "tree-0");
+	EXPECT_EQ(left.marks[TREE_LEFT_MAX - 1].generation, 7);
+	EXPECT_EQ(left.marks[TREE_LEFT_MAX - 1].last_seq, 12);
+	/* One more tree takes the place of tree-1, which is forgotten. */
+	strscpy_literal(l.tree_id, "one-more");
+	ASSERT_EQ(tree_left_add(&left, &l), 0);
+	EXPECT_EQ(left.n, TREE_LEFT_MAX);
+	EXPECT_STREQ(left.marks[0].tree_id, "tree-2");
+	EXPECT_STREQ(left.marks[TREE_LEFT_MAX - 2].tree_id, "tree-0");
+	EXPECT_STREQ(left.marks[TREE_LEFT_MAX - 1].tree_id, "one-more");
+	publication_of(&pub, "tree-1", 1, 0);
+	EXPECT_EQ(tree_left_allows(&left, &pub), 0);
+	publication_of(&pub, "tree-0", 6, 12);
+	EXPECT_EQ(tree_left_allows(&left, &pub), -ERANGE);
+	publication_of(&pub, "tree-2", 4, 12);
+	EXPECT_EQ(tree_left_allows(&left, &pub), -ERANGE);
 }
 
 static int left(const char *doc, struct tree_left *out)
@@ -813,7 +832,7 @@ static const struct unit_case cases[] = {
 	UNIT_CASE(leaving_is_a_leave_in_progress),
 	UNIT_CASE(leaving_reads_back_as_written),
 	UNIT_CASE(left_tree_refuses_an_older_rejoin),
-	UNIT_CASE(left_trees_fill_up),
+	UNIT_CASE(left_trees_drop_the_oldest),
 	UNIT_CASE(left_record_names_each_tree_once),
 	UNIT_CASE(labels_are_cut_at_the_first_equals),
 	UNIT_CASE(outcomes_append_and_read_back),
