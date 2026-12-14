@@ -432,6 +432,10 @@ artifact manifest by ``manifest_digest``, takes the layer with
 checks its digest and size, and refuses the ``.upatch`` unless its header
 ``payload_sha256`` equals ``artifact.payload_sha256``, its ``name`` equals
 ``id`` and it is an unload directive exactly when ``op`` is ``delete``.
+An artifact that ``artifacts/`` already holds under the layer digest is
+taken from there without a fetch while its bytes still hash to that
+digest. One that cannot be read or no longer does is fetched again and
+replaced, with a warning that names the file.
 
 Walk
 ----

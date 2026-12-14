@@ -1662,6 +1662,34 @@ static int tree_verify_upatch(const char *path, const char *expected,
 	return ret;
 }
 
+/*
+ * Whether the cache holds at path the artifact whose layer digest is hex,
+ * as it was fetched. One that cannot be read, or is no longer the bytes
+ * its name addresses, is no artifact to load and is fetched again: the
+ * registry's copy is held to the same digest, and the write replaces the
+ * file.
+ */
+static bool tree_artifact_cached(const char *path, const char *hex)
+{
+	char actual[65];
+	bool intact;
+	size_t len;
+	__u8 *blob;
+	int ret;
+
+	ret = read_file(path, BPM_MAX_PACKAGE_BYTES, &blob, &len);
+	if (ret == -ENOENT)
+		return false;
+	intact = !ret && !bpm_sha256_hex(blob, len, actual, sizeof(actual)) &&
+		 !strcmp(actual, hex);
+	if (!ret)
+		xfree(blob, len + 1);
+	if (!intact)
+		pr_warn("bpm tree sync: cached artifact %s is not what was fetched under its name; fetching it again",
+			path);
+	return intact;
+}
+
 static int tree_pull_artifact(const struct tree_operation *op,
 			      char *path, size_t path_sz)
 {
@@ -1669,21 +1697,22 @@ static int tree_pull_artifact(const struct tree_operation *op,
 	char repository[BPM_MAX_ENDPOINT], url[PATH_MAX], cache[PATH_MAX];
 	struct bpm_buffer manifest = {}, blob = {};
 	struct bpm_descriptor *layers = NULL;
+	const char *layer;
 	char hex[65];
 	int nl = 0, ret;
 
 	if (!tree_digest_valid(op->artifact.layer_digest))
 		return -EINVAL;
+	layer = op->artifact.layer_digest + strlen("sha256:");
 	/*
 	 * The cache holds the blob exactly as fetched, so its content
 	 * address names it. The payload digest would not: equally built
 	 * upatches published under different names share it.
 	 */
 	if (strsprintf(cache, sizeof(cache), "%s/%s.upatch",
-		       BPM_TREE_ARTIFACTS_DIR,
-		       op->artifact.layer_digest + strlen("sha256:")) < 0)
+		       BPM_TREE_ARTIFACTS_DIR, layer) < 0)
 		return -ENAMETOOLONG;
-	if (!access(cache, R_OK)) {
+	if (tree_artifact_cached(cache, layer)) {
 		bpm_copy_string(path, path_sz, cache);
 		return tree_verify_upatch(path, op->artifact.payload_sha256, op->id,
 					  !strcmp(op->op, "delete"));

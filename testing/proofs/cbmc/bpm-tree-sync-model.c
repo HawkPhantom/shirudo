@@ -652,6 +652,26 @@ int access(const char *path, int mode)
 	return 0;
 }
 
+/*
+ * The cache holds every artifact as it was fetched, under the one layer
+ * digest the operations name: the model leaves the artifact out.
+ */
+int read_file(const char *path, size_t max, void *out, size_t *len)
+{
+	static __u8 blob[2];
+
+	*(__u8 **)out = blob;
+	*len = 1;
+	return 0;
+}
+
+int bpm_sha256_hex(const void *data, size_t len, char *hex, size_t hex_sz)
+{
+	hex[0] = 'a';
+	hex[1] = '\0';
+	return 0;
+}
+
 /* Every string this harness has is of one byte at most. */
 void bpm_copy_string(char *dst, size_t dst_sz, const char *src)
 {
