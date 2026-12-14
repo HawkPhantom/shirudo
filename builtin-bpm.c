@@ -1690,39 +1690,43 @@ static bool tree_artifact_cached(const char *path, const char *hex)
 	return intact;
 }
 
-static int tree_pull_artifact(const struct tree_operation *op,
-			      char *path, size_t path_sz)
+/*
+ * Where the cache holds the artifact a names. The cache holds the blob
+ * exactly as fetched, so its content address names it. The payload digest
+ * would not: equally built upatches published under different names share
+ * it.
+ */
+static int tree_artifact_path(const struct tree_artifact *a, char *path,
+			      size_t path_sz, const char **layer)
+{
+	if (!tree_digest_valid(a->layer_digest))
+		return -EINVAL;
+	*layer = a->layer_digest + strlen("sha256:");
+	if (strsprintf(path, path_sz, "%s/%s.upatch", BPM_TREE_ARTIFACTS_DIR,
+		       *layer) < 0)
+		return -ENAMETOOLONG;
+	return 0;
+}
+
+/*
+ * Fetch the artifact a names from its repository into the cache, as the
+ * bytes its layer digest addresses, over what the cache holds at path.
+ */
+static int tree_artifact_fetch(const struct tree_artifact *a, const char *path)
 {
 	struct bpm_oci_client c __cleanup(bpm_oci_client_clear) = {};
-	char repository[BPM_MAX_ENDPOINT], url[PATH_MAX], cache[PATH_MAX];
+	char repository[BPM_MAX_ENDPOINT], url[PATH_MAX];
 	struct bpm_buffer manifest = {}, blob = {};
 	struct bpm_descriptor *layers = NULL;
-	const char *layer;
 	char hex[65];
 	int nl = 0, ret;
 
-	if (!tree_digest_valid(op->artifact.layer_digest))
-		return -EINVAL;
-	layer = op->artifact.layer_digest + strlen("sha256:");
-	/*
-	 * The cache holds the blob exactly as fetched, so its content
-	 * address names it. The payload digest would not: equally built
-	 * upatches published under different names share it.
-	 */
-	if (strsprintf(cache, sizeof(cache), "%s/%s.upatch",
-		       BPM_TREE_ARTIFACTS_DIR, layer) < 0)
-		return -ENAMETOOLONG;
-	if (tree_artifact_cached(cache, layer)) {
-		bpm_copy_string(path, path_sz, cache);
-		return tree_verify_upatch(path, op->artifact.payload_sha256, op->id,
-					  !strcmp(op->op, "delete"));
-	}
-	ret = bpm_oci_parse_tree_repo(op->artifact.repository, &c, repository,
+	ret = bpm_oci_parse_tree_repo(a->repository, &c, repository,
 				      sizeof(repository));
 	if (ret)
 		return ret;
-	ret = bpm_oci_url(&c, repository, "manifests",
-			  op->artifact.manifest_digest, url, sizeof(url));
+	ret = bpm_oci_url(&c, repository, "manifests", a->manifest_digest, url,
+			  sizeof(url));
 	if (ret)
 		return ret;
 	ret = bpm_oci_get_memory(&c, url,
@@ -1730,7 +1734,7 @@ static int tree_pull_artifact(const struct tree_operation *op,
 	if (ret)
 		goto out;
 	if (bpm_sha256_hex(manifest.data, manifest.len, hex, sizeof(hex)) ||
-	    !bpm_digest_matches(op->artifact.manifest_digest, hex)) {
+	    !bpm_digest_matches(a->manifest_digest, hex)) {
 		ret = -EKEYREJECTED;
 		goto out;
 	}
@@ -1744,7 +1748,7 @@ static int tree_pull_artifact(const struct tree_operation *op,
 	if (ret)
 		goto out;
 	for (int i = 0; i < nl; i++) {
-		if (strcmp(layers[i].digest, op->artifact.layer_digest) ||
+		if (strcmp(layers[i].digest, a->layer_digest) ||
 		    strcmp(layers[i].media, BPM_UPATCH_MEDIA))
 			continue;
 		ret = bpm_oci_url(&c, repository, "blobs", layers[i].digest,
@@ -1763,12 +1767,7 @@ static int tree_pull_artifact(const struct tree_operation *op,
 		ret = seal_mkdir_p(BPM_TREE_ARTIFACTS_DIR, 0700);
 		if (ret)
 			goto out;
-		ret = seal_write_file(cache, blob.data, blob.len, 0600);
-		if (ret)
-			goto out;
-		bpm_copy_string(path, path_sz, cache);
-		ret = tree_verify_upatch(path, op->artifact.payload_sha256, op->id,
-					 !strcmp(op->op, "delete"));
+		ret = seal_write_file(path, blob.data, blob.len, 0600);
 		goto out;
 	}
 	ret = -ENOENT;
@@ -1777,6 +1776,23 @@ out:
 	bpm_buffer_free(&manifest);
 	bpm_buffer_free(&blob);
 	return ret;
+}
+
+static int tree_pull_artifact(const struct tree_operation *op,
+			      char *path, size_t path_sz)
+{
+	char cache[PATH_MAX];
+	const char *layer;
+	int ret;
+
+	ret = tree_artifact_path(&op->artifact, cache, sizeof(cache), &layer);
+	if (!ret && !tree_artifact_cached(cache, layer))
+		ret = tree_artifact_fetch(&op->artifact, cache);
+	if (ret)
+		return ret;
+	bpm_copy_string(path, path_sz, cache);
+	return tree_verify_upatch(path, op->artifact.payload_sha256, op->id,
+				  !strcmp(op->op, "delete"));
 }
 
 static int tree_write_report(const char *path, const struct tree_state *s,
@@ -2481,33 +2497,45 @@ static int tree_apply_segment(struct tree_sync *sync,
  * by its digest and checked as before, and the tag's document, which the
  * walk holds, last.
  */
+/* The sealed segment seg that the walk back passed, fetched again. */
+static int tree_walk_segment(struct tree_source *src,
+			     const struct tree_segment *seg,
+			     struct tree_publication *pub, char *digest,
+			     size_t digest_sz)
+{
+	char want[BPM_MAX_DIGEST];
+	__u8 got[32];
+	int ret;
+
+	sha256_digest_encode(seg->manifest_digest, want);
+	ret = tree_fetch_checked(src, want, pub, digest, digest_sz);
+	if (!ret && (sha256_digest_decode(digest, got) ||
+		     memcmp(got, seg->manifest_digest, sizeof(got))))
+		ret = -ERANGE;
+	if (ret) {
+		pr_err("bpm tree sync: the sealed segment %s, which ends at seq %lld, cannot be fetched again or has changed",
+		       want, seg->head_seq);
+		tree_sync_report_error("segment_fetch", NULL, ret);
+	}
+	return ret;
+}
+
 static int tree_walk_forward(struct tree_source *src, struct tree_sync *sync,
 			     const struct tree_walk *w,
 			     struct tree_publication *tag,
 			     const char *tag_digest)
 {
-	char want[BPM_MAX_DIGEST], digest[BPM_MAX_DIGEST];
-	__u8 got[32];
+	char digest[BPM_MAX_DIGEST];
 	int ret;
 
 	for (size_t i = w->n; i-- > 1;) {
 		struct tree_publication seg = {};
 
-		sha256_digest_encode(w->segments[i].manifest_digest, want);
-		ret = tree_fetch_checked(src, want, &seg, digest,
-					 sizeof(digest));
-		if (!ret && (sha256_digest_decode(digest, got) ||
-			     memcmp(got, w->segments[i].manifest_digest,
-				    sizeof(got))))
-			ret = -ERANGE;
-		if (ret) {
-			pr_err("bpm tree sync: the sealed segment %s, which ends at seq %lld, cannot be fetched again or has changed",
-			       want, w->segments[i].head_seq);
-			tree_sync_report_error("segment_fetch", NULL, ret);
-		} else {
+		ret = tree_walk_segment(src, &w->segments[i], &seg, digest,
+					sizeof(digest));
+		if (!ret)
 			ret = tree_apply_segment(sync, &seg, digest,
 						 i == w->n - 1);
-		}
 		tree_publication_free(&seg);
 		if (ret)
 			return ret;
