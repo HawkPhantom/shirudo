@@ -170,7 +170,7 @@ none, so here the target installs by direct reference.
    .. code-block:: console
 
       target# shirudo bpm list
-      Installed packages:
+      Installed packages (1):
         NAME                      VERSION       SOURCE
         hello                     1.0.0         direct
 
@@ -212,7 +212,7 @@ Remove it
    .. code-block:: console
 
       target# shirudo bpm list
-      Installed packages:
+      Installed packages (0):
         none
 
 2. Stop the registry on the host:

@@ -219,8 +219,9 @@ from the config the target runs, and activate it.
       Pending:               no
       Consistent:            yes
       target# shirudo bpm config register list
-      Registered sources:
-        dev
+      Registered sources (1):
+        NAME                      REGISTRY                  INDEX
+        dev                       oci://10.0.2.2:5000       dev/bpm-index
 
    ``Root hash`` is the hash the host printed, ``Pending`` is
    ``no`` and ``Consistent`` is ``yes``.
@@ -371,7 +372,7 @@ Install it
    .. code-block:: console
 
       target# shirudo bpm list
-      Installed packages:
+      Installed packages (1):
         NAME                      VERSION       SOURCE
         exec-count                1.0.0         dev
       target# shirudo upatch list
@@ -464,7 +465,7 @@ Update it
       upatch load: exec-count loaded, 1 programs, keyring 335804852
       upatch load: exec-count measured, register 5d01da4114c32805d9863fb76cf7d760c1d86a1839ef4d5f79b41685b833d46b
       target# shirudo bpm list
-      Installed packages:
+      Installed packages (1):
         NAME                      VERSION       SOURCE
         exec-count                1.1.0         dev
 

@@ -148,7 +148,14 @@ image, the image's ``etc/shirudo/bpm/registries.d/`` is used instead, and
   Either way it exits with status 1 and writes nothing. It copies an
   accepted certificate to ``/etc/shirudo/bpm/keys/<source>.der`` and
   writes the source file.
-- ``list`` prints the registered source names, one per line.
+- ``list`` prints the registered sources, sorted by name, under the
+  heading ``Registered sources (<n>):`` as a table with the columns
+  ``NAME``, ``REGISTRY`` and ``INDEX``, or ``none``. A source whose file
+  does not read shows ``?`` in the two columns. With ``--json`` it
+  prints one object with ``schema`` and ``sources``, a list of objects
+  with ``name``, ``registry``, ``index_repository`` and
+  ``certificate``, the last three ``null`` for a source whose file does
+  not read.
 - ``remove`` and ``rm`` delete the source file and its certificate. A
   source that is not registered is refused with ``bpm config register
   remove: <source> is not a registered source`` and exit status 1.
@@ -564,9 +571,10 @@ key
   comes before ``add`` writes anything. On a target with a config image
   ``add`` is refused.
 - ``key list`` prints the fingerprints of the certificates in
-  ``/var/lib/shirudo/keys`` under the heading ``Package certificates:``,
-  or ``none``. With ``--json`` it prints one object with ``schema`` and
-  ``fingerprints``.
+  ``/var/lib/shirudo/keys``, sorted, under the heading ``Package
+  certificates (<n>):``, or ``none``. With ``--json`` it prints one
+  object with ``schema`` and ``certificates``, a list of objects with
+  ``fingerprint``.
 
 ``key add`` with an ``oci://`` reference installs the certificate the
 registry serves. Run ``key fingerprint`` on the same reference first and
@@ -722,14 +730,14 @@ older versions left by upgrades. Uninstall refuses to cross mounts below
 the state root, as install and upgrade do.
 
 ``list`` prints the installed packages under the heading ``Installed
-packages:`` as a table with the columns ``NAME``, ``VERSION`` and
+packages (<n>):`` as a table with the columns ``NAME``, ``VERSION`` and
 ``SOURCE``, or ``none``. When a package change is pending, it prints
 ``Pending package`` after the table. With ``--json`` it prints one object with
-``schema`` and ``packages``, a list of ``name``, ``version`` and
-``source``.
-While an operation is pending, the object also has ``pending`` with
-``name``, ``version`` and ``operation``. The operation reads
-``install`` for an install or an upgrade and ``uninstall`` for a removal.
+``schema``, ``packages``, a list of ``name``, ``version`` and
+``source``, and ``pending``, which is ``null`` unless an operation is
+pending and then holds ``name``, ``version`` and ``operation``. The
+operation reads ``install`` for an install or an upgrade and
+``uninstall`` for a removal.
 
 Exit status
 -----------
@@ -794,7 +802,7 @@ List the packages of a target without any:
 .. code-block:: console
 
    target# shirudo bpm list
-   Installed packages:
+   Installed packages (0):
      none
 
 Preview a tree sync:

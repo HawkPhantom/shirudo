@@ -843,9 +843,37 @@ static int key_source_read(const char *source, __u8 **der, size_t *len,
 	return ret;
 }
 
-static int key_fingerprint_compare(const void *a, const void *b)
+static int string_compare(const void *a, const void *b)
 {
 	return strcmp(*(char * const *)a, *(char * const *)b);
+}
+
+static void strings_free(char **strings, size_t count, size_t cap)
+{
+	for (size_t i = 0; i < count; i++)
+		xstrfree(strings[i]);
+	xfree(strings, cap * sizeof(*strings));
+}
+
+/* Appends a copy of s to *strings, which holds *count of *cap. */
+static int strings_add(char ***strings, size_t *count, size_t *cap,
+		       const char *s)
+{
+	char **next;
+
+	if (*count == *cap) {
+		next = xreallocarray(*strings, *cap, *cap * 2 + 8,
+				     sizeof(*next));
+		if (!next)
+			return -ENOMEM;
+		*strings = next;
+		*cap = *cap * 2 + 8;
+	}
+	(*strings)[*count] = xstrdup(s);
+	if (!(*strings)[*count])
+		return -ENOMEM;
+	(*count)++;
+	return 0;
 }
 
 static int list_keys(bool json)
@@ -860,7 +888,7 @@ static int list_keys(bool json)
 	if (!dir && errno != ENOENT)
 		return -errno;
 	while (dir) {
-		char path[PATH_MAX], hex[65], **next;
+		char path[PATH_MAX], hex[65];
 		struct stat st;
 		bool valid = true;
 
@@ -884,51 +912,41 @@ static int list_keys(bool json)
 		    key_file_fingerprint(path, hex) ||
 		    !str_after_prefix_nocase(entry->d_name, hex))
 			continue;
-		next = xreallocarray(fingerprints, cap, count + 1,
-				     sizeof(*next));
-		if (!next) {
-			ret = -ENOMEM;
+		ret = strings_add(&fingerprints, &count, &cap, hex);
+		if (ret)
 			break;
-		}
-		fingerprints = next;
-		cap = count + 1;
-		fingerprints[count] = xstrdup(hex);
-		if (!fingerprints[count]) {
-			ret = -ENOMEM;
-			break;
-		}
-		count++;
 	}
 	if (dir)
 		closedir(dir);
 	if (!ret && count)
 		qsort(fingerprints, count, sizeof(*fingerprints),
-		      key_fingerprint_compare);
+		      string_compare);
 	if (!ret && json) {
-		char buf[8192];
-		struct json_emit e = { .buf = buf, .cap = sizeof(buf) };
+		struct json_emit e = { .max = JSON_MAX_BYTES };
 
 		json_obj_open(&e);
 		json_kv_int(&e, "schema", 1);
-		json_arr_open(&e, "fingerprints");
-		for (size_t i = 0; i < count; i++)
-			json_str(&e, fingerprints[i]);
+		json_arr_open(&e, "certificates");
+		for (size_t i = 0; i < count; i++) {
+			json_obj_open(&e);
+			json_kv_string(&e, "fingerprint", fingerprints[i]);
+			json_obj_close(&e);
+		}
 		json_arr_close(&e);
 		json_obj_close(&e);
 		if (e.err)
 			ret = e.err;
 		else
-			puts(buf);
+			puts(e.buf);
+		xfree(e.buf, e.cap);
 	} else if (!ret) {
-		printf("Package certificates:\n");
+		printf("Package certificates (%zu):\n", count);
 		if (!count)
 			printf("  none\n");
 		for (size_t i = 0; i < count; i++)
 			printf("  %s\n", fingerprints[i]);
 	}
-	for (size_t i = 0; i < count; i++)
-		xstrfree(fingerprints[i]);
-	xfree(fingerprints, cap * sizeof(*fingerprints));
+	strings_free(fingerprints, count, cap);
 	return ret;
 }
 
@@ -1386,13 +1404,44 @@ static const struct help bpm_register_remove_help = {
 		      "  shirudo bpm config register remove upstream",
 };
 
+/* A source whose file does not load shows ? in text and null in JSON. */
+static void register_list_source(struct json_emit *je, const char *name,
+				 size_t width)
+{
+	char cert[PATH_MAX + 1];
+	struct bpm_source s;
+	bool ok = !load_source(name, &s);
+
+	/* load_source() names a config image's file from the image's root. */
+	if (ok && strsprintf(cert, sizeof(cert), "%s%s",
+			     s.key_file[0] == '/' ? "" : "/", s.key_file) < 0)
+		ok = false;
+	if (!je) {
+		printf("  %-*s  %-24s  %s\n", (int)width, name,
+		       ok ? s.endpoint : "?", ok ? s.index_repository : "?");
+		return;
+	}
+	json_obj_open(je);
+	json_kv_string(je, "name", name);
+	if (ok) {
+		json_kv_string(je, "registry", s.endpoint);
+		json_kv_string(je, "index_repository", s.index_repository);
+		json_kv_string(je, "certificate", cert);
+	} else {
+		json_kv_null(je, "registry");
+		json_kv_null(je, "index_repository");
+		json_kv_null(je, "certificate");
+	}
+	json_obj_close(je);
+}
+
 static int bpm_register_list(int argc, const char **argv)
 {
-	char buf[8192];
-	struct json_emit je = { .buf = buf, .cap = sizeof(buf) };
+	struct json_emit je = { .max = JSON_MAX_BYTES };
+	size_t count = 0, cap = 0, width = NAME_COLUMN_MIN, n;
+	char **names = NULL;
 	struct opt_parser p;
 	struct dirent *e;
-	size_t count = 0, n;
 	bool json;
 	DIR *d;
 	int ret;
@@ -1404,14 +1453,8 @@ static int bpm_register_list(int argc, const char **argv)
 		return bpm_exit(ret);
 	json = opt_given(&p, REGISTER_LIST_JSON);
 	d = registries_opendir();
-	if (json) {
-		json_obj_open(&je);
-		json_kv_int(&je, "schema", 1);
-		json_arr_open(&je, "sources");
-	} else {
-		printf("Registered sources:\n");
-	}
-	while (d && (e = readdir(d))) {
+	ret = 0;
+	while (!ret && d && (e = readdir(d))) {
 		size_t len = strlen(e->d_name);
 		char name[NAME_MAX + 1];
 
@@ -1419,24 +1462,41 @@ static int bpm_register_list(int argc, const char **argv)
 		    strsprintf(name, sizeof(name), "%.*s",
 			       (int)(len - 5), e->d_name) < 0)
 			continue;
-		if (json)
-			json_str(&je, name);
-		else
-			printf("  %s\n", name);
-		count++;
+		ret = strings_add(&names, &count, &cap, name);
+		width = max(width, strlen(name));
 	}
 	if (d)
 		closedir(d);
-	if (json) {
-		json_arr_close(&je);
-		json_obj_close(&je);
-		if (je.err)
-			return 1;
-		puts(buf);
-	} else if (!count) {
-		printf("  none\n");
+	if (ret) {
+		strings_free(names, count, cap);
+		return bpm_fail("config register list", ret);
 	}
-	return 0;
+	if (count)
+		qsort(names, count, sizeof(*names), string_compare);
+	if (json) {
+		json_obj_open(&je);
+		json_kv_int(&je, "schema", 1);
+		json_arr_open(&je, "sources");
+	} else {
+		printf("Registered sources (%zu):\n", count);
+		if (count)
+			printf("  %-*s  %-24s  %s\n", (int)width, "NAME",
+			       "REGISTRY", "INDEX");
+		else
+			printf("  none\n");
+	}
+	for (size_t i = 0; i < count; i++)
+		register_list_source(json ? &je : NULL, names[i], width);
+	strings_free(names, count, cap);
+	if (!json)
+		return 0;
+	json_arr_close(&je);
+	json_obj_close(&je);
+	if (!je.err)
+		puts(je.buf);
+	ret = je.err;
+	xfree(je.buf, je.cap);
+	return ret ? bpm_fail("config register list", ret) : 0;
 }
 
 static int bpm_register_remove(int argc, const char **argv,
@@ -4667,46 +4727,40 @@ static int bpm_list_cmd(int argc, const char **argv)
 			ret = have_pending;
 	}
 	if (!ret && json) {
-		size_t cap = 512 + ((size_t)n_state + 1) * 3 * BPM_MAX_NAME;
-		char *buf = xmalloc(cap);
-		struct json_emit e = { .buf = buf, .cap = cap };
+		struct json_emit e = { .max = JSON_MAX_BYTES };
 
-		if (!buf) {
-			ret = -ENOMEM;
-		} else {
+		json_obj_open(&e);
+		json_kv_int(&e, "schema", 1);
+		json_arr_open(&e, "packages");
+		for (int i = 0; i < n_state; i++) {
 			json_obj_open(&e);
-			json_kv_int(&e, "schema", 1);
-			json_arr_open(&e, "packages");
-			for (int i = 0; i < n_state; i++) {
-				json_obj_open(&e);
-				json_kv_string(&e, "name",
-					       state[i].name);
-				json_kv_string(&e, "version",
-					       state[i].version);
-				json_kv_string(&e, "source",
-					       state[i].source);
-				json_obj_close(&e);
-			}
-			json_arr_close(&e);
-			if (have_pending) {
-				json_obj_open_key(&e, "pending");
-				json_kv_string(&e, "name", pending.name);
-				json_kv_string(&e, "version", pending.version);
-				json_kv_string(&e, "operation", phase == BPM_PENDING_REMOVE ?
-					       "uninstall" : "install");
-				json_obj_close(&e);
-			}
+			json_kv_string(&e, "name", state[i].name);
+			json_kv_string(&e, "version", state[i].version);
+			json_kv_string(&e, "source", state[i].source);
 			json_obj_close(&e);
-			if (e.err)
-				ret = e.err;
-			else
-				puts(buf);
-			xfree(buf, cap);
 		}
+		json_arr_close(&e);
+		if (have_pending) {
+			json_obj_open_key(&e, "pending");
+			json_kv_string(&e, "name", pending.name);
+			json_kv_string(&e, "version", pending.version);
+			json_kv_string(&e, "operation",
+				       phase == BPM_PENDING_REMOVE ?
+				       "uninstall" : "install");
+			json_obj_close(&e);
+		} else {
+			json_kv_null(&e, "pending");
+		}
+		json_obj_close(&e);
+		if (e.err)
+			ret = e.err;
+		else
+			puts(e.buf);
+		xfree(e.buf, e.cap);
 	} else if (!ret) {
 		size_t width = NAME_COLUMN_MIN;
 
-		printf("Installed packages:\n");
+		printf("Installed packages (%d):\n", n_state);
 		for (int i = 0; i < n_state; i++)
 			width = max(width, strlen(state[i].name));
 		if (!n_state)

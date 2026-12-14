@@ -56,7 +56,7 @@ test_expect_success 'local key changes explain signed revocation and reboot enro
 
 test_expect_success 'read-only repository listing and command help remain available' '
 	"$H" "$ROOT" bpm config register list >"$WORK/list" &&
-	grep -qx "  keep" "$WORK/list" &&
+	grep -q "^  keep " "$WORK/list" &&
 	"$H" "$ROOT" keys add --help &&
 	"$H" "$ROOT" keys revoke --help &&
 	"$H" "$ROOT" bpm key add --help &&

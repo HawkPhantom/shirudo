@@ -162,8 +162,8 @@ Add a repository
 
       target# shirudo bpm config register list
 
-   The command prints ``Registered sources:`` and one repository name
-   per line, or ``none``.
+   The command prints ``Registered sources (<n>):`` and a table of each
+   source's name, registry and index repository, or ``none``.
 
 #. Fetch the repository's index now instead of waiting for the timer:
 
@@ -269,7 +269,7 @@ Install a package
 
       target# shirudo bpm list
 
-   The command prints ``Installed packages:``, a header and one line per
+   The command prints ``Installed packages (<n>):``, a header and one line per
    installed package: its name, its version and the repository it came
    from, or ``direct`` for an ``oci://`` install. With no package
    installed it prints ``none``.

@@ -119,7 +119,8 @@ def main():
 
         if isolated:
             def listed():
-                return json.loads(run("list", "--json"))["fingerprints"]
+                doc = json.loads(run("list", "--json"))
+                return [c["fingerprint"] for c in doc["certificates"]]
 
             register = ("bpm", "config", "register", "add", "src",
                         "oci://registry.example", "--cert")
