@@ -9,9 +9,9 @@ The formats shirudo reads and writes, in the order a upatch meets them:
 the Beefile that describes a package, the signed ``.upatch`` container,
 the package and the signed index that lists it, the upatch tree, the
 ``shirudo status --json`` document a target reports, and the OTLP
-documents it exports, its keepalive and its map logs and metrics, and
-the messages it exchanges with an enrollment service and a tree
-service.
+documents it exports, its keepalive and its map logs and metrics, the
+messages it exchanges with an enrollment service and a tree service,
+and the evidence and challenge of remote attestation.
 
 .. toctree::
    :titlesonly:
@@ -26,3 +26,4 @@ service.
    keepalive
    map-export
    enroll
+   evidence

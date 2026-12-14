@@ -40,7 +40,7 @@ Description
 
 ``attest`` collects and signs, with the TPM's attestation key:
 
-- opening certifications of the patch register (NV index ``0x01818E00``)
+- opening certifications of the measurement register (NV index ``0x01818E00``)
   and optional config NvPCR with the verifier's nonce,
 - a quote of the selected PCRs bound to the opening signatures,
 - closing certifications of the same registers bound to the quote signature,
@@ -120,7 +120,7 @@ high-range P-384 template, the one ``tpm2_createek -G ecc384`` makes,
 and its low-range RSA template, L-1.
 
 Without ``--nonce``, ``attest`` warns that the evidence proves no
-freshness.
+freshness. :doc:`/reference/formats/evidence` describes the document.
 
 :doc:`/operate/run/attest` describes the procedure from enrollment to
 verification.

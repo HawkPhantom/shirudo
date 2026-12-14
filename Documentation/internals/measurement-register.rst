@@ -479,7 +479,7 @@ The evidence document carries:
 
 - a TPM quote of the selected SHA-256 PCRs, by default 0 to 7, 9 and
   11 to 15, plus the config PCR when selected;
-- two certifications of the patch register, one before the PCR quote
+- two certifications of the measurement register, one before the PCR quote
   and one after it. In config NvPCR mode, the TPM certifies that index
   on both sides of the same quote as well;
 - the attestation key's public area and name, and the endorsement key's
@@ -496,7 +496,7 @@ The evidence document carries:
 The evidence binds the readings in this order. The opening certifications
 carry the verifier's nonce. The quote carries the SHA-256 digest of two
 32-byte values concatenated in order. The first is the SHA-256 digest
-of the patch register's opening signature. The second is the digest of
+of the measurement register's opening signature. The second is the digest of
 the config NvPCR's opening signature, or 32 zero bytes when absent.
 Each closing certification carries the SHA-256 digest of the quote
 signature. All signature digests cover the binary TPMT_SIGNATURE.

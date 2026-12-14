@@ -197,7 +197,7 @@ Attestation
 
 To read the register without trusting the target, the operator chooses a
 fresh nonce and runs ``shirudo attest --nonce=<hex>`` on the target. The
-TPM certifies the patch register, quotes the selected PCRs and certifies
+TPM certifies the measurement register, quotes the selected PCRs and certifies
 the register again. The two readings must agree, and each signature is
 bound to the preceding step. The default PCRs are 0 to 7, 9 and 11 to 15.
 The TPM uses its attestation key, a restricted signing key

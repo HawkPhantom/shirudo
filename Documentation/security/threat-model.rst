@@ -463,9 +463,10 @@ can do to indexes, tree publications and the transport is described in
 T7 and U3.
 
 The evidence boundary runs through the attestation document. The TPM
-authenticates the PCR quote and the certifications of the patch register
-and optional config NvPCR. The verifier's nonce starts the exchange and
-each subsequent step commits to the preceding TPM signatures.
+authenticates the PCR quote and the certifications of the measurement
+register and optional config NvPCR. The verifier's nonce starts the
+exchange and each subsequent step commits to the preceding TPM
+signatures.
 Everything else in the document is the target's own account: the
 eventlog records, the config history, the fields of the init record
 (``bound_in``, ``ts``, ``boot_id``, the certificate list and the set),
