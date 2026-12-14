@@ -196,6 +196,7 @@ It changes no persistent or enforcement state:
 
    target# shirudo init --check-only
    Pre-flight checks:
+     OK    image_settings
      OK    root
      OK    bpf_lsm_active
      OK    bpffs_supported
@@ -208,7 +209,7 @@ It changes no persistent or enforcement state:
      OK    kernel_keyring
      OK    embedded_loader
      OK    tpm2_reachable: TCTI from the config: device:/dev/tpmrm0
-   12 of 12 passed
+   13 of 13 passed
 
 :doc:`/reference/cli/init` describes each check.
 
@@ -317,8 +318,7 @@ did not advance`` after one of these lines:
      - The TPM refused the authorization, usually because the owner
        hierarchy has a password that shirudo does not have. Set
        ``tpm.owner_auth`` in both bootstrap files as
-       :doc:`/operate/deploy/boot-integration` describes. The environment
-       variable that the message names is refused on a target.
+       :doc:`/operate/deploy/boot-integration` describes.
    * - ``tpm: register extend failed while the LSM is active, so the
        chain did not advance (tpm_error)``
      - The register could not be defined or extended. Read the journal

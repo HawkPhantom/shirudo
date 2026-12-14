@@ -34,7 +34,8 @@ Description
    ``/etc/shirudo/shirudo.conf``, which must name the runtime image and its
    root hash, or from the frozen identity when enforcement is already up.
 #. It runs the pre-flight checks and prints them. With ``--check-only`` it
-   stops here.
+   stops here. Settings that cannot be loaded fail the first check under
+   ``--check-only`` and stop ``init`` otherwise.
 #. In the initrd (``/etc/initrd-release`` exists), it requires a tmpfs or
    ramfs root and binds ``/sysroot/var/lib/shirudo`` writable over
    ``/var/lib/shirudo``. The bind is detached when ``init`` exits.
@@ -94,6 +95,8 @@ Pre-flight checks
 
    * - Check
      - Passes when
+   * - ``image_settings``
+     - The authenticated bootstrap settings load.
    * - ``root``
      - ``init`` runs as root.
    * - ``bpf_lsm_active``
@@ -161,7 +164,8 @@ Exit status
      - Enforcement is up, or with ``--check-only`` every check passed.
    * - 1
      - The bootstrap settings cannot be loaded
-       (``init: authenticated image settings: <error>``), a pre-flight
+       (``init: authenticated image settings: <error>``, or the
+       ``image_settings`` check with ``--check-only``), a pre-flight
        check failed (``init: pre-flight failed, <n> of <m> checks``), or
        a phase failed (``init: <phase> failed: <error>``).
    * - 2
@@ -191,6 +195,7 @@ Run the pre-flight checks on a target:
 
    target# shirudo init --check-only
    Pre-flight checks:
+     OK    image_settings
      OK    root
      OK    bpf_lsm_active
      OK    bpffs_supported
@@ -203,7 +208,7 @@ Run the pre-flight checks on a target:
      OK    kernel_keyring
      OK    embedded_loader
      OK    tpm2_reachable: TCTI from the config: device:/dev/tpmrm0
-   12 of 12 passed
+   13 of 13 passed
 
 Related
 -------

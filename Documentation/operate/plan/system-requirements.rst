@@ -397,6 +397,10 @@ Pre-flight checks
 
    * - Check
      - Passes when
+   * - ``image_settings``
+     - The authenticated bootstrap settings load: from
+       ``/etc/shirudo/shirudo.conf``, or from the frozen identity once
+       enforcement is up.
    * - ``root``
      - The effective UID is 0.
    * - ``bpf_lsm_active``
@@ -437,6 +441,7 @@ Run the checks as root on a target:
 
    target# shirudo init --check-only
    Pre-flight checks:
+     OK    image_settings
      OK    root
      OK    bpf_lsm_active
      OK    bpffs_supported
@@ -449,7 +454,7 @@ Run the checks as root on a target:
      OK    kernel_keyring
      OK    embedded_loader
      OK    tpm2_reachable: TCTI from the config: device:/dev/tpmrm0
-   12 of 12 passed
+   13 of 13 passed
 
 A failed check prints ``FAIL`` and its reason, and the command exits 1
 after ``init: pre-flight failed, <failed> of <total> checks``.

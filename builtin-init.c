@@ -1518,10 +1518,8 @@ static int chain_extend_init(struct measured_upatch *set, size_t n)
 		return ret;
 	}
 	if (ret == -EACCES) {
-		pr_err("tpm: register 0x%08X cannot be bound (tpm_error); on "
-		       "a TPM with owner auth set, supply it via "
-		       "tpm.owner_auth in /etc/shirudo/shirudo.conf or "
-		       "SHIRUDO_TPM_OWNER_AUTH", NV_INDEX);
+		pr_err("tpm: register 0x%08X cannot be bound (tpm_error); on a TPM with owner auth set, supply it via tpm.owner_auth in /etc/shirudo/shirudo.conf",
+		       NV_INDEX);
 		return ret;
 	}
 	if (ret) {
@@ -1791,17 +1789,17 @@ int cmd_init(int argc, const char **argv)
 		}
 	}
 
-	initrd_mode = in_initrd();
-	ret = image_bootstrap_load();
-	if (ret < 0) {
-		pr_err("init: authenticated image settings: %s", strerror(-ret));
-		return 1;
-	}
 	if (json && !check_only) {
 		opt_usage(&p, "--json takes --check-only");
 		return EXIT_USAGE;
 	}
-	preflight_run(&res);
+	initrd_mode = in_initrd();
+	ret = image_bootstrap_load();
+	if (ret < 0 && !check_only) {
+		pr_err("init: authenticated image settings: %s", strerror(-ret));
+		return 1;
+	}
+	preflight_run(&res, min(ret, 0));
 	if (json) {
 		if (print_preflight_json(&res))
 			return 1;

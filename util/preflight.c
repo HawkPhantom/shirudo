@@ -76,6 +76,18 @@ static void fail(struct preflight_result *r,
 	r->n_failed++;
 }
 
+static void check_settings(struct preflight_result *r, int err)
+{
+	struct preflight_check *c =
+		next_slot(r, PRE_SETTINGS, "image_settings");
+
+	if (!err)
+		pass(c);
+	else
+		fail(r, c, "cannot load the authenticated image settings: %s",
+		     strerror(-err));
+}
+
 static void check_root(struct preflight_result *r)
 {
 	struct preflight_check *c =
@@ -429,15 +441,14 @@ static void check_tpm(struct preflight_result *r)
 		pass(c);
 	else
 		fail(r, c,
-		     "/dev/tpmrm0: %s (shirudo requires a TPM 2.0; for swtpm "
-		     "set tpm.tcti = swtpm:host=...,port=... in "
-		     "/etc/shirudo/shirudo.conf or SHIRUDO_TPM_TCTI)",
+		     "/dev/tpmrm0: %s (shirudo requires a TPM 2.0; for swtpm set tpm.tcti = swtpm:host=...,port=... in /etc/shirudo/shirudo.conf)",
 		     strerror(errno));
 }
 
-void preflight_run(struct preflight_result *out)
+void preflight_run(struct preflight_result *out, int settings_err)
 {
 	memset(out, 0, sizeof(*out));
+	check_settings(out, settings_err);
 	check_root(out);
 	check_bpf_lsm(out);
 	check_bpffs(out);
