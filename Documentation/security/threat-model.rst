@@ -2144,7 +2144,7 @@ R22 Labeled inodes are interchangeable
    that keeps the register in step rests on no label: a lock file
    beside the eventlog would let a command in root's namespace lock a
    decoy and undo the pins of a load still in flight in another, which
-   then measures an upatch nothing runs. The register lock is the root
+   then measures a upatch nothing runs. The register lock is the root
    of the private bpffs, which takes no mount and no entry from root, so
    a command in any namespace waits for the same inode (``t6128``).
    BPM commands on an enforcing target lock the state

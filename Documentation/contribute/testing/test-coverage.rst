@@ -1326,7 +1326,7 @@ quick guides against one interactive VM. It checks that the target is
 ready, denies the documented operations, and loads and unloads a signed
 upatch. It checks that the TPM answers a credential challenge and that
 the evidence matches the predicted register. The remaining guides check
-an upatch's map counter and install and remove a package through a local
+a upatch's map counter and install and remove a package through a local
 OCI registry. The macOS workflow checks the Lima template with
 ``limactl validate``.
 

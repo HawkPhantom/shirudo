@@ -67,7 +67,7 @@ has. The file is loaded in one insert, whole or not at all.
 
 The job refuses a file, and loads nothing, when it is not the form
 above, or when a value is one ``bpm build`` or ``bpm push`` would not
-have made: an ``id`` that is not an upatch name, a package name or
+have made: an ``id`` that is not a upatch name, a package name or
 version out of their rules (:doc:`/reference/formats/bpm-formats`), a
 digest that is not ``sha256:`` and 64 lowercase hex digits, a reference
 that is not ``oci://<registry>/<repository>:<version>`` of that package

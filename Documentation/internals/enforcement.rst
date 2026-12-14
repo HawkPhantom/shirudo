@@ -389,7 +389,7 @@ Hooks in bpf2
        point: ``BpffsUmountAbove``. Rmdir by a runtime task outside its
        grant counts as ``PinUnlink``.
      - On the private bpffs a runtime task also needs a per-task grant
-       to unlink or remove an upatch directory or its children. The
+       to unlink or remove a upatch directory or its children. The
        ioctl hooks issue and release the grant on the open directory.
        Removing that directory or committing an exec clears it.
        Renames are refused after bootstrap.

@@ -501,7 +501,7 @@ upatches_loaded
    * - ``missed_runs``
      - integer or ``null``
      - Runs of the upatch's programs the kernel skipped since the load,
-       a lower bound. ``null`` for an upatch of no attach kind that
+       a lower bound. ``null`` for a upatch of no attach kind that
        counts them, or when they cannot be read.
    * - ``loaded_at``
      - string or ``null``

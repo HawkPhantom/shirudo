@@ -2,7 +2,7 @@
 /*
  * Copyright (c) 2026 Authors of shirudo
  *
- * Which operations of an upatch tree can meet on one node, for the
+ * Which operations of a upatch tree can meet on one node, for the
  * checks `bpm tree append` makes before it signs a publication.
  */
 
