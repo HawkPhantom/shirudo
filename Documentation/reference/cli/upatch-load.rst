@@ -23,7 +23,7 @@ Usage
 
    shirudo upatch load [--expect-chain <register>]
                        [--expect-version-id <version-id>] [--no-precheck]
-                       [--no-version-check] [--report <path>] <file>
+                       [--report <path>] <file>
 
 Every option with a value takes it after ``=`` or as the next argument.
 ``--help`` anywhere on the line prints the help. Progress and error
@@ -138,10 +138,6 @@ Options
      - none
      - Refuse unless this binary's ``SHIRUDO_VERSION_ID`` equals the
        value (string comparison).
-   * - ``--no-version-check``
-     - none
-     - off
-     - Skip the ``--expect-version-id`` comparison.
    * - ``--no-precheck``
      - none
      - off

@@ -23,7 +23,7 @@ Usage
 
    shirudo upatch unload [--expect-chain <register>]
                          [--expect-version-id <version-id>] [--no-precheck]
-                         [--no-version-check] [--report <path>] <directive>
+                         [--report <path>] <directive>
 
 The options are those of :doc:`upatch-load`, with the same meaning.
 
@@ -100,10 +100,6 @@ Options
      - none
      - Refuse unless this binary's ``SHIRUDO_VERSION_ID`` equals the
        value.
-   * - ``--no-version-check``
-     - none
-     - off
-     - Skip the ``--expect-version-id`` comparison.
    * - ``--no-precheck``
      - none
      - off

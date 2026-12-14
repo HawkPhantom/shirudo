@@ -242,7 +242,6 @@ enum upatch_op_opt {
 	UPATCH_OP_EXPECT_CHAIN,
 	UPATCH_OP_EXPECT_VERSION_ID,
 	UPATCH_OP_NO_PRECHECK,
-	UPATCH_OP_NO_VERSION_CHECK,
 	UPATCH_OP_REPORT,
 };
 
@@ -253,8 +252,6 @@ static const struct opt_spec upatch_op_opts[] = {
 		"<version-id>", "refuse unless SHIRUDO_VERSION_ID is this" },
 	[UPATCH_OP_NO_PRECHECK] = { "--no-precheck", 0, 0, NULL,
 		"skip the pre-flight, --expect-chain too" },
-	[UPATCH_OP_NO_VERSION_CHECK] = { "--no-version-check", 0, 0, NULL,
-		"skip the --expect-version-id comparison" },
 	[UPATCH_OP_REPORT] = { "--report", 0, 0, "<path>",
 		"write the JSON report; - for standard output" },
 };
@@ -294,8 +291,7 @@ static const struct help upatch_load_help = {
 	.usage   = "shirudo upatch load [--expect-chain <register>]\n"
 		   "                           [--expect-version-id <version-id>] "
 		   "[--no-precheck]\n"
-		   "                           [--no-version-check] "
-		   "[--report <path>] <file>",
+		   "                           [--report <path>] <file>",
 	.summary = "Load a signed .upatch into the kernel: verify its "
 		   "signature, run its\nloader, pin what it attached and "
 		   "extend this boot's TPM measurement\nregister (target).",
@@ -314,8 +310,7 @@ static const struct help upatch_unload_help = {
 	.usage   = "shirudo upatch unload [--expect-chain <register>]\n"
 		   "                             [--expect-version-id <version-id>] "
 		   "[--no-precheck]\n"
-		   "                             [--no-version-check] "
-		   "[--report <path>] <directive>",
+		   "                             [--report <path>] <directive>",
 	.summary = "Apply a signed unload directive: detach the upatch it "
 		   "names, remove its\npins and archive, and extend this "
 		   "boot's TPM measurement register, which\nan unload moves "
@@ -3175,13 +3170,13 @@ static int eventlog_room(struct op_report *rep, const char *op)
  * A caller built from other sources than this target makes every later
  * comparison meaningless, so the version check runs first.
  */
-static int version_gate(const char *expect_version_id, bool no_version_check,
-			struct op_report *rep, const char *op)
+static int version_gate(const char *expect_version_id, struct op_report *rep,
+			const char *op)
 {
-	if (no_version_check || !expect_version_id)
+	if (!expect_version_id)
 		return 0;
 	if (strcmp(expect_version_id, shirudo_version_id) != 0) {
-		pr_err("upatch %s: version mismatch, the operator expects %s and the target is %s; deploy a matching shirudo or pass --no-version-check",
+		pr_err("upatch %s: version mismatch, the operator expects %s and the target is %s; deploy a matching shirudo",
 		       op, expect_version_id, shirudo_version_id);
 		rep_fail(rep, "pre_flight", "version_mismatch", EPERM,
 			 "SHIRUDO_VERSION_ID mismatch (operator vs target)");
@@ -3387,7 +3382,7 @@ static int parse_op_args(int argc, const char **argv, const char *verb,
 			 const struct help *help,
 			 const char **file, const char **expect_chain,
 			 const char **expect_version_id, bool *no_precheck,
-			 bool *no_version_check, const char **report)
+			 const char **report)
 {
 	__u8 want[CHAIN_DIGEST_LEN];
 	struct opt_parser p;
@@ -3398,7 +3393,6 @@ static int parse_op_args(int argc, const char **argv, const char *verb,
 	*expect_chain = NULL;
 	*expect_version_id = NULL;
 	*no_precheck = false;
-	*no_version_check = false;
 	*report = NULL;
 	if (strsprintf(command, sizeof(command), "upatch %s", verb) < 0)
 		return EXIT_USAGE;
@@ -3418,9 +3412,6 @@ static int parse_op_args(int argc, const char **argv, const char *verb,
 			break;
 		case UPATCH_OP_NO_PRECHECK:
 			*no_precheck = true;
-			break;
-		case UPATCH_OP_NO_VERSION_CHECK:
-			*no_version_check = true;
 			break;
 		case UPATCH_OP_REPORT:
 			*report = p.value;
@@ -3689,7 +3680,6 @@ struct load_args {
 	const char	*expect_version_id;
 	const char	*report;
 	bool		no_precheck;
-	bool		no_version_check;
 	bool		loaded_is_done;
 };
 
@@ -3721,8 +3711,7 @@ static int upatch_load(const struct load_args *args, int fd)
 
 	rep.path = file;
 
-	if (version_gate(args->expect_version_id, args->no_version_check, &rep,
-			 "load") != 0)
+	if (version_gate(args->expect_version_id, &rep, "load") != 0)
 		goto done;
 
 	err = read_upatch(file, fd, &buf, &len, &u);
@@ -3868,7 +3857,7 @@ static int cmd_upatch_load(int argc, const char **argv)
 	err = parse_op_args(argc, argv, "load", &upatch_load_help,
 			    &args.file, &args.expect_chain,
 			    &args.expect_version_id, &args.no_precheck,
-			    &args.no_version_check, &args.report);
+			    &args.report);
 	if (err)
 		return err == OPT_DONE ? 0 : err;
 	err = upatch_load(&args, -1);
@@ -3945,21 +3934,21 @@ static int cmd_upatch_unload(int argc, const char **argv, int fd)
 	struct op_report rep = { .op = "upatch_unload", .phase = "done" };
 	__u8 payload[UPATCH_PAYLOAD_HASH_LEN] = {};
 	char name[UPATCH_NAME_MAX + 1] = {};
-	bool no_precheck, no_version_check;
 	int err, lock = -1, pinned, ret = 1;
 	char persisted[PATH_MAX];
 	struct upatch u = {};
 	__u8 *buf = NULL;
+	bool no_precheck;
 	size_t len = 0;
 
 	err = parse_op_args(argc, argv, "unload", &upatch_unload_help,
 			    &file, &expect_chain, &expect_version_id,
-			    &no_precheck, &no_version_check, &report);
+			    &no_precheck, &report);
 	if (err)
 		return err == OPT_DONE ? 0 : err;
 	rep.path = file;
 
-	if (version_gate(expect_version_id, no_version_check, &rep, "unload") != 0)
+	if (version_gate(expect_version_id, &rep, "unload") != 0)
 		goto done;
 
 	/*

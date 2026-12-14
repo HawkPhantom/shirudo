@@ -113,8 +113,7 @@ Where it appears and what checks it:
        ``--expect-version-id=<hex>``
      - Compared with the target binary's ID. A difference refuses the
        command in phase ``pre_flight`` with ``version_mismatch``
-       (``EPERM``). Without the option, or with
-       ``--no-version-check``, nothing is compared.
+       (``EPERM``). Without the option, nothing is compared.
 
 The ID keeps an operator and a target of different builds apart when the
 operator asks for it. It authenticates nothing (R5 in
