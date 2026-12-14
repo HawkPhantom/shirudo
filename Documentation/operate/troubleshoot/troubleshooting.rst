@@ -456,8 +456,8 @@ Meaning
    shows ``attach prog <n> (<kind> <target>): No such file or
    directory``, or ``upatch: uprobe target <path> cannot be opened: No
    such file or directory`` and ``uprobe target verification failed
-   (attach_target_missing)``. Nothing stays loaded. ``upatch load`` exits
-   2 for this category.
+   (attach_target_missing)``. Nothing stays loaded, and ``upatch load``
+   exits 1.
 
 Causes
    - The function does not exist in the running kernel, or its module is

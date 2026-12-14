@@ -87,7 +87,7 @@ test_expect_success 'a name the kernel lacks fails the link as a missing target'
 	status=0 &&
 	{ "$SHIRUDO_BIN" upatch load "$MISSING" --no-precheck \
 		--report="$WORK/report.json" >/dev/null 2>&1 || status=$?; } &&
-	[ "$status" = 2 ] &&
+	[ "$status" = 1 ] &&
 	[ "$(report_field category <"$WORK/report.json")" = attach_target_missing ] &&
 	[ ! -e /run/shirudo/bpffs/upatches/shirudo-test-kprobe-multi-missing/link ]
 '

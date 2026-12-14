@@ -210,8 +210,7 @@ Exit status and failure categories
    * - 2
      - A usage error: an unknown option or one given twice, a value
        missing or empty, a second file, no file, or an
-       ``--expect-chain`` that is not 64 hexadecimal characters. Also ``attach_target_missing``
-       for missing probe targets.
+       ``--expect-chain`` that is not 64 hexadecimal characters.
 
 ``load`` reports these categories: ``version_mismatch``,
 ``kernel_abi_unsupported``, ``keyring_missing``, ``tampered``,

@@ -166,7 +166,7 @@ Categories
    * - ``attach_target_missing``
      - ``target_verify``, ``link_create``
      - ``ENOENT`` or ``ENOTDIR``. The uprobe binary, the kprobe symbol or
-       its module is absent. ``upatch load`` exits 2. ``bpm tree sync``
+       its module is absent. ``upatch load`` exits 1. ``bpm tree sync``
        records the operation as ``skipped: module not loaded`` and
        continues.
      - Load the module or install the binary, then load again.
@@ -392,8 +392,7 @@ every verdict, ``tampered`` included. Parse ``.status`` of
    * - ``upatch`` without a subcommand
      - 2.
    * - ``upatch load``
-     - 0; 1 on refusal or failure; 2 for a usage error and for
-       ``attach_target_missing``.
+     - 0; 1 on refusal or failure; 2 for a usage error.
    * - ``upatch unload``
      - 0, ``already_unloaded`` included; 1 on refusal or failure; 2 for a
        usage error.

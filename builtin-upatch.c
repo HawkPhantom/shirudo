@@ -3845,7 +3845,9 @@ static int cmd_upatch_load(int argc, const char **argv)
 			    &args.no_version_check, &args.report);
 	if (err)
 		return err == OPT_DONE ? 0 : err;
-	return upatch_load(&args, -1);
+	err = upatch_load(&args, -1);
+	/* Only the tree sync tells a missing target apart; 2 is a usage error. */
+	return err == UPATCH_INSTALL_TARGET_MISSING ? 1 : err;
 }
 
 /*

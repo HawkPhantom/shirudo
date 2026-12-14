@@ -894,8 +894,8 @@ Missing attach targets
 target: a ``kprobe`` symbol that kallsyms does not list, often because the
 module that holds it is not loaded, a kernel without the kprobe PMU, a
 missing ``/sys/fs/cgroup``, or the binary of a uprobe, uretprobe or
-their multi forms that is not there. ``shirudo upatch load`` exits with status 2 for
-it, not 1.
+their multi forms that is not there. ``shirudo upatch load`` exits with
+status 1 for it, as for any other refusal.
 
 The BTF-based kinds never report it. ``fentry``, ``fexit``, ``fmod_ret``,
 ``lsm`` and ``tp_btf`` targets are looked up inside the signed loader, and
