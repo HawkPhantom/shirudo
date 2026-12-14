@@ -31,9 +31,11 @@ to that command brings in line.
 | Where a program attaches | `Location:` | LOCATION | `location` | `upatch get`, `status` | |
 | Runs the kernel skipped | `Missed runs:` | MISSED | `missed_runs` | `upatch get`, `status` | |
 | Kernel program ID | `Program ID:` | | `program_id` | `upatch get` | `prog_id` in `upatch get` JSON |
-| Upatch a map belongs to | `Upatch:` | UPATCH | `upatch` | `upatch map` | `Name:` in the map dump, whose JSON `name` is the map |
+| Upatch a map belongs to | `Upatch:` | UPATCH | `upatch` | `upatch map` | |
 | Name of a map | `Map:` | MAP | `name` in a map object | `upatch map`, `upatch get` | |
-| Capacity of a map | `Max entries:` | MAX ENTRIES | `max_entries` | `upatch map` | ENTRIES with `max=<n>` cells in the map list |
+| Capacity of a map | `Max entries:` | MAX ENTRIES | `max_entries` | `upatch map` | |
+| Entries a read returned | `Entries read:` | | `n_entries` | `upatch map` | |
+| CPUs of a per-CPU map | `CPUs:` | | `n_cpus` | `upatch map` | |
 
 ## Certificates and keys
 

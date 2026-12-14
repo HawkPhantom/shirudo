@@ -156,27 +156,28 @@ Load it and read the map
 
       target# shirudo upatch map
       Pinned maps (1):
-        UPATCH                 MAP              TYPE               ENTRIES
-        sleep-count            calls            array              max=1
+        UPATCH                    MAP    TYPE   MAX ENTRIES
+        sleep-count               calls  array  1
 
 4. Read the map:
 
-   .. guide-check: match ^\s*->\s+([3-9]|[1-9][0-9]+)$
+   .. guide-check: match ^\s*Value:\s+([3-9]|[1-9][0-9]+)$
 
    .. code-block:: console
 
       target# shirudo upatch map sleep-count calls
-      Name:                  sleep-count
+      Upatch:                sleep-count
       Map:                   calls
       Type:                  array
       Max entries:           1
-      Entries:               1 of 1
+      Entries read:          1
+      Truncated:             no
       Key type:              unsigned int (4 B)
       Value type:            unsigned long long (8 B)
 
-      Contents:
-        key = 0
-           -> 3
+      Contents (1):
+        Key:                   0
+        Value:                 3
 
    The value is the number of calls so far. It counts every caller on
    the guest, not only your ``sleep`` commands, so yours can be higher.

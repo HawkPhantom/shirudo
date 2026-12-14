@@ -118,16 +118,16 @@ Publish and deliver kernel-obs
         kernel-obs                yes     load    bpf   c96d3d59730d5aa1..
       target# shirudo upatch map kernel-obs
       Pinned maps (9):
-        UPATCH                 MAP              TYPE               ENTRIES
-        kernel-obs             watch_stat       percpu_array       max=1  (per-cpu)
-        kernel-obs             file             array              max=1
-        kernel-obs             priv             array              max=1
-        kernel-obs             dns              array              max=1
-        kernel-obs             watch            array              max=1
-        kernel-obs             listen           array              max=1
-        kernel-obs             socket           array              max=1
-        kernel-obs             net              array              max=1
-        kernel-obs             exec             array              max=1
+        UPATCH                    MAP         TYPE          MAX ENTRIES
+        kernel-obs                watch_stat  percpu_array  1
+        kernel-obs                file        array         1
+        kernel-obs                priv        array         1
+        kernel-obs                dns         array         1
+        kernel-obs                watch       array         1
+        kernel-obs                listen      array         1
+        kernel-obs                socket      array         1
+        kernel-obs                net         array         1
+        kernel-obs                exec        array         1
 
    Each map but ``watch_stat`` stands for one table in the upatch's BPF
    arena. ``shirudo-map-export.timer`` runs ``shirudo upatch map --all``

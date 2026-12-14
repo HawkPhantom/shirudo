@@ -59,9 +59,9 @@ printf("  %-22s %u bytes\n", "Length:", len);        /* in a section */
   longest name and at least `NAME_COLUMN_MIN` (`util/format.h`), two
   spaces between columns, and a header row in upper case: NAME, LOADED,
   TYPE, KIND, PAYLOAD in `upatch list`; NAME, LOCATION, MAPS, MISSED,
-  STATUS, AGE in `status`; UPATCH, MAP, TYPE in `upatch map`;
-  TYPE, STATUS, DETAIL for conditions; NAME, VERSION, SOURCE in
-  `bpm list`. The header row is printed only above rows; with none, the
+  STATUS, AGE in `status`; UPATCH, MAP, TYPE, MAX ENTRIES in
+  `upatch map`; TYPE, STATUS, DETAIL for conditions; NAME, VERSION,
+  SOURCE in `bpm list`. The header row is printed only above rows; with none, the
   heading takes `  none`.
 - A checklist line is `  OK    text`, `  FAIL  text` or `  NOTE  text`:
   upper case, the text at column 8. `say()` and `note()` in

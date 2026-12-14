@@ -36,11 +36,11 @@ Listing
 ~~~~~~~
 
 Without arguments, ``map`` lists every pinned map of every loaded upatch
-with its type and maximum number of entries. With ``<upatch>``, it lists
-the maps of that upatch, and refuses one that is not loaded. ``--json``
-prints the list as ``{"schema":1,"maps":[...]}`` with ``upatch``,
-``name``, ``type``, ``max_entries`` and, for a per-CPU map, ``n_cpus``
-per map.
+in a table of UPATCH, MAP, TYPE and MAX ENTRIES. With ``<upatch>``, it
+lists the maps of that upatch, and refuses one that is not loaded.
+``--json`` prints the list as ``{"schema":1,"maps":[...]}`` with
+``upatch``, ``name``, ``type``, ``max_entries`` and, for a per-CPU map,
+``n_cpus`` per map.
 
 One map
 ~~~~~~~
@@ -52,7 +52,11 @@ an outline of members and elements, or as one JSON line with
 as read, in text or JSON alike:
 
 - Its entries are typed from BTF when the build kept it (``shirudo
-  build`` compiles with ``-g``).
+  build`` compiles with ``-g``). The text gives the upatch, the map, its
+  type, the CPUs of a per-CPU map, the maximum and the number of entries
+  read, whether the read stopped early, the key and value types, then
+  each entry's ``Key`` and ``Value``. A per-CPU entry gives its ``Sum``
+  and each CPU whose value is not zero.
 - When the upatch pins a serializer program for the map, ``map`` runs it
   and shows the pages it returns, in hex. Printed on standard output, the
   pages are the interval being collected, which stays for the export

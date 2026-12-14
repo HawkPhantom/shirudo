@@ -310,18 +310,19 @@ Read one map:
 .. code-block:: console
 
    target# shirudo-runtime upatch map cve-2026-63984-rpl hits
-   Name:                  cve-2026-63984-rpl
+   Upatch:                cve-2026-63984-rpl
    Map:                   hits
-   Type:                  percpu_array (64 CPUs)
+   Type:                  percpu_array
+   CPUs:                  64
    Max entries:           1
-   Entries:               1 of 1
+   Entries read:          1
+   Truncated:             no
    Key type:              unsigned int (4 B)
    Value type:            unsigned long long (8 B)
 
-   Contents:
-     key=0: sum=0
-       cpu0=0        cpu1=0        cpu2=0        cpu3=0
-   ...
+   Contents (1):
+     Key:                   0
+     Sum:                   0
 
 Both counters stay at zero until the kernel processes an RPL routing
 header, which needs ``rpl_seg_enabled`` set and a crafted packet. On a

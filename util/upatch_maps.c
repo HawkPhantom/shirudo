@@ -30,6 +30,7 @@
 #include <shirudo/upatch.h>
 
 #include "json.h"
+#include "format.h"
 #include "hex.h"
 #include "malloc.h"
 #include "paths.h"
@@ -1416,6 +1417,8 @@ void map_summary_free(struct map_summary *list, size_t n)
 void upatch_maps_print_summary(const struct map_summary *list,
 			       size_t n)
 {
+	size_t w_upatch = NAME_COLUMN_MIN, w_map = strlen("MAP");
+	size_t w_type = strlen("TYPE");
 	size_t i;
 
 	printf("Pinned maps (%zu):\n", n);
@@ -1423,15 +1426,17 @@ void upatch_maps_print_summary(const struct map_summary *list,
 		printf("  none\n");
 		return;
 	}
-	printf("  %-22s %-16s %-18s %s\n", "UPATCH", "MAP", "TYPE",
-	       "ENTRIES");
 	for (i = 0; i < n; i++) {
-		const struct map_summary *m = &list[i];
-
-		printf("  %-22s %-16s %-18s max=%u%s\n",
-		       m->upatch, m->name, m->type_name, m->max_entries,
-		       m->n_cpus > 1 ? "  (per-cpu)" : "");
+		w_upatch = max(w_upatch, strlen(list[i].upatch));
+		w_map = max(w_map, strlen(list[i].name));
+		w_type = max(w_type, strlen(list[i].type_name));
 	}
+	printf("  %-*s  %-*s  %-*s  %s\n", (int)w_upatch, "UPATCH",
+	       (int)w_map, "MAP", (int)w_type, "TYPE", "MAX ENTRIES");
+	for (i = 0; i < n; i++)
+		printf("  %-*s  %-*s  %-*s  %u\n", (int)w_upatch,
+		       list[i].upatch, (int)w_map, list[i].name, (int)w_type,
+		       list[i].type_name, list[i].max_entries);
 }
 
 char *upatch_map_format_cell(const struct map_view *v,
@@ -1483,6 +1488,43 @@ static void print_serialized_hex(const __u8 *data, __u32 len)
 }
 
 static void print_map_heading(const struct map_view *v);
+static void print_map_entries(const struct map_view *v);
+
+static void print_cell(const struct map_view *v, const char *label,
+		       const void *value)
+{
+	char *s = upatch_map_format_cell(v, v->value_type_id, value,
+					 v->value_size, v->btf_value_type);
+
+	printf("  %-22s %s\n", label, s ? s : "?");
+	xstrfree(s);
+}
+
+/*
+ * The sum, then the CPUs whose value is not all zero: a map has a slot
+ * for every possible CPU, most of them idle or absent.
+ */
+static void print_percpu_value(const struct map_view *v, const void *values)
+{
+	__u32 stride = upatch_map_value_stride(v), j, k;
+	char *sum = upatch_map_format_percpu_sum(v, values,
+						 v->btf_value_type);
+	char label[32];
+
+	printf("  %-22s %s\n", "Sum:", sum ? sum : "?");
+	xstrfree(sum);
+	for (j = 0; j < v->n_cpus; j++) {
+		const __u8 *p = (const __u8 *)values + (size_t)j * stride;
+
+		for (k = 0; k < v->value_size && !p[k]; k++)
+			;
+		if (k == v->value_size)
+			continue;
+		if (strsprintf(label, sizeof(label), "CPU %u:", j) < 0)
+			continue;
+		print_cell(v, label, p);
+	}
+}
 
 void upatch_maps_print_detail(const struct map_view *v)
 {
@@ -1522,9 +1564,7 @@ void upatch_maps_print_detail(const struct map_view *v)
 		}
 		return;
 	}
-	printf("%-22s %u of %u%s\n", "Entries:", v->n_entries,
-	       v->max_entries,
-	       v->truncated ? "  (truncated; use --show-full)" : "");
+	print_map_entries(v);
 	if (v->key_type_def[0])
 		print_type_def("Key type:", v->key_type_def, v->key_size);
 	else if (v->btf_key_type[0])
@@ -1540,52 +1580,23 @@ void upatch_maps_print_detail(const struct map_view *v)
 	else
 		printf("%-22s %u B  (no BTF)\n", "Value size:", v->value_size);
 
+	printf("\nContents (%u):\n", v->n_entries);
 	if (v->n_entries == 0)
-		return;
-	printf("\nContents:\n");
+		printf("  none\n");
 	for (i = 0; i < v->n_entries; i++) {
 		const struct map_entry *en = &v->entries[i];
 		char *key_s;
 
+		if (i)
+			printf("\n");
 		key_s = upatch_map_format_cell(v, v->key_type_id,
 					       en->key, v->key_size,
 					       v->btf_key_type);
-		if (upatch_map_is_percpu(v->type)) {
-			char *sum_s;
-			int j;
-
-			sum_s = upatch_map_format_percpu_sum(v, en->value,
-							     v->btf_value_type);
-			printf("  key=%s: sum=%s\n", key_s ? key_s : "?",
-			       sum_s ? sum_s : "?");
-			for (j = 0; j < (int)v->n_cpus; j++) {
-				const char *p = (const char *)en->value +
-						(size_t)j * upatch_map_value_stride(v);
-				char *one;
-
-				one = upatch_map_format_cell(v, v->value_type_id,
-							     p, v->value_size,
-							     v->btf_value_type);
-				if (j % 4 == 0)
-					printf("    ");
-				printf("cpu%d=%-7s  ", j, one ? one : "?");
-				if ((j + 1) % 4 == 0)
-					printf("\n");
-				xstrfree(one);
-			}
-			if (v->n_cpus % 4 != 0)
-				printf("\n");
-			xstrfree(sum_s);
-		} else {
-			char *val_s;
-
-			val_s = upatch_map_format_cell(v, v->value_type_id,
-						       en->value, v->value_size,
-						       v->btf_value_type);
-			printf("  key = %s\n     -> %s\n", key_s ? key_s : "?",
-			       val_s ? val_s : "?");
-			xstrfree(val_s);
-		}
+		printf("  %-22s %s\n", "Key:", key_s ? key_s : "?");
+		if (upatch_map_is_percpu(v->type))
+			print_percpu_value(v, en->value);
+		else
+			print_cell(v, "Value:", en->value);
 		xstrfree(key_s);
 	}
 }
@@ -1785,14 +1796,19 @@ int upatch_maps_outline(FILE *f, const char *doc, size_t len,
 
 static void print_map_heading(const struct map_view *v)
 {
-	printf("%-22s %s\n", "Name:", v->upatch);
+	printf("%-22s %s\n", "Upatch:", v->upatch);
 	printf("%-22s %s\n", "Map:", v->name);
+	printf("%-22s %s\n", "Type:", v->type_name);
 	if (upatch_map_is_percpu(v->type))
-		printf("%-22s %s (%u CPUs)\n", "Type:",
-		       v->type_name, v->n_cpus);
-	else
-		printf("%-22s %s\n", "Type:", v->type_name);
+		printf("%-22s %u\n", "CPUs:", v->n_cpus);
 	printf("%-22s %u\n", "Max entries:", v->max_entries);
+}
+
+/* What was read; --show-full reads past the first 256. */
+static void print_map_entries(const struct map_view *v)
+{
+	printf("%-22s %u\n", "Entries read:", v->n_entries);
+	printf("%-22s %s\n", "Truncated:", v->truncated ? "yes" : "no");
 }
 
 int upatch_maps_print_decoded(const struct map_view *v, const char *doc,
@@ -1800,9 +1816,7 @@ int upatch_maps_print_decoded(const struct map_view *v, const char *doc,
 {
 	print_map_heading(v);
 	if (!v->serialized && !v->skipped)
-		printf("%-22s %u of %u%s\n", "Entries:", v->n_entries,
-		       v->max_entries,
-		       v->truncated ? "  (truncated; use --show-full)" : "");
+		print_map_entries(v);
 	printf("\nDecoded:\n");
 	return upatch_maps_outline(stdout, doc, len, 2);
 }
