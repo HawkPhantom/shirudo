@@ -55,7 +55,7 @@ static X509 *read_cert_der(const char *path)
 	X509 *c;
 
 	if (fd < 0) {
-		pr_err("open %s: %s", path, strerror(-fd));
+		pr_err("keys: open %s: %s", path, strerror(-fd));
 		return NULL;
 	}
 	bio = BIO_new_fd(fd, BIO_CLOSE);
@@ -79,7 +79,7 @@ static EVP_PKEY *read_priv_pem(const char *path)
 
 	fd = open(path, O_RDONLY | O_CLOEXEC);
 	if (fd < 0) {
-		pr_err("open %s: %s", path, strerror(errno));
+		pr_err("keys: open %s: %s", path, strerror(errno));
 		return NULL;
 	}
 	/* Unbuffered, where a FILE would keep the key in memory freed unscrubbed. */
@@ -306,7 +306,7 @@ static int dump_signing_key(const char *pkey_path,
 		       "no, the private key is not the certificate's");
 	}
 	if (!matches) {
-		pr_warn("keys: private key and cert have different public keys");
+		pr_warn("keys: the signing key and the certificate hold different public keys");
 		ret = -1;
 	}
 out:
@@ -409,7 +409,7 @@ static int keys_list_keyring(key_serial_t ring, const struct keys_anchor *a,
 		json_arr_close(keys_json);
 		json_obj_close(keys_json);
 		if (ret) {
-			pr_err("keyring list: %s", strerror(-ret));
+			pr_err("keys: list the keyring: %s", strerror(-ret));
 			return 1;
 		}
 		xfree(links, n * sizeof(*links));
@@ -421,7 +421,7 @@ static int keys_list_keyring(key_serial_t ring, const struct keys_anchor *a,
 		printf("  %-22s %d  (%s)\n", "Frozen serial:", (int)a->frozen,
 		       a->frozen == ring ? "matches" : "swapped");
 		if (a->frozen != ring)
-			pr_warn("%s keyring serial %d is not the frozen %d: swapped",
+			pr_warn("keys: %s keyring %d is not the frozen %d: swapped",
 				a->label, (int)ring, (int)a->frozen);
 	} else if (!id_rc || id_rc == -ENOENT) {
 		printf("  %-22s %s\n", "Frozen serial:", "none this boot");
@@ -432,7 +432,7 @@ static int keys_list_keyring(key_serial_t ring, const struct keys_anchor *a,
 
 	ret = keyring_links(ring, &links, &n);
 	if (ret) {
-		pr_err("keyring list: %s", strerror(-ret));
+		pr_err("keys: list the keyring: %s", strerror(-ret));
 		return 1;
 	}
 	printf("  Members (%zu):\n", n);
@@ -705,18 +705,16 @@ static int keys_add(int argc, const char **argv)
 	}
 	ret = keys_verify_vouch(&set, der, der_sz, sig, sig_sz, by);
 	if (ret) {
-		pr_err("keys add: %s does not vouch for %s under any of the "
-		       "%zu trusted certificate%s", vouch_path, fp_hex, set.n,
-		       set.n == 1 ? "" : "s");
+		pr_err("keys add: %s does not vouch for %s under any of the %zu trusted certificate%s",
+		       vouch_path, fp_hex, set.n, set.n == 1 ? "" : "s");
 		goto out;
 	}
 	hex_encode(by, 32, by_hex);
 	if (!strcmp(keys_dir, KEYS_DIR)) {
 		ret = check_voucher_live(&set, by);
 		if (ret) {
-			pr_err("keys add: the vouching certificate %s is not "
-			       "in the bpf keyring this boot%s%s", by_hex,
-			       ret == -ENOKEY ? "" : ": ",
+			pr_err("keys add: the vouching certificate %s is not in the bpf keyring this boot%s%s",
+			       by_hex, ret == -ENOKEY ? "" : ": ",
 			       ret == -ENOKEY ? "" : strerror(-ret));
 			goto out;
 		}
@@ -743,10 +741,10 @@ static int keys_add(int argc, const char **argv)
 		       strerror(-ret));
 		goto out;
 	}
-	pr_audit("keys add: fingerprint=%s vouched_by=%s path=%s", fp_hex,
-		 by_hex, out);
-	pr_info("keys add: %s joins the set at the next boot; regenerate "
-		"the initrd (shirudo-gen-initrd)", fp_hex);
+	pr_audit("keys add: %s installed as %s, vouched by %s", fp_hex, out,
+		 by_hex);
+	pr_info("keys add: %s joins the set at the next boot; regenerate the initrd (shirudo-gen-initrd)",
+		fp_hex);
 	printf("%s\n", fp_hex);
 out:
 	xfree(sig, sig_sz);
@@ -779,7 +777,7 @@ static int format_key_event(const char *type, const char *fp_hex,
 	json_obj_close(&e);
 	json_obj_close(&e);
 	if (e.err)
-		pr_err("eventlog: %s entry encode failed: %s", type,
+		pr_err("keys revoke: encode the %s eventlog entry: %s", type,
 		       strerror(-e.err));
 	return e.err;
 }
@@ -830,7 +828,7 @@ static int measure_revoke_locked(const struct trusted_cert *c,
 		return ret;
 	}
 	hex_encode(chain, 32, chain_hex);
-	pr_audit("key revoke measured: fingerprint=%s chain=%s", fp_hex,
+	pr_audit("keys revoke: %s revocation measured, register %s", fp_hex,
 		 chain_hex);
 	return 0;
 }
@@ -1103,7 +1101,7 @@ static int keys_show(int argc, const char **argv)
 	ret = key_paths(keys_dir, pkey_path, sizeof(pkey_path),
 			cert_path, sizeof(cert_path));
 	if (ret) {
-		pr_err("keys: invalid keys dir %s: %s",
+		pr_err("keys: unusable keys directory %s: %s",
 		       keys_dir, strerror(-ret));
 		return 2;
 	}
@@ -1235,9 +1233,7 @@ static int keys_show(int argc, const char **argv)
 	}
 	keys_json = NULL;
 	if (!shown) {
-		pr_err("no shirudo key material on this host: no %s and no "
-		       "%s kernel keyring; run shirudo genkey on an operator "
-		       "or shirudo init on a target",
+		pr_err("keys: no shirudo key material on this host: no %s and no %s kernel keyring; run shirudo genkey on an operator or shirudo init on a target",
 		       cert_path, ".bpf");
 		ret = 1;
 	}

@@ -72,7 +72,7 @@ directory, so that ``init`` enrolls it at the next boot:
 #. A certificate already in the set is reported and left alone. The set
    holds at most 16 certificates.
 #. It installs the certificate and its vouch under ``<dir>/trusted``,
-   logs ``keys add: fingerprint=<fp> vouched_by=<fp> path=<path>`` at
+   logs ``keys add: <fp> installed as <path>, vouched by <fp>`` at
    audit priority, and prints the certificate's fingerprint.
 
 The new certificate takes effect when the initrd is rebuilt with it

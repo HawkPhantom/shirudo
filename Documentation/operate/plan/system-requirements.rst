@@ -250,7 +250,7 @@ Kernel command line
      - The kernel leaves the ``.bpf`` keyring unsealed at boot, so that
        ``shirudo init`` in the initrd enrolls the trusted certificates
        and seals it. Without it the kernel seals the keyring empty and
-       ``init`` fails: ``bpf keyring serial=<n> was sealed empty at boot;
+       ``init`` fails: ``init: bpf keyring <n> was sealed empty at boot;
        boot with bpf.keyring_unsealed=1``.
    * - ``dm_verity.keyring_unsealed=1``
      - The same for the ``.dm-verity`` keyring and the config
