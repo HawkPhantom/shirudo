@@ -23,7 +23,7 @@
 # JDK of the node negotiates X25519MLKEM768 itself, so the class of the
 # socket, not the group, says whether the shield ran.
 #
-# end2end/host.sh runs it on the host after t9111, as root, against a
+# end2end/host.sh runs it on the host after t9121, as root, against a
 # third fresh edge node and a registry that holds no tree, with the
 # jars the operator VM built in $E2E/shield.
 
@@ -51,7 +51,7 @@ CLICKHOUSE_CLIENT="docker exec -i $STACK_NAME-backend-clickhouse clickhouse-clie
 export CLICKHOUSE_CLIENT
 
 [ -n "${END2END_BACKEND-}" ] && [ -n "${END2END_KEYS-}" ] ||
-	test_skip_all "end2end/host.sh runs it after t9111, with a keepalive backend"
+	test_skip_all "end2end/host.sh runs it after t9121, with a keepalive backend"
 BACKEND=$END2END_BACKEND
 KEYS=$END2END_KEYS
 command -v docker >/dev/null 2>&1 || test_skip_all "no docker"

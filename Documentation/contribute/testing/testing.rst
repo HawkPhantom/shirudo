@@ -344,11 +344,11 @@ is the second of the kind: it checks that ``init`` refuses a boot config
 that vouches for a signer whose key is not ML-DSA-87, and runs in a
 separate VM that the ``image`` family boots with such a config.
 
-``t9109`` to ``t9115`` carry target numbers but run on the host:
-:src:`testing/end2end/host.sh` runs them after node A's suite, ``t9109``,
-``t9110``, ``t9112``, ``t9111``, ``t9113``, ``t9114`` and then
-``t9115``, against other nodes (see :ref:`testing-two-nodes`), and node
-A's runner leaves them out.
+``t9109`` to ``t9115`` and ``t9121`` carry target numbers but run on
+the host: :src:`testing/end2end/host.sh` runs them after node A's suite,
+``t9109``, ``t9110``, ``t9112``, ``t9111``, ``t9121``, ``t9113``,
+``t9114`` and then ``t9115``, against other nodes (see
+:ref:`testing-two-nodes`), and node A's runner leaves them out.
 
 Run the tests
 -------------
@@ -1091,12 +1091,12 @@ shows the run in order.
          operator verifies node A and stops. 5: the edge node boots while
          the host runs check-otlp and checks node B. 6: t9109, t9110 and
          t9112 on the host. 7: the registry starts again empty and the
-         second pair boots. 8: t9111 on the host. 9, on x86-64 only: the
-         registry starts again empty, a third fresh edge node boots and
-         t9113 runs on the host. 10: the registry starts again empty, a
-         fourth fresh edge node boots and t9114 runs on the host. 11, on
-         x86-64 only: the registry starts again empty, a fifth fresh edge
-         node boots and t9115 runs on the host, then teardown.
+         second pair boots. 8: t9111 and t9121 on the host. 9, on x86-64
+         only: the registry starts again empty, a third fresh edge node
+         boots and t9113 runs on the host. 10: the registry starts again
+         empty, a fourth fresh edge node boots and t9114 runs on the host.
+         11, on x86-64 only: the registry starts again empty, a fifth
+         fresh edge node boots and t9115 runs on the host, then teardown.
 
    Figure 1. The end-to-end run in order, not to scale. Tinted bars run
    tests.
@@ -1132,7 +1132,8 @@ shows the run in order.
    edge node and node B.
 #. Both nodes stop, the registry starts again without a volume, and a
    second fresh edge node and node B boot.
-#. ``t9111`` runs on the host against the second pair, which then
+#. ``t9111`` runs on the host against the second pair, then ``t9121``
+   against its edge node (:ref:`testing-service-retry`). The pair then
    stops.
 #. On x86-64, the registry starts again without a volume and a third
    fresh edge node boots alone; ``t9113`` runs on the host against it
@@ -1157,8 +1158,8 @@ from the files git sees in the checkout and installs it. The operator VM
 and node A name the registry ``registry.test``, at QEMU's address for
 the host, so the tree names it as node A reaches it. The host's own
 build and the operator key it keeps still play the operator for the
-keepalive backend's example tree and for ``t9109`` to ``t9115``, which
-run on the host.
+keepalive backend's example tree and for ``t9109`` to ``t9115`` and
+``t9121``, which run on the host.
 
 To check the collector, :src:`testing/end2end/check-otlp.py` relies on
 the earlier ``kernel-obs`` tests, which export each map snapshot as
@@ -1205,7 +1206,8 @@ ClickHouse, both through QEMU's address for the host. After node A,
 ``host.sh`` runs ``t9109`` to ``t9115`` against the same backend, see
 :ref:`testing-pipeline`, :ref:`testing-history`,
 :ref:`testing-activation`, :ref:`testing-walk`, :ref:`testing-shield`,
-:ref:`testing-sandbox` and :ref:`testing-tls`. ``host.sh`` writes
+:ref:`testing-sandbox` and :ref:`testing-tls`, and ``t9121``, which
+uses no backend, see :ref:`testing-service-retry`. ``host.sh`` writes
 the example tree's digest to ``build/test-vm/end2end/backend-tree.digest``
 when it publishes the tree, and removes it when the backend's tree
 ingest job does not load the tree and when ``host.sh`` stops. Without
@@ -1266,6 +1268,12 @@ config image, as ``t9105`` configures node A:
      - ``role=core``
      - The same as ``config-edge``. Node B activates it while it is
        prepared.
+   * - ``config-assign``
+     - ``role=edge``
+     - A tree service on the host, ``shirudo://10.0.2.2:15447`` under
+       the authority of the enrollment fixtures, asked with the suite's
+       tenant token, and the keepalive backend's collector. The edge
+       node of the second pair activates it in ``t9121``.
 
 ``t9109`` needs a node that has run nothing else. By the time it runs,
 node A has loaded ``kernel-obs`` and ``policy-exec-graph``, counted
@@ -1515,8 +1523,43 @@ holds the three segments, ``tree_ops`` the five operations and
 ``node_ops`` each node from seq 1, with no contradiction marked, and
 both nodes are ``healthy`` with ``4 chain: pass``, ``5 head: pass, seq 5
 of 5`` and ``6 set: pass``. :src:`testing/end2end/pipeline-lib.sh` holds
-what ``t9109`` to ``t9115`` do to the nodes, the registry and
-ClickHouse.
+what ``t9109`` to ``t9115`` and ``t9121`` do to the nodes, the registry
+and ClickHouse.
+
+.. _testing-service-retry:
+
+A tree service that does not answer
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+``t9121`` shows what a node does while its tree service does not
+answer: it stays on its tree with what the tree loaded, and
+``shirudo-bpm-tree-sync.timer`` asks again until the service answers.
+``host.sh`` runs it after ``t9111``, against the edge node of the second
+pair, which holds the tree ``segments`` at seq 5 with ``xfs-fix``
+loaded, and its output is ``build/test-vm/end2end/t9121.log``. The
+service is :src:`testing/helper/tree-mock.py`, which the test starts on
+the host under the certificate of the enrollment fixtures; the node
+reaches it at QEMU's address for the host. It:
+
+#. activates ``config-assign`` on the edge node, whose subscription
+   names the service, and syncs once. The service assigns the tree the
+   node follows, asked with the name of the attestation key that the
+   node's builder recorded, and the node changes nothing;
+#. builds ``net-guard`` and appends it to the tree as seq 6;
+#. starts the service again in its ``silent`` mode, which keeps the
+   first query without an answer, and starts
+   ``shirudo-bpm-tree-sync.timer`` on the node. The timer has not run
+   since boot, so it starts the sync at once. The node gives the query
+   up after 30 seconds, the sync fails under ``assignment_fetch`` with
+   ``ETIMEDOUT``, and the node is still at seq 5 with ``xfs-fix``
+   loaded;
+#. starts nothing more. The timer starts the sync again a minute after
+   the start of the run that failed, 55 to 90 seconds by the journal,
+   the service answers, and the node applies seq 6 and loads
+   ``net-guard`` beside ``xfs-fix``;
+#. checks that the node's attested eventlog holds the ``tree_op``
+   events 1 to 6, and that its ``state.json`` names the registry's
+   repository and ``stable``, not the service.
 
 .. _testing-shield:
 

@@ -146,7 +146,8 @@ for name in config-boot-keys config-live-new-key config-live-revoke-a config-rsa
 	config-tree-segments-none config-tree-segments-named \
 	config-tree-empty config-tree-limit \
 	config-otel config-jsonl config-jsonl-bad config-interrupted config-end2end \
-	config-edge config-core config-enroll-local config-enroll-badtoken \
+	config-edge config-core config-assign \
+	config-enroll-local config-enroll-badtoken \
 	config-local-stack \
 	config-builtin config-untrusted; do
 	[ "$name" != config-builtin ] || [ -n "$builtin_key" ] || continue
@@ -292,6 +293,24 @@ for name in config-boot-keys config-live-new-key config-live-revoke-a config-rsa
 		cp "$templates/pipeline-tree.conf" \
 			"$root/etc/shirudo/bpm/upatch-tree.conf"
 		cp "$templates/pipeline.conf" "$root/etc/shirudo/shirudo.conf"
+		;;
+	config-assign)
+		# t9121: an edge node whose tree comes from the tree service
+		# the host runs, tree-mock.py under the certificate of the
+		# enrollment fixtures, which names 10.0.2.2. The node asks
+		# with the suite's token.
+		mkdir -p "$root/etc/shirudo/bpm"
+		printf 'role=edge\n' >"$root/etc/shirudo/node.labels"
+		printf '%s\n' 'endpoint = shirudo://10.0.2.2:15447' \
+			'ca_file = /etc/shirudo/enroll-ca.pem' \
+			>"$root/etc/shirudo/bpm/upatch-tree.conf"
+		cp "$templates/pipeline.conf" "$root/etc/shirudo/shirudo.conf"
+		printf '%s\n' 'tenant.token_file = /etc/shirudo/tenant-token' \
+			>>"$root/etc/shirudo/shirudo.conf"
+		cp "$output/public/enroll-ca.pem" "$root/etc/shirudo/enroll-ca.pem"
+		chmod 0644 "$root/etc/shirudo/enroll-ca.pem"
+		install -m 0600 "$output/public/tenant-token" \
+			"$root/etc/shirudo/tenant-token"
 		;;
 	esac
 	cp "$output/public/boot.der" "$root/keys/trusted/$boot_fp.der"

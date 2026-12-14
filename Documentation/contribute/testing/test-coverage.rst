@@ -1299,6 +1299,19 @@ signed config image.
        the ``kex`` counters by server and key exchange, then ``--op
        delete`` and every handshake completing at seq 2, with ``5 head``
        and ``6 set`` of the node's status at each step
+   * - ``t9121-tree-service-retry``
+     - A tree service that does not answer, run by ``host.sh`` after
+       ``t9111`` on the edge node of the second pair, with
+       :src:`testing/helper/tree-mock.py` on the host as the service:
+       the node activating ``config-assign`` and assigned the tree it
+       follows, with nothing changed; an operation appended and the
+       node's next query kept without an answer, so that the sync
+       ``shirudo-bpm-tree-sync.timer`` starts fails under
+       ``assignment_fetch`` after 30 seconds and leaves the node at its
+       seq with its upatch loaded; the timer starting the sync again a
+       minute after that run, with nothing else starting it, the
+       service answering and the node applying the operation and
+       loading its upatch
 
 Quickstart and quick guides
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -1574,7 +1587,7 @@ Coverage by area
      - ``t3011``, ``t5004``, ``t7005``, ``t7007``, ``t7008``, ``t7009``,
        ``t7101``, ``t7102``, ``t7103``, ``t7104``, ``t7105``, ``t7106``,
        ``t7107``, ``t7108``, ``t7109``, ``t7110``, ``t7113``,
-       ``t9105``, ``t9109``, ``t9110``, ``t9111``.
+       ``t9105``, ``t9109``, ``t9110``, ``t9111``, ``t9121``.
        Fuzz: ``tree``, ``tree-service``,
        ``tree-state``, ``kconfig``. Unit: ``bpm_tree``,
        ``bpm_tree_overlap``, ``bpm_tree_state``, ``tree_service``,

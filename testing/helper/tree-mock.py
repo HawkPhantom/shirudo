@@ -20,6 +20,8 @@ service. The test reads the queries it kept afterwards.
   malformed    assigns the tree without its reference
   unavailable  answers every query with status 503
   huge         sends an assignment past the 4 KiB the target reads
+  silent       sends the first query no answer and keeps its connection
+               until the node closes it, then assigns the tree
 
 In <log-dir> it keeps the nth query as <n>-query.json and a line per
 query in log.
@@ -34,12 +36,15 @@ import ssl
 import sys
 
 
-MODES = {"assign", "unassigned", "malformed", "unavailable", "huge"}
+MODES = {"assign", "unassigned", "malformed", "unavailable", "huge",
+         "silent"}
 QUERY_SCHEMA = "shirudo.tree.query/1"
 ASSIGNMENT_SCHEMA = "shirudo.tree.assignment/1"
 # A query is 512 bytes at most.
 BODY_MAX = 1024
 HUGE = 5 * 1024
+# A node gives a query 30 seconds.
+HOLD = 120
 # A SHA-256 TPM name.
 NAME = re.compile(r"000b[0-9a-f]{64}\Z")
 
@@ -72,6 +77,8 @@ def assignment(raw):
         return 400, b"malformed query"
     if mode == "unavailable":
         return 503, b"unavailable"
+    if mode == "silent" and queries == 1:
+        return None, None
     if mode == "unassigned":
         return 200, {"schema": ASSIGNMENT_SCHEMA, "status": "unassigned"}
     reply = {"schema": ASSIGNMENT_SCHEMA, "status": "assigned",
@@ -106,6 +113,18 @@ class Handler(http.server.BaseHTTPRequestHandler):
             # what the node did, not that it read this.
             pass
 
+    def hold(self):
+        """Keep the connection, without an answer, until the node closes it."""
+        self.close_connection = True
+        self.connection.settimeout(HOLD)
+        try:
+            while self.connection.recv(1):
+                pass
+        except OSError:
+            # The node reset the connection or the hold ran out: either
+            # way its request got no answer, which is what the test wants.
+            pass
+
     def do_POST(self):
         length = int(self.headers.get("Content-Length", "0"))
         if length > BODY_MAX:
@@ -116,6 +135,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 status, body = assignment(raw)
             else:
                 status, body = 404, b"no such route"
+        if status is None:
+            note(f"POST {self.path}: no answer")
+            self.hold()
+            return
         note(f"POST {self.path}: {status}")
         self.reply(status, body)
 

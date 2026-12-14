@@ -144,4 +144,4 @@ An ``unassigned`` answer ends the sync with exit status 0, and the
 target unloads nothing.
 
 :src:`testing/helper/tree-mock.py` is a service for tests that answers
-with one assignment.
+with one assignment, or keeps a query without an answer.

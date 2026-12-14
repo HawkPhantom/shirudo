@@ -10,7 +10,8 @@
 # collector and node B. A fresh edge node boots in node A's place and t9109,
 # t9110 and t9112 run here against it and node B. A second fresh edge node
 # and node B then take their place, on a registry that holds no tree, and
-# t9111 runs against them. On x86-64, which the java-base64 shield
+# t9111 runs against them, then t9121 against that edge node and a tree
+# service the test starts here. On x86-64, which the java-base64 shield
 # selects, a third fresh edge node takes theirs, the registry empty again,
 # and t9113 runs against it. A fourth fresh edge node and an empty
 # registry are for t9114, and on x86-64, which tls-pqc-kex is written
@@ -407,6 +408,7 @@ node_down b ""
 node_clean b
 second_pair
 host_test t9111-pipeline-segments
+host_test t9121-tree-service-retry
 node_down edge ""
 node_clean edge
 node_down b ""
