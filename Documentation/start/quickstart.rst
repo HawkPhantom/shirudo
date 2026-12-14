@@ -352,7 +352,7 @@ VM enrolled its certificate. You sign with that key on the host.
    .. code-block:: console
 
       operator$ shirudo build testing/fixtures/basic.bpf.c --keys-dir "$KEYS" --vmlinux vendor/linux/vmlinux.h -o basic.upatch
-      wrote basic.upatch (insns=992 sig=4853 data=2408 sections=2 maps=0 progs=1 decoders=0 name=basic)
+      wrote basic.upatch (insns=992 sig=4853 data=2392 sections=2 maps=0 progs=1 decoders=0 name=basic)
 
    The helper compiles the program with clang against the kernel types in
    ``vendor/linux/vmlinux.h``, turns the object into a loader program that
@@ -366,18 +366,20 @@ VM enrolled its certificate. You sign with that key on the host.
    .. code-block:: console
 
       operator$ shirudo upatch info basic.upatch
-      File:                  basic.upatch
+      Path:                  basic.upatch
       Name:                  basic
-      Type:                  LOAD
+      Type:                  load
       Payload type:          bpf
-      Version:               1
-      Payload sha256:        43d417a46db80050209f85e05caca8819047bb3ba9d497827777c027a104a5a2
-      File size:             8613 bytes
+      Format version:        1
+      Payload sha256:        15a249de073f439e0eb07211fd3f45217a8d19e9c35ed9af3d6d9a1259c236bf
+      File size:             8597 bytes
 
       Loader:
-        Instructions:          off=360 len=992
-        Log buffer size:       1048576
-        Data:                  off=6205 len=2408
+        Instructions offset:   360
+        Instructions length:   992 bytes
+        Log buffer size:       1048576 bytes
+        Data offset:           6205
+        Data length:           2392 bytes
 
       Signature:
         Offset:                1352
@@ -386,7 +388,11 @@ VM enrolled its certificate. You sign with that key on the host.
       Signed sections:
         Name:                  basic
         Attach metadata:       176 bytes
-        Unload payload:        (none)
+        Java agent jar:        none
+        Unload payload:        none
+
+      Decoders (0):
+        none
 
       Decoders:
         (none)
@@ -448,7 +454,7 @@ Change to your checkout inside the guest:
       target# shirudo upatch list
       Archived upatches (/var/lib/shirudo/upatches):
         NAME                      LOADED  TYPE    KIND  PAYLOAD
-        basic                     yes     load    bpf   43d417a46db80050..
+        basic                     yes     load    bpf   15a249de073f439e..
 
    The target keeps a copy of the artifact and loads it again at the next
    boot.

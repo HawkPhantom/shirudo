@@ -200,7 +200,7 @@ import json, sys
 info, name = json.load(open(sys.argv[1], encoding="utf-8")), sys.argv[2]
 assert info["name"] == name and info["signed_name"] == name, info
 decoders = [(d["upatch"], d["map"]) for d in info["decoders"]]
-assert decoders == [("", "t0005_map")], decoders
+assert decoders == [(None, "t0005_map")], decoders
 records = json.load(open(sys.argv[3], encoding="utf-8"))["records"]
 assert records[0]["name"] == "bash", records
 PY

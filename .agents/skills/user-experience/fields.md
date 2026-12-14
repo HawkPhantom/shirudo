@@ -18,11 +18,13 @@ to that command brings in line.
 |---|---|---|---|---|---|
 | Name of the upatch | `Name:` | NAME | `name` | `upatch info`, `upatch list`, `upatch get`, `status` | |
 | Name under the signature | `Name:` under `Signed sections:` | | `signed_name` | `upatch info` | |
-| Load or unload | `Type:` | TYPE | `type`, `load` or `unload` | `upatch info`, `upatch list` | `LOAD`, `UNLOAD-directive` in `upatch info` text |
+| Load or unload | `Type:` | TYPE | `type`, `load` or `unload` | `upatch info`, `upatch list` | |
 | Payload kind | `Payload type:` | KIND, as TYPE is taken | `payload_type`, `bpf` or `java` | `upatch info`, `upatch list` | |
 | Payload digest | `Payload sha256:` | PAYLOAD | `payload_sha256` | `upatch info`, `upatch get`, `upatch list` | |
 | Payload an unload names | `Unload payload:` | | `unload_payload_sha256` | `upatch info` | |
-| Path of the file | `Path:` | | `path` | `upatch info`, `keys` | `File:` in `upatch info` |
+| Path of the file | `Path:` | | `path` | `upatch info`, `keys` | |
+| Version of the container format | `Format version:` | | `format_version` | `upatch info` | |
+| Verifier log size the writer set | `Log buffer size:` | | `log_buffer_size` | `upatch info` | `log_buf_sz` in the header, as the format names it |
 | Size of the file | `File size:` | | `file_size` | `upatch info` | |
 | Whether it is loaded | `Loaded:` | LOADED | `loaded` | `upatch list` | |
 | Whether it is archived | `Archived:` | | `archived` | `upatch list` | |

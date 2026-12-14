@@ -91,7 +91,7 @@ data[at:at + 256] = b"A" * 256
 open(sys.argv[2], "wb").write(data)
 PY
 	"$S" upatch info "$WORK/unterminated.upatch" >"$WORK/info" 2>&1;
-	grep -q "Name: *(none)" "$WORK/info" && ! grep -q "AAAA" "$WORK/info"
+	grep -q "Name: *none$" "$WORK/info" && ! grep -q "AAAA" "$WORK/info"
 '
 
 test_expect_success 'a tree repository longer than its field is refused, not cut' '

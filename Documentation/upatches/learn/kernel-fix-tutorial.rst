@@ -198,18 +198,20 @@ Read the artifact back before it leaves the operator host:
 .. code-block:: console
 
    operator$ shirudo upatch info cve-2026-63984-rpl.upatch
-   File:                  cve-2026-63984-rpl.upatch
+   Path:                  cve-2026-63984-rpl.upatch
    Name:                  cve-2026-63984-rpl
-   Type:                  LOAD
+   Type:                  load
    Payload type:          bpf
-   Version:               1
+   Format version:        1
    Payload sha256:        f3e2894d7c20d90e759b9d716849fc2acf01ff5de2ad8565b1e0f0320ef9e711
    File size:             10069 bytes
 
    Loader:
-     Instructions:          off=360 len=1376
-     Log buffer size:       1048576
-     Data:                  off=6589 len=3480
+     Instructions offset:   360
+     Instructions length:   1376 bytes
+     Log buffer size:       1048576 bytes
+     Data offset:           6589
+     Data length:           3480 bytes
 
    Signature:
      Offset:                1736
@@ -218,10 +220,11 @@ Read the artifact back before it leaves the operator host:
    Signed sections:
      Name:                  cve-2026-63984-rpl
      Attach metadata:       176 bytes
-     Unload payload:        (none)
+     Java agent jar:        none
+     Unload payload:        none
 
-   Decoders:
-     (none)
+   Decoders (0):
+     none
 
 ``Payload sha256`` is the SHA-256 of the signed loader and its data. The
 signed sections hold the name and the attach metadata, one program entry

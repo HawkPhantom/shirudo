@@ -186,11 +186,6 @@ static const char *cat_from_attach_err(int err)
 	}
 }
 
-static const char *flag_str(const struct upatch *u)
-{
-	return upatch_is_unload(u) ? "UNLOAD-directive" : "LOAD";
-}
-
 static const char *decoder_language_str(__u32 language)
 {
 	return language == UPATCH_DECODER_LANG_LUA ? "lua" : "unknown";
@@ -446,6 +441,37 @@ static char *printable(char *s)
 	return s;
 }
 
+static void print_decoders(const struct upatch *u)
+{
+	struct upatch_decoder_view d;
+	__u32 j, n = 0;
+
+	for (j = 0; j < u->nr_decoders; j++)
+		n += !upatch_decoder_view(u, j, &d);
+	printf("\nDecoders (%u):\n", n);
+	if (!n)
+		printf("  none\n");
+	for (j = 0, n = 0; j < u->nr_decoders; j++) {
+		if (upatch_decoder_view(u, j, &d))
+			continue;
+		if (n++)
+			printf("\n");
+		printf("  %-22s %s\n", "Upatch:",
+		       d.upatch[0] ? printable(d.upatch) : "none");
+		printf("  %-22s %s\n", "Map:", printable(d.map));
+		printf("  %-22s %s\n", "Language:",
+		       decoder_language_str(d.language));
+		printf("  %-22s %u\n", "API version:", d.api_version);
+		printf("  %-22s %s\n", "Input format:",
+		       decoder_input_str(d.input_format));
+		printf("  %-22s %s\n", "Export signal:",
+		       decoder_signal_str(d.export_signal));
+		printf("  %-22s %s\n", "Source file:", printable(d.source_name));
+		printf("  %-22s %s\n", "Entrypoint:", printable(d.entrypoint));
+		printf("  %-22s %u bytes\n", "Source length:", d.source_len);
+	}
+}
+
 static int cmd_upatch_info(int argc, const char **argv)
 {
 	char name[UPATCH_NAME_MAX + 1];	/* not NUL-term on disk */
@@ -505,18 +531,20 @@ static int cmd_upatch_info(int argc, const char **argv)
 		json_kv_string_lossy(&e, "path", path);
 		json_kv_string_lossy(&e, "name", name);
 		json_kv_string(&e, "type",
-			       upatch_is_unload(&u) ? "unload"
-								    : "load");
+			       upatch_is_unload(&u) ? "unload" : "load");
 		json_kv_string(&e, "payload_type",
 			       upatch_type_str(&u));
-		json_kv_int(&e, "version", u.hdr.version);
+		json_kv_int(&e, "format_version", u.hdr.version);
 		json_kv_string(&e, "payload_sha256", payload_hex);
+		json_kv_int(&e, "file_size", (__s64)u.map_size);
+		json_kv_int(&e, "loader_insns_off", u.hdr.loader_insns_off);
 		json_kv_int(&e, "loader_insns_len",
 			    u.hdr.loader_insns_len);
-		json_kv_int(&e, "signature_len", u.hdr.signature_len);
+		json_kv_int(&e, "log_buffer_size", u.hdr.log_buf_sz);
+		json_kv_int(&e, "data_off", u.hdr.data_off);
 		json_kv_int(&e, "data_len", u.hdr.data_len);
-		json_kv_int(&e, "log_buf_sz", u.hdr.log_buf_sz);
-		json_kv_int(&e, "file_size", (__s64)u.map_size);
+		json_kv_int(&e, "signature_off", u.hdr.signature_off);
+		json_kv_int(&e, "signature_len", u.hdr.signature_len);
 		if (upatch_signed_name(&u)) {
 			memcpy(name, upatch_signed_name(&u), sizeof(u.hdr.name));
 			json_kv_string_lossy(&e, "signed_name", name);
@@ -545,7 +573,10 @@ static int cmd_upatch_info(int argc, const char **argv)
 				       decoder_input_str(d.input_format));
 			json_kv_string(&e, "export_signal",
 				       decoder_signal_str(d.export_signal));
-			json_kv_string_lossy(&e, "upatch", d.upatch);
+			if (d.upatch[0])
+				json_kv_string_lossy(&e, "upatch", d.upatch);
+			else
+				json_kv_null(&e, "upatch");
 			json_kv_string_lossy(&e, "map", d.map);
 			json_kv_string_lossy(&e, "source_file", d.source_name);
 			json_kv_string_lossy(&e, "entrypoint", d.entrypoint);
@@ -566,25 +597,28 @@ static int cmd_upatch_info(int argc, const char **argv)
 
 	if (strscpy(file, path, sizeof(file)) < 0)
 		strscpy_literal(file, "?");
-	printf("File:                  %s\n", printable(file));
-	printf("Name:                  %s\n", printable(name));
-	printf("Type:                  %s\n", flag_str(&u));
-	printf("Payload type:          %s\n", upatch_type_str(&u));
-	printf("Version:               %u\n", u.hdr.version);
-	printf("Payload sha256:        ");
+	printf("%-22s %s\n", "Path:", printable(file));
+	printf("%-22s %s\n", "Name:", printable(name));
+	printf("%-22s %s\n", "Type:", upatch_is_unload(&u) ? "unload" : "load");
+	printf("%-22s %s\n", "Payload type:", upatch_type_str(&u));
+	printf("%-22s %u\n", "Format version:", u.hdr.version);
+	printf("%-22s ", "Payload sha256:");
 	print_sha256_hex(u.hdr.payload_sha256);
 	printf("\n");
-	printf("File size:             %zu bytes\n", u.map_size);
+	printf("%-22s %zu bytes\n", "File size:", u.map_size);
 
-	printf("\nLoader:\n");
-	printf("  %-22s off=%u len=%u\n", "Instructions:",
-	       u.hdr.loader_insns_off, u.hdr.loader_insns_len);
-	printf("  %-22s %u\n", "Log buffer size:", u.hdr.log_buf_sz);
-	if (u.hdr.data_len)
-		printf("  %-22s off=%u len=%u\n", "Data:",
-		       u.hdr.data_off, u.hdr.data_len);
-	else
-		printf("  %-22s (none)\n", "Data:");
+	/* A Java upatch runs no loader; its jar is a signed section. */
+	if (u.hdr.type != UPATCH_TYPE_JAVA) {
+		printf("\nLoader:\n");
+		printf("  %-22s %u\n", "Instructions offset:",
+		       u.hdr.loader_insns_off);
+		printf("  %-22s %u bytes\n", "Instructions length:",
+		       u.hdr.loader_insns_len);
+		printf("  %-22s %u bytes\n", "Log buffer size:",
+		       u.hdr.log_buf_sz);
+		printf("  %-22s %u\n", "Data offset:", u.hdr.data_off);
+		printf("  %-22s %u bytes\n", "Data length:", u.hdr.data_len);
+	}
 
 	printf("\nSignature:\n");
 	printf("  %-22s %u\n", "Offset:", u.hdr.signature_off);
@@ -595,44 +629,25 @@ static int cmd_upatch_info(int argc, const char **argv)
 		memcpy(name, upatch_signed_name(&u), sizeof(u.hdr.name));
 		printf("  %-22s %s\n", "Name:", printable(name));
 	} else {
-		printf("  %-22s (none)\n", "Name:");
+		printf("  %-22s none\n", "Name:");
 	}
 	if (attach_len)
 		printf("  %-22s %u bytes\n", "Attach metadata:", attach_len);
 	else
-		printf("  %-22s (none)\n", "Attach metadata:");
+		printf("  %-22s none\n", "Attach metadata:");
 	if (jar_len)
 		printf("  %-22s %u bytes\n", "Java agent jar:", jar_len);
+	else
+		printf("  %-22s none\n", "Java agent jar:");
 	if (unload_payload) {
 		printf("  %-22s ", "Unload payload:");
 		print_sha256_hex(unload_payload);
 		printf("\n");
 	} else {
-		printf("  %-22s (none)\n", "Unload payload:");
+		printf("  %-22s none\n", "Unload payload:");
 	}
 
-	printf("\nDecoders:\n");
-	if (!upatch_has_decoders(&u)) {
-		printf("  (none)\n");
-	} else {
-		for (__u32 j = 0; j < u.nr_decoders; j++) {
-			struct upatch_decoder_view d;
-
-			if (upatch_decoder_view(&u, j, &d))
-				continue;
-			printf("  %-22s %s/%s\n", "Target:",
-			       printable(d.upatch), printable(d.map));
-			printf("    %-20s %s (api=%u)\n", "Language:",
-			       decoder_language_str(d.language), d.api_version);
-			printf("    %-20s %s\n", "Input:",
-			       decoder_input_str(d.input_format));
-			printf("    %-20s %s\n", "Export signal:",
-			       decoder_signal_str(d.export_signal));
-			printf("    %-20s %s:%s (%u bytes)\n", "Source:",
-			       printable(d.source_name),
-			       printable(d.entrypoint), d.source_len);
-		}
-	}
+	print_decoders(&u);
 	ret = 0;
 out:
 	upatch_close(&u);

@@ -103,15 +103,15 @@ Build and sign it
    .. code-block:: console
 
       operator$ shirudo upatch info build/tutorial/sleep-count.upatch
-      File:                  build/tutorial/sleep-count.upatch
+      Path:                  build/tutorial/sleep-count.upatch
       Name:                  sleep-count
-      Type:                  LOAD
+      Type:                  load
       Payload type:          bpf
-      Version:               1
+      Format version:        1
       Payload sha256:        d7eaea457b679a8e9a6d4a8708ded501c6a3f604c8756388d9e5e4d6f2922c6f
       ...
 
-   Check that ``Name`` is ``sleep-count`` and ``Type`` is ``LOAD``.
+   Check that ``Name`` is ``sleep-count`` and ``Type`` is ``load``.
 
 3. Keep its payload digest:
 
