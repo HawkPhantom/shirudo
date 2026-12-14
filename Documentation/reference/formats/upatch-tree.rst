@@ -404,9 +404,12 @@ Target acceptance
 #. ``tree_id`` equals the one ``upatch-tree.conf`` names, when it names
    one, and the one the node recorded. A node whose state names another
    tree than the file leaves that tree first, see `Leaving a tree`_.
-#. A node that has applied nothing of this tree and left it before
-   takes a publication whose ``generation`` is not below the one it left
-   the tree at and whose ``head.seq`` is not below its cursor then.
+#. A node that left this tree before takes a publication whose
+   ``generation`` is not below the one it left the tree at and whose
+   ``head.seq`` is not below its cursor then, at every sync. A node
+   that joins the tree again walks it from the first segment, and its
+   state names an older generation than the one it left at until it is
+   back there.
 #. A publication other than the recorded one has a higher
    ``generation``. A direct successor that names a
    ``parent_manifest_digest`` names the recorded manifest.
@@ -763,8 +766,7 @@ tree it left longest ago, and joins that tree later as one it was never
 on, at whichever signed publication it is served. The node keeps the
 file for good: without the state it dropped, the mark is what refuses a
 publication from before the leave when the node joins the tree again,
-at the check of the leave and at every sync until the node has applied
-an operation of the tree.
+at the check of the leave and at every sync after it.
 
 :doc:`/reference/files` lists every file shirudo keeps.
 

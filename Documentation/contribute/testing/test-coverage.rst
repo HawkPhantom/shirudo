@@ -1100,6 +1100,15 @@ signed config image.
        the cursor it stopped at, and the node applies the other tree to
        its head, with ``status`` ``ok`` and a ``state.json`` that names
        the repository it synced that tree from
+   * - ``t7124-bpm-tree-rejoin``
+     - In ``functional/bpm-migrate/``, after ``t7122``. A node leaves a
+       tree at generation 6 and joins it again. Its first sync stops in
+       the first segment on an artifact the registry no longer serves,
+       with a state that names that sealed segment. The registry then
+       serves generation 5 at the reference: the sync fails under
+       ``tree_rejoin`` with the state and the eventlog unchanged. With
+       generation 6 served again the node applies the tree to its head,
+       with ``status`` ``ok``
    * - ``t7123-bpm-tree-limit``
      - In ``functional/bpm-limit/``, a VM of its own, run only when the
        family is named. The test build lowers the upatches a target

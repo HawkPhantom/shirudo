@@ -682,9 +682,8 @@ rc=<rc> (<strerror>)`` and exits 1:
      - The endpoint of the assignment is no repository
        ``upatch-tree.conf`` could name.
    * - ``tree_rejoin``
-     - The node has applied nothing of this tree and left it at a later
-       generation or cursor than the publication holds (``ERANGE``).
-       Nothing is recorded or applied.
+     - The node left this tree at a later generation or cursor than the
+       publication holds (``ERANGE``). Nothing is recorded or applied.
    * - ``leave_check``
      - The node is told to follow another tree and cannot join it: its
        publication cannot be fetched or does not verify, is of another

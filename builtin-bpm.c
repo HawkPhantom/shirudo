@@ -2571,11 +2571,13 @@ static int tree_expected_check(const struct tree_publication *pub,
 }
 
 /*
- * A node that has applied nothing takes a publication from its first
- * operation. Without a state it has nothing to hold an older one against,
- * and with the state a leave wrote only that tree's first segment. For a
- * tree it left, the record of that leave is what refuses a publication
- * from before it.
+ * A node that joins a tree again takes it from its first operation.
+ * Until it is back where it left, its state holds nothing to refuse an
+ * older publication with: none at first, then the first segment a leave
+ * wrote, then each sealed segment of the walk in turn, all of a lower
+ * generation than the one it left at. The record of the leave refuses a
+ * publication from before it, at every sync: past the leave it refuses
+ * nothing the state would take.
  */
 static int tree_rejoin_check(const struct tree_publication *pub)
 {
@@ -2637,14 +2639,12 @@ static int cmd_bpm_tree_sync(const struct bpm_tree_config *cfg, bool dry_run,
 			cfg->endpoint);
 	bpm_copy_string(sync.state.reference, sizeof(sync.state.reference),
 			cfg->reference);
-	if (!sync.state.last_seq) {
-		ret = tree_rejoin_check(&pub);
-		if (ret) {
-			pr_err("bpm tree sync: the node left tree %s at a later generation or cursor than this publication holds",
-			       pub.tree_id);
-			tree_sync_report_error("tree_rejoin", NULL, ret);
-			goto out;
-		}
+	ret = tree_rejoin_check(&pub);
+	if (ret) {
+		pr_err("bpm tree sync: the node left tree %s at a later generation or cursor than this publication holds",
+		       pub.tree_id);
+		tree_sync_report_error("tree_rejoin", NULL, ret);
+		goto out;
 	}
 	ret = tree_outcomes_resume(sync.state.last_seq, sync.history_root);
 	if (ret) {

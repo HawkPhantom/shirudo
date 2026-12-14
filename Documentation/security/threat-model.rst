@@ -1845,9 +1845,9 @@ R8 Registry withholding and replay
    has recorded no tree takes the first one it is served. A target that
    left a tree and joins it again has dropped the state that refuses an
    older publication; the mark it kept of the leave refuses one in its
-   place (``t7118``). A target keeps the marks of the 64 trees it left
-   last, so it takes any signed publication of a tree it left before
-   those. A target
+   place, at every sync (``t7118``, ``t7124``). A target keeps the marks
+   of the 64 trees it left last, so it takes any signed publication of a
+   tree it left before those. A target
    that processed an operation the second branch does not have refuses
    it, as its operations up to the target's cursor do not fold to the
    ``history_root`` the target holds, in a segment and at a segment's
