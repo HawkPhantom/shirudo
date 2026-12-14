@@ -286,6 +286,8 @@ for name in config-boot-keys config-live-new-key config-live-revoke-a config-rsa
 		cp "$templates/end2end-tree.conf" \
 			"$root/etc/shirudo/bpm/upatch-tree.conf"
 		cp "$templates/end2end.conf" "$root/etc/shirudo/shirudo.conf"
+		printf 'OTEL_EXPORTER_OTLP_CERTIFICATE=/etc/shirudo/end2end-ca.pem\n' \
+			>"$root/etc/shirudo/map-export.env"
 		;;
 	config-edge|config-core)
 		mkdir -p "$root/etc/shirudo/bpm"
@@ -293,6 +295,8 @@ for name in config-boot-keys config-live-new-key config-live-revoke-a config-rsa
 		cp "$templates/pipeline-tree.conf" \
 			"$root/etc/shirudo/bpm/upatch-tree.conf"
 		cp "$templates/pipeline.conf" "$root/etc/shirudo/shirudo.conf"
+		printf 'OTEL_EXPORTER_OTLP_CERTIFICATE=/etc/shirudo/end2end-ca.pem\n' \
+			>"$root/etc/shirudo/map-export.env"
 		;;
 	config-assign)
 		# t9121: an edge node whose tree comes from the tree service

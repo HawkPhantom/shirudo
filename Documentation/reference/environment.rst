@@ -270,10 +270,9 @@ Environment files
 -----------------
 
 The units read these files with ``EnvironmentFile=-<file>``. A missing
-file is not an error. They are host files on the root file system,
-outside the sealed state under ``/var/lib/shirudo`` and outside the
-signed config. Root can change them, and the next run of the unit uses
-what they hold. See :doc:`/operate/plan/hardening`.
+file is not an error. The export units read their file from the signed
+config image. The bpm units read a host file that root can change
+between runs. See :doc:`/operate/plan/hardening`.
 
 .. list-table::
    :header-rows: 1
@@ -282,7 +281,7 @@ what they hold. See :doc:`/operate/plan/hardening`.
    * - File
      - Units
      - Typical variables
-   * - ``/etc/shirudo/map-export.env``
+   * - ``/run/shirudo/config/etc/shirudo/map-export.env``
      - ``shirudo-keepalive.service``, ``shirudo-map-export.service``
      - ``OTEL_EXPORTER_OTLP_*``, ``AWS_*``
    * - ``/etc/shirudo/bpm/environment``

@@ -366,6 +366,9 @@ name under ``/etc/shirudo``.
      - upatch tree source.
    * - ``etc/shirudo/node.labels``
      - Labels that tree selectors match.
+   * - ``etc/shirudo/map-export.env``
+     - Environment file that systemd reads for ``shirudo-keepalive.service``
+       and ``shirudo-map-export.service``.
    * - ``keys/trusted/``
      - Vouched BPF signing certificates.
    * - ``keys/revoked/``
@@ -558,9 +561,6 @@ Host configuration
      - Tree source of a host without a config image.
    * - ``/etc/shirudo/node.labels``
      - Node labels of a host without a config image.
-   * - ``/etc/shirudo/map-export.env``
-     - ``EnvironmentFile`` of ``shirudo-keepalive.service`` and
-       ``shirudo-map-export.service``.
    * - ``/etc/shirudo/bpm/environment``
      - ``EnvironmentFile`` of ``shirudo-bpm-repo-update.service`` and
        ``shirudo-bpm-tree-sync.service``.

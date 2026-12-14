@@ -241,7 +241,7 @@ shirudo-keepalive.service
    * - ``ExecStart``
      - ``@bindir@/shirudo status --otel``
    * - ``EnvironmentFile``
-     - ``-/etc/shirudo/map-export.env`` (optional)
+     - ``-/run/shirudo/config/etc/shirudo/map-export.env`` (optional)
    * - ``After``
      - ``shirudo.service``
    * - ``TimeoutStartSec``
@@ -309,7 +309,7 @@ shirudo-map-export.service
    * - ``ExecStart``
      - ``@bindir@/shirudo upatch map --all``
    * - ``EnvironmentFile``
-     - ``-/etc/shirudo/map-export.env`` (optional)
+     - ``-/run/shirudo/config/etc/shirudo/map-export.env`` (optional)
    * - ``ConditionPathExists``
      - ``/run/shirudo/bpffs/lsm_link``
    * - ``After``

@@ -97,9 +97,7 @@ test_expect_success 'the target trusts the CA of the registry and the collector'
 	install -m 0644 "$E2E/ca.pem" /etc/shirudo/end2end-ca.pem &&
 	install -d /etc/shirudo/bpm &&
 	printf "BPM_OCI_CA_FILE=/etc/shirudo/end2end-ca.pem\n" \
-		>/etc/shirudo/bpm/environment &&
-	printf "OTEL_EXPORTER_OTLP_CERTIFICATE=/etc/shirudo/end2end-ca.pem\n" \
-		>/etc/shirudo/map-export.env
+		>/etc/shirudo/bpm/environment
 '
 
 test_expect_success 'the signed end2end config activates live' '

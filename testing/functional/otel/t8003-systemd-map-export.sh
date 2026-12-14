@@ -15,7 +15,7 @@ test_expect_success 'map export service runs the configured batch exporter' '
 		../systemd/shirudo-map-export.service.in &&
 	grep -q "^ConditionPathExists=/run/shirudo/bpffs/lsm_link$" \
 		../systemd/shirudo-map-export.service.in &&
-	grep -q "^EnvironmentFile=-/etc/shirudo/map-export.env$" \
+	grep -q "^EnvironmentFile=-/run/shirudo/config/etc/shirudo/map-export.env$" \
 		../systemd/shirudo-map-export.service.in &&
 	grep -q "^ExecStart=@bindir@/shirudo upatch map --all$" \
 		../systemd/shirudo-map-export.service.in
@@ -41,7 +41,7 @@ test_expect_success 'map export timer waits 60 seconds between runs' '
 test_expect_success 'keepalive service sends the quoted keepalive' '
 	grep -q "^After=shirudo.service$" \
 		../systemd/shirudo-keepalive.service.in &&
-	grep -q "^EnvironmentFile=-/etc/shirudo/map-export.env$" \
+	grep -q "^EnvironmentFile=-/run/shirudo/config/etc/shirudo/map-export.env$" \
 		../systemd/shirudo-keepalive.service.in &&
 	grep -q "^ExecStart=@bindir@/shirudo status --otel$" \
 		../systemd/shirudo-keepalive.service.in
