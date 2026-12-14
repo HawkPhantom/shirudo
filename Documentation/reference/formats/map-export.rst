@@ -86,7 +86,10 @@ Undecoded body
        ``value_type_def`` when known.
    * - ``entries``
      - Each with ``key`` and ``value``, or for per-CPU maps ``key``,
-       ``values_per_cpu`` and ``sum``, formatted from BTF.
+       ``values_per_cpu`` and ``sum``, formatted from BTF. Each is a
+       string, as the text shows it, so a 64-bit integer keeps every
+       digit a JSON number would round away; read an integer with base
+       0, as it can be decimal or ``0x`` hexadecimal.
 
 Map metrics
 -----------
@@ -210,11 +213,16 @@ JSON lines
 
 ``map_export.json_path`` or ``upatch map --json=<path>`` appends one line
 per map to a file, instead of OTLP or besides it. The line is the JSON
-value the map's decoder returns, not an OTLP document. A map without a
-decoder has a line too: the object of `Undecoded body`_, as a JSON
-value. ``map_export.json_path`` must be an
-absolute path. A file or directory that carries shirudo's seal label is
-refused. A new file gets mode ``0644``.
+value the map's decoder returns, not an OTLP document, as the decoder
+wrote it: a decoder whose lines must say which upatch and map they come
+from puts the names in. A Lua number cannot hold every 64-bit integer,
+so a decoder gets and writes a 64-bit value as a decimal string and a
+narrower integer as a number, and one record can hold both. A map
+without a decoder has a line too: the object of `Undecoded body`_, with
+``schema`` (1) and ``upatch`` before its keys.
+``map_export.json_path`` must be an absolute path. A file or directory
+that carries shirudo's seal label is refused. A new file gets mode
+``0644``.
 
 Related
 -------

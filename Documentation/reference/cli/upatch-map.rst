@@ -70,8 +70,9 @@ as read, in text or JSON alike:
   serializer unless ``--show-full``, and a decoder then sees only those.
   JSON and OTLP output have no limit.
 - ``--json`` prints the JSON line to standard output. ``--json=<path>``
-  appends it to ``<path>``. The map as read has the keys of the
-  undecoded body in :doc:`/reference/formats/map-export`.
+  appends it to ``<path>``. The map as read has ``schema``, ``upatch``
+  and the keys of the undecoded body in
+  :doc:`/reference/formats/map-export`.
 - A decoder that fails prints its error, and the command exits 1.
 - ``--otel`` sends the map to an OTLP collector, with the tenant token
   of the file ``tenant.token_file`` names as ``Authorization: Bearer``

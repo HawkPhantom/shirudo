@@ -4599,7 +4599,12 @@ static int emit_map_json(const char *path, const struct map_view *v,
 
 	if (doc)
 		return emit_json_record(path, doc, len);
-	upatch_maps_emit_json_object(&e, v);
+	/* A line of its own says what it is and where it comes from. */
+	json_obj_open(&e);
+	json_kv_int(&e, "schema", 1);
+	json_kv_string(&e, "upatch", v->upatch);
+	upatch_maps_emit_json_fields(&e, v);
+	json_obj_close(&e);
 	ret = e.err ? e.err : emit_json_record(path, e.buf, e.len);
 	xfree(e.buf, e.cap);
 	return ret;
@@ -4893,18 +4898,9 @@ static int cmd_upatch_map(int argc, const char **argv)
 	}
 
 	if (json_output) {
-		struct json_emit e = {};
-		size_t cap = 8192 + 256 * n;
-		char *buf;
+		struct json_emit e = { .max = JSON_MAX_BYTES };
 		size_t k;
 
-		buf = xmalloc(cap);
-		if (!buf) {
-			map_summary_free(list, n);
-			return 1;
-		}
-		e.buf = buf;
-		e.cap = cap;
 		json_obj_open(&e);
 		json_kv_int(&e, "schema", 1);
 		json_arr_open(&e, "maps");
@@ -4924,9 +4920,11 @@ static int cmd_upatch_map(int argc, const char **argv)
 		json_arr_close(&e);
 		json_obj_close(&e);
 		if (e.err) {
+			pr_err("upatch map: cannot encode the JSON: %s",
+			       strerror(-e.err));
 			ret = 1;
 		} else {
-			int err = emit_json_record(json_path, buf, e.len);
+			int err = emit_json_record(json_path, e.buf, e.len);
 
 			if (err) {
 				if (json_path)
@@ -4938,7 +4936,7 @@ static int cmd_upatch_map(int argc, const char **argv)
 				ret = 1;
 			}
 		}
-		xfree(buf, cap);
+		xfree(e.buf, e.cap);
 	} else {
 		upatch_maps_print_summary(list, n);
 	}
