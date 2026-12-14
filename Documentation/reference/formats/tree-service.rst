@@ -45,7 +45,11 @@ subscription names, or to one of the system's. The target reads at most
 and one that is no assignment fail the sync, under the phases
 ``assignment_fetch`` and ``assignment_parse`` of
 :doc:`/reference/failure-categories`, and the target keeps the tree it
-follows and what that tree loaded.
+follows and what that tree loaded. A service that gives no answer
+within 30 seconds fails the sync the same way, under
+``assignment_fetch``. The target asks again at the next run of
+``shirudo-bpm-tree-sync.timer``, a minute after the start of the run
+that failed, and until then applies nothing appended to its tree.
 
 Names and values
 ----------------

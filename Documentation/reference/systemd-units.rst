@@ -412,6 +412,11 @@ Each timer starts the service of the same name and is
 ``WantedBy=timers.target``. ``OnUnitInactiveSec=`` counts from the end of
 the previous run, ``OnUnitActiveSec=`` from its start.
 
+``shirudo-bpm-tree-sync.timer`` starts the next sync a minute after the
+start of the last one, whether that one failed or not. A sync that
+fails because the tree service gives no answer changes nothing on the
+target, and the next one asks again (``t9121``).
+
 Memory lock
 -----------
 

@@ -44,7 +44,7 @@ Every entry has a stable ID that commits, issues and other pages cite:
      - Residual risks: known and bounded limits of the mechanisms.
    * - U1 to U20
      - Threats to resolve: gaps in the code that are not closed yet.
-   * - D1 to D13
+   * - D1 to D12
      - Deferred mitigations that are in scope.
 
 Each threat is explained in prose and then summarized in a fact box.
@@ -2279,8 +2279,13 @@ R28 A tree service is trusted with the choice of a tree
    one included. Between trees that accept each other it can move a
    target back and forth, and each move unloads what the left tree
    loaded and adds records to the eventlog (U6). It can answer
-   ``unassigned`` or not at all, and the target then stops following
-   its tree, as with a registry that withholds (R8). It names the
+   ``unassigned`` or not at all. The target then stays on its tree with
+   what the tree loaded and applies no operation appended to it
+   meanwhile, though the registry holds it, as with a registry that
+   withholds (R8). It does not go on from the assignment it last had.
+   ``shirudo-bpm-tree-sync.timer`` asks the service again every minute,
+   after a sync that failed as after any other, and the target follows
+   the tree the first answer names (``t9121``). The service names the
    registry the target fetches the tree from, so a target presents the
    registry credentials of ``/etc/shirudo/bpm/environment`` to a host of
    the service's choosing; credentials given for one host in an auth
@@ -2290,7 +2295,7 @@ R28 A tree service is trusted with the choice of a tree
    image of the tenant and knows the name of an attestation key of the
    tenant which tree that target follows. Detection: a target's
    keepalive names the tree it follows, and its evidence carries a
-   ``tree_leave`` event for every tree it left. Mitigation: D13.
+   ``tree_leave`` event for every tree it left.
 
 R29 Tree sync takes an answer from the network with runtime authority
    ``bpm tree sync`` runs from the runtime image, so it holds the task
@@ -2565,10 +2570,6 @@ D12 Leave a tree without a gap
    the new tree's set, so a upatch both trees carry is gone for the
    length of one sync (R1). Walk the new tree before the leave and
    spare what it would load again.
-
-D13 Keep a target on its last assignment
-   Let a target that cannot reach its tree service go on with the
-   assignment it last had (R28).
 
 Out of scope
 ------------
