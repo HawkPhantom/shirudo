@@ -26,15 +26,28 @@ static void only_https_is_requested(void)
 	}
 }
 
-static void closed_port_is_unreachable(void)
+static void closed_port_refuses(void)
 {
 	struct http_reply reply;
 
 	EXPECT_EQ(http_post_json("https://127.0.0.1:1/v1/enroll", NULL, "{}",
-				 2, REPLY_MAX, &reply), -EHOSTUNREACH);
+				 2, REPLY_MAX, &reply), -ECONNREFUSED);
 	EXPECT_EQ(reply.status, 0);
 	http_reply_free(&reply);
 	EXPECT_TRUE(!reply.body);
+}
+
+static void curl_codes_keep_their_cause(void)
+{
+	EXPECT_EQ(http_curl_errno(CURLE_OK), 0);
+	EXPECT_EQ(http_curl_errno(CURLE_COULDNT_RESOLVE_HOST), -EHOSTUNREACH);
+	EXPECT_EQ(http_curl_errno(CURLE_COULDNT_CONNECT), -ECONNREFUSED);
+	EXPECT_EQ(http_curl_errno(CURLE_OPERATION_TIMEDOUT), -ETIMEDOUT);
+	EXPECT_EQ(http_curl_errno(CURLE_PEER_FAILED_VERIFICATION),
+		  -EKEYREJECTED);
+	EXPECT_EQ(http_curl_errno(CURLE_SSL_CONNECT_ERROR), -EPROTO);
+	EXPECT_EQ(http_curl_errno(CURLE_RECV_ERROR), -ECONNRESET);
+	EXPECT_EQ(http_curl_errno(CURLE_WRITE_ERROR), -EIO);
 }
 
 static void reply_needs_room(void)
@@ -77,7 +90,7 @@ static void each_method_reaches_for_the_service(void)
 		};
 
 		EXPECT_EQ(http_request(&request, REPLY_MAX, &reply),
-			  -EHOSTUNREACH);
+			  -ECONNREFUSED);
 		EXPECT_EQ(reply.status, 0);
 		http_reply_free(&reply);
 	}
@@ -85,7 +98,8 @@ static void each_method_reaches_for_the_service(void)
 
 static const struct unit_case cases[] = {
 	UNIT_CASE(only_https_is_requested),
-	UNIT_CASE(closed_port_is_unreachable),
+	UNIT_CASE(closed_port_refuses),
+	UNIT_CASE(curl_codes_keep_their_cause),
 	UNIT_CASE(reply_needs_room),
 	UNIT_CASE(a_request_names_a_method_it_takes),
 	UNIT_CASE(each_method_reaches_for_the_service),

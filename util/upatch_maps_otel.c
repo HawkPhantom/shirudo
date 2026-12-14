@@ -36,6 +36,7 @@
 
 #include "config.h"
 #include "crypto.h"
+#include "http.h"
 #include "curl.h"
 #include "hex.h"
 #include "image_config.h"
@@ -1324,13 +1325,12 @@ static noinline_for_stack int otel_post(struct otel_state *st,
 		retry = cc != CURLE_OK ? retryable_curl(cc) :
 			retryable_http(status);
 		if (cc != CURLE_OK)
-			fprintf(stderr, "otel: export attempt %u/%u failed: %s\n",
+			pr_warn("otel: export attempt %u/%u failed: %s",
 				attempt + 1, max_attempts, curl_easy_strerror(cc));
 		else
-			fprintf(stderr, "otel: export attempt %u/%u received HTTP %ld\n",
+			pr_warn("otel: export attempt %u/%u received HTTP %ld",
 				attempt + 1, max_attempts, status);
-		ret = cc == CURLE_OPERATION_TIMEDOUT ? -ETIMEDOUT :
-		     cc != CURLE_OK ? -EHOSTUNREACH : -EREMOTEIO;
+		ret = cc != CURLE_OK ? http_curl_errno(cc) : -EREMOTEIO;
 		curl_easy_cleanup(curl);
 		if (!retry || attempt + 1 == max_attempts)
 			break;
@@ -2082,13 +2082,12 @@ static noinline_for_stack int s3_put(struct otel_s3_state *st,
 		retry = cc != CURLE_OK ? retryable_curl(cc) :
 			retryable_s3_http(status);
 		if (cc != CURLE_OK)
-			fprintf(stderr, "otel.s3: upload attempt %u/%u failed: %s\n",
+			pr_warn("otel.s3: upload attempt %u/%u failed: %s",
 				attempt + 1, max_attempts, curl_easy_strerror(cc));
 		else
-			fprintf(stderr, "otel.s3: upload attempt %u/%u received HTTP %ld\n",
+			pr_warn("otel.s3: upload attempt %u/%u received HTTP %ld",
 				attempt + 1, max_attempts, status);
-		ret = cc == CURLE_OPERATION_TIMEDOUT ? -ETIMEDOUT :
-		     cc != CURLE_OK ? -EHOSTUNREACH : -EREMOTEIO;
+		ret = cc != CURLE_OK ? http_curl_errno(cc) : -EREMOTEIO;
 		curl_easy_cleanup(curl);
 		if (!retry || attempt + 1 == max_attempts)
 			break;

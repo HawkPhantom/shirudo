@@ -25,6 +25,7 @@
 
 #include "bpm_oci.h"
 #include "crypto.h"
+#include "http.h"
 #include "curl.h"
 #include "hex.h"
 #include "io.h"
@@ -540,7 +541,7 @@ static int curl_once_ex(struct bpm_oci_client *c, const char *method,
 		pr_err("bpm OCI request %s: cannot apply TLS policy", url);
 		curl_easy_cleanup(curl);
 		curl_slist_free_sensitive(headers);
-		return -EHOSTUNREACH;
+		return -EINVAL;
 	}
 	if (body &&
 	    (curl_easy_setopt(curl, CURLOPT_POSTFIELDS, body) != CURLE_OK ||
@@ -573,16 +574,14 @@ static int curl_once_ex(struct bpm_oci_client *c, const char *method,
 	     curl_easy_getinfo(curl, CURLINFO_EFFECTIVE_URL, &effective) ||
 	     !registry_origin(c->base_url, effective)))
 		r->www_auth[0] = '\0';
-	if (cc != CURLE_OK) {
+	if (cc != CURLE_OK)
 		pr_err("bpm OCI request %s: %s", url, errbuf[0] ? errbuf : curl_easy_strerror(cc));
-		status = -1;
-	}
 	if (file && cc == CURLE_FILESIZE_EXCEEDED)
 		file->err = -EFBIG;
 	curl_easy_cleanup(curl);
 	curl_slist_free_sensitive(headers);
 	tls_ca_cleanup(&c->tls_ca);
-	return status < 0 ? -EHOSTUNREACH : 0;
+	return http_curl_errno(cc);
 
 setup_failed:
 	pr_err("bpm OCI request %s: cannot set up the transfer", url);
@@ -805,7 +804,7 @@ static int get_bearer_token(struct bpm_oci_client *c, const char *challenge)
 	cc = curl_easy_perform(curl);
 	curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &r.status);
 	if (cc != CURLE_OK) {
-		ret = -EHOSTUNREACH;
+		ret = http_curl_errno(cc);
 		goto out;
 	}
 	if (r.status >= 300) {

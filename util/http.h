@@ -8,7 +8,10 @@
 #ifndef SHIRUDO_HTTP_H
 #define SHIRUDO_HTTP_H
 
+#include <errno.h>
 #include <stddef.h>
+
+#include <curl/curl.h>
 
 #include "crypto.h"
 
@@ -19,6 +22,49 @@ struct http_reply {
 	size_t	len;
 	size_t	cap;
 };
+
+/*
+ * The negative errno for a transfer curl failed with cc: the cause curl
+ * names, a refused connection, a name that does not resolve, a timeout
+ * or a TLS failure, rather than one error for all of them.
+ */
+static inline int http_curl_errno(CURLcode cc)
+{
+	switch (cc) {
+	case CURLE_OK:
+		return 0;
+	case CURLE_UNSUPPORTED_PROTOCOL:
+		return -EPROTONOSUPPORT;
+	case CURLE_COULDNT_RESOLVE_PROXY:
+	case CURLE_COULDNT_RESOLVE_HOST:
+		return -EHOSTUNREACH;
+	case CURLE_COULDNT_CONNECT:
+		return -ECONNREFUSED;
+	case CURLE_OPERATION_TIMEDOUT:
+		return -ETIMEDOUT;
+	case CURLE_OUT_OF_MEMORY:
+		return -ENOMEM;
+	case CURLE_FILESIZE_EXCEEDED:
+		return -EFBIG;
+	case CURLE_PEER_FAILED_VERIFICATION:
+	case CURLE_SSL_CERTPROBLEM:
+	case CURLE_SSL_CACERT_BADFILE:
+	case CURLE_SSL_PINNEDPUBKEYNOTMATCH:
+		return -EKEYREJECTED;
+	case CURLE_SSL_CONNECT_ERROR:
+	case CURLE_SSL_CIPHER:
+		return -EPROTO;
+	case CURLE_SEND_ERROR:
+	case CURLE_RECV_ERROR:
+	case CURLE_GOT_NOTHING:
+	case CURLE_PARTIAL_FILE:
+		return -ECONNRESET;
+	case CURLE_ABORTED_BY_CALLBACK:
+		return -ECANCELED;
+	default:
+		return -EIO;
+	}
+}
 
 /*
  * One request: method is GET, POST, PUT or DELETE; a body of len bytes
@@ -40,8 +86,8 @@ struct http_request {
  * and no redirect is followed. 0 with the service's status and a body
  * of at most max bytes, whatever the status; -EINVAL for a method it
  * does not take, -EPROTONOSUPPORT for a URL that is not https, -EFBIG
- * for a reply past max, -ETIMEDOUT, and -EHOSTUNREACH when the service
- * did not answer for another reason. The caller frees the reply with
+ * for a reply past max, and what http_curl_errno() gives for a transfer
+ * that failed otherwise. The caller frees the reply with
  * http_reply_free(), after a failure too.
  */
 int http_request(const struct http_request *request, size_t max,

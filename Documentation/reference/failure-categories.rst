@@ -696,10 +696,11 @@ rc=<rc> (<strerror>)`` and exits 1:
        ``tenant.token_file`` is unset, invalid or cannot be read, which
        a line before it names. Nothing is asked or applied.
    * - ``assignment_fetch``
-     - The tree service cannot be reached (``EHOSTUNREACH``,
-       ``ETIMEDOUT``), answered with more than 4 KiB (``EFBIG``) or with
-       another status than 200 (``EPROTO``), which a line before it
-       names. Nothing is applied and nothing is unloaded.
+     - The tree service cannot be reached (``ECONNREFUSED``,
+       ``EHOSTUNREACH``, ``ETIMEDOUT``, ``EKEYREJECTED`` for a
+       certificate that does not verify), answered with more than 4 KiB
+       (``EFBIG``) or with another status than 200 (``EPROTO``), which a
+       line before it names. Nothing is applied and nothing is unloaded.
    * - ``assignment_parse``
      - The service's answer is no assignment: another schema or status,
        an ``assigned`` one without a tree ID, an ``oci://`` endpoint and

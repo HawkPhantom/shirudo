@@ -19,20 +19,7 @@
 
 static int transfer_error(CURLcode result, const struct curl_sink_buffer *sink)
 {
-	if (sink->too_big)
-		return -EFBIG;
-	switch (result) {
-	case CURLE_OK:
-		return 0;
-	case CURLE_UNSUPPORTED_PROTOCOL:
-		return -EPROTONOSUPPORT;
-	case CURLE_OPERATION_TIMEDOUT:
-		return -ETIMEDOUT;
-	case CURLE_OUT_OF_MEMORY:
-		return -ENOMEM;
-	default:
-		return -EHOSTUNREACH;
-	}
+	return sink->too_big ? -EFBIG : http_curl_errno(result);
 }
 
 /* How libcurl sends the method, with the body where there is one. */
@@ -93,7 +80,7 @@ static int perform(CURL *curl, struct curl_slist *headers,
 	reply->len = sink.len;
 	if (curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE,
 			      &status) != CURLE_OK)
-		return -EHOSTUNREACH;
+		return -EIO;
 	reply->status = (int)status;
 	return 0;
 }
