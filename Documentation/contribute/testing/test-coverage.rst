@@ -1090,6 +1090,15 @@ signed config image.
        the next sync fetches that segment again and applies the six
        operations of the three segments in order, with ``status``
        ``ok``
+   * - ``t7122-bpm-tree-stuck``
+     - In ``functional/bpm-migrate/``, after ``t7121``. A node joins a
+       tree whose first operation names an artifact the registry no
+       longer serves: every sync fails under
+       ``artifact_fetch_or_verify`` with the cursor at 0, nothing loaded
+       and no record added. A signed config that names another tree
+       takes the node off the stuck one, with a ``tree_leave`` event at
+       the cursor it stopped at, and the node applies the other tree to
+       its head, with ``status`` ``ok``
 
 ``otel`` (8)
 ~~~~~~~~~~~~
