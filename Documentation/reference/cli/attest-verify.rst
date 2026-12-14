@@ -19,16 +19,16 @@ Usage
 
 .. code-block:: none
 
-   shirudo attest verify --evidence=<evidence> --nonce=<nonce>
-                         [--ak-name=<name>] [--ek-name=<name>]
-                         [--expect-credential=<credential>]
-                         [--cert=<certificate>]... [--upatch=<file>]...
-                         [--expect=[java:]<name>=<digest>]... [--tree-root=<digest>]
-                         [--expect-chain=<register>] [--allow-runtime-events]
-                         [--expect-config-root=<root>
-                          (--expect-config-pcr=<pcr> | --expect-config-nvpcr=<name>)]
-                         [--expect-pcr=<pcr>=<value>]...
-                         [--expect-bind-pcr=<pcr>=<value>]...
+   shirudo attest verify --evidence <evidence> --nonce <nonce>
+                         [--ak-name <name>] [--ek-name <name>]
+                         [--expect-credential <credential>]
+                         [--cert <cert.der>]... [--upatch <file.upatch>]...
+                         [--expect [java:]<name>=<digest>]... [--tree-root <digest>]
+                         [--expect-chain <register>] [--allow-runtime-events]
+                         [--expect-config-root <root>
+                          (--expect-config-pcr <pcr> | --expect-config-nvpcr <name>)]
+                         [--expect-pcr <pcr>=<value>]...
+                         [--expect-bind-pcr <pcr>=<value>]...
                          [--strict-anchor] [--require-initrd]
                          [--require-p384-ek] [--json]
 
@@ -108,10 +108,10 @@ Options
      - The credential of the challenge given to the target. Needs
        ``--ak-name``.
    * - ``--cert``
-     - ``<certificate>``, DER
+     - ``<cert.der>``, DER
      - A certificate the target enrolls. Repeat for each, up to 16.
    * - ``--upatch``
-     - ``<file>``
+     - ``<file.upatch>``
      - An artifact archived on the target at boot. Repeatable, each
        upatch name once across ``--upatch`` and ``--expect``. Needs
        ``--cert``.

@@ -49,10 +49,10 @@
 #define EVENTS_MAX		256
 
 static const struct help_item attest_subcmds[] = {
-	{ "verify",    "check an evidence document against the expected state" },
-	{ "predict",   "compute the register value a set of upatches yields" },
-	{ "challenge", "make a credential challenge for a target's attestation key" },
-	{ "enroll",    "enroll this target's attestation key with the enrollment service" },
+	{ "verify",    "check an evidence document against the expected state (operator)" },
+	{ "predict",   "compute the register value a set of upatches yields (operator)" },
+	{ "challenge", "make a credential challenge for an attestation key (operator)" },
+	{ "enroll",    "enroll the attestation key with the enrollment service (target)" },
 };
 
 enum evidence_opt {
@@ -104,9 +104,9 @@ static const struct opt_spec verify_opts[] = {
 	[VERIFY_AK_NAME] = { "--ak-name", 0, 0, "<hex>",
 		"the attestation key name pinned at enrollment" },
 	[VERIFY_CERT] = { "--cert", 0, OPT_REPEAT, "<cert.der>",
-		"a certificate the target enrols (repeatable)" },
-	[VERIFY_UPATCH] = { "--upatch", 0, OPT_REPEAT, "<file>",
-		"an installed artifact (repeatable)" },
+		"a certificate the target enrolls (repeatable)" },
+	[VERIFY_UPATCH] = { "--upatch", 0, OPT_REPEAT, "<file.upatch>",
+		"a upatch the target has loaded (repeatable)" },
 	[VERIFY_EXPECT] = { "--expect", 0, OPT_REPEAT, "[java:]<name>=<hex>",
 		"an installed upatch by name and payload digest" },
 	[VERIFY_TREE_ROOT] = { "--tree-root", 0, 0, "<hex>",
@@ -117,14 +117,14 @@ static const struct opt_spec verify_opts[] = {
 		"approved config image hash" },
 	[VERIFY_EXPECT_CONFIG_PCR] = { "--expect-config-pcr", 0, 0, "<n>",
 		"reserved config PCR number" },
-	[VERIFY_EXPECT_CONFIG_NVPCR] = { "--expect-config-nvpcr", 0, 0, "<name>",
+	[VERIFY_EXPECT_CONFIG_NVPCR] = { "--expect-config-nvpcr", 0, 0, "<hex>",
 		"the config NvPCR's TPM name" },
 	[VERIFY_EXPECT_PCR] = { "--expect-pcr", 0, OPT_REPEAT, "<n>=<hex>",
 		"a PCR value the quote must carry (repeatable)" },
 	[VERIFY_ALLOW_RUNTIME_EVENTS] = { "--allow-runtime-events", 0, 0, NULL,
 		"accept loads, unloads and revocations after boot" },
 	[VERIFY_JSON] = { "--json", 0, 0, NULL,
-		"print the checks and the verdict as JSON" },
+		"print one JSON document" },
 	[VERIFY_STRICT_ANCHOR] = { "--strict-anchor", 0, 0, NULL,
 		"require the anchoring PCR to hold only the anchor" },
 	[VERIFY_EXPECT_CREDENTIAL] = { "--expect-credential", 0, 0, "<hex>",
@@ -188,9 +188,9 @@ enum predict_opt {
 
 static const struct opt_spec predict_opts[] = {
 	[PREDICT_CERT] = { "--cert", 0, OPT_REPEAT, "<cert.der>",
-		"a certificate the target enrols (repeatable)" },
-	[PREDICT_UPATCH] = { "--upatch", 0, OPT_REPEAT, "<file>",
-		"an installed artifact (repeatable)" },
+		"a certificate the target enrolls (repeatable)" },
+	[PREDICT_UPATCH] = { "--upatch", 0, OPT_REPEAT, "<file.upatch>",
+		"a upatch the target has loaded (repeatable)" },
 	[PREDICT_EXPECT] = { "--expect", 0, OPT_REPEAT, "[java:]<name>=<hex>",
 		"an installed upatch by name and payload digest" },
 	[PREDICT_TREE_ROOT] = { "--tree-root", 0, 0, "<hex>",
@@ -202,42 +202,108 @@ static const struct opt_spec predict_opts[] = {
 	[PREDICT_BIND_PCR] = { "--bind-pcr", 0, OPT_REPEAT, "<n>=<hex>",
 		"PCR 9 and 11 values at binding, for the register name" },
 	[PREDICT_JSON] = { "--json", 0, 0, NULL,
-		"print the values as JSON" },
+		"print one JSON document" },
 	[PREDICT_WRITER_PUBLIC] = { "--writer-public", 0, 0, "<hex>",
 		"init record's 384-byte RSA modulus (with --bind-pcr)" },
 };
 
 static const struct help_section attest_help_sections[] = {
 	HELP_ITEMS("subcommands:", attest_subcmds),
-	HELP_OPTIONS("evidence options (target):", evidence_opts),
-	HELP_OPTIONS("verify options (operator):", verify_opts),
-	HELP_OPTIONS("predict options (operator):", predict_opts),
-	HELP_OPTIONS("challenge options (operator):", challenge_opts),
-	HELP_OPTIONS("enroll options (target):", enroll_opts),
+	HELP_OPTIONS("options:", evidence_opts),
 };
 
 static const struct help attest_help = {
-	.usage      = "shirudo attest [--nonce=<hex>] [--pcrs=<list>] "
-		      "[--challenge=<path>] [--output=<path>]\n"
-		      "       shirudo attest verify --evidence=<path> --nonce=<hex> "
-		      "--ak-name=<hex> [options]\n"
-		      "       shirudo attest predict --cert=<cert.der> [options]\n"
-		      "       shirudo attest challenge --evidence=<path> "
-		      "--output=<path> --ek-ca=<bundle>|--ek-name=<hex>|"
-		      "--trust-presented-ek [options]\n"
-		      "       shirudo attest enroll [--force]",
-	.summary    = "Without a subcommand: emit a TPM-signed evidence document "
-		      "for this\ntarget (quote over the PCRs, certification of "
-		      "the measurement register,\nthis boot's eventlog, the "
-		      "firmware and systemd measurement logs), activating\n"
-		      "the verifier's challenge when given one.\n"
-		      "verify, predict and challenge run on the operator and "
-		      "touch no TPM.\n"
-		      "enroll has the enrollment service of enroll.url bind "
-		      "this target's\nattestation key to its endorsement key, "
-		      "once per key.",
+	.usage      = "shirudo attest [--nonce <hex>] [--pcrs <list>] "
+		      "[--challenge <path>]\n"
+		      "                      [-o <path>]\n"
+		      "       shirudo attest <subcommand> [<args>...]",
+	.summary    = "Without a subcommand, print a TPM-signed evidence "
+		      "document for this\ntarget: a quote over the PCRs, the "
+		      "certification of the measurement\nregister, this boot's "
+		      "eventlog and the firmware and systemd measurement\n"
+		      "logs. Given the verifier's challenge, it activates it "
+		      "too. Runs on a\ntarget.",
 	.sections   = attest_help_sections,
 	.n_sections = ARRAY_SIZE(attest_help_sections),
+	.footer	    = "Examples:\n"
+		      "  shirudo attest --nonce \"$(openssl rand -hex 32)\" "
+		      "-o evidence.json\n"
+		      "  shirudo help attest verify",
+};
+
+static const struct help attest_verify_help = {
+	.usage      = "shirudo attest verify --evidence <path> --nonce <hex> "
+		      "[options]",
+	.summary    = "Check an evidence document against the state expected "
+		      "of the target: the\nquote and the register it "
+		      "certifies, the keys it was signed with, and the\n"
+		      "upatches, certificates and config the eventlog records. "
+		      "Runs on the\noperator host and touches no TPM.",
+	.sections   = (const struct help_section[]) {
+		HELP_OPTIONS("options:", verify_opts),
+	},
+	.n_sections = 1,
+	.footer	    = "Examples:\n"
+		      "  shirudo attest verify --evidence evidence.json "
+		      "--nonce <hex> \\\n"
+		      "      --ak-name <hex> --ek-name <hex> --cert cert.der "
+		      "--upatch probe.upatch",
+};
+
+static const struct help attest_predict_help = {
+	.usage      = "shirudo attest predict --cert <cert.der>... [options]",
+	.summary    = "Compute the register value a target reaches with the "
+		      "given certificates,\nupatches and events, for verify's "
+		      "--expect-chain. With the binding PCR\nvalues and the "
+		      "writer key it also computes the register's name. Runs "
+		      "on\nthe operator host and touches no TPM.",
+	.sections   = (const struct help_section[]) {
+		HELP_OPTIONS("options:", predict_opts),
+	},
+	.n_sections = 1,
+	.footer	    = "Examples:\n"
+		      "  shirudo attest predict --cert cert.der --upatch "
+		      "probe.upatch\n"
+		      "  shirudo attest predict --cert cert.der --event "
+		      "load:probe=<hex> --json",
+};
+
+static const struct help attest_challenge_help = {
+	.usage      = "shirudo attest challenge --evidence <path> -o <path>\n"
+		      "                         (--ek-ca <bundle> | --ek-name "
+		      "<hex> |\n"
+		      "                          --trust-presented-ek)\n"
+		      "                         [--ak-name <hex>] "
+		      "[--require-p384-ek]",
+	.summary    = "Make a credential challenge that only the TPM holding "
+		      "both the attestation\nkey and the endorsement key of "
+		      "the evidence can activate. The target\nanswers it with "
+		      "attest --challenge, and verify --expect-credential "
+		      "checks\nthe answer. Runs on the operator host and "
+		      "touches no TPM.",
+	.sections   = (const struct help_section[]) {
+		HELP_OPTIONS("options:", challenge_opts),
+	},
+	.n_sections = 1,
+	.footer	    = "Examples:\n"
+		      "  shirudo attest challenge --evidence first.json "
+		      "--ek-ca ek-roots.pem \\\n"
+		      "      -o challenge.json",
+};
+
+static const struct help attest_enroll_help = {
+	.usage      = "shirudo attest enroll [--force]",
+	.summary    = "Have the enrollment service at enroll.url bind this "
+		      "target's attestation\nkey to its endorsement key, once "
+		      "per key. Runs on a target, from\n"
+		      "shirudo-enroll.service at boot.",
+	.sections   = (const struct help_section[]) {
+		HELP_OPTIONS("options:", enroll_opts),
+	},
+	.n_sections = 1,
+	.footer	    = "Examples:\n"
+		      "  shirudo attest enroll\n"
+		      "  shirudo attest enroll --force",
 };
 
 static int parse_hex32(const char *what, const char *hex, __u8 out[32])
@@ -395,7 +461,8 @@ static int predict_parse(struct predict *pr, int argc, const char **argv,
 	struct opt_parser p;
 	int opt;
 
-	OPT_INIT(&p, "attest predict", predict_opts, &attest_help, argc, argv, 2);
+	OPT_INIT(&p, "attest predict", predict_opts, &attest_predict_help, argc,
+		 argv, 2);
 	for (opt = opt_next(&p); opt != OPT_END; opt = opt_next(&p)) {
 		switch (opt) {
 		case PREDICT_CERT:
@@ -751,7 +818,8 @@ static int cmd_attest_verify(int argc, const char **argv)
 	report = xmalloc(ATTEST_REPORT_MAX);
 	if (!m.set || !report)
 		goto out;
-	OPT_INIT(&p, "attest verify", verify_opts, &attest_help, argc, argv, 2);
+	OPT_INIT(&p, "attest verify", verify_opts, &attest_verify_help, argc,
+		 argv, 2);
 	for (opt = opt_next(&p); opt != OPT_END; opt = opt_next(&p)) {
 		switch (opt) {
 		case VERIFY_EVIDENCE:
@@ -989,7 +1057,8 @@ static int cmd_attest_challenge(int argc, const char **argv)
 	report = xmalloc(ATTEST_REPORT_MAX);
 	if (!report)
 		return 1;
-	OPT_INIT(&p, "attest challenge", challenge_opts, &attest_help, argc, argv, 2);
+	OPT_INIT(&p, "attest challenge", challenge_opts, &attest_challenge_help,
+		 argc, argv, 2);
 	for (opt = opt_next(&p); opt != OPT_END; opt = opt_next(&p)) {
 		switch (opt) {
 		case CHALLENGE_EVIDENCE:
@@ -1638,7 +1707,8 @@ static int cmd_attest_enroll(int argc, const char **argv)
 	bool force = false;
 	int ret, opt;
 
-	OPT_INIT(&p, "attest enroll", enroll_opts, &attest_help, argc, argv, 2);
+	OPT_INIT(&p, "attest enroll", enroll_opts, &attest_enroll_help, argc,
+		 argv, 2);
 	for (opt = opt_next(&p); opt != OPT_END; opt = opt_next(&p)) {
 		switch (opt) {
 		case ENROLL_FORCE:

@@ -20,9 +20,10 @@ Usage
 
 .. code-block:: none
 
-   shirudo attest challenge --evidence=<evidence> (-o <challenge> | --output=<challenge>)
-                            (--ek-ca=<bundle> | --ek-name=<name> | --trust-presented-ek)
-                            [--ak-name=<name>] [--require-p384-ek]
+   shirudo attest challenge --evidence <evidence> -o <challenge>
+                            (--ek-ca <bundle> | --ek-name <name> |
+                             --trust-presented-ek)
+                            [--ak-name <name>] [--require-p384-ek]
 
 Every option takes its value after ``=`` or as the next argument, and
 ``-o`` is ``--output``.

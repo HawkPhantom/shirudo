@@ -20,8 +20,8 @@ Usage
 
 .. code-block:: none
 
-   shirudo attest [--nonce=<nonce>] [--pcrs=<list>] [--challenge=<challenge>]
-                  [-o <path> | --output=<path>]
+   shirudo attest [--nonce <nonce>] [--pcrs <list>] [--challenge <challenge>]
+                  [-o <path>]
    shirudo attest verify ...
    shirudo attest predict ...
    shirudo attest challenge ...

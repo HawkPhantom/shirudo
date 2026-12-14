@@ -20,11 +20,11 @@ Usage
 
 .. code-block:: none
 
-   shirudo attest predict --cert=<certificate>... [--upatch=<file>]...
-                          [--expect=[java:]<name>=<digest>]... [--tree-root=<digest>]
-                          [--event=<event>]...
-                          [--bind-pcr=9=<value> --bind-pcr=11=<value>
-                           --writer-public=<modulus>] [--json]
+   shirudo attest predict --cert <cert.der>... [--upatch <file.upatch>]...
+                          [--expect [java:]<name>=<digest>]... [--tree-root <digest>]
+                          [--event <event>]...
+                          [--bind-pcr 9=<value> --bind-pcr 11=<value>
+                           --writer-public <modulus>] [--json]
 
 Every option takes its value after ``=`` or as the next argument. On a
 host where enforcement is up the image gate refuses ``--cert``.
@@ -115,11 +115,11 @@ Options
      - Argument
      - Description
    * - ``--cert``
-     - ``<certificate>``, DER
+     - ``<cert.der>``, DER
      - Required. A certificate the target enrolls. Repeat for each, up to
        16.
    * - ``--upatch``
-     - ``<file>``
+     - ``<file.upatch>``
      - An artifact archived on the target at boot. Repeatable, each
        upatch name once across ``--upatch`` and ``--expect``.
    * - ``--expect``
