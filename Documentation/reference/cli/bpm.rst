@@ -135,7 +135,7 @@ image, the image's ``etc/shirudo/bpm/registries.d/`` is used instead, and
 
 .. code-block:: none
 
-   image mode: change repository definitions and keys in a signed config image, then run `shirudo image update`
+   bpm config register add: in image mode the sources come from the signed config image; change them there, then run `shirudo image update`
 
 - ``add`` checks that the endpoint is ``oci://<host>[:<port>]`` without a
   path, checks ``--index-repository`` and that it can read the file

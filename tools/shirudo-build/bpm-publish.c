@@ -123,8 +123,19 @@ static const struct opt_name tree_append_ops[] = {
 	[true] = { "delete", true },
 };
 
+/* Set once a command has said why it fails; publish_fail() then adds nothing. */
+static bool publish_said;
+
+#define publish_err(...)	(pr_err(__VA_ARGS__), publish_said = true)
+
+/*
+ * The exit status 1 of a failed command, with the error as its message
+ * where the command has not said why it failed.
+ */
 static int publish_fail(const char *action, int ret)
 {
+	if (publish_said)
+		return 1;
 	if (ret < 0)
 		pr_err("bpm %s: %s", action, strerror(-ret));
 	else
@@ -244,8 +255,8 @@ static int fetch_index(struct bpm_oci_client *c, const char *repository,
 		goto out;
 	}
 	if (bpm_verify_cms(payload.data, payload.len, sig.data, sig.len, cert)) {
-		pr_err("bpm push: the published repository index is not signed by %s",
-		       cert);
+		publish_err("bpm push: the published repository index is not signed by %s",
+			    cert);
 		ret = -EKEYREJECTED;
 		goto out;
 	}
@@ -291,11 +302,11 @@ static int push_index(struct bpm_oci_client *c, const char *index_repository,
 	if (ret == -ENOENT && new_index) {
 		ret = 0;
 	} else if (ret == -ENOENT) {
-		pr_err("bpm push: %s has no repository index; pass --new-index to start one, and only for a namespace that never had one",
-		       index_repository);
+		publish_err("bpm push: %s has no repository index; pass --new-index to start one, and only for a namespace that never had one",
+			    index_repository);
 	} else if (!ret && new_index) {
-		pr_err("bpm push: %s has a repository index already; --new-index starts one only where there is none",
-		       index_repository);
+		publish_err("bpm push: %s has a repository index already; --new-index starts one only where there is none",
+			    index_repository);
 		ret = -EEXIST;
 	}
 	if (ret)
@@ -306,8 +317,8 @@ static int push_index(struct bpm_oci_client *c, const char *index_repository,
 			continue;
 		if (strcmp(entries[i].manifest_digest, manifest_digest) ||
 		    strcmp(entries[i].package_digest, layer->digest)) {
-			pr_err("bpm push: the repository index already lists %s %s "
-				  "with different content", info->name, info->version);
+			publish_err("bpm push: the repository index already lists %s %s with different content",
+				    info->name, info->version);
 			ret = -EEXIST;
 			goto out;
 		}
@@ -437,17 +448,27 @@ static int push_package(const char *package_path, const char *raw_repository,
 
 	if (!package_path || !*package_path)
 		return -EINVAL;
-	if (stat(package_path, &st))
-		return -errno;
-	if (!S_ISREG(st.st_mode))
+	if (stat(package_path, &st)) {
+		ret = -errno;
+		publish_err("bpm push: %s: %s", package_path, strerror(-ret));
+		return ret;
+	}
+	if (!S_ISREG(st.st_mode)) {
+		publish_err("bpm push: %s is not a regular file", package_path);
 		return -EINVAL;
+	}
 	ret = read_file(package_path, BPM_MAX_PACKAGE_BYTES, &archive,
 			&archive_len);
-	if (ret)
+	if (ret) {
+		publish_err("bpm push: %s: %s", package_path, strerror(-ret));
 		return ret;
+	}
 	ret = bpm_pkg_load_info(package_path, &info);
-	if (ret)
+	if (ret) {
+		publish_err("bpm push: cannot read the build environment of package %s: %s",
+			    package_path, strerror(-ret));
 		goto out;
+	}
 	ret = bpm_oci_parse_push_repo(raw_repository, &c, repository,
 				      sizeof(repository));
 	if (ret)
@@ -770,7 +791,7 @@ static int tree_describe_artifact(const char *raw_repository,
 
 	ret = upatch_open_memory(body, len, &u);
 	if (ret) {
-		pr_err("bpm tree append: %s is not a valid upatch", id);
+		publish_err("bpm tree append: %s is not a valid upatch", id);
 		return ret;
 	}
 	upatch_header_name(&u, name);
@@ -781,9 +802,9 @@ static int tree_describe_artifact(const char *raw_repository,
 		ret = -EKEYREJECTED;
 	upatch_close(&u);
 	if (ret) {
-		pr_err("bpm tree append: the %s artifact for %s is %s directive named %s",
-		       unload ? "unload" : "load", id,
-		       is_unload ? "an unload" : "a load", name);
+		publish_err("bpm tree append: the %s artifact for %s is %s directive named %s",
+			    unload ? "unload" : "load", id,
+			    is_unload ? "an unload" : "a load", name);
 		return ret;
 	}
 	if (strsprintf(up->tag, sizeof(up->tag), "upatch-%s-%.16s", id, hex) < 0 ||
@@ -997,17 +1018,17 @@ static int tree_refuse_shared_xdp_class(struct bpm_oci_client *c,
 			ret = tree_fetch_xdp_classes(c, repository, repo_ref,
 						     other, &seen->classes[i]);
 			if (ret) {
-				pr_err("bpm tree append: cannot read the artifact of %s (seq %lld) to compare its XDP device classes",
-				       other->id, (long long)other->seq);
+				publish_err("bpm tree append: cannot read the artifact of %s (seq %lld) to compare its XDP device classes",
+					    other->id, (long long)other->seq);
 				return ret;
 			}
 			seen->known[i] = true;
 		}
 		if (!(seen->classes[i] & classes))
 			continue;
-		pr_err("bpm tree append: %s and %s (seq %lld) both select XDP device classes %u on nodes their selectors share; a device runs one XDP program, so give each class to one upatch or the two selectors that exclude each other",
-		       op->id, other->id, (long long)other->seq,
-		       seen->classes[i] & classes);
+		publish_err("bpm tree append: %s and %s (seq %lld) both select XDP device classes %u on nodes their selectors share; a device runs one XDP program, so give each class to one upatch or the two selectors that exclude each other",
+			    op->id, other->id, (long long)other->seq,
+			    seen->classes[i] & classes);
 		return -EBUSY;
 	}
 	return 0;
@@ -1025,9 +1046,9 @@ static int tree_fetch_sealed(struct bpm_oci_client *c, const char *repository,
 	ret = build_tree_fetch_sealed(c, repository, cert, NULL, succ, pred,
 				      digest, sizeof(digest));
 	if (ret)
-		pr_err("bpm tree append: the sealed segment %s, which ends at seq %lld, does not verify",
-		       succ->segment_manifest_digest,
-		       (long long)succ->base_seq);
+		publish_err("bpm tree append: the sealed segment %s, which ends at seq %lld, does not verify",
+			    succ->segment_manifest_digest,
+			    (long long)succ->base_seq);
 	return ret;
 }
 
@@ -1053,8 +1074,8 @@ static int tree_refuse_sealed_xdp_class(struct bpm_oci_client *c,
 
 	ret = tree_walk_within(cur->base_seq, 0);
 	if (ret) {
-		pr_err("bpm tree append: a joining node walks back %lld operations, past the limit of %d, so the XDP device classes of the sealed segments cannot be checked",
-		       (long long)cur->base_seq, TREE_MAX_JOIN_OPS);
+		publish_err("bpm tree append: a joining node walks back %lld operations, past the limit of %d, so the XDP device classes of the sealed segments cannot be checked",
+			    (long long)cur->base_seq, TREE_MAX_JOIN_OPS);
 		return ret;
 	}
 	seen = xmalloc(sizeof(*seen));
@@ -1184,8 +1205,8 @@ static int tree_tag_sealed(struct bpm_oci_client *c, const char *repository,
 out:
 	bpm_buffer_free(&manifest);
 	if (ret)
-		pr_err("bpm tree append: cannot tag the sealed segment %s",
-		       sealed_digest);
+		publish_err("bpm tree append: cannot tag the sealed segment %s",
+			    sealed_digest);
 	return ret;
 }
 
@@ -1232,8 +1253,8 @@ static int tree_new_id(const char *tree_id, const char *package,
 		return strscpy(out, package, cap) < 0 ? -E2BIG : 0;
 	if (strsprintf(out, cap, "%s-%s", package, reference) < 0 ||
 	    !bpm_package_name_ok(out)) {
-		pr_err("bpm tree append: %s-%s is no tree id; name the tree with --tree-id",
-		       package, reference);
+		publish_err("bpm tree append: %s-%s is no tree id; name the tree with --tree-id",
+			    package, reference);
 		return -EINVAL;
 	}
 	return 0;
@@ -1458,8 +1479,8 @@ static int tree_append_signing_keys(struct tree_append *ta)
 static int tree_append_trim_repository(struct tree_append *ta)
 {
 	if (bpm_trim(ta->raw_repository, ta->repo_ref, sizeof(ta->repo_ref))) {
-		pr_err("%s: repository is longer than %zu bytes", ta->cmd,
-		       sizeof(ta->repo_ref) - 1);
+		publish_err("%s: repository is longer than %zu bytes", ta->cmd,
+			    sizeof(ta->repo_ref) - 1);
 		return -ENAMETOOLONG;
 	}
 	return 0;
@@ -1472,8 +1493,8 @@ static int tree_append_parse_repository(struct tree_append *ta)
 	ret = bpm_oci_parse_push_repo(ta->repo_ref, &ta->c, ta->repository,
 				      sizeof(ta->repository));
 	if (ret)
-		pr_err("%s: the repository must be oci://registry/repository",
-		       ta->cmd);
+		publish_err("%s: the repository must be oci://registry/repository",
+			    ta->cmd);
 	return ret;
 }
 
@@ -1500,8 +1521,8 @@ static int tree_append_fetch_head(struct tree_append *ta)
 	if (ret == -ENOENT && !ta->parent[0])
 		return 1;
 	if (ret)
-		pr_err("%s: cannot read the publication at %s:%s", ta->cmd,
-		       ta->repo_ref, ta->reference);
+		publish_err("%s: cannot read the publication at %s:%s", ta->cmd,
+			    ta->repo_ref, ta->reference);
 	return ret;
 }
 
@@ -1534,15 +1555,18 @@ static int tree_append_read_package(struct tree_append *ta)
 	int ret;
 
 	ret = bpm_pkg_load_info(ta->package_file, &ta->info);
-	if (ret)
+	if (ret) {
+		publish_err("bpm tree append: cannot read the build environment of package %s: %s",
+			    ta->package, strerror(-ret));
 		return ret;
+	}
 	ret = bpm_pkg_read_member_in(ta->package_file, "Beefile", NULL,
 				     ta->package_dir, sizeof(ta->package_dir),
 				     &ta->beefile, &ta->beefile_len,
 				     4u * 1024u * 1024u);
 	if (ret) {
-		pr_err("bpm tree append: package %s does not include Beefile",
-		       ta->package);
+		publish_err("bpm tree append: package %s does not include Beefile",
+			    ta->package);
 		return ret;
 	}
 	ta->spec = xmalloc(sizeof(*ta->spec));
@@ -1550,8 +1574,8 @@ static int tree_append_read_package(struct tree_append *ta)
 		return -ENOMEM;
 	ret = bpm_build_parse_beefile(ta->beefile, ta->beefile_len, ta->spec);
 	if (ret) {
-		pr_err("bpm tree append: cannot parse the Beefile of %s",
-		       ta->package);
+		publish_err("bpm tree append: cannot parse the Beefile of %s",
+			    ta->package);
 		return ret;
 	}
 	for (size_t i = 0; i < ta->spec->n_upatches; i++)
@@ -1582,20 +1606,20 @@ static int tree_append_extend(struct tree_append *ta)
 	 * the signature it is about to make belongs to.
 	 */
 	if (!ta->tree_id) {
-		pr_err("bpm tree append: %s:%s holds tree %s; name the tree to extend with --tree-id",
-		       ta->repo_ref, ta->reference, ta->pub.tree_id);
+		publish_err("bpm tree append: %s:%s holds tree %s; name the tree to extend with --tree-id",
+			    ta->repo_ref, ta->reference, ta->pub.tree_id);
 		return -EINVAL;
 	}
 	if (strcmp(ta->pub.tree_id, ta->tree_id)) {
-		pr_err("bpm tree append: %s:%s holds tree %s, not %s; refusing to extend another tree",
-		       ta->repo_ref, ta->reference, ta->pub.tree_id,
-		       ta->tree_id);
+		publish_err("bpm tree append: %s:%s holds tree %s, not %s; refusing to extend another tree",
+			    ta->repo_ref, ta->reference, ta->pub.tree_id,
+			    ta->tree_id);
 		return -EINVAL;
 	}
 	ret = tree_publication_verify(&ta->pub, NULL);
 	if (ret) {
-		pr_err("bpm tree append: the publication at %s:%s does not verify",
-		       ta->repo_ref, ta->reference);
+		publish_err("bpm tree append: the publication at %s:%s does not verify",
+			    ta->repo_ref, ta->reference);
 		return ret;
 	}
 	ret = tree_append_seal_if_full(ta);
@@ -1603,7 +1627,7 @@ static int tree_append_extend(struct tree_append *ta)
 		return ret;
 	if (check_add_overflow(ta->pub.generation, 1, &ta->pub.generation) ||
 	    ta->pub.generation == INT64_MAX) {
-		pr_err("bpm tree append: the tree's generation is exhausted");
+		publish_err("bpm tree append: the tree's generation is exhausted");
 		return -EOVERFLOW;
 	}
 	return 0;
@@ -1625,11 +1649,11 @@ static int tree_append_accepts(struct tree_append *ta)
 	for (i = 0; i < ta->n_accept_from; i++) {
 		ret = tree_accepts_add(&ta->pub, ta->accept_from[i]);
 		if (ret == -E2BIG)
-			pr_err("%s: tree %s would accept nodes from more than %d trees",
-			       ta->cmd, ta->pub.tree_id, TREE_MAX_ACCEPTS);
+			publish_err("%s: tree %s would accept nodes from more than %d trees",
+				    ta->cmd, ta->pub.tree_id, TREE_MAX_ACCEPTS);
 		else if (ret)
-			pr_err("%s: tree %s cannot accept nodes from itself",
-			       ta->cmd, ta->pub.tree_id);
+			publish_err("%s: tree %s cannot accept nodes from itself",
+				    ta->cmd, ta->pub.tree_id);
 		if (ret)
 			return ret;
 	}
@@ -1646,14 +1670,14 @@ static int tree_append_expect_parent(const struct tree_append *ta, bool held)
 	if (!ta->parent_digest)
 		return 0;
 	if (!held) {
-		pr_err("bpm tree append: %s:%s holds no publication, not %s",
-		       ta->repo_ref, ta->reference, ta->parent_digest);
+		publish_err("bpm tree append: %s:%s holds no publication, not %s",
+			    ta->repo_ref, ta->reference, ta->parent_digest);
 		return -EINVAL;
 	}
 	if (strcmp(ta->parent, ta->parent_digest)) {
-		pr_err("bpm tree append: %s:%s holds publication %s, not %s; refusing to extend another generation",
-		       ta->repo_ref, ta->reference, ta->parent,
-		       ta->parent_digest);
+		publish_err("bpm tree append: %s:%s holds publication %s, not %s; refusing to extend another generation",
+			    ta->repo_ref, ta->reference, ta->parent,
+			    ta->parent_digest);
 		return -EINVAL;
 	}
 	return 0;
@@ -1701,8 +1725,8 @@ static int tree_append_carry_fixes(struct tree_append *ta)
 		return -ENOMEM;
 	if (ta->previous.data && !ta->sealed &&
 	    tree_read_fixes(&ta->previous, &ta->pub, ta->fixes)) {
-		pr_err("bpm tree append: the publication at %s:%s has a fixes list bpm tree append would not write, so it cannot carry it into the next generation",
-		       ta->repo_ref, ta->reference);
+		publish_err("bpm tree append: the publication at %s:%s has a fixes list bpm tree append would not write, so it cannot carry it into the next generation",
+			    ta->repo_ref, ta->reference);
 		return -EINVAL;
 	}
 	return 0;
@@ -1736,7 +1760,7 @@ static int tree_refuse_xdp_classes(struct tree_append *ta, const char *id,
 
 	ret = upatch_xdp_classes(body, body_len, classes);
 	if (ret)
-		pr_err("bpm tree append: %s is not a valid upatch", id);
+		publish_err("bpm tree append: %s is not a valid upatch", id);
 	else
 		ret = tree_refuse_shared_xdp_class(&ta->c, ta->repository,
 						   ta->repo_ref, &ta->pub,
@@ -1762,8 +1786,8 @@ static int tree_append_commit(struct tree_append *ta,
 	if (!ret)
 		ret = tree_operation_validate(op);
 	if (ret) {
-		pr_err("bpm tree append: the tree entry of %s makes an operation no target takes",
-		       u->tree.id);
+		publish_err("bpm tree append: the tree entry of %s makes an operation no target takes",
+			    u->tree.id);
 		return ret;
 	}
 	ret = tree_publication_append(pub, op);
@@ -1791,7 +1815,7 @@ static int tree_append_entry(struct tree_append *ta,
 
 	if (check_add_overflow(ta->pub.head_seq, 1, &seq) ||
 	    seq == INT64_MAX) {
-		pr_err("bpm tree append: the tree's sequence is exhausted");
+		publish_err("bpm tree append: the tree's sequence is exhausted");
 		return -EOVERFLOW;
 	}
 	member = ta->unload ? u->tree.unload_artifact : u->tree.load_artifact;
@@ -1799,7 +1823,7 @@ static int tree_append_entry(struct tree_append *ta,
 				     NULL, 0, &body, &body_len,
 				     UPATCH_FILE_MAX);
 	if (ret) {
-		pr_err("bpm tree append: package entry %s not found", member);
+		publish_err("bpm tree append: package entry %s not found", member);
 		return ret;
 	}
 	ret = tree_operation_start(ta, u, seq);
@@ -1836,13 +1860,13 @@ static int tree_append_operations(struct tree_append *ta)
 			return ret;
 	}
 	if (!ta->appended && ta->entry) {
-		pr_err("bpm tree append: %s has no [upatches.tree] entry %s",
-		       ta->package, ta->entry);
+		publish_err("bpm tree append: %s has no [upatches.tree] entry %s",
+			    ta->package, ta->entry);
 		return -ENOENT;
 	}
 	if (!ta->appended) {
-		pr_err("bpm tree append: %s has no [upatches.tree] entries",
-		       ta->package);
+		publish_err("bpm tree append: %s has no [upatches.tree] entries",
+			    ta->package);
 		return -ENOENT;
 	}
 	return 0;
@@ -2106,8 +2130,8 @@ static int tree_create_head(struct tree_append *ta)
 
 	ret = tree_append_fetch_head(ta);
 	if (!ret) {
-		pr_err("bpm tree create: %s:%s already holds tree %s",
-		       ta->repo_ref, ta->reference, ta->pub.tree_id);
+		publish_err("bpm tree create: %s:%s already holds tree %s",
+			    ta->repo_ref, ta->reference, ta->pub.tree_id);
 		return -EEXIST;
 	}
 	if (ret != 1)

@@ -145,7 +145,7 @@ if [ ! -e /run/shirudo/bpffs/lsm_link ]; then
 			rc=0
 			out=$($SHIRUDO bpm $cmd 2>&1) || rc=$?
 			[ "$rc" -eq 1 ] || return 1
-			echo "$out" | grep -q "bpm ${cmd%% *}: enforcement is not active; run shirudo init first" ||
+			echo "$out" | grep -q "bpm ${cmd%% *}: enforcement is not active; run \`shirudo init\` first" ||
 				return 1
 		done
 	'

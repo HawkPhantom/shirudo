@@ -197,12 +197,22 @@ static int pull_filename(const char *repository, const char *tag,
 	return 0;
 }
 
+/* Set once a command has said why it fails; bpm_fail() then adds nothing. */
+static bool bpm_said;
+
+/*
+ * An expression, not a do-while block: CBMC takes each such block for a
+ * loop, and those on the tree sync path put its proofs past their object
+ * limit.
+ */
+#define bpm_err(...)	(pr_err(__VA_ARGS__), bpm_said = true)
+
 /*
  * Download the package raw names into fd, or with fd -1 into a file of
  * the working directory, and check what was written there, read back
  * from the descriptor that wrote it.
  */
-static int download_package(const char *raw, int fd)
+static int download_package(const char *cmd, const char *raw, int fd)
 {
 	struct bpm_oci_client c __cleanup(bpm_oci_client_clear) = {};
 	struct seal_output staged;
@@ -215,8 +225,11 @@ static int download_package(const char *raw, int fd)
 
 	ret = bpm_oci_parse_pull_ref(raw, &c, repository, sizeof(repository),
 				     tag, sizeof(tag));
-	if (ret)
+	if (ret) {
+		bpm_err("%s: %s is not a package reference such as oci://quay.io/namespace/package:tag",
+			cmd, raw);
 		return ret;
+	}
 	ret = bpm_oci_url(&c, repository, "manifests", tag, url, sizeof(url));
 	if (ret)
 		return ret;
@@ -262,6 +275,9 @@ static int download_package(const char *raw, int fd)
 			if (fstat(out, &st) || st.st_size != layers[i].size)
 				ret = -EKEYREJECTED;
 		}
+		if (ret == -EKEYREJECTED)
+			bpm_err("%s: the package %s does not match the digest or size its manifest gives",
+				cmd, raw);
 		if (fd < 0) {
 			if (!ret) {
 				int active = enforcement_active();
@@ -273,6 +289,7 @@ static int download_package(const char *raw, int fd)
 		}
 		goto out;
 	}
+	bpm_err("%s: the manifest of %s has no package layer", cmd, raw);
 	ret = -EINVAL;
 out:
 	bpm_buffer_free(&manifest);
@@ -281,7 +298,7 @@ out:
 
 static int pull_package(const char *raw)
 {
-	return download_package(raw, -1);
+	return download_package("bpm pull", raw, -1);
 }
 
 static int source_path(const char *name, char *out, size_t out_sz)
@@ -459,8 +476,14 @@ static int with_bpm_lock(void)
 	return fd;
 }
 
+/*
+ * The exit status 1 of a failed command, with the error as its message
+ * where the command has not said why it failed.
+ */
 static int bpm_fail(const char *action, int ret)
 {
+	if (bpm_said)
+		return 1;
 	if (ret < 0)
 		pr_err("bpm %s: %s", action, strerror(-ret));
 	else
@@ -508,18 +531,23 @@ done:
  * the download in memory. Never a file of /tmp, which root can bind to a
  * sealed directory for shirudo to create a labeled file in.
  */
-static int package_source_open(const char *source)
+static int package_source_open(const char *cmd, const char *source)
 {
 	int fd, ret;
 
 	if (!str_has_prefix(source, "oci://")) {
 		fd = open(source, O_RDONLY | O_CLOEXEC);
-		return fd < 0 ? -errno : fd;
+		if (fd < 0) {
+			ret = -errno;
+			bpm_err("%s: %s: %s", cmd, source, strerror(-ret));
+			return ret;
+		}
+		return fd;
 	}
 	fd = memfd_create("shirudo-bpm-package", MFD_CLOEXEC);
 	if (fd < 0)
 		return -errno;
-	ret = download_package(source, fd);
+	ret = download_package(cmd, source, fd);
 	if (ret) {
 		close(fd);
 		return ret;
@@ -534,7 +562,7 @@ static int print_package_readme(const char *source)
 	char package_dir[101];
 	int fd, ret;
 
-	fd = package_source_open(source);
+	fd = package_source_open("bpm info", source);
 	if (fd < 0)
 		return fd;
 	ret = bpm_pkg_read_member_fd(fd, "Beefile", NULL, package_dir,
@@ -542,14 +570,14 @@ static int print_package_readme(const char *source)
 				     4u * 1024u * 1024u);
 	if (ret) {
 		if (ret == -ENOENT)
-			pr_err("bpm info: package %s does not include Beefile", source);
+			bpm_err("bpm info: package %s does not include Beefile", source);
 		goto out;
 	}
 	ret = bpm_pkg_read_member_fd(fd, "README.md", package_dir, NULL, 0,
 				     &readme, &readme_len, 4u * 1024u * 1024u);
 	if (ret) {
 		if (ret == -ENOENT)
-			pr_err("bpm info: package %s does not include README.md", source);
+			bpm_err("bpm info: package %s does not include README.md", source);
 		goto out;
 	}
 	text_sanitize((char *)readme, readme_len, true);
@@ -619,7 +647,7 @@ static int print_package_upatches(const char *source, bool all)
 	char package_dir[101];
 	int fd, ret;
 
-	fd = package_source_open(source);
+	fd = package_source_open("bpm info upatches", source);
 	if (fd < 0)
 		return fd;
 	ret = bpm_pkg_read_member_fd(fd, "Beefile", NULL, package_dir,
@@ -631,8 +659,8 @@ static int print_package_upatches(const char *source, bool all)
 	if (!ret && ctx.len)
 		ret = write_complete(STDOUT_FILENO, ctx.list, ctx.len);
 	if (ret == -ENOENT)
-		pr_err("bpm info upatches: package %s does not include Beefile",
-		       source);
+		bpm_err("bpm info upatches: package %s does not include Beefile",
+			source);
 	xfree(beefile, beefile_len + 1);
 	xfree(ctx.list, ctx.cap);
 	close(fd);
@@ -651,9 +679,12 @@ static int print_package_upatch_data(const char *source, const char *member,
 
 	if (!bpm_archive_rel_ok(member) ||
 	    !str_skip_prefix(&base, "upatches/") || strchr(base, '/') ||
-	    bpm_upatch_member(base, strlen(base)) == BPM_UPATCH_OTHER)
+	    bpm_upatch_member(base, strlen(base)) == BPM_UPATCH_OTHER) {
+		bpm_err("bpm info data: %s is not a member upatches/<name>.upatch",
+			member);
 		return -EINVAL;
-	fd = package_source_open(source);
+	}
+	fd = package_source_open("bpm info data", source);
 	if (fd < 0)
 		return fd;
 	ret = bpm_pkg_read_member_fd(fd, "Beefile", NULL, package_dir,
@@ -661,8 +692,8 @@ static int print_package_upatch_data(const char *source, const char *member,
 				     4u * 1024u * 1024u);
 	if (ret) {
 		if (ret == -ENOENT)
-			pr_err("bpm info data: package %s does not include Beefile",
-			       source);
+			bpm_err("bpm info data: package %s does not include Beefile",
+				source);
 		goto out;
 	}
 	ret = bpm_pkg_read_member_fd(fd, member, package_dir, NULL, 0,
@@ -670,27 +701,27 @@ static int print_package_upatch_data(const char *source, const char *member,
 				     UPATCH_FILE_MAX);
 	if (ret) {
 		if (ret == -ENOENT)
-			pr_err("bpm info data: package %s has no member %s",
-			       source, member);
+			bpm_err("bpm info data: package %s has no member %s",
+				source, member);
 		goto out;
 	}
 	ret = upatch_open_memory(bytes, upatch_len, &u);
 	if (ret) {
-		pr_err("bpm info data: %s is not a valid upatch", member);
+		bpm_err("bpm info data: %s is not a valid upatch", member);
 		goto out;
 	}
 	if (upatch_is_unload(&u)) {
-		pr_err("bpm info data: %s is an unload directive", member);
+		bpm_err("bpm info data: %s is an unload directive", member);
 		ret = -EINVAL;
 		goto out;
 	}
 	ret = upatch_rodata_print(&u, member, json);
 	if (ret == -ENODATA)
-		pr_err("bpm info data: %s has no loader .rodata map data", member);
+		bpm_err("bpm info data: %s has no loader .rodata map data", member);
 	else if (ret == -ENOENT || ret == -EOPNOTSUPP)
-		pr_err("bpm info data: %s has no supported BTF .rodata data", member);
+		bpm_err("bpm info data: %s has no supported BTF .rodata data", member);
 	else if (ret == -EINVAL)
-		pr_err("bpm info data: cannot decode .rodata in %s", member);
+		bpm_err("bpm info data: cannot decode .rodata in %s", member);
 out:
 	upatch_close(&u);
 	xfree(beefile, beefile_len + 1);
@@ -821,8 +852,8 @@ undo:
  * installed is the one fingerprinted: the file named, or the cert.der of
  * a package, a download read in memory. *cap is what xfree() takes.
  */
-static int key_source_read(const char *source, __u8 **der, size_t *len,
-			   size_t *cap)
+static int key_source_read(const char *cmd, const char *source, __u8 **der,
+			   size_t *len, size_t *cap)
 {
 	size_t n = strlen(source);
 	int fd, ret;
@@ -833,7 +864,7 @@ static int key_source_read(const char *source, __u8 **der, size_t *len,
 		*cap = *len;
 		return ret;
 	}
-	fd = package_source_open(source);
+	fd = package_source_open(cmd, source);
 	if (fd < 0)
 		return fd;
 	ret = bpm_pkg_read_member_fd(fd, "cert.der", NULL, NULL, 0, der, len,
@@ -979,6 +1010,8 @@ static int repo_update_one(const char *name)
 	int ret = 0;
 
 	ret = load_source(name, &s);
+	if (ret == -ENOENT || ret == -EINVAL)
+		bpm_err("bpm repo update: %s is not a registered source", name);
 	if (ret)
 		return ret;
 	ret = bpm_oci_parse_endpoint(s.endpoint, &c);
@@ -1515,8 +1548,7 @@ static int bpm_register_remove(int argc, const char **argv,
 	if (ret != OPT_END)
 		return bpm_exit(ret);
 	if (image_config_active()) {
-		pr_err("image mode: change repository definitions and keys in "
-		       "a signed config image, then run `shirudo image update`");
+		bpm_err("bpm config register remove: in image mode the sources come from the signed config image; change them there, then run `shirudo image update`");
 		return 1;
 	}
 	if (source_path(name, p_conf, sizeof(p_conf)))
@@ -1525,11 +1557,11 @@ static int bpm_register_remove(int argc, const char **argv,
 		unlink(s.key_file);
 	if (unlink(p_conf)) {
 		if (errno == ENOENT)
-			pr_err("%s: %s is not a registered source", command,
-			       name);
+			bpm_err("%s: %s is not a registered source", command,
+				name);
 		else
-			pr_err("%s: remove %s: %s", command, p_conf,
-			       strerror(errno));
+			bpm_err("%s: remove %s: %s", command, p_conf,
+				strerror(errno));
 		return 1;
 	}
 	if (strsprintf(key, sizeof(key), "%s/%s.der", BPM_KEYS_DIR, name) >= 0)
@@ -1577,8 +1609,7 @@ static int bpm_register_add(int argc, const char **argv)
 	if (ret != OPT_END)
 		return bpm_exit(ret);
 	if (image_config_active()) {
-		pr_err("image mode: change repository definitions and keys in "
-		       "a signed config image, then run `shirudo image update`");
+		bpm_err("bpm config register add: in image mode the sources come from the signed config image; change them there, then run `shirudo image update`");
 		return 1;
 	}
 	key = values[REGISTER_ADD_CERT];
@@ -1604,7 +1635,7 @@ static int bpm_register_add(int argc, const char **argv)
 	    bpm_oci_parse_endpoint(s.endpoint, &probe) ||
 	    source_index_repository_valid(s.endpoint, s.index_repository) ||
 	    keys_read_der(key, &der, &len)) {
-		pr_err("bpm: register add requires a valid endpoint, index repository and --cert certificate");
+		bpm_err("bpm config register add: takes a source name, an oci:// endpoint with an index repository, and a --cert certificate that reads");
 		return EXIT_USAGE;
 	}
 	/*
@@ -1712,7 +1743,7 @@ static int tree_config_check(const struct bpm_tree_config *cfg)
 	    tree_service_url(cfg->endpoint, url, sizeof(url)))
 		return -EINVAL;
 	if (ca[0] && ca[0] != '/') {
-		pr_err("bpm tree sync: ca_file %s is not an absolute path", ca);
+		bpm_err("bpm tree sync: ca_file %s is not an absolute path", ca);
 		return -EINVAL;
 	}
 	return 0;
@@ -2210,23 +2241,23 @@ static void tree_sync_report_error(const char *phase,
 
 	if (ret > 0) {
 		if (op)
-			pr_err("bpm tree sync: phase=%s seq=%lld id=%s rc=%d "
-			       "(command status)", phase, (__s64)op->seq,
-			       op->id, ret);
+			bpm_err("bpm tree sync: phase=%s seq=%lld id=%s rc=%d "
+				"(command status)", phase, (__s64)op->seq,
+				op->id, ret);
 		else
-			pr_err("bpm tree sync: phase=%s rc=%d (command status)",
-			       phase, ret);
+			bpm_err("bpm tree sync: phase=%s rc=%d (command status)",
+				phase, ret);
 		return;
 	}
 	err = ret < 0 ? -ret : 0;
 
 	if (op)
-		pr_err("bpm tree sync: phase=%s seq=%lld id=%s rc=%d (%s)",
-		       phase, (__s64)op->seq, op->id, ret,
-		       err ? strerror(err) : "success");
+		bpm_err("bpm tree sync: phase=%s seq=%lld id=%s rc=%d (%s)",
+			phase, (__s64)op->seq, op->id, ret,
+			err ? strerror(err) : "success");
 	else
-		pr_err("bpm tree sync: phase=%s rc=%d (%s)", phase, ret,
-		       err ? strerror(err) : "success");
+		bpm_err("bpm tree sync: phase=%s rc=%d (%s)", phase, ret,
+			err ? strerror(err) : "success");
 }
 
 /*
@@ -2321,10 +2352,10 @@ static int tree_walk_back(struct tree_source *src,
 	while (!ret && succ->base_seq > last_seq) {
 		ret = tree_walk_within(succ->base_seq, last_seq);
 		if (ret) {
-			pr_err("bpm tree sync: the segment that starts after seq %lld is more than %d operations past seq %lld, where this node is",
-			       succ->base_seq,
-			       last_seq ? TREE_MAX_WALK_OPS : TREE_MAX_JOIN_OPS,
-			       last_seq);
+			bpm_err("bpm tree sync: the segment that starts after seq %lld is more than %d operations past seq %lld, where this node is",
+				succ->base_seq,
+				last_seq ? TREE_MAX_WALK_OPS : TREE_MAX_JOIN_OPS,
+				last_seq);
 			tree_sync_report_error("segment_walk", NULL, ret);
 			break;
 		}
@@ -2332,15 +2363,15 @@ static int tree_walk_back(struct tree_source *src,
 		ret = tree_fetch_checked(src, succ->segment_manifest_digest,
 					 &fetched[next], digest, sizeof(digest));
 		if (ret) {
-			pr_err("bpm tree sync: the sealed segment %s, which ends at seq %lld, cannot be fetched or does not verify",
-			       succ->segment_manifest_digest, succ->base_seq);
+			bpm_err("bpm tree sync: the sealed segment %s, which ends at seq %lld, cannot be fetched or does not verify",
+				succ->segment_manifest_digest, succ->base_seq);
 			tree_sync_report_error("segment_fetch", NULL, ret);
 			break;
 		}
 		ret = tree_segment_precedes(&fetched[next], digest, succ);
 		if (ret) {
-			pr_err("bpm tree sync: the sealed segment %s is not the one before the segment that starts after seq %lld",
-			       succ->segment_manifest_digest, succ->base_seq);
+			bpm_err("bpm tree sync: the sealed segment %s is not the one before the segment that starts after seq %lld",
+				succ->segment_manifest_digest, succ->base_seq);
 			tree_sync_report_error("segment_chain", NULL, ret);
 			break;
 		}
@@ -2387,8 +2418,8 @@ static int tree_history_check(const struct tree_publication *pub,
 	if (!ret && memcmp(node, doc, sizeof(doc)))
 		ret = -EKEYREJECTED;
 	if (ret) {
-		pr_err("bpm tree sync: the segment that starts after seq %lld does not start from this node's history there",
-		       pub->base_seq);
+		bpm_err("bpm tree sync: the segment that starts after seq %lld does not start from this node's history there",
+			pub->base_seq);
 		tree_sync_report_error("history_base", NULL, ret);
 		return ret;
 	}
@@ -2396,8 +2427,8 @@ static int tree_history_check(const struct tree_publication *pub,
 	if (!ret && memcmp(sync->history_root, doc, sizeof(doc)))
 		ret = -EKEYREJECTED;
 	if (ret) {
-		pr_err("bpm tree sync: the operations of the publication up to seq %lld are not the ones this node processed",
-		       last_seq);
+		bpm_err("bpm tree sync: the operations of the publication up to seq %lld are not the ones this node processed",
+			last_seq);
 		tree_sync_report_error("history_prefix", NULL, ret);
 	}
 	return ret;
@@ -2512,7 +2543,8 @@ static int tree_apply_operations(struct tree_sync *sync,
 			skipped_module = true;
 			ret = 0;
 			sync->module_skipped++;
-			pr_warn("bpm tree: skipped %s: module not loaded", op->id);
+			pr_warn("bpm tree sync: skipped %s: its module is not loaded",
+				op->id);
 		}
 		if (ret) {
 			tree_sync_report_error("upatch_install", op, ret);
@@ -2580,8 +2612,8 @@ static int tree_apply_segment(struct tree_sync *sync,
 				       manifest_digest);
 	if (ret) {
 		ret = ret < 0 ? ret : -ERANGE;
-		pr_err("bpm tree sync: the segment %s does not follow seq %lld, where this node is",
-		       manifest_digest, sync->state.last_seq);
+		bpm_err("bpm tree sync: the segment %s does not follow seq %lld, where this node is",
+			manifest_digest, sync->state.last_seq);
 		tree_sync_report_error("segment_chain", NULL, ret);
 		return ret;
 	}
@@ -2624,8 +2656,8 @@ static int tree_walk_segment(struct tree_source *src,
 		     memcmp(got, seg->manifest_digest, sizeof(got))))
 		ret = -ERANGE;
 	if (ret) {
-		pr_err("bpm tree sync: the sealed segment %s, which ends at seq %lld, cannot be fetched again or has changed",
-		       want, seg->head_seq);
+		bpm_err("bpm tree sync: the sealed segment %s, which ends at seq %lld, cannot be fetched again or has changed",
+			want, seg->head_seq);
 		tree_sync_report_error("segment_fetch", NULL, ret);
 	}
 	return ret;
@@ -2677,8 +2709,8 @@ static int tree_expected_check(const struct tree_publication *pub,
 	int ret = tree_publication_expected(pub, cfg->tree_id);
 
 	if (ret)
-		pr_err("bpm tree sync: the publication is of tree %s, the subscription names %s",
-		       pub->tree_id, cfg->tree_id);
+		bpm_err("bpm tree sync: the publication is of tree %s, the subscription names %s",
+			pub->tree_id, cfg->tree_id);
 	return ret;
 }
 
@@ -2821,8 +2853,8 @@ static int cmd_bpm_tree_sync(const struct bpm_tree_config *cfg, bool dry_run,
 			cfg->reference);
 	ret = tree_rejoin_check(&pub);
 	if (ret) {
-		pr_err("bpm tree sync: the node left tree %s at a later generation or cursor than this publication holds",
-		       pub.tree_id);
+		bpm_err("bpm tree sync: the node left tree %s at a later generation or cursor than this publication holds",
+			pub.tree_id);
 		tree_sync_report_error("tree_rejoin", NULL, ret);
 		goto out;
 	}
@@ -2940,8 +2972,8 @@ static int package_rollback(const struct bpm_state_entry *old,
 	if (!ret)
 		ret = package_resume_rollback(old, next, undo);
 	if (ret)
-		pr_err("bpm: rollback of %s %s is pending: %s",
-		       next->name, next->version, strerror(-ret));
+		bpm_err("bpm: rollback of %s %s is pending: %s",
+			next->name, next->version, strerror(-ret));
 	return error;
 }
 
@@ -3105,8 +3137,8 @@ static int bpm_needs_enforcement(const char *action)
 		return 0;
 	if (ret < 0)
 		return bpm_fail(action, ret);
-	pr_err("bpm %s: enforcement is not active; run shirudo init first",
-	       action);
+	bpm_err("bpm %s: enforcement is not active; run `shirudo init` first",
+		action);
 	return 1;
 }
 
@@ -3188,7 +3220,7 @@ static int cmd_bpm_key(int argc, const char **argv)
 	const char *sub, *source;
 	struct opt_parser p;
 	__u8 *der = NULL;
-	char hex[65];
+	char hex[65], label[32];
 	int ret;
 
 	if (argc < 2 || is_help(argv[1])) {
@@ -3227,13 +3259,14 @@ static int cmd_bpm_key(int argc, const char **argv)
 	if (ret != OPT_END)
 		return bpm_exit(ret);
 	if (!strcmp(sub, "add") && image_config_active()) {
-		pr_err("image mode: add vouched BPF signers to the signed "
-		       "config selected for boot and reboot to enroll them");
+		bpm_err("bpm key add: in image mode, add vouched BPF signers to the signed config selected for boot, then reboot to enroll them");
 		return 1;
 	}
 	if (curl_global_init(CURL_GLOBAL_DEFAULT) != CURLE_OK)
 		return bpm_fail("initialize curl", -EIO);
-	ret = key_source_read(source, &der, &len, &cap);
+	if (strsprintf(label, sizeof(label), "bpm key %s", sub) < 0)
+		return bpm_fail("key", -ENAMETOOLONG);
+	ret = key_source_read(label, source, &der, &len, &cap);
 	if (!ret) {
 		/*
 		 * add installs what a trusted set takes: a DER certificate
@@ -3747,8 +3780,8 @@ static int tree_leave_item_of(const char *file, struct tree_leave_item *item,
 		xfree(blob, len + 1);
 	}
 	if (ret < 0)
-		pr_err("bpm tree sync: cannot tell whether cached artifact %s "
-		       "is loaded: %s", path, strerror(-ret));
+		bpm_err("bpm tree sync: cannot tell whether cached artifact %s is loaded: %s",
+			path, strerror(-ret));
 	return ret;
 }
 
@@ -4203,8 +4236,8 @@ static int tree_leave_check(const struct bpm_tree_config *cfg,
 	/* A config that names the tree is signed; a service's answer is not. */
 	if (!ret && cfg->answer == TREE_ASSIGNED &&
 	    !tree_publication_accepts(&pub, state->tree_id)) {
-		pr_err("bpm tree sync: tree %s does not accept nodes from tree %s",
-		       pub.tree_id, state->tree_id);
+		bpm_err("bpm tree sync: tree %s does not accept nodes from tree %s",
+			pub.tree_id, state->tree_id);
 		ret = -EPERM;
 	}
 	if (!ret)
@@ -4264,8 +4297,8 @@ static int tree_leave(const struct bpm_tree_config *cfg,
 
 	ret = tree_leave_check(cfg, state, &first);
 	if (ret) {
-		pr_err("bpm tree sync: the node follows tree %s and cannot join tree %s; it stays",
-		       state->tree_id, cfg->tree_id);
+		bpm_err("bpm tree sync: the node follows tree %s and cannot join tree %s; it stays",
+			state->tree_id, cfg->tree_id);
 		tree_sync_report_error("leave_check", NULL, ret);
 		return ret;
 	}
@@ -4276,8 +4309,8 @@ static int tree_leave(const struct bpm_tree_config *cfg,
 	}
 	ret = tree_leave_scan(dry_run);
 	if (ret) {
-		pr_err("bpm tree sync: cannot tell what tree %s loaded; the node stays on it",
-		       state->tree_id);
+		bpm_err("bpm tree sync: cannot tell what tree %s loaded; the node stays on it",
+			state->tree_id);
 		tree_sync_report_error("leave_unload", NULL, ret);
 		return ret;
 	}
@@ -4371,21 +4404,21 @@ static int tree_tenant_token(char token[TENANT_TOKEN_SIZE])
 
 	ret = config_load(&cfg);
 	if (ret) {
-		pr_err("bpm tree sync: settings: %s", strerror(-ret));
+		bpm_err("bpm tree sync: settings: %s", strerror(-ret));
 		return ret;
 	}
 	if (!cfg.tenant_valid || !cfg.tenant_token_file[0]) {
-		pr_err("bpm tree sync: tenant.token_file is %s; a tree service answers a node only with its tenant's token",
-		       cfg.tenant_valid ? "not set" : "invalid");
+		bpm_err("bpm tree sync: tenant.token_file is %s; a tree service answers a node only with its tenant's token",
+			cfg.tenant_valid ? "not set" : "invalid");
 		return -EINVAL;
 	}
 	ret = tenant_token_read(cfg.tenant_token_file, token);
 	if (ret)
-		pr_err("bpm tree sync: tenant.token_file %s cannot be read%s: %s",
-		       cfg.tenant_token_file,
-		       image_config_active() ? " from the config image" : "",
-		       ret == -EINVAL ? "it holds no tenant token" :
-		       strerror(-ret));
+		bpm_err("bpm tree sync: tenant.token_file %s cannot be read%s: %s",
+			cfg.tenant_token_file,
+			image_config_active() ? " from the config image" : "",
+			ret == -EINVAL ? "it holds no tenant token" :
+			strerror(-ret));
 	return ret;
 }
 
@@ -4425,7 +4458,7 @@ static int tree_assignment_query(const char *url, struct tls_ca *ca,
 	memzero_explicit(query, sizeof(query));
 	tls_ca_cleanup(ca);
 	if (!ret && reply.status != 200) {
-		pr_err("bpm tree sync: %s answered HTTP %d", url, reply.status);
+		bpm_err("bpm tree sync: %s answered HTTP %d", url, reply.status);
 		ret = -EPROTO;
 	}
 	if (ret) {
@@ -4455,9 +4488,9 @@ static int tree_assignment_ask(const char *url, const char *ca_file,
 		return tree_assignment_query(url, NULL, out);
 	ret = keys_read_authority(ca_file, &authority);
 	if (ret) {
-		pr_err("bpm tree sync: ca_file %s cannot be read%s: %s", ca_file,
-		       image_config_active() ? " from the config image" : "",
-		       strerror(-ret));
+		bpm_err("bpm tree sync: ca_file %s cannot be read%s: %s", ca_file,
+			image_config_active() ? " from the config image" : "",
+			strerror(-ret));
 		return ret;
 	}
 	ret = tree_assignment_query(url, &ca, out);
@@ -4600,8 +4633,8 @@ static int bpm_tree_cmd(int argc, const char **argv)
 
 		ret = bpm_pending_read(&entry, &phase);
 		if (ret > 0) {
-			pr_err("bpm tree sync: %s has a pending package change; retry a package command first",
-			       entry.name);
+			bpm_err("bpm tree sync: %s has a pending package change; retry a package command first",
+				entry.name);
 			ret = -EINPROGRESS;
 		}
 	}
@@ -4669,6 +4702,8 @@ static int bpm_repo_cmd(int argc, const char **argv)
 		while (d && (entry = readdir(d))) {
 			size_t len = strlen(entry->d_name);
 			char source[BPM_MAX_NAME];
+			bool said = bpm_said;
+			int err;
 
 			if (!name_has_suffix(entry->d_name, len, ".conf"))
 				continue;
@@ -4677,7 +4712,13 @@ static int bpm_repo_cmd(int argc, const char **argv)
 				ret = -ENAMETOOLONG;
 				continue;
 			}
-			if (repo_update_one(source))
+			bpm_said = false;
+			err = repo_update_one(source);
+			if (err && !bpm_said)
+				bpm_err("bpm repo update: source %s: %s", source,
+					strerror(-err));
+			bpm_said = bpm_said || said;
+			if (err)
 				ret = -EIO;
 		}
 		if (d)
@@ -4793,8 +4834,10 @@ static int bpm_uninstall_cmd(int argc, const char **argv)
 	ret = bpm_args(&p, NULL, &package, 1, 1, "<package>", &n);
 	if (ret != OPT_END)
 		return bpm_exit(ret);
-	if (!bpm_name_ok(package))
-		return bpm_fail("uninstall", -EINVAL);
+	if (!bpm_name_ok(package)) {
+		bpm_err("bpm uninstall: %s is not a package name", package);
+		return 1;
+	}
 	ret = bpm_needs_enforcement("uninstall");
 	if (ret)
 		return ret;

@@ -155,6 +155,7 @@ PY
 test_expect_success 'a reference that holds a publication is refused' '
 	refused 1 "$TREE:stable already holds tree empty" "$TREE" \
 		--tree-id empty --keys-dir "$WORK/keys" &&
+	[ "$(wc -l <"$WORK/err")" -eq 1 ] &&
 	refused 1 "$TREE:stable already holds tree empty" "$TREE" \
 		--tree-id another --keys-dir "$WORK/keys" &&
 	refused 1 "cannot read the publication at $TREE:stable" "$TREE" \

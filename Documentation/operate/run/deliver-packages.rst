@@ -91,11 +91,13 @@ system have no effect while a config image is active.
      - ``bpm install``, ``bpm upgrade``, ``bpm uninstall``
 
 While a config image is active, the target refuses local changes to
-these inputs. ``bpm config register add``, ``remove`` and ``rm`` exit 1
-with ``image mode: change repository definitions and keys in a signed
-config image, then run `shirudo image update```. ``bpm key add`` exits 1
-with ``image mode: add vouched BPF signers to the signed config selected
-for boot and reboot to enroll them``.
+these inputs. ``bpm config register add`` exits 1 with ``bpm config
+register add: in image mode the sources come from the signed config
+image; change them there, then run `shirudo image update```, and
+``remove`` and ``rm`` with the same message under their own name.
+``bpm key add`` exits 1 with ``bpm key add: in image mode, add vouched
+BPF signers to the signed config selected for boot, then reboot to
+enroll them``.
 
 systemd reads ``/etc/shirudo/bpm/environment`` for the two package
 services. The file can set registry credentials (``BPM_OCI_USERNAME``
