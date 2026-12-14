@@ -196,7 +196,7 @@ int kernel_abi_validate_btf(const struct btf *btf,
 				"struct bpf_prog_aux.sig.verdict must have type u8");
 	if (btf__find_by_name_kind(btf, "bpf_lsm_tpm_command", BTF_KIND_FUNC) < 0)
 		return abi_fail(detail, detail_sz,
-				"tpm_command LSM hook is missing; boot a Shirudo-patched kernel");
+				"tpm_command LSM hook is missing; boot a shirudo-patched kernel");
 
 	return 0;
 }
