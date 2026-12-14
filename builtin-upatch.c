@@ -3468,23 +3468,6 @@ static int wipe_dir_flat(const char *dir)
 	return 0;
 }
 
-/*
- * 1 when the upatch has its pin directory, loaded or part way there, 0
- * when it has none, otherwise -errno: a pin directory that cannot be
- * looked at may hold a link, so it is never taken for none.
- */
-static int upatch_pinned(const char *name)
-{
-	char dir[PATH_MAX];
-	struct stat st;
-
-	if (upatch_pin_path(dir, sizeof(dir), name, NULL))
-		return -ENAMETOOLONG;
-	if (stat(dir, &st) == 0)
-		return 1;
-	return errno == ENOENT ? 0 : -errno;
-}
-
 /* Unlinking the link pin drops its last reference, which detaches. */
 static int remove_pin_dir(const char *name)
 {

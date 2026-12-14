@@ -183,6 +183,7 @@ static void absent_upatch_has_no_pins(void)
 		  -ENOENT);
 	EXPECT_FALSE(pins.has_link);
 	EXPECT_EQ(upatch_loaded_pins("shirudo-unit-no-such-upatch"), 0);
+	EXPECT_EQ(upatch_pinned("shirudo-unit-no-such-upatch"), 0);
 }
 
 static void xdp_program_pins_have_one_name(void)

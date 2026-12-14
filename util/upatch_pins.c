@@ -10,6 +10,7 @@
 #include <limits.h>
 #include <stdint.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <sys/xattr.h>
 #include <unistd.h>
 
@@ -116,6 +117,18 @@ int upatch_loaded_pins(const char *name)
 	if (ret)
 		return ret;
 	return upatch_pins_loaded(&pins);
+}
+
+int upatch_pinned(const char *name)
+{
+	char dir[PATH_MAX];
+	struct stat st;
+
+	if (upatch_pin_path(dir, sizeof(dir), name, NULL))
+		return -ENAMETOOLONG;
+	if (stat(dir, &st) == 0)
+		return 1;
+	return errno == ENOENT ? 0 : -errno;
 }
 
 int upatch_each_link(const char *name,

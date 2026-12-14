@@ -43,6 +43,13 @@ int upatch_pins_read(const char *name, struct upatch_pins *out);
 int upatch_loaded_pins(const char *name);
 
 /*
+ * 1 when the upatch has its pin directory, loaded or part way there, 0
+ * when it has none, otherwise -errno: a pin directory that cannot be
+ * looked at may hold a link, so it is never taken for none.
+ */
+int upatch_pinned(const char *name);
+
+/*
  * Calls cb for each link_<n> pin, in directory order, and stops at the
  * first nonzero return, which it returns; -errno when a read of the
  * directory fails.
