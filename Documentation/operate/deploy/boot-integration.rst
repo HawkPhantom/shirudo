@@ -466,7 +466,7 @@ the command starts:
 .. code-block:: console
 
    target# /usr/bin/shirudo status
-   shirudo: image state: Permission denied
+   status: image state: Permission denied
 
 The exit status is 1. No wrapper ships for interactive use. Define an
 alias in your root shell:

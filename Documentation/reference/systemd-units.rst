@@ -166,7 +166,7 @@ For a dynamic binary the drop-in starts the image's own ELF interpreter:
 The generator writes this drop-in for ``shirudo.service`` only. The
 keepalive, reconcile, map-export, repository-update and tree-sync services run
 ``@bindir@/shirudo``. On a target that enforces, a shirudo binary outside
-the runtime image is refused with ``shirudo: image state: Permission
+the runtime image is refused with ``<command>: image state: Permission
 denied`` and exit status 1, so each of these services needs its own
 drop-in whose ``ExecStart=`` runs the runtime image's binary. See
 :doc:`/operate/deploy/boot-integration`.

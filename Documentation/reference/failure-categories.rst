@@ -319,7 +319,7 @@ Refusals before a command runs
 
 On an enforcing target every command except ``init``, ``genkey``,
 ``build``, ``help``, ``version``, ``image build`` and ``image verify``
-passes a gate first. A refusal prints ``shirudo: image state:
+passes a gate first. A refusal prints ``<command>: image state:
 <strerror>``, or names the option it refuses, and exits 1.
 
 .. list-table::
@@ -331,20 +331,20 @@ passes a gate first. A refusal prints ``shirudo: image state:
    * - ``<command>: <option> is refused on a target, which takes keys
        and TPM settings only from its authenticated images``
      - An argument starts with ``--keys-dir``, ``--cert`` or ``--tcti``.
-   * - ``shirudo: image state: Operation not permitted``
+   * - ``<command>: image state: Operation not permitted``
      - A forbidden environment variable is set (see
        :doc:`/reference/environment`).
-   * - ``shirudo: image state: Permission denied``
+   * - ``<command>: image state: Permission denied``
      - The binary is not the runtime binary, so the LSM refuses it access
        to the frozen record.
-   * - ``shirudo: image state: Operation now in progress``
+   * - ``<command>: image state: Operation now in progress``
      - A config activation is pending. Only ``status`` and ``image`` run
        until the next boot.
-   * - ``shirudo: image state: Structure needs cleaning``,
+   * - ``<command>: image state: Structure needs cleaning``,
        ``Stale file handle`` or ``Key was rejected by service``
      - The config activation record or the mounted config cannot be
        verified. Only ``status`` and ``image`` run.
-   * - ``shirudo: image state: Protocol error``
+   * - ``<command>: image state: Protocol error``
      - A frozen record exists but enforcement is not active.
 
 Exit status

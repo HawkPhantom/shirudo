@@ -250,7 +250,7 @@ not run at all and nothing reports an error.
        steps 8 and 9: mounting the runtime image, or checking the
        activation record and verifying the config again.
      - Enforcement is on. Depending on the step, the runtime binary is
-       missing, commands fail with ``shirudo: image state: <error>``, or
+       missing, commands fail with ``<command>: image state: <error>``, or
        ``status`` reports a config condition that does not belong to
        this boot.
      - Keep the journal, fix the cause and reboot. When the journal does
@@ -263,7 +263,7 @@ not run at all and nothing reports an error.
        ``status`` reports ``reboot-pending``, and until step 13 binds the
        register ``ChainIntact`` and ``TpmMeasured`` warn that none is
        bound. Commands other than ``status`` and ``image status`` fail
-       with ``shirudo: image state: Operation now in progress``,
+       with ``<command>: image state: Operation now in progress``,
        attestation included.
      - Fix the cause and reboot. A reboot without a fix fails at the
        same step.

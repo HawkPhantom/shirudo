@@ -54,7 +54,7 @@ Before you begin
   detail. Look the verdict up under `Status verdicts`_. ``status`` exits
   0 whatever the verdict unless you pass ``--check``, so read the
   ``Status`` line, not the exit status. If ``status`` itself prints
-  ``shirudo: image state:``, start from that message under `Commands
+  ``<command>: image state:``, start from that message under `Commands
   refused before they run`_.
 - Every message shirudo prints also goes to the journal under the
   identifier ``shirudo``. Read the messages of this boot, and the two
@@ -73,16 +73,17 @@ Commands refused before they run
 --------------------------------
 
 On a production target every target command except ``init`` first
-checks its runtime authority, the TPM and the config activation. A refusal prints ``shirudo: image state:`` and the error,
-and the command exits 1 without doing anything.
+checks its runtime authority, the TPM and the config activation. A
+refusal prints ``<command>: image state:`` and the error, and the
+command exits 1 without doing anything.
 
-``shirudo: image state: Permission denied``
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+``<command>: image state: Permission denied``
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. code-block:: console
 
    target# /usr/local/bin/shirudo status
-   shirudo: image state: Permission denied
+   status: image state: Permission denied
 
 Meaning
    The command has no runtime authority, or the TPM is not the one
@@ -117,8 +118,8 @@ Meaning
 Action
    - Drop the option, or run the command on the operator host.
 
-``shirudo: image state: Operation not permitted``
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+``<command>: image state: Operation not permitted``
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Meaning
    The environment carries a setting that a production target takes
@@ -137,8 +138,8 @@ Action
      environment file of the unit: ``/etc/shirudo/map-export.env`` or
      ``/etc/shirudo/bpm/environment``.
 
-``shirudo: image state: Operation now in progress``
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+``<command>: image state: Operation now in progress``
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Meaning
    A config activation is pending until the next reboot. Only
@@ -157,8 +158,8 @@ Action
    Reboot. Nothing clears the pending state within the boot. See
    :ref:`status-reboot-pending`.
 
-``shirudo: image state: Structure needs cleaning``
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+``<command>: image state: Structure needs cleaning``
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Meaning
    The config PCR, the activation records and the mounted config
@@ -192,7 +193,7 @@ Meaning
    or ``bpm upgrade``, after one second. After 30 seconds it gives up
    with ``<command>: another shirudo command still holds the config
    operation lock /var/lib/shirudo/config-update/lock after 30 seconds``
-   and ``shirudo: image state: Resource temporarily unavailable``.
+   and ``<command>: image state: Resource temporarily unavailable``.
 
 Causes
    A long command runs, typically a timer service: a package update or

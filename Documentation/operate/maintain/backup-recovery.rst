@@ -151,7 +151,7 @@ Find the state from what the target shows, then follow its section.
      - State
      - Way out
    * - ``reboot-pending``, ``Pending: yes`` from ``image status``, and
-       ``shirudo: image state: Operation now in progress`` from other
+       ``<command>: image state: Operation now in progress`` from other
        commands
      - `A config activation is pending`_
      - Reboot.
@@ -165,7 +165,7 @@ Find the state from what the target shows, then follow its section.
        For a uprobe on an upgraded binary, install the previous build
        and reboot. If nothing loads it, decommission.
    * - ``tampered`` with ``the config activation record does not belong
-       to this TPM boot``, and ``shirudo: image state: Stale file
+       to this TPM boot``, and ``<command>: image state: Stale file
        handle``
      - `TPM reset or restarted without a reboot`_
      - Reboot if you know the TPM was reset; otherwise handle an
@@ -179,7 +179,7 @@ Symptoms:
 - ``shirudo status`` reports ``reboot-pending`` with the reason ``a
   config activation is pending until the next reboot``.
 - ``shirudo image status`` prints ``Pending: yes``.
-- Every other command prints ``shirudo: image state: Operation now in
+- Every other command prints ``<command>: image state: Operation now in
   progress`` and exits 1.
 
 Cause: ``shirudo image update`` stopped after it saved the pending
@@ -253,7 +253,7 @@ Symptoms:
 - The journal shows ``boot-restore: failed to apply <file>`` before the
   ``init`` lines above.
 - ``shirudo status`` reports ``reboot-pending``, and commands other than
-  ``status`` and ``image status`` fail with ``shirudo: image state:
+  ``status`` and ``image status`` fail with ``<command>: image state:
   Operation now in progress``.
 
 Cause: ``init`` restores the archive in name order and stops at the
@@ -326,7 +326,7 @@ The activation journal records the TPM's reset count, which only a TPM
 reset or ``TPM2_Clear`` changes. When it changes while the system runs:
 
 - Every command that reads target state, except ``status`` and
-  ``image``, prints ``shirudo: image state: Stale file handle`` and
+  ``image``, prints ``<command>: image state: Stale file handle`` and
   exits 1. ``init``, ``genkey``, ``build``, ``help`` and ``version``
   skip that check.
 - ``shirudo status`` reports ``tampered`` with the reason ``the selected
@@ -335,7 +335,7 @@ reset or ``TPM2_Clear`` changes. When it changes while the system runs:
 - The register can be gone, which ``ChainIntact`` reports as a warning.
 
 A TPM restart, as a resume from hibernation does, keeps the reset count
-but clears the config PCR and the register: commands print ``shirudo:
+but clears the config PCR and the register: commands print ``<command>:
 image state: Structure needs cleaning``, and ``ConfigActive`` reads
 ``the config PCR, activation records and mounted config disagree``. A
 resume from suspend to RAM keeps both, and the target runs on; a config

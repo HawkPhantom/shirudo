@@ -116,8 +116,8 @@ Preserve the evidence
 
    When the config cannot be verified or its activation is pending,
    every command but ``status`` and ``image status`` refuses,
-   ``attest`` included, with ``shirudo: image state:`` and the reason. The TPM cannot certify this
-   boot's state then. Keep what steps 2 to 4 saved and go to
+   ``attest`` included, with ``<command>: image state:`` and the reason.
+   The TPM cannot certify this boot's state then. Keep what steps 2 to 4 saved and go to
    `After the investigation`_.
 
 7. Copy ``status.json`` and the ``evidence`` directory to the operator
@@ -188,7 +188,7 @@ Read the result
      - The evidence is not this TPM's answer to your request.
      - Treat the target and the path you collected it on as
        compromised.
-   * - ``attest`` refused with ``shirudo: image state:``
+   * - ``attest`` refused with ``<command>: image state:``
      - The config PCR, the activation records and the mounted config
        disagree, or an activation is pending.
      - Keep ``status.json``, the config activation records and the

@@ -1176,7 +1176,7 @@ static bool refuse_operator_option(const char *command, int argc,
 	return false;
 }
 
-int image_enter(const char *command, int argc, const char **argv)
+static int image_gate(const char *command, int argc, const char **argv)
 {
 	const char *sub = argc > 1 && argv[1][0] != '-' ? argv[1] : NULL;
 	struct identity identity;
@@ -1222,6 +1222,16 @@ int image_enter(const char *command, int argc, const char **argv)
 	     ret == -EKEYREJECTED))
 		return status_config(ret);
 	return ret;
+}
+
+int image_enter(const char *command, int argc, const char **argv)
+{
+	int ret = image_gate(command, argc, argv);
+
+	if (ret >= 0)
+		return ret;
+	pr_err("%s: image state: %s", update_command(&image), strerror(-ret));
+	return 1;
 }
 
 int image_config_state(__u8 root[32])

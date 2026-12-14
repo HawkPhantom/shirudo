@@ -177,7 +177,7 @@ Boot a test target
    .. code-block:: console
 
       target# /usr/local/bin/shirudo status
-      shirudo: image state: Permission denied
+      status: image state: Permission denied
 
    On a target, the trusted ``shirudo`` is the binary on the runtime image,
    ``/run/shirudo/runtime/usr/bin/shirudo``, and the test VM wraps it as

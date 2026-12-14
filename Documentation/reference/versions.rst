@@ -202,7 +202,7 @@ State the target keeps for itself:
    * - Config activation records under ``/var/lib/shirudo/config-update``
      - 1
      - Refused as malformed (``EBADMSG``). The active config can then
-       not be verified, and commands stop with ``shirudo: image state:``
+       not be verified, and commands stop with ``<command>: image state:``
        and the error.
    * - ``state.json`` and ``pending.json`` of the upatch tree and the
        lines of its ``outcomes``
@@ -249,7 +249,7 @@ target on builds of the same commit.
        map and the tamper and integrity counters that the initrd's
        ``init`` pinned and refuses maps whose layout differs from its
        own: a different identity layout stops every command with
-       ``shirudo: image state: Protocol error``.
+       ``<command>: image state: Protocol error``.
    * - Operator artifacts on a target of another build
      - Load when a key the target trusts signed them, the container and
        section versions match, and the target kernel accepts the signed

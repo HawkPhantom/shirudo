@@ -20,8 +20,9 @@ int image_boot_keys_close(void);
 int image_boot(void);
 int image_boot_complete(void);
 /*
- * 0 when the command may run, 1 when it named an option a target refuses
- * and the refusal is printed, or a negative errno for the caller to print.
+ * 0 when the command may run, or 1 when it may not and the reason is
+ * printed under the command's name: an option a target refuses, or what
+ * the runtime authority, the TPM or the config activation failed with.
  */
 int image_enter(const char *command, int argc, const char **argv);
 void image_leave(void);

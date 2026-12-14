@@ -184,7 +184,7 @@ command runs:
 .. code-block:: console
 
    target# /usr/local/bin/shirudo status
-   shirudo: image state: Permission denied
+   status: image state: Permission denied
 
 The drop-in that ``shirudo-gen-runtime --unit-output`` writes changes
 ``shirudo.service`` only. The other shipped services run the
@@ -217,7 +217,7 @@ state of the target:
   consistent with its records. While an activation is pending or cannot
   be verified, only ``status`` runs.
 
-A refusal prints ``shirudo: image state: <error>`` and exits with 1.
+A refusal prints ``<command>: image state: <error>`` and exits with 1.
 
 Operator helper
 ~~~~~~~~~~~~~~~

@@ -147,7 +147,7 @@ Bootstrap rules:
 ``init`` reports a refused bootstrap file with ``init: authenticated
 image settings: <error>`` or, for the runtime bootstrap in the initrd,
 ``image: load runtime config: <error>``, and exits with status 1.
-Every other command fails with ``shirudo: image state: <error>`` and exit
+Every other command fails with ``<command>: image state: <error>`` and exit
 status 1.
 
 Settings

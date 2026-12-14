@@ -75,8 +75,8 @@ def isolated(root, command):
         ("verified runtime bind prerequisite", ctypes.get_errno())
     assert not pathlib.Path(root + "/run/shirudo/bpffs").exists()
     for arguments, expected in ((["init"], b"authenticated image settings"),
-                                (["status"], b"image state"),
-                                (["image", "status"], b"image state")):
+                                (["status"], b"status: image state"),
+                                (["image", "status"], b"image status: image state")):
         result = chroot_run(root, command, arguments)
         assert result.returncode > 0, (arguments, result.returncode, result.stderr)
         assert expected in result.stderr, (arguments, result.stderr)

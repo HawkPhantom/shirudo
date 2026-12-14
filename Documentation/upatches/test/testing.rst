@@ -63,7 +63,7 @@ Boot the test VM
    image, and only a process started from that image has shirudo's runtime
    authority. The plain ``shirudo`` in the VM, ``/usr/local/bin/shirudo``,
    is the same binary outside the runtime image. Every command of it that
-   reads shirudo's state stops with ``shirudo: image state: Permission
+   reads shirudo's state stops with ``<command>: image state: Permission
    denied``.
 
 Get the upatch into the VM

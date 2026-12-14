@@ -791,7 +791,7 @@ The detail of ``ConfigActive`` names the cause:
   records select.
 
 In each of the config states every command except ``status`` and
-``image status`` refuses with ``shirudo: image state:`` and the error,
+``image status`` refuses with ``<command>: image state:`` and the error,
 see :doc:`/operate/troubleshoot/troubleshooting`.
 
 For every reason, do not retry anything and do not reboot first: the
@@ -842,7 +842,7 @@ pending selection, and when ``init`` fails after it recorded this boot's
 config measurement, while restoring the archived upatches or binding the
 register. In the second case ``ChainIntact`` and ``TpmMeasured`` also
 show ``WARN``. Every command except ``status`` and ``image status``
-refuses with ``shirudo: image state: Operation now in progress`` until
+refuses with ``<command>: image state: Operation now in progress`` until
 the next boot.
 A re-run of ``init`` refuses too. shirudo never reboots the target on
 its own.
@@ -968,7 +968,7 @@ build`` above: the sync loads it once that binary is back.
 The reason ``no TPM answered`` means the TPM stopped answering while
 ``status`` ran. On a production target every command first checks that
 the TPM is the one ``init`` bound, so a TPM that does not answer at all
-makes ``status`` itself fail with ``shirudo: image state:``.
+makes ``status`` itself fail with ``status: image state:``.
 
 .. _status-tamper-counters:
 
@@ -1174,7 +1174,7 @@ the binary is refused before it reads anything:
 .. code-block:: console
 
    target# /usr/local/bin/shirudo status
-   shirudo: image state: Permission denied
+   status: image state: Permission denied
 
 It exits 1. The refusal also shows as one more ``ObjGet`` count, because
 the copy tried to open the identity pin. A monitoring agent that reports

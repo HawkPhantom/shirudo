@@ -766,14 +766,9 @@ static bool attest_unentered;
 
 static int attest_enter(int argc, const char **argv)
 {
-	int ret;
-
 	if (attest_unentered)
 		return 0;
-	ret = image_enter("attest", argc, argv);
-	if (ret < 0)
-		pr_err("shirudo: image state: %s", strerror(-ret));
-	return ret;
+	return image_enter("attest", argc, argv);
 }
 
 /* How a message names a file, which is standard input for "-". */

@@ -200,9 +200,6 @@ int main(int argc, const char **argv)
 	ret = strcmp(c->name, "attest") ?
 	      image_enter(c->name, argc - 1, argv + 1) : 0;
 	if (ret) {
-		if (ret < 0)
-			fprintf(stderr, "shirudo: image state: %s\n",
-				strerror(-ret));
 		image_leave();
 		return 1;
 	}

@@ -35,6 +35,6 @@ test_expect_success 'a command reads the config from the root of its mount' '
 '
 test_expect_success 'and refuses a directory of the image bound in its place' '
 	! unshare -m sh "$W/run.sh" "$SUB" &&
-	grep -q "image state: Structure needs cleaning" "$W/out"
+	grep -qx "upatch list: image state: Structure needs cleaning" "$W/out"
 '
 test_done
