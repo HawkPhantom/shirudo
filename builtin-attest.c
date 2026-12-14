@@ -363,82 +363,79 @@ static int apply_event(const char *spec, __u8 chain[32])
 	return chain_fold(chain, event) ? -EIO : 0;
 }
 
-struct predict_out {
+struct predict {
+	struct members	m;
+	__u8		cert_shas[KEYS_MAX][32];
+	size_t		n_certs;
+	__u8		tree_root[32];
+	const char	*events[EVENTS_MAX];
+	size_t		n_events;
+	__u8		bind[2][32];
+	bool		have_bind[2];
+	__u8		writer_public[TPM_NV_RSA_BYTES];
+	bool		have_writer;
 	bool		json;
-	struct json_emit e;
 };
 
-static void predict_kv(struct predict_out *po, const char *key,
-		       const char *value)
-{
-	if (po->json)
-		json_kv_string(&po->e, key, value);
-	else
-		printf("%s: %s\n", key, value);
-}
+/* What predict prints, each value as hex or as the anchor's text. */
+struct predict_values {
+	char	set_digest[65];
+	char	init_event[65];
+	char	register_at_boot[65];
+	char	register_after_events[65];
+	char	register_name[2 * TPM_NAME_LEN + 1];
+	char	anchor[CHAIN_ANCHOR_MAX];
+	char	pcr_after_anchor[65];
+};
 
-static int cmd_attest_predict(int argc, const char **argv)
+/* 0 to go on, or the exit status: 0 when --help was all it was asked. */
+static int predict_parse(struct predict *pr, int argc, const char **argv,
+			 bool *done)
 {
-	struct predict_out po = { .e = { .cap = 4096 } };
-	char pcr_key[32];
-	__u8 writer_public[TPM_NV_RSA_BYTES];
-	__u8 cert_sha[32], tree_root[32] = {}, set_digest[32], init[32];
-	__u8 cert_shas[KEYS_MAX][32];
-	size_t n_certs = 0;
-	__u8 bind[2][32], chain[32] = {};
-	const char *events[EVENTS_MAX];
-	struct members m = {};
-	char hex[2 * TPM_NAME_LEN + 1];
-	bool have_cert = false, have_writer = false, have_bind[2] = {};
-	size_t n_events = 0, i;
-	int ret = EXIT_USAGE, opt;
 	struct opt_parser p;
+	int opt;
 
-	m.set = xcalloc(ATTEST_MEMBERS_MAX, sizeof(*m.set));
-	if (!m.set)
-		return 1;
 	OPT_INIT(&p, "attest predict", predict_opts, &attest_help, argc, argv, 2);
 	for (opt = opt_next(&p); opt != OPT_END; opt = opt_next(&p)) {
 		switch (opt) {
 		case PREDICT_CERT:
-			if (n_certs >= KEYS_MAX) {
+			if (pr->n_certs >= KEYS_MAX) {
 				opt_usage(&p, "at most %d --cert", KEYS_MAX);
-				goto out;
+				return EXIT_USAGE;
 			}
-			if (cert_digest(p.value, cert_shas[n_certs]))
-				goto out;
-			n_certs++;
-			have_cert = true;
+			if (cert_digest(p.value, pr->cert_shas[pr->n_certs]))
+				return EXIT_USAGE;
+			pr->n_certs++;
 			break;
 		case PREDICT_UPATCH:
-			if (member_add_file(&m, p.value))
-				goto out;
+			if (member_add_file(&pr->m, p.value))
+				return EXIT_USAGE;
 			break;
 		case PREDICT_EXPECT:
-			if (member_add_spec(&m, p.value))
-				goto out;
+			if (member_add_spec(&pr->m, p.value))
+				return EXIT_USAGE;
 			break;
 		case PREDICT_TREE_ROOT:
-			if (parse_hex32("--tree-root", p.value, tree_root))
-				goto out;
+			if (parse_hex32("--tree-root", p.value, pr->tree_root))
+				return EXIT_USAGE;
 			break;
 		case PREDICT_EVENT:
-			if (n_events >= EVENTS_MAX) {
+			if (pr->n_events >= EVENTS_MAX) {
 				opt_usage(&p, "at most %d --event", EVENTS_MAX);
-				goto out;
+				return EXIT_USAGE;
 			}
-			events[n_events++] = p.value;
+			pr->events[pr->n_events++] = p.value;
 			break;
 		case PREDICT_WRITER_PUBLIC:
-			if (hex_decode(p.value, writer_public,
-				       sizeof(writer_public))) {
+			if (hex_decode(p.value, pr->writer_public,
+				       sizeof(pr->writer_public))) {
 				opt_usage(&p, "invalid RSA-3072 --writer-public");
-				goto out;
+				return EXIT_USAGE;
 			}
-			have_writer = true;
+			pr->have_writer = true;
 			break;
 		case PREDICT_JSON:
-			po.json = true;
+			pr->json = true;
 			break;
 		case PREDICT_BIND_PCR: {
 			const char *value = NULL;
@@ -449,115 +446,150 @@ static int cmd_attest_predict(int argc, const char **argv)
 				slot = n == CHAIN_PCR ? 0 :
 				       n == CHAIN_PHASE_PCR ? 1 : -1;
 			if (slot < 0 ||
-			    parse_hex32("--bind-pcr value", value, bind[slot])) {
+			    parse_hex32("--bind-pcr value", value,
+					pr->bind[slot])) {
 				opt_usage(&p, "--bind-pcr takes %u=<hex> or %u=<hex>",
 					  CHAIN_PCR, CHAIN_PHASE_PCR);
-				goto out;
+				return EXIT_USAGE;
 			}
-			if (have_bind[slot]) {
+			if (pr->have_bind[slot]) {
 				opt_usage(&p, "--bind-pcr %llu given twice", n);
-				goto out;
+				return EXIT_USAGE;
 			}
-			have_bind[slot] = true;
+			pr->have_bind[slot] = true;
 			break;
 		}
 		case OPT_ARG:
 			opt_usage(&p, "unexpected argument '%s'", p.value);
-			goto out;
+			return EXIT_USAGE;
 		case OPT_DONE:
-			ret = 0;
-			goto out;
+			*done = true;
+			return 0;
 		default:
-			goto out;
+			return EXIT_USAGE;
 		}
 	}
-	if (!have_cert) {
+	if (!pr->n_certs) {
 		opt_usage(&p, "--cert is required");
-		goto out;
+		return EXIT_USAGE;
 	}
-	if (po.json) {
-		po.e.buf = xmalloc(po.e.cap);
-		if (!po.e.buf) {
-			ret = 1;
-			goto out;
+	if ((pr->have_bind[0] || pr->have_bind[1] || pr->have_writer) &&
+	    !(pr->have_bind[0] && pr->have_bind[1] && pr->have_writer)) {
+		opt_usage(&p, "--bind-pcr %u=<hex>, --bind-pcr %u=<hex> and --writer-public go together",
+			  CHAIN_PCR, CHAIN_PHASE_PCR);
+		return EXIT_USAGE;
+	}
+	return 0;
+}
+
+/* The register's name and the anchor init extends into PCR 9 with it. */
+static int predict_binding(struct predict *pr, struct predict_values *v)
+{
+	__u8 branch_written[32], branch_init[32], policy[32];
+	__u8 name[TPM_NAME_LEN], anchor_digest[32];
+
+	if (tpm_register_policy(CHAIN_PCR_MASK, pr->bind[0], 2,
+				pr->writer_public, branch_written, branch_init,
+				policy)) {
+		pr_err("attest predict: cannot compute the signed write policy");
+		return 1;
+	}
+	if (tpm_nv_name(NV_INDEX, TPM_REGISTER_ATTRS | TPM_NV_WRITTEN,
+			policy, 32, name)) {
+		pr_err("attest predict: cannot compute the register name");
+		return 1;
+	}
+	hex_encode(name, sizeof(name), v->register_name);
+	if (chain_anchor(name, v->anchor, sizeof(v->anchor))) {
+		pr_err("attest predict: the anchor does not fit");
+		return 1;
+	}
+	if (sha256_buffer(v->anchor, strlen(v->anchor), anchor_digest) ||
+	    chain_fold(pr->bind[0], anchor_digest)) {
+		pr_err("attest predict: cannot hash PCR %u after the anchor",
+		       CHAIN_PCR);
+		return 1;
+	}
+	hex_encode(pr->bind[0], 32, v->pcr_after_anchor);
+	return 0;
+}
+
+/* Every value before any is printed, so a bad --event prints none. */
+static int predict_compute(struct predict *pr, struct predict_values *v)
+{
+	__u8 cert_sha[32], set_digest[32], init[32], chain[32] = {};
+	size_t i;
+
+	if (keys_anchor_digest(pr->cert_shas, pr->n_certs, cert_sha) ||
+	    chain_init_event(cert_sha, pr->m.set, pr->m.n, pr->tree_root,
+			     set_digest, init) ||
+	    chain_fold(chain, init)) {
+		pr_err("attest predict: cannot hash the init event");
+		return 1;
+	}
+	hex_encode(set_digest, 32, v->set_digest);
+	hex_encode(init, 32, v->init_event);
+	hex_encode(chain, 32, v->register_at_boot);
+	for (i = 0; i < pr->n_events; i++) {
+		int ret = apply_event(pr->events[i], chain);
+
+		if (ret == -EINVAL) {
+			pr_err("attest predict: --event '%s' is not <kind>:<name>=<hex>",
+			       pr->events[i]);
+			return EXIT_USAGE;
 		}
+		if (ret) {
+			pr_err("attest predict: cannot hash the event '%s'",
+			       pr->events[i]);
+			return 1;
+		}
+	}
+	if (pr->n_events)
+		hex_encode(chain, 32, v->register_after_events);
+	if (pr->have_writer)
+		return predict_binding(pr, v);
+	return 0;
+}
+
+struct predict_out {
+	bool		json;
+	struct json_emit e;
+};
+
+static void predict_kv(struct predict_out *po, const char *key,
+		       const char *value)
+{
+	if (!*value)
+		return;
+	if (po->json)
+		json_kv_string(&po->e, key, value);
+	else
+		printf("%s: %s\n", key, value);
+}
+
+static int predict_print(const struct predict_values *v, bool json)
+{
+	struct predict_out po = { .json = json, .e = { .cap = 4096 } };
+	char pcr_key[32];
+	int ret = 0;
+
+	if (json) {
+		po.e.buf = xmalloc(po.e.cap);
+		if (!po.e.buf)
+			return 1;
 		json_obj_open(&po.e);
 		json_kv_int(&po.e, "schema", 1);
 	}
-	if (keys_anchor_digest(cert_shas, n_certs, cert_sha) ||
-	    chain_init_event(cert_sha, m.set, m.n, tree_root, set_digest,
-			     init)) {
-		pr_err("attest predict: cannot hash the init event");
-		goto out;
-	}
-	hex_encode(set_digest, 32, hex);
-	predict_kv(&po, "set_digest", hex);
-	hex_encode(init, 32, hex);
-	predict_kv(&po, "init_event", hex);
-	if (chain_fold(chain, init)) {
-		pr_err("attest predict: cannot hash the register at boot");
-		goto out;
-	}
-	hex_encode(chain, 32, hex);
-	predict_kv(&po, "register_at_boot", hex);
-	for (i = 0; i < n_events; i++) {
-		if (apply_event(events[i], chain)) {
-			pr_err("attest predict: bad --event '%s'", events[i]);
-			goto out;
-		}
-	}
-	if (n_events) {
-		hex_encode(chain, 32, hex);
-		predict_kv(&po, "register_after_events", hex);
-	}
-	if (have_bind[0] && have_bind[1]) {
-		__u8 branch_written[32], branch_init[32], policy[32];
-		__u8 name[TPM_NAME_LEN], anchor_digest[32];
-		char anchor[CHAIN_ANCHOR_MAX];
-
-		if (!have_writer) {
-			pr_err("attest predict: --bind-pcr requires --writer-public");
-			goto out;
-		}
-		if (tpm_register_policy(CHAIN_PCR_MASK, bind[0], 2,
-					writer_public, branch_written, branch_init, policy)) {
-			pr_err("attest predict: cannot compute the signed write policy");
-			ret = 1;
-			goto out;
-		}
-		if (tpm_nv_name(NV_INDEX, TPM_REGISTER_ATTRS | TPM_NV_WRITTEN,
-				policy, 32, name)) {
-			pr_err("attest predict: cannot compute the register name");
-			ret = 1;
-			goto out;
-		}
-		hex_encode(name, sizeof(name), hex);
-		predict_kv(&po, "register_name", hex);
-		if (chain_anchor(name, anchor, sizeof(anchor))) {
-			pr_err("attest predict: the anchor does not fit");
-			goto out;
-		}
-		predict_kv(&po, "anchor", anchor);
-		if (sha256_buffer(anchor, strlen(anchor), anchor_digest)) {
-			pr_err("attest predict: cannot hash the anchor");
-			goto out;
-		}
-		if (chain_fold(bind[0], anchor_digest)) {
-			pr_err("attest predict: cannot hash PCR %u after the anchor",
-			       CHAIN_PCR);
-			goto out;
-		}
-		hex_encode(bind[0], 32, hex);
-		if (strsprintf(pcr_key, sizeof(pcr_key), "pcr%u_after_anchor",
-			       CHAIN_PCR) >= 0)
-			predict_kv(&po, pcr_key, hex);
-	} else if (have_bind[0] || have_bind[1] || have_writer) {
-		pr_err("attest predict: --bind-pcr needs both %u and %u",
-		       CHAIN_PCR, CHAIN_PHASE_PCR);
-		goto out;
-	}
-	ret = 0;
-	if (po.json) {
+	predict_kv(&po, "set_digest", v->set_digest);
+	predict_kv(&po, "init_event", v->init_event);
+	predict_kv(&po, "register_at_boot", v->register_at_boot);
+	predict_kv(&po, "register_after_events", v->register_after_events);
+	predict_kv(&po, "register_name", v->register_name);
+	predict_kv(&po, "anchor", v->anchor);
+	if (strsprintf(pcr_key, sizeof(pcr_key), "pcr%u_after_anchor",
+		       CHAIN_PCR) >= 0)
+		predict_kv(&po, pcr_key, v->pcr_after_anchor);
+	if (json) {
 		json_obj_close(&po.e);
 		if (po.e.err) {
 			pr_err("attest predict: json encode failed");
@@ -565,10 +597,33 @@ static int cmd_attest_predict(int argc, const char **argv)
 		} else {
 			puts(po.e.buf);
 		}
+		xfree(po.e.buf, po.e.cap);
 	}
-out:
-	xfree(po.e.buf, po.e.cap);
-	xfree(m.set, ATTEST_MEMBERS_MAX * sizeof(*m.set));
+	return ret;
+}
+
+static int cmd_attest_predict(int argc, const char **argv)
+{
+	struct predict_values v = {};
+	struct predict *pr;
+	bool done = false;
+	int ret;
+
+	pr = xcalloc(1, sizeof(*pr));
+	if (!pr)
+		return 1;
+	pr->m.set = xcalloc(ATTEST_MEMBERS_MAX, sizeof(*pr->m.set));
+	if (!pr->m.set) {
+		xfree(pr, sizeof(*pr));
+		return 1;
+	}
+	ret = predict_parse(pr, argc, argv, &done);
+	if (!ret && !done)
+		ret = predict_compute(pr, &v);
+	if (!ret && !done)
+		ret = predict_print(&v, pr->json);
+	xfree(pr->m.set, ATTEST_MEMBERS_MAX * sizeof(*pr->m.set));
+	xfree(pr, sizeof(*pr));
 	return ret;
 }
 
