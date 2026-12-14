@@ -32,8 +32,10 @@ Description
 - one row per archived artifact: its name, ``LOADED`` ``yes``, ``no``
   or ``?``, its type (``load`` or ``unload``), its payload kind (``bpf``
   or ``java``) and the first 16 hexadecimal characters of its payload
-  digest. A Java upatch is loaded while its installed jar is the
-  archived one.
+  digest. A BPF upatch is loaded while it has a pin directory, as
+  ``status`` lists it, whatever programs it attaches: a upatch of
+  serializers and maps alone is loaded too. A Java upatch is loaded
+  while its installed jar is the archived one.
 - one row per pinned upatch without an archive copy, marked
   ``not archived, gone at reboot``
 

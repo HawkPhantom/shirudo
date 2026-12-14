@@ -24,10 +24,13 @@ Usage
 Description
 -----------
 
-``get`` opens the first link of the upatch ``<name>`` and reports:
+``get`` describes the upatch ``<name>`` while it has a pin directory,
+the test ``upatch list`` and ``status`` take for loaded, and opens its
+first link to report:
 
 - ``Location``: the attach point in ``SEC()`` form, for example
-  ``fentry/do_nanosleep``, or ``?`` when it cannot be read. A ``uprobe``
+  ``fentry/do_nanosleep``, ``?`` when it cannot be read, or ``none`` for
+  a upatch of serializers and maps alone, which attaches nothing. A ``uprobe``
   or ``uretprobe`` is named by its signed path and file offset,
   ``uprobe/<path>+0x<offset>``.
 - the program ID, the load time and the payload digest recorded on the
@@ -62,7 +65,8 @@ Options
      - none
      - off
      - Print one JSON object: ``schema`` and ``upatch`` with ``name``,
-       ``location``, ``prog_id``, ``loaded_at``, ``age``,
+       ``location`` and ``prog_id`` (``null`` for a upatch that attaches
+       nothing), ``loaded_at``, ``age``,
        ``payload_sha256``, ``missed_runs`` (the total, or ``null`` when
        no program counts them or they cannot be read), ``programs`` (one
        object per counted program, with its ``location`` and
@@ -85,9 +89,9 @@ Exit status
      - The upatch was described. A map that cannot be read is reported in
        the output.
    * - 1
-     - The upatch is not loaded or its program cannot be read
-       (``upatch get: '<name>': <error>``), or the JSON document could not
-       be built.
+     - The upatch is not loaded (``upatch get: <name> is not loaded``),
+       its pins or its program cannot be read (``upatch get: cannot read
+       <name>: <error>``), or the JSON document could not be built.
    * - 2
      - A usage error: no name, a second name, an unknown option or one
        given twice, or an invalid name.

@@ -645,21 +645,6 @@ static int is_not_dot(const struct dirent *e)
 	return strcmp(e->d_name, ".") && strcmp(e->d_name, "..");
 }
 
-/* 1 when loaded, 0 when not, -errno when the pins cannot be read. */
-static int upatch_is_loaded(const char *name)
-{
-	char pin[PATH_MAX];
-	struct stat st;
-	int ret;
-
-	ret = upatch_loaded_pins(name);
-	if (ret)
-		return ret;
-	if (upatch_pin_path(pin, sizeof(pin), name, "test", NULL))
-		return 0;
-	return stat(pin, &st) == 0;
-}
-
 struct list_row {
 	char		name[NAME_MAX + 1];
 	const char	*loaded;
@@ -782,7 +767,7 @@ static int cmd_upatch_list(int argc, const char **argv)
 		type = upatch_is_unload(&u) ? "unload" : "load";
 		payload_type = upatch_type_str(&u);
 		loaded = u.hdr.type == UPATCH_TYPE_JAVA ?
-			 java_agent_loaded(name) : upatch_is_loaded(name);
+			 java_agent_loaded(name) : upatch_pinned(name);
 		upatch_close(&u);
 		if (loaded < 0) {
 			pr_err("upatch list: cannot read the pins of %s: %s",
@@ -4929,12 +4914,15 @@ static int upatch_get_collect(const char *want, struct upatch_get_ctx *c)
 	c->nr_progs = 0;
 	c->progs_cap = 0;
 
+	/* A upatch of serializers alone has no attach program to describe. */
 	ret = upatch_first_prog_id(want, &c->prog_id);
-	if (ret)
+	if (ret && ret != -ENOENT)
 		return ret;
 	upatch_loaded_at(want, c->loaded_at, sizeof(c->loaded_at));
 	upatch_payload_sha256(want, c->payload, sizeof(c->payload));
 
+	if (!c->prog_id)
+		return 0;
 	vbtf = btf__load_vmlinux_btf();
 	if (upatch_resolve_location(vbtf, want, c->location,
 				    sizeof(c->location)))
@@ -5060,8 +5048,11 @@ static void render_get_text(const struct upatch_get_ctx *c,
 	age_from_ts(c->loaded_at, age, sizeof(age));
 
 	printf("%-22s %s\n", "Name:", c->upatch);
-	printf("%-22s %s\n", "Location:", c->location);
-	printf("%-22s %u\n", "Program ID:", c->prog_id);
+	printf("%-22s %s\n", "Location:", c->prog_id ? c->location : "none");
+	if (c->prog_id)
+		printf("%-22s %u\n", "Program ID:", c->prog_id);
+	else
+		printf("%-22s none\n", "Program ID:");
 	if (c->loaded_at[0])
 		printf("%-22s %s%s%s%s\n", "Loaded at:", c->loaded_at,
 		       age[0] ? "  (" : "", age, age[0] ? " ago)" : "");
@@ -5079,7 +5070,9 @@ static void render_get_text(const struct upatch_get_ctx *c,
 	printf("\n");
 
 	printf("\nSource (kernel BTF line_info):\n\n");
-	if (c->n_ents == 0)
+	if (!c->prog_id)
+		printf("  none\n");
+	else if (c->n_ents == 0)
 		printf("  no line info: built without clang -g\n");
 	else
 		dump_line_info_text(c->ents, c->n_ents);
@@ -5113,8 +5106,13 @@ static int render_get_json(const struct upatch_get_ctx *c,
 	json_kv_int(&e, "schema", 1);
 	json_obj_open_key(&e, "upatch");
 	json_kv_string(&e, "name", c->upatch);
-	json_kv_string(&e, "location", c->location);
-	json_kv_int(&e, "prog_id", c->prog_id);
+	if (c->prog_id) {
+		json_kv_string(&e, "location", c->location);
+		json_kv_int(&e, "prog_id", c->prog_id);
+	} else {
+		json_kv_null(&e, "location");
+		json_kv_null(&e, "prog_id");
+	}
 	json_kv_string(&e, "loaded_at", c->loaded_at);
 	json_kv_string(&e, "age", age);
 	if (c->payload[0])
@@ -5204,9 +5202,18 @@ static int cmd_upatch_get(int argc, const char **argv)
 		return EXIT_USAGE;
 	}
 
+	ret = upatch_pinned(want);
+	if (ret <= 0) {
+		if (ret)
+			pr_err("upatch get: cannot read the pins of %s: %s",
+			       want, strerror(-ret));
+		else
+			pr_err("upatch get: %s is not loaded", want);
+		return 1;
+	}
 	ret = upatch_get_collect(want, &ctx);
 	if (ret != 0) {
-		pr_err("upatch get: '%s': %s", want, strerror(-ret));
+		pr_err("upatch get: cannot read %s: %s", want, strerror(-ret));
 		upatch_get_ctx_free(&ctx);
 		return 1;
 	}
