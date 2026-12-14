@@ -94,7 +94,7 @@ _shirudo()
 	(( ${#cmd[@]} )) || return
 
 	if [[ ${cmd[*]} == 'image build' ]]; then
-		opts=$'-o\t<prefix>\n--output\t<prefix>\n--kind\tconfig|runtime\n--keys-dir\t<dir>\n--key\t<private.pem>\n--cert\t<cert.der>\n--salt\t<64-hex>'
+		opts=$'-o\t<prefix>\n--output\t<prefix>\n--kind\tconfig|runtime\n--keys-dir\t<dir>\n--key\t<signing_key.pem>\n--cert\t<cert.der>\n--salt\t<hex>\n--builder\t<path>'
 	else
 		opts=$("$bin" "${cmd[@]}" --list-opts 2>/dev/null)
 	fi

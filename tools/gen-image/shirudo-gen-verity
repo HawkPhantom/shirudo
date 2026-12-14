@@ -9,31 +9,96 @@ here=$(cd "${BASH_SOURCE[0]%/*}" && pwd)
 usage()
 {
 	cat <<'EOF'
-usage: shirudo image build <filesystem.img> -o <prefix>
-       [--kind config|runtime] [--keys-dir <dir>]
-       [--key <private.pem>] [--cert <cert.der>] [--salt <64-hex>]
+usage: shirudo image build <filesystem.img> -o <prefix> [--kind config|runtime]
+                           [--keys-dir <dir>] [--key <signing_key.pem>]
+                           [--cert <cert.der>] [--salt <hex>] [--builder <path>]
 
-Use veritysetup to build the hash tree, then sign its root with shirudo-build.
-Writes <prefix>.img, <prefix>.verity, <prefix>.roothash and <prefix>.p7s.
-Existing output files are never replaced.
+Build the dm-verity hash tree of a file system image with veritysetup and
+sign its root hash with shirudo-build. Writes <prefix>.img, <prefix>.verity,
+<prefix>.roothash and <prefix>.p7s, never over a file that exists, and
+prints the root hash. Runs on the operator host.
+
+options:
+  -o, --output <prefix>     where to write the four files
+  --kind config|runtime     what the image holds, config by default
+  --keys-dir <dir>          read signing_key.pem and cert.der from <dir>
+  --key <signing_key.pem>   the signing key, over --keys-dir
+  --cert <cert.der>         the certificate, over --keys-dir
+  --salt <hex>              the hash tree's salt, 64 hex digits
+  --builder <path>          the shirudo-build helper, from PATH by default
+
+Examples:
+  shirudo image build config.ext4 -o config --keys-dir ~/shirudo-keys
 EOF
+}
+
+# The options as --list-opts prints them for completion.
+list_opts()
+{
+	printf '%s\t%s\n' -o '<prefix>' --output '<prefix>' \
+		--kind 'config|runtime' --keys-dir '<dir>' \
+		--key '<signing_key.pem>' --cert '<cert.der>' --salt '<hex>' \
+		--builder '<path>'
+}
+
+usage_error()
+{
+	printf 'image build: %s\n' "$*" >&2
+	exit 2
+}
+
+# shirudo-build passes --builder first, so a later one takes its place.
+set_option()
+{
+	case " $seen " in
+	*" $1 "*) usage_error "$1 given twice" ;;
+	esac
+	[ "$1" = --builder ] || seen="$seen $1"
+	[ -n "$2" ] || usage_error "$1 takes a value"
+	case "$1" in
+	--output) output=$2 ;;
+	--keys-dir) keys_dir=$2 ;;
+	--key) key=$2 ;;
+	--cert) cert=$2 ;;
+	--salt) salt=$2 ;;
+	--kind) kind=$2 ;;
+	--builder) builder=$2 ;;
+	esac
+}
+
+set_input()
+{
+	[ -z "$input" ] || usage_error "unexpected argument '$1'"
+	input=$1
 }
 
 parse_args()
 {
+	local name
+
 	while [ $# -gt 0 ]; do
 		case "$1" in
-		-o|--output) output=${2:?}; shift 2 ;;
-		--keys-dir) keys_dir=${2:?}; shift 2 ;;
-		--key) key=${2:?}; shift 2 ;;
-		--cert) cert=${2:?}; shift 2 ;;
-		--salt) salt=${2:?}; shift 2 ;;
-		--kind) kind=${2:?}; shift 2 ;;
-		--builder) builder=${2:?}; shift 2 ;;
+		--)
+			shift
+			while [ $# -gt 0 ]; do
+				set_input "$1"
+				shift
+			done ;;
 		-h|--help) usage; exit 0 ;;
-		-*) usage >&2; die "unknown option: $1" ;;
-		*) [ -z "$input" ] || die 'only one filesystem image is allowed'
-			input=$1; shift ;;
+		--list-opts) list_opts; exit 0 ;;
+		--output=*|--keys-dir=*|--key=*|--cert=*|--salt=*|--kind=*|--builder=*)
+			set_option "${1%%=*}" "${1#*=}"
+			shift ;;
+		-o|--output|--keys-dir|--key|--cert|--salt|--kind|--builder)
+			name=$1
+			[ "$name" != -o ] || name=--output
+			[ $# -ge 2 ] || usage_error "$name takes a value"
+			set_option "$name" "$2"
+			shift 2 ;;
+		-?*) usage_error "unknown option '${1%%=*}'" ;;
+		*)
+			set_input "$1"
+			shift ;;
 		esac
 	done
 }
@@ -42,15 +107,19 @@ check_inputs()
 {
 	local suffix
 
+	[ -n "$input" ] && [ -n "$output" ] ||
+		usage_error 'takes <filesystem.img> and -o <prefix>'
+	case "$kind" in
+	config|runtime) ;;
+	*) usage_error '--kind takes config or runtime' ;;
+	esac
+	if [ -n "$salt" ] && [[ ! $salt =~ ^[0-9a-fA-F]{64}$ ]]; then
+		usage_error '--salt takes 64 hex digits'
+	fi
 	require_command veritysetup 'install veritysetup (cryptsetup-bin or cryptsetup)'
 	require_command "$builder" 'shirudo-build not found; use --builder'
-	[ -n "$input" ] && [ -f "$input" ] && [ ! -L "$input" ] ||
-		die 'input must be a regular filesystem image, not a symbolic link'
-	[ -n "$output" ] || die '--output is required'
-	case "$kind" in config|runtime) ;; *) die '--kind must be config or runtime' ;; esac
-	if [ -n "$salt" ] && [[ ! $salt =~ ^[0-9a-fA-F]{64}$ ]]; then
-		die '--salt needs exactly 64 hex characters'
-	fi
+	[ -f "$input" ] && [ ! -L "$input" ] ||
+		die "$input is not a regular file"
 	for suffix in .img .verity .roothash .p7s; do
 		require_new_output "$output$suffix"
 	done
@@ -138,6 +207,8 @@ main()
 	publish_image
 }
 
+prog='image build'
+seen=
 input=
 output=
 key=

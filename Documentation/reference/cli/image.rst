@@ -21,10 +21,9 @@ Usage
 
 .. code-block:: none
 
-   shirudo image build <filesystem-image> (--output | -o) <prefix>
-                       [--kind config|runtime] [--keys-dir <dir>]
-                       [--key <signing-key>] [--cert <certificate>]
-                       [--salt <salt>]
+   shirudo image build <filesystem.img> -o <prefix> [--kind config|runtime]
+                       [--keys-dir <dir>] [--key <signing_key.pem>]
+                       [--cert <cert.der>] [--salt <hex>] [--builder <path>]
    shirudo image verify <prefix> --cert <certificate>
    shirudo image update <prefix>
    shirudo image stage <prefix>
@@ -57,9 +56,11 @@ arguments, which:
    files into place,
 #. prints the root hash.
 
-Every option takes its value as the next argument. ``--kind`` must be
-``config`` or ``runtime`` and changes nothing else. ``image build
---help`` prints the usage of ``shirudo-gen-verity``. To build the file
+An option takes its value after an equals sign or as the next argument.
+A usage error prints ``image build: <what is wrong>`` and exits with 2.
+``--kind`` must be ``config`` or ``runtime`` and changes nothing else.
+``image build --help`` prints the usage of ``shirudo-gen-verity``, and
+``image build --list-opts`` its options. To build the file
 system from a directory, use ``shirudo-gen-image`` or
 ``shirudo-gen-runtime`` (:doc:`gen-tools`).
 
@@ -206,18 +207,22 @@ Options
      - ``$SHIRUDO_KEYS_DIR``, else ``/var/lib/shirudo/keys``
      - ``build``: directory of the signing key and certificate.
    * - ``--key``
-     - ``<signing-key>``
+     - ``<signing_key.pem>``
      - ``<dir>/signing_key.pem``
      - ``build``: the signing key.
    * - ``--cert``
-     - ``<certificate>``
+     - ``<cert.der>``
      - ``<dir>/cert.der`` for ``build``, required for ``verify``
      - ``build``: the signing certificate. ``verify``: the certificate
        to verify against.
    * - ``--salt``
-     - ``<salt>``, 64 hex characters
+     - ``<hex>``, 64 hex digits
      - chosen by ``veritysetup``
      - ``build``: the dm-verity salt.
+   * - ``--builder``
+     - ``<path>``
+     - the helper ``shirudo`` runs
+     - ``build``: the ``shirudo-build`` helper that signs the root hash.
    * - ``--cancel``
      - none
      - off
@@ -239,8 +244,8 @@ Exit status
    * - 0
      - Success. ``status``: the activation is complete and consistent.
    * - 1
-     - ``build``: a failure or a usage error reported by
-       ``shirudo-gen-verity``. ``verify``: the signature or the hash tree
+     - ``build``: an input that is not a regular file, an output file
+       that exists, or a failing tool. ``verify``: the signature or the hash tree
        does not verify, or a file is missing. ``update``: refused or
        failed, and while pending ``image: activation is pending; further
        changes are blocked``. ``status``: the activation is pending or
@@ -250,7 +255,8 @@ Exit status
        activation state on this host``.
    * - 2
      - No subcommand, an unknown subcommand, an unknown option or one
-       given twice, a wrong number of arguments to ``update``, ``stage``
+       given twice, ``build`` without an input or ``-o`` or with a
+       ``--kind`` or ``--salt`` it does not take, a wrong number of arguments to ``update``, ``stage``
        or ``status``, ``stage`` with both a prefix and ``--cancel`` or
        neither, or ``verify`` without a prefix or ``--cert``.
    * - 127

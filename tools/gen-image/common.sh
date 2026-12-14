@@ -2,9 +2,10 @@
 # Copyright (c) 2026 Authors of shirudo
 # shellcheck shell=bash
 
+# A script run through a shirudo command sets prog to that command.
 die()
 {
-	printf '%s: %s\n' "${0##*/}" "$*" >&2
+	printf '%s: %s\n' "${prog:-${0##*/}}" "$*" >&2
 	exit 1
 }
 

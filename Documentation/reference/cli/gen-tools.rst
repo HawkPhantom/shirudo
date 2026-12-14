@@ -182,10 +182,9 @@ shirudo-gen-verity
 
 .. code-block:: none
 
-   shirudo-gen-verity <filesystem-image> -o <prefix> [--kind config|runtime]
-                      [--keys-dir <dir>] [--key <signing-key>]
-                      [--cert <certificate>] [--salt <salt>]
-                      [--builder <helper>]
+   shirudo-gen-verity <filesystem.img> -o <prefix> [--kind config|runtime]
+                      [--keys-dir <dir>] [--key <signing_key.pem>]
+                      [--cert <cert.der>] [--salt <hex>] [--builder <path>]
 
 Formats the dm-verity hash tree of an existing ext4 image with
 ``veritysetup``, signs the root hash, verifies the result and prints the
