@@ -3724,6 +3724,12 @@ static int upatch_load(const struct op_args *args, int fd)
 			 "is an UNLOAD directive");
 		goto done;
 	}
+	if (!upatch_name_valid(name)) {
+		pr_err("upatch load: refusing unsafe upatch name '%s'", name);
+		rep_fail(&rep, "parse", "parser_rejected", 0,
+			 "unsafe upatch name");
+		goto done;
+	}
 
 	if (args->no_precheck) {
 		pr_warn("upatch load: --no-precheck, pre-flight state check skipped");
@@ -3737,12 +3743,6 @@ static int upatch_load(const struct op_args *args, int fd)
 
 	if (eventlog_room(&rep, "load") != 0)
 		goto done;
-	if (!upatch_name_valid(name)) {
-		pr_err("upatch load: refusing unsafe upatch name '%s'", name);
-		rep_fail(&rep, "parse", "parser_rejected", 0,
-			 "unsafe upatch name");
-		goto done;
-	}
 	lock = eventlog_lock();
 	if (lock < 0) {
 		pr_err("upatch load: cannot take the register lock: %s (category: tpm_error); nothing loaded",
