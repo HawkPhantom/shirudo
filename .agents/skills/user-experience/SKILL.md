@@ -241,7 +241,9 @@ the usage lines, the summary, the sections, then the footer.
 ## Exit statuses and failure categories
 
 0 is success, 1 a refusal or failure, `EXIT_USAGE` (2) a usage error,
-127 a `shirudo-build` helper that cannot run. `upatch load`, `unload`
+127 a `shirudo-build` helper that cannot run. `attest enroll` alone
+also exits with 3 for a failure a retry meets again, which
+`shirudo-enroll.service` does not restart on. `upatch load`, `unload`
 and `reconcile` also name a phase and a category in their report.
 `Documentation/reference/failure-categories.rst` is the home of the
 categories and of the exit statuses of every command; each page under

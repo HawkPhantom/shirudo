@@ -1659,13 +1659,15 @@ static int cmd_attest_enroll(int argc, const char **argv)
 		return 1;
 	}
 	if (!cfg.enroll_valid) {
-		pr_err("attest enroll: the enroll settings are invalid; see shirudo config");
+		pr_err("attest enroll: the enroll.* settings are invalid; `shirudo config` prints them");
 		return ENROLL_EXIT_FINAL;
 	}
-	if (!cfg.enroll_url[0])
+	if (!cfg.enroll_url[0]) {
+		pr_info("attest enroll: enroll.url is not set; nothing to enroll");
 		return 0;
+	}
 	if (!cfg.tenant_valid) {
-		pr_err("attest enroll: the tenant settings are invalid; see shirudo config");
+		pr_err("attest enroll: the tenant.* settings are invalid; `shirudo config` prints them");
 		return ENROLL_EXIT_FINAL;
 	}
 	return enroll(&cfg, force);

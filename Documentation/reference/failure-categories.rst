@@ -452,7 +452,10 @@ every verdict, ``tampered`` included. Parse ``.status`` of
        an unreadable evidence file or evidence without an endorsement key.
    * - ``attest enroll``
      - 0 when the target is enrolled, was enrolled before or
-       ``enroll.url`` is unset; 1 on failure; 2 for a usage error.
+       ``enroll.url`` is unset; 1 on a failure the next try may not
+       meet; 2 for a usage error; 3 when the service refuses, the
+       exchange breaks or the settings are invalid, which the next try
+       meets again.
    * - ``keys``
      - 0; 1 when no key material is found, the certificate or a keyring
        cannot be read, the signing key is not the certificate's or a

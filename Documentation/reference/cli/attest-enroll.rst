@@ -29,7 +29,8 @@ Description
 its endorsement key and name the node, in two HTTPS exchanges
 (:doc:`/reference/formats/enroll`):
 
-#. With ``enroll.url`` unset it exits 0 and uses neither the network nor
+#. With ``enroll.url`` unset it prints ``attest enroll: enroll.url is not
+   set; nothing to enroll``, exits 0 and uses neither the network nor
    the TPM.
 #. It reads the attestation key's name from the TPM, and the tenant
    token from the file ``tenant.token_file`` names, when that is set.
