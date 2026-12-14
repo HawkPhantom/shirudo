@@ -560,18 +560,18 @@ nothing but the evidence, your certificates and your artifacts.
         OK    endorsement key: on P-384
         OK    quote: ECDSA signature by the attestation key
         OK    quote: signed by the key as an endorsement primary
-        OK    quote: carries the expected challenge
+        OK    quote: carries the nonce
         OK    quote: covers the PCRs the document lists
         OK    quote: PCR digest matches the listed values
         OK    register: ECDSA signature by the attestation key
         OK    register: signed by the key as an endorsement primary
-        OK    register: carries the expected challenge
+        OK    register: carries the nonce
         OK    register: certification names the listed index
         OK    register: certified contents match the listed value
         OK    quote and certification are of one TPM boot
         OK    register after quote: ECDSA signature by the attestation key
         OK    register after quote: signed by the key as an endorsement primary
-        OK    register after quote: carries the expected challenge
+        OK    register after quote: carries the nonce
         OK    register after quote: same index and value on both sides of the PCR quote
         OK    config: config root history matches the quoted PCR
         NOTE  config root has no operator approval; use --expect-config-root with --expect-config-pcr

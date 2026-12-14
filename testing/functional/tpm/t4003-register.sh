@@ -60,7 +60,7 @@ test_expect_success 'TPM signatures bind the nonce and exact NV command' '
 
 test_expect_success 'attest names a register that is not bound yet' '
 	! $S attest --nonce=00 >/dev/null 2>"$WORK/attest-unbound.err" &&
-	grep -qx "attest: register 0x01818E00 is not bound this boot (tpm_error); run shirudo init first" \
+	grep -qx "attest: register 0x01818E00 is not bound this boot (tpm_error); run \`shirudo init\` first" \
 		"$WORK/attest-unbound.err" &&
 	[ "$(grep -c "not bound" "$WORK/attest-unbound.err")" = 1 ]
 '

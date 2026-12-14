@@ -297,11 +297,11 @@ test_expect_success 'standard input that is no challenge, or too long a one, is 
 	! head -c 17000 /dev/zero |
 		"$SHIRUDO_BIN" attest --nonce=1114 --challenge=- \
 		--output="$W/long-challenge.json" 2>"$W/long-challenge.err" &&
-	grep -q "attest: standard input is not a shirudo credential challenge" \
+	grep -q "attest: --challenge standard input: File too large" \
 		"$W/long-challenge.err" &&
 	! "$SHIRUDO_BIN" attest challenge --evidence=- --ak-name="$AK" \
 		--ek-name="$EK" --output=- </dev/null >/dev/null 2>"$W/no-evidence.err" &&
-	grep -q "attest: evidence standard input: " "$W/no-evidence.err"
+	grep -q "attest challenge: evidence standard input: " "$W/no-evidence.err"
 '
 
 test_expect_success 'the evidence carries the endorsement key tpm2_createek -G ecc384 makes, and it activates the challenge' '

@@ -917,7 +917,7 @@ static int check_signed(struct verify *v, const char *what,
 	    "%s: signed by the key as an endorsement primary", what);
 	say(rep, parsed->extra_len == nonce_len &&
 	    (!nonce_len || !memneq_explicit(parsed->extra, nonce, nonce_len)),
-	    "%s: carries the expected challenge", what);
+	    "%s: carries the nonce", what);
 	return 0;
 }
 
@@ -1959,9 +1959,15 @@ int attest_challenge_make(const char *evidence, size_t len,
 	ek_public_hex[0] = '\0';
 	ek_name_hex[0] = '\0';
 	if (json_parse(evidence, len, top, ARRAY_SIZE(top)) ||
-	    !ak_sub[0].seen || !ek_sub[0].seen || !ek_sub[1].seen ||
-	    !ek_sub[2].seen ||
-	    hex_decode(ak_hex, ak_name, TPM_NAME_LEN) ||
+	    !ak_sub[0].seen) {
+		ret = -EBADMSG;
+		goto out;
+	}
+	ret = -ENOKEY;
+	if (!ek_sub[0].seen || !ek_sub[1].seen || !ek_sub[2].seen)
+		goto out;
+	ret = -EINVAL;
+	if (hex_decode(ak_hex, ak_name, TPM_NAME_LEN) ||
 	    hex_decode_max(ek_public_hex, ek_public, sizeof(ek_public),
 			   &ek_public_len) ||
 	    attest_parse_ek_name(ek_name_hex, ek_name, &ek_name_len))

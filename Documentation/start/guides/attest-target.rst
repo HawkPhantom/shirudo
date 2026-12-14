@@ -298,8 +298,7 @@ Verify evidence
    ``<register-after-events>`` is the last value of the prediction.
 
 ``attest verify`` requires only ``--evidence`` and ``--nonce``. Without
-``--ak-name`` it warns ``attest verify: no --ak-name; the signer is not
-pinned``. Without a state expectation it checks no state at all, yet
+``--ak-name`` its report notes ``attestation key not pinned``. Without a state expectation it checks no state at all, yet
 still reports ``verdict: ok``:
 
 .. guide-check: match ^verdict: ok$

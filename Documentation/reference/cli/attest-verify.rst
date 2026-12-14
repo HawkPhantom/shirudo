@@ -68,7 +68,7 @@ checks:
   unless ``--allow-runtime-events``. With ``--expect-chain``, the register
   value
 
-Without ``--ak-name``, ``verify`` warns that the signer is not pinned, and
+Without ``--ak-name``, the report notes that the key is not pinned, and
 a document from any TPM passes the key checks. Without ``--cert`` or
 ``--expect-chain``, it compares no state and prints the register value as
 a note. A ``verdict: ok`` then says only that the document is consistent
@@ -212,7 +212,7 @@ attestation key pinned:
      OK    quote and certification are of one TPM boot
      OK    config: config root history matches the quoted PCR
      NOTE  config root has no operator approval; use --expect-config-root with --expect-config-pcr
-     NOTE  config records a selection; direct TPM writer protection is deferred
+     NOTE  config records a selection; operation completion depends on trusted runtime guards
      OK    eventlog: this boot has an init record
      OK    register: the document names index 0x01818E00 and PCRs 9 and 11
      OK    register: public area is bound to PCRs 9 and 11 as recorded

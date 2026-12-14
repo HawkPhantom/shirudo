@@ -117,8 +117,9 @@ Exit status
    * - 2
      - A usage error: ``--evidence`` or ``--output`` missing, an unknown
        option, an option given twice, a value missing, empty or invalid,
-       or an argument. An unreadable evidence file, or evidence that
-       carries no endorsement key.
+       or an argument. An unreadable evidence file, a file that is no
+       shirudo evidence document, or evidence that carries no
+       endorsement key.
 
 Examples
 --------

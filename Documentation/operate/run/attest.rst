@@ -572,18 +572,18 @@ verified with ``--ak-name`` and ``--expect-chain`` only:
      OK    endorsement key: on P-384
      OK    quote: ECDSA signature by the attestation key
      OK    quote: signed by the key as an endorsement primary
-     OK    quote: carries the expected challenge
+     OK    quote: carries the nonce
      OK    quote: covers the PCRs the document lists
      OK    quote: PCR digest matches the listed values
      OK    register: ECDSA signature by the attestation key
      OK    register: signed by the key as an endorsement primary
-     OK    register: carries the expected challenge
+     OK    register: carries the nonce
      OK    register: certification names the listed index
      OK    register: certified contents match the listed value
      OK    quote and certification are of one TPM boot
      OK    register after quote: ECDSA signature by the attestation key
      OK    register after quote: signed by the key as an endorsement primary
-     OK    register after quote: carries the expected challenge
+     OK    register after quote: carries the nonce
      OK    register after quote: same index and value on both sides of the PCR quote
      OK    config: config root history matches the quoted PCR
      NOTE  config root has no operator approval; use --expect-config-root with --expect-config-pcr
@@ -612,7 +612,7 @@ Read it in groups:
   ``--expect-config-root``.
 - The eventlog and binding lines replay this boot's records to the
   certified register and recompute the register's name from the PCR
-  values it was bound to. ``note  binding: made in the initrd`` is the
+  values it was bound to. ``NOTE  binding: made in the initrd`` is the
   target's own claim. With ``--expect-bind-pcr``, the report adds
   ``binding: PCR 9 held the expected value`` and the same line for
   PCR 11, which check the binding against values you know.
@@ -673,7 +673,6 @@ evidence and the nonce:
 .. code-block:: console
 
    operator$ shirudo attest verify --evidence=ev.json --nonce=$NONCE
-   attest verify: no --ak-name; the signer is not pinned
      OK    nonce matches the request
      OK    attestation key: restricted, fixed to this TPM
      OK    attestation key: name matches its public area

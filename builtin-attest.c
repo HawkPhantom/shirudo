@@ -306,10 +306,13 @@ static const struct help attest_enroll_help = {
 		      "  shirudo attest enroll --force",
 };
 
+/* The command a message of the helpers below starts with. */
+static const char *attest_cmd = "attest";
+
 static int parse_hex32(const char *what, const char *hex, __u8 out[32])
 {
 	if (hex_decode(hex, out, 32)) {
-		pr_err("attest: %s must be 64 hex characters", what);
+		pr_err("%s: %s takes 64 hex characters", attest_cmd, what);
 		return -EINVAL;
 	}
 	return 0;
@@ -328,7 +331,7 @@ static int member_add_file(struct members *m, const char *path)
 
 	ret = upatch_open(path, &u);
 	if (ret) {
-		pr_err("attest: open %s: %s", path, strerror(-ret));
+		pr_err("%s: --upatch %s: %s", attest_cmd, path, strerror(-ret));
 		return ret;
 	}
 	measured_upatch_of(&e, &u);
@@ -336,7 +339,7 @@ static int member_add_file(struct members *m, const char *path)
 	ret = measured_set_add(m->set, &m->n, ATTEST_MEMBERS_MAX, e.name,
 			       e.payload_hex, e.type);
 	if (ret)
-		pr_err("attest: --upatch %s: %s", path,
+		pr_err("%s: --upatch %s: %s", attest_cmd, path,
 		       ret == -EEXIST ? "a second upatch of that name" :
 		       strerror(-ret));
 	return ret;
@@ -361,9 +364,9 @@ static int member_add_spec(struct members *m, const char *spec)
 				       UPATCH_TYPE_SIGNED_BPF);
 	}
 	if (ret)
-		pr_err("attest: --expect '%s': %s", spec,
+		pr_err("%s: --expect '%s': %s", attest_cmd, spec,
 		       ret == -EEXIST ? "a second upatch of that name" :
-		       ret == -EINVAL ? "not an upatch name and a digest" :
+		       ret == -EINVAL ? "not a upatch name and a digest" :
 		       strerror(-ret));
 	return ret;
 }
@@ -381,7 +384,7 @@ static int cert_digest(const char *path, __u8 out[32])
 		xfree(der, len + 1);
 	}
 	if (ret)
-		pr_err("attest: --cert %s: %s", path, strerror(-ret));
+		pr_err("%s: --cert %s: %s", attest_cmd, path, strerror(-ret));
 	return ret;
 }
 
@@ -512,9 +515,7 @@ static int predict_parse(struct predict *pr, int argc, const char **argv,
 			if (!attest_parse_pcr_value(p.value, &n, &value))
 				slot = n == CHAIN_PCR ? 0 :
 				       n == CHAIN_PHASE_PCR ? 1 : -1;
-			if (slot < 0 ||
-			    parse_hex32("--bind-pcr value", value,
-					pr->bind[slot])) {
+			if (slot < 0 || hex_decode(value, pr->bind[slot], 32)) {
 				opt_usage(&p, "--bind-pcr takes %u=<hex> or %u=<hex>",
 					  CHAIN_PCR, CHAIN_PHASE_PCR);
 				return EXIT_USAGE;
@@ -743,7 +744,8 @@ static int report_emit_json(const char *report, const char *verdict)
 	json_arr_close(&e);
 	json_obj_close(&e);
 	if (e.err) {
-		pr_err("attest: json encode failed");
+		pr_err("%s: encode the JSON report: %s", attest_cmd,
+		       strerror(-e.err));
 		ret = 1;
 	} else {
 		puts(buf);
@@ -794,7 +796,7 @@ static int read_evidence(const char *path, char **out, size_t *len)
 		ret = -ENODATA;
 	}
 	if (ret)
-		pr_err("attest: evidence %s: %s", input_name(path),
+		pr_err("%s: evidence %s: %s", attest_cmd, input_name(path),
 		       strerror(-ret));
 	return ret;
 }
@@ -904,8 +906,10 @@ static int cmd_attest_verify(int argc, const char **argv)
 			__u64 n;
 
 			if (attest_parse_pcr_value(p.value, &n, &value) ||
-			    parse_hex32("--expect-pcr value", value, x.pcrs[n]))
+			    hex_decode(value, x.pcrs[n], 32)) {
+				opt_usage(&p, "--expect-pcr takes <pcr>=<hex>, 64 hex characters");
 				goto out;
+			}
 			if (x.pcr_expect_mask & (1u << n)) {
 				opt_usage(&p, "--expect-pcr %llu given twice", n);
 				goto out;
@@ -942,9 +946,10 @@ static int cmd_attest_verify(int argc, const char **argv)
 			__u64 n;
 
 			if (attest_parse_pcr_value(p.value, &n, &value) ||
-			    parse_hex32("--expect-bind-pcr value", value,
-					x.bind_values[n]))
+			    hex_decode(value, x.bind_values[n], 32)) {
+				opt_usage(&p, "--expect-bind-pcr takes <pcr>=<hex>, 64 hex characters");
 				goto out;
+			}
 			if (x.bind_expect_mask & (1u << n)) {
 				opt_usage(&p, "--expect-bind-pcr %llu given twice", n);
 				goto out;
@@ -997,9 +1002,6 @@ static int cmd_attest_verify(int argc, const char **argv)
 		       "challenge was made for; give --ak-name");
 		goto out;
 	}
-	if (!x.have_ak_name)
-		pr_warn("attest verify: no --ak-name; the signer is not "
-			"pinned");
 	x.nonce = nonce;
 	x.nonce_len = nonce_len;
 	if (have_cert) {
@@ -1023,7 +1025,7 @@ static int cmd_attest_verify(int argc, const char **argv)
 		if (!json)
 			fputs(report, stdout);
 		pr_err("attest verify: %s is not a shirudo evidence document",
-		       evidence_path);
+		       input_name(evidence_path));
 		ret = 2;
 	} else if (json) {
 		ret = report_emit_json(report, err ? "fail" : "ok");
@@ -1120,7 +1122,13 @@ static int cmd_attest_challenge(int argc, const char **argv)
 				    credential, &doc, &len, &cap, report,
 				    ATTEST_REPORT_MAX);
 	fputs(report, info);
-	if (err == -EINVAL) {
+	if (err == -EBADMSG) {
+		pr_err("attest challenge: %s is not a shirudo evidence document",
+		       input_name(evidence_path));
+		ret = 2;
+		goto out;
+	}
+	if (err == -ENOKEY || err == -EINVAL) {
 		pr_err("attest challenge: %s carries no endorsement key",
 		       input_name(evidence_path));
 		goto out;
@@ -1213,11 +1221,18 @@ static int cmd_attest_evidence(int argc, const char **argv)
 	}
 	if (!nonce_len)
 		pr_warn("attest: no --nonce; the evidence proves no freshness");
-	if (challenge_path &&
-	    attest_challenge_read(challenge_path, &challenge)) {
-		pr_err("attest: %s is not a shirudo credential challenge",
-		       input_name(challenge_path));
-		return 2;
+	if (challenge_path) {
+		ret = attest_challenge_read(challenge_path, &challenge);
+		if (ret == -EINVAL) {
+			pr_err("attest: %s is not a shirudo credential challenge",
+			       input_name(challenge_path));
+			return 2;
+		}
+		if (ret) {
+			pr_err("attest: --challenge %s: %s",
+			       input_name(challenge_path), strerror(-ret));
+			return 2;
+		}
 	}
 	if (attest_enter(argc, argv))
 		return 1;
@@ -1231,8 +1246,7 @@ static int cmd_attest_evidence(int argc, const char **argv)
 		return 1;
 	}
 	if (ret == -ENODEV) {
-		pr_err("attest: register 0x%08X is not bound this boot "
-		       "(tpm_error); run shirudo init first",
+		pr_err("attest: register 0x%08X is not bound this boot (tpm_error); run `shirudo init` first",
 		       NV_INDEX);
 		return 1;
 	}
@@ -1767,12 +1781,17 @@ int cmd_attest(int argc, const char **argv)
 		if ((!strcmp(sub, "enroll") || !strcmp(sub, "predict")) &&
 		    attest_enter(argc, argv))
 			return 1;
-		if (!strcmp(sub, "verify"))
+		if (!strcmp(sub, "verify")) {
+			attest_cmd = "attest verify";
 			return cmd_attest_verify(argc, argv);
-		if (!strcmp(sub, "challenge"))
+		}
+		if (!strcmp(sub, "challenge")) {
+			attest_cmd = "attest challenge";
 			return cmd_attest_challenge(argc, argv);
+		}
 		if (!strcmp(sub, "enroll"))
 			return cmd_attest_enroll(argc, argv);
+		attest_cmd = "attest predict";
 		return cmd_attest_predict(argc, argv);
 	}
 	return cmd_attest_evidence(argc, argv);

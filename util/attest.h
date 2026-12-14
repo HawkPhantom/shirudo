@@ -72,7 +72,9 @@ int attest_evidence_config(const __u8 *nonce, size_t nonce_len,
 /*
  * Operator side. The credential the target has to recover is handed
  * to the caller and kept nowhere else; ek_ca is a PEM bundle or NULL.
- * -EKEYREJECTED when a check failed and no challenge was made.
+ * -EKEYREJECTED when a check failed and no challenge was made, -EBADMSG
+ * for a document that is no evidence, -ENOKEY for evidence without an
+ * endorsement key, -EINVAL for keys that do not parse.
  */
 struct attest_challenge_policy {
 	const char	*ek_ca;		/* issuer bundle, or NULL */
