@@ -23,6 +23,16 @@
 #include "report.h"
 #include "seal.h"
 
+/* Absent or empty is null, as in every other JSON document. */
+static void kv_lossy_or_null(struct json_emit *e, const char *key,
+			     const char *s)
+{
+	if (s && s[0])
+		json_kv_string_lossy(e, key, s);
+	else
+		json_kv_null(e, key);
+}
+
 int report_encode(const struct op_report *r, const char *kernel_release,
 		  char **out, size_t *cap)
 {
@@ -58,14 +68,14 @@ int report_encode(const struct op_report *r, const char *kernel_release,
 		json_kv_null(&e, "errno_name");
 	json_kv_string(&e, "category", r->category ? r->category
 						: (r->ok ? "ok" : "unknown"));
-	json_kv_string(&e, "message", r->message);
+	kv_lossy_or_null(&e, "message", r->message);
 	/*
 	 * The kernel quotes the program's source lines and the names of
 	 * its source files in the log as the compiler took them: a byte
 	 * that is no UTF-8 in one must not cost the report of the rejection
 	 * the log explains.
 	 */
-	json_kv_string_lossy(&e, "verifier_log", vlog);
+	kv_lossy_or_null(&e, "verifier_log", vlog);
 	json_kv_int(&e, "loader_return", r->loader_return);
 
 	json_obj_open_key(&e, "upatch");
@@ -74,13 +84,13 @@ int report_encode(const struct op_report *r, const char *kernel_release,
 	 * it, before anything checked either: a byte that is no UTF-8 must
 	 * not cost the report of the refusal it is part of.
 	 */
-	json_kv_string_lossy(&e, "path", r->path ? r->path : "");
-	json_kv_string_lossy(&e, "name", r->name ? r->name : "");
-	json_kv_string(&e, "payload_sha256", r->payload_hex);
+	kv_lossy_or_null(&e, "path", r->path);
+	kv_lossy_or_null(&e, "name", r->name);
+	kv_lossy_or_null(&e, "payload_sha256", r->payload_hex);
 	json_obj_close(&e);
 
 	json_obj_open_key(&e, "kernel");
-	json_kv_string_lossy(&e, "release", kernel_release);
+	kv_lossy_or_null(&e, "release", kernel_release);
 	json_obj_close(&e);
 
 	if (r->ok && r->tpm_present) {

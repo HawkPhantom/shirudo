@@ -504,37 +504,37 @@ link.
      - string
      - One of the categories above, ``ok`` or ``already_unloaded``.
    * - ``message``
-     - string
-     - A short description, at most 255 bytes. Empty on success.
+     - string or null
+     - A short description, at most 255 bytes. Null on success.
    * - ``verifier_log``
-     - string
+     - string or null
      - The kernel's log from ``signed_loader_load`` or ``payload_load``,
        up to 16 MiB, with U+FFFD for each byte that is no UTF-8, as a
-       source line or a file name the log quotes can hold. Empty
+       source line or a file name the log quotes can hold. Null
        otherwise.
    * - ``loader_return``
      - integer
      - The loader's return value from ``BPF_PROG_TEST_RUN``, 0 when it did
        not run.
    * - ``upatch.path``
-     - string
+     - string or null
      - The path given on the command line, with U+FFFD for each byte
-       that is no UTF-8.
+       that is no UTF-8. Null for ``upatch reconcile``, which takes none.
    * - ``upatch.name``
-     - string
+     - string or null
      - The upatch name from the header, as the file has it and with
        U+FFFD for each byte that is no UTF-8: a name the load refuses is
-       reported too. Empty when the operation stopped before the
+       reported too. Null when the operation stopped before the
        artifact was read.
    * - ``upatch.payload_sha256``
-     - string
+     - string or null
      - For a load, the artifact's payload digest. For an unload, the
-       payload the directive expects. Empty when the operation stopped
+       payload the directive expects. Null when the operation stopped
        before the artifact was read.
    * - ``kernel.release``
-     - string
+     - string or null
      - The running kernel's release, from ``uname``, with U+FFFD for
-       each byte that is no UTF-8.
+       each byte that is no UTF-8. Null when ``uname`` fails.
    * - ``tpm``
      - object or null
      - Present on success when the register moved, else null.
@@ -550,8 +550,8 @@ A successful load:
 .. code-block:: json
 
    {"schema":1,"result":"ok","op":"upatch_load","phase":"done",
-    "errno":null,"errno_name":null,"category":"ok","message":"",
-    "verifier_log":"","loader_return":0,
+    "errno":null,"errno_name":null,"category":"ok","message":null,
+    "verifier_log":null,"loader_return":0,
     "upatch":{"path":"/mnt/shirudo-bundle/fixtures/shirudo-test-basic.upatch",
               "name":"shirudo-test-basic",
               "payload_sha256":"8aee7072a1a15e4dddc93ad6b253a0e2e70ad6cdf767442aa8a1c1997bc3069f"},
@@ -566,7 +566,7 @@ message and the journal line name the cause, ``chain_drift``:
 
    {"schema":1,"result":"failed","op":"upatch_load","phase":"pre_flight",
     "errno":1,"errno_name":"EPERM","category":"tampered",
-    "message":"chain_drift","verifier_log":"","loader_return":0,
+    "message":"chain_drift","verifier_log":null,"loader_return":0,
     "upatch":{"path":"/mnt/shirudo-bundle/fixtures/shirudo-test-lifecycle.upatch",
               "name":"shirudo-test-lifecycle",
               "payload_sha256":"2324dff6596d09695c57b45a234627a9e3efbd60c9a2818c5914e6c9e52f17b0"},
@@ -579,9 +579,9 @@ A load refused by ``--expect-version-id``, before the artifact was read:
    {"schema":1,"result":"failed","op":"upatch_load","phase":"pre_flight",
     "errno":1,"errno_name":"EPERM","category":"version_mismatch",
     "message":"SHIRUDO_VERSION_ID mismatch (operator vs target)",
-    "verifier_log":"","loader_return":0,
+    "verifier_log":null,"loader_return":0,
     "upatch":{"path":"/mnt/shirudo-bundle/fixtures/shirudo-test-lifecycle.upatch",
-              "name":"","payload_sha256":""},
+              "name":null,"payload_sha256":null},
     "kernel":{"release":"7.3.0-bpf-next+"},"tpm":null}
 
 A load of an artifact signed by a key the target does not trust:
@@ -604,7 +604,7 @@ An unload directive that expects another payload than the loaded one:
 
    {"schema":1,"result":"failed","op":"upatch_unload","phase":"pin",
     "errno":1,"errno_name":"EPERM","category":"payload_mismatch",
-    "message":"loaded payload does not match directive","verifier_log":"",
+    "message":"loaded payload does not match directive","verifier_log":null,
     "loader_return":0,
     "upatch":{"path":"/mnt/shirudo-bundle/fixtures/shirudo-test-basic-mismatch.unload.upatch",
               "name":"shirudo-test-basic",
