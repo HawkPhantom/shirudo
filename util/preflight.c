@@ -45,6 +45,22 @@
 
 #define PREFLIGHT_CERT_MAX	(1u * 1024u * 1024u)
 
+static const char *const check_text[PRE__MAX] = {
+	[PRE_SETTINGS]		= "the authenticated image settings load",
+	[PRE_ROOT]		= "init runs as root",
+	[PRE_BPF_LSM]		= "the BPF LSM is active",
+	[PRE_BPFFS]		= "the kernel supports bpffs",
+	[PRE_SIGNED_LOADER_ABI]	= "the kernel has the signed-loader interface",
+	[PRE_LSM_HOOKS]		= "the kernel has every LSM hook shirudo attaches to",
+	[PRE_MODULE_SIG]	= "the kernel checks module signatures or loads none",
+	[PRE_CERT_ON_DISK]	= "the primary certificate exists",
+	[PRE_CERT_ALGORITHM]	= "every trusted certificate holds an ML-DSA-87 key",
+	[PRE_CERT_KERNEL_ALGO]	= "the kernel can parse every trusted certificate",
+	[PRE_KEYRING]		= "the kernel has keyrings and a .bpf keyring",
+	[PRE_EMBEDDED_LOADER]	= "the embedded enforcement objects are present",
+	[PRE_TPM]		= "a TPM 2.0 answers",
+};
+
 static struct preflight_check *
 next_slot(struct preflight_result *r, enum preflight_id id,
 	  const char *name)
@@ -53,6 +69,8 @@ next_slot(struct preflight_result *r, enum preflight_id id,
 
 	c->id = id;
 	c->name = name;
+	c->text = check_text[id];
+	c->skipped = false;
 	c->detail[0] = '\0';
 	return c;
 }
@@ -60,6 +78,15 @@ next_slot(struct preflight_result *r, enum preflight_id id,
 static void pass(struct preflight_check *c)
 {
 	c->ok = true;
+}
+
+/* Passed for the count, as a check that cannot run blocks nothing. */
+static void skip(struct preflight_check *c, const char *why)
+{
+	c->ok = true;
+	c->skipped = true;
+	if (strscpy(c->detail, why, sizeof(c->detail)) < 0)
+		strscpy_literal(c->detail, "?");
 }
 
 __printf(3, 4)
@@ -84,7 +111,7 @@ static void check_settings(struct preflight_result *r, int err)
 	if (!err)
 		pass(c);
 	else
-		fail(r, c, "cannot load the authenticated image settings: %s",
+		fail(r, c, "%s",
 		     strerror(-err));
 }
 
@@ -215,9 +242,7 @@ static void check_lsm_hooks(struct preflight_result *r)
 
 	for (i = 0; i < ARRAY_SIZE(objs); i++) {
 		if (!objs[i]->size) {
-			pass(c);
-			strscpy_literal(c->detail,
-					"skipped (embedded objects missing)");
+			skip(c, "not checked, the embedded objects are missing");
 			return;
 		}
 		ret = kernel_abi_lsm_hooks(objs[i], &hooks);
@@ -297,9 +322,10 @@ static void check_cert_algorithm(struct preflight_result *r, int loaded)
 		     get_keys_dir());
 		return;
 	}
-	pass(c);
 	if (loaded)
-		strscpy_literal(c->detail, "skipped (cert unreadable)");
+		skip(c, "not checked, the certificates cannot be read");
+	else
+		pass(c);
 }
 
 /*
@@ -320,8 +346,7 @@ static void check_cert_kernel_algo(struct preflight_result *r,
 	size_t i;
 
 	if (!set) {
-		pass(c);
-		strscpy_literal(c->detail, "skipped (cert unreadable)");
+		skip(c, "not checked, the certificates cannot be read");
 		return;
 	}
 	for (i = 0; i < set->n; i++) {

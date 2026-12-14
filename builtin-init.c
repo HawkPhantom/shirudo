@@ -64,18 +64,25 @@
 #include "util/upatch_resolve.h"
 #include "util/upatch_verify.h"
 
+static const char *preflight_result(const struct preflight_check *c)
+{
+	return !c->ok ? "fail" : c->skipped ? "note" : "ok";
+}
+
 static void print_preflight(const struct preflight_result *r)
 {
+	static const char *const mark[] = { "OK", "FAIL", "NOTE" };
 	int i;
 
-	printf("Pre-flight checks:\n");
+	printf("Pre-flight checks (%d):\n", r->n);
 	for (i = 0; i < r->n; i++) {
 		const struct preflight_check *c = &r->checks[i];
 
-		printf("  %-4s  %s%s%s\n", c->ok ? "OK" : "FAIL", c->name,
+		printf("  %-4s  %s%s%s\n",
+		       mark[!c->ok ? 1 : c->skipped ? 2 : 0], c->text,
 		       c->detail[0] ? ": " : "", c->detail);
 	}
-	printf("%d of %d passed\n", r->n - r->n_failed, r->n);
+	printf("verdict: %s\n", r->n_failed ? "fail" : "ok");
 }
 
 static int print_preflight_json(const struct preflight_result *r)
@@ -86,6 +93,7 @@ static int print_preflight_json(const struct preflight_result *r)
 
 	json_obj_open(&e);
 	json_kv_int(&e, "schema", 1);
+	json_kv_string(&e, "verdict", r->n_failed ? "fail" : "ok");
 	json_kv_int(&e, "passed", r->n - r->n_failed);
 	json_kv_int(&e, "failed", r->n_failed);
 	json_arr_open(&e, "checks");
@@ -94,7 +102,8 @@ static int print_preflight_json(const struct preflight_result *r)
 
 		json_obj_open(&e);
 		json_kv_string(&e, "name", c->name);
-		json_kv_bool(&e, "ok", c->ok);
+		json_kv_string(&e, "result", preflight_result(c));
+		json_kv_string(&e, "text", c->text);
 		if (c->detail[0])
 			json_kv_string(&e, "detail", c->detail);
 		else

@@ -29,10 +29,13 @@ enum preflight_id {
 	PRE__MAX,
 };
 
+/* A check that could not run is ok and skipped, with the reason. */
 struct preflight_check {
 	enum preflight_id	id;
-	const char			*name;
+	const char			*name;	/* the JSON name */
+	const char			*text;	/* what passing means */
 	bool				ok;
+	bool				skipped;
 	char				detail[PREFLIGHT_DETAIL_MAX];
 };
 

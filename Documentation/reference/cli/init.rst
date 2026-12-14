@@ -126,6 +126,13 @@ Pre-flight checks
    * - ``tpm2_reachable``
      - A TPM answers on the configured TCTI.
 
+The checklist prints a check as ``OK``, ``FAIL`` with its reason, or
+``NOTE`` when it could not run because an earlier one failed, such as
+the certificate checks without a readable certificate, and ends with
+``verdict: ok`` or ``verdict: fail``. It names each check by what
+passing means, "the BPF LSM is active"; ``--json`` by the name in the
+table.
+
 ``--check-only`` changes no persistent or enforcement state. It reads the
 TPM and probes the keyring as described.
 
@@ -148,8 +155,10 @@ Options
      - none
      - off
      - With ``--check-only``, print the checks as one JSON object:
-       ``schema`` (1), ``passed``, ``failed`` and ``checks``, a list of
-       ``name``, ``ok`` and ``detail``.
+       ``schema`` (1), ``verdict`` (``ok`` or ``fail``), ``passed``,
+       ``failed`` and ``checks``, a list of ``name``, ``result``
+       (``ok``, ``fail`` or ``note``), ``text`` and ``detail``. A
+       ``note`` counts as passed.
 
 Exit status
 -----------
@@ -194,21 +203,21 @@ Run the pre-flight checks on a target:
 .. code-block:: console
 
    target# shirudo init --check-only
-   Pre-flight checks:
-     OK    image_settings
-     OK    root
-     OK    bpf_lsm_active
-     OK    bpffs_supported
-     OK    signed_loader_kernel_abi
-     OK    kernel_lsm_hooks
-     OK    module_signatures
-     OK    cert_on_disk
-     OK    cert_algorithm
-     OK    cert_kernel_support
-     OK    kernel_keyring
-     OK    embedded_loader
-     OK    tpm2_reachable: TCTI from the config: device:/dev/tpmrm0
-   13 of 13 passed
+   Pre-flight checks (13):
+     OK    the authenticated image settings load
+     OK    init runs as root
+     OK    the BPF LSM is active
+     OK    the kernel supports bpffs
+     OK    the kernel has the signed-loader interface
+     OK    the kernel has every LSM hook shirudo attaches to
+     OK    the kernel checks module signatures or loads none
+     OK    the primary certificate exists
+     OK    every trusted certificate holds an ML-DSA-87 key
+     OK    the kernel can parse every trusted certificate
+     OK    the kernel has keyrings and a .bpf keyring
+     OK    the embedded enforcement objects are present
+     OK    a TPM 2.0 answers: TCTI from the config: device:/dev/tpmrm0
+   verdict: ok
 
 Related
 -------

@@ -440,21 +440,21 @@ Run the checks as root on a target:
 .. code-block:: console
 
    target# shirudo init --check-only
-   Pre-flight checks:
-     OK    image_settings
-     OK    root
-     OK    bpf_lsm_active
-     OK    bpffs_supported
-     OK    signed_loader_kernel_abi
-     OK    kernel_lsm_hooks
-     OK    module_signatures
-     OK    cert_on_disk
-     OK    cert_algorithm
-     OK    cert_kernel_support
-     OK    kernel_keyring
-     OK    embedded_loader
-     OK    tpm2_reachable: TCTI from the config: device:/dev/tpmrm0
-   13 of 13 passed
+   Pre-flight checks (13):
+     OK    the authenticated image settings load
+     OK    init runs as root
+     OK    the BPF LSM is active
+     OK    the kernel supports bpffs
+     OK    the kernel has the signed-loader interface
+     OK    the kernel has every LSM hook shirudo attaches to
+     OK    the kernel checks module signatures or loads none
+     OK    the primary certificate exists
+     OK    every trusted certificate holds an ML-DSA-87 key
+     OK    the kernel can parse every trusted certificate
+     OK    the kernel has keyrings and a .bpf keyring
+     OK    the embedded enforcement objects are present
+     OK    a TPM 2.0 answers: TCTI from the config: device:/dev/tpmrm0
+   verdict: ok
 
 A failed check prints ``FAIL`` and its reason, and the command exits 1
 after ``init: pre-flight failed, <failed> of <total> checks``.
