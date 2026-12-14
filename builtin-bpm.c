@@ -1299,6 +1299,11 @@ static const struct help_item bpm_config_subcmds[] = {
 	{ "update", "build a config update package (operator)" },
 };
 
+/* What a host without the helper lists, as bpm_target_subcmds. */
+static const struct help_item bpm_config_target_subcmds[] = {
+	{ "register", "add, list and remove OCI repositories" },
+};
+
 static const struct help bpm_config_help = {
 	.usage	    = "shirudo bpm config <subcommand> [<args>...]",
 	.summary    = "Register the OCI repositories packages come from, or "
@@ -1311,6 +1316,17 @@ static const struct help bpm_config_help = {
 		      "  shirudo bpm config register list\n"
 		      "  shirudo bpm config update --version 1.0.1 \\\n"
 		      "      --base-package ./site-config-1.0.0.bee",
+};
+
+static const struct help bpm_config_target_help = {
+	.usage	    = "shirudo bpm config <subcommand> [<args>...]",
+	.summary    = "Register the OCI repositories packages come from.",
+	.sections   = (const struct help_section[]) {
+		HELP_ITEMS("subcommands:", bpm_config_target_subcmds),
+	},
+	.n_sections = 1,
+	.footer	    = "Examples:\n"
+		      "  shirudo bpm config register list",
 };
 
 static const struct help_item bpm_register_actions[] = {
@@ -1548,12 +1564,17 @@ static int cmd_bpm_config(int argc, const char **argv)
 	const char *action = argc > 2 ? argv[2] : NULL;
 
 	if (argc < 2 || is_help(argv[1])) {
-		print_help(&bpm_config_help);
+		print_help(build_available() ? &bpm_config_help :
+			   &bpm_config_target_help);
 		return argc < 2 ? EXIT_USAGE : 0;
 	}
 	if (is_list_cmds(argv[1])) {
-		print_subcmd_list(bpm_config_subcmds,
-				  ARRAY_SIZE(bpm_config_subcmds));
+		if (build_available())
+			print_subcmd_list(bpm_config_subcmds,
+					  ARRAY_SIZE(bpm_config_subcmds));
+		else
+			print_subcmd_list(bpm_config_target_subcmds,
+					  ARRAY_SIZE(bpm_config_target_subcmds));
 		return 0;
 	}
 	if (is_list_opts(argv[1]))
@@ -3369,6 +3390,10 @@ static const struct help_item bpm_tree_subcmds[] = {
 	{ "show", "print a verified publication (operator)" },
 };
 
+static const struct help_item bpm_tree_target_subcmds[] = {
+	{ "sync", "apply the configured tree" },
+};
+
 static const struct help bpm_tree_help = {
 	.usage	    = "shirudo bpm tree <subcommand> [<args>...]",
 	.summary    = "Apply the signed upatch tree on a target, or publish "
@@ -3381,6 +3406,17 @@ static const struct help bpm_tree_help = {
 	.footer	    = "Examples:\n"
 		      "  shirudo bpm tree sync --dry-run\n"
 		      "  shirudo help bpm tree append",
+};
+
+static const struct help bpm_tree_target_help = {
+	.usage	    = "shirudo bpm tree <subcommand> [<args>...]",
+	.summary    = "Apply the signed upatch tree.",
+	.sections   = (const struct help_section[]) {
+		HELP_ITEMS("subcommands:", bpm_tree_target_subcmds),
+	},
+	.n_sections = 1,
+	.footer	    = "Examples:\n"
+		      "  shirudo bpm tree sync --dry-run",
 };
 
 static const struct help bpm_tree_sync_help = {
@@ -4456,11 +4492,17 @@ static int bpm_tree_cmd(int argc, const char **argv)
 	size_t n;
 
 	if (argc < 3 || is_help(argv[2])) {
-		print_help(&bpm_tree_help);
+		print_help(build_available() ? &bpm_tree_help :
+			   &bpm_tree_target_help);
 		return argc < 3 ? EXIT_USAGE : 0;
 	}
 	if (is_list_cmds(argv[2])) {
-		print_subcmd_list(bpm_tree_subcmds, ARRAY_SIZE(bpm_tree_subcmds));
+		if (build_available())
+			print_subcmd_list(bpm_tree_subcmds,
+					  ARRAY_SIZE(bpm_tree_subcmds));
+		else
+			print_subcmd_list(bpm_tree_target_subcmds,
+					  ARRAY_SIZE(bpm_tree_target_subcmds));
 		return 0;
 	}
 	if (is_list_opts(argv[2]))
@@ -4745,28 +4787,33 @@ static int bpm_upgrade_cmd(int argc, const char **argv)
 	return with_tables(bpm_upgrade, NULL, "upgrade");
 }
 
+/*
+ * Help and --list-cmds list only the subcommands that run on this host,
+ * but every host takes the same words, so that a word means one thing
+ * everywhere and an operator subcommand on a host without the helper
+ * reaches build_exec(), which says that the helper is missing.
+ */
 int cmd_bpm(int argc, const char **argv)
 {
-	const struct help *help = build_available() ?
-		&bpm_operator_help : &bpm_target_help;
-	const struct help_item *subcmds = build_available() ?
-		bpm_subcmds : bpm_target_subcmds;
-	size_t n_subcmds = build_available() ? ARRAY_SIZE(bpm_subcmds) :
-		ARRAY_SIZE(bpm_target_subcmds);
 	const char *sub;
 
 	if (argc < 2 || is_help(argv[1])) {
-		print_help(help);
+		print_help(build_available() ? &bpm_operator_help :
+			   &bpm_target_help);
 		return argc < 2 ? EXIT_USAGE : 0;
 	}
 	if (is_list_cmds(argv[1])) {
-		print_subcmd_list(subcmds, n_subcmds);
+		if (build_available())
+			print_subcmd_list(bpm_subcmds, ARRAY_SIZE(bpm_subcmds));
+		else
+			print_subcmd_list(bpm_target_subcmds,
+					  ARRAY_SIZE(bpm_target_subcmds));
 		return 0;
 	}
 	if (is_list_opts(argv[1]))
 		return 0;
-	sub = resolve_subcommand("bpm", argv[1], subcmds,
-				 n_subcmds);
+	sub = resolve_subcommand("bpm", argv[1], bpm_subcmds,
+				 ARRAY_SIZE(bpm_subcmds));
 	if (!sub)
 		return EXIT_USAGE;
 	if (!strcmp(sub, "config") && argc >= 3 && argv[2][0] != '-' &&

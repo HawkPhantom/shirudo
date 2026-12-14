@@ -118,10 +118,9 @@ Usage
 On an enforcing target the lock is an exclusive flock on the state directory
 whose device and inode init recorded at boot. Before enforcement BPM uses
 ``/var/lib/shirudo/locks/bpm.lock``. A locked subcommand waits for it. The helper subcommands execute ``shirudo-build`` (see
-:doc:`shirudo`). ``shirudo bpm --help`` and ``--list-cmds`` show ``build``
-and ``push`` only where the helper resolves. Elsewhere they are unknown
-subcommands. ``config update``, ``tree create``, ``tree append`` and
-``tree show`` always execute the helper and fail with 127 without it.
+:doc:`shirudo`). The help and ``--list-cmds`` of ``bpm``, ``bpm config``
+and ``bpm tree`` show them only where the helper resolves. Every host
+takes their names, and without the helper they fail with 127.
 
 Subcommand names may be abbreviated at every level, from ``bpm`` to
 ``bpm config register`` (see :doc:`shirudo`).

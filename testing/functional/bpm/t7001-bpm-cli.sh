@@ -29,11 +29,22 @@ test_expect_success 'bpm help describes the target package workflow' '
 	echo "$out" | grep -q "^Examples:"
 '
 
-test_expect_success 'target bpm does not expose operator-only commands' '
+test_expect_success 'target bpm does not list operator-only commands' '
 	! $SHIRUDO bpm --list-cmds | grep -qx push &&
 	! $SHIRUDO bpm --list-cmds | grep -qx build &&
-	! $SHIRUDO bpm push >/dev/null 2>&1 &&
-	! $SHIRUDO bpm build >/dev/null 2>&1
+	! $SHIRUDO bpm tree --list-cmds | grep -qx append &&
+	! $SHIRUDO bpm tree --list-cmds | grep -qx show &&
+	! $SHIRUDO bpm config --list-cmds | grep -qx update
+'
+
+test_expect_success 'operator-only commands exit 127 without the helper' '
+	for cmd in "push x y" build "tree append x y" "tree show x" \
+		"config update"
+	do
+		rc=0
+		$SHIRUDO bpm $cmd >/dev/null 2>&1 || rc=$?
+		[ "$rc" -eq 127 ] || return 1
+	done
 '
 
 test_expect_success 'bpm pull validates package references before network access' '
@@ -54,11 +65,11 @@ test_expect_success 'bpm rejects an unknown subcommand' '
 	! $SHIRUDO bpm not-a-command >/dev/null 2>&1
 '
 
-test_expect_success 'bpm tree help covers sync, create and append' '
+test_expect_success 'bpm tree help lists sync alone without the helper' '
 	out=$($SHIRUDO bpm tree --help 2>&1) &&
 	echo "$out" | grep -q "^  sync " &&
-	echo "$out" | grep -q "^  create " &&
-	echo "$out" | grep -q "^  append " &&
+	! echo "$out" | grep -q "^  create " &&
+	! echo "$out" | grep -q "^  append " &&
 	$SHIRUDO bpm tree sync --help 2>&1 | grep -q "tree sync \[--dry-run\]" &&
 	! $SHIRUDO bpm tree not-a-command >/dev/null 2>&1
 '

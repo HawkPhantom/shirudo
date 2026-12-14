@@ -13,6 +13,7 @@
 #include <openssl/x509.h>
 
 #include "fuzz.h"
+#include "upatch_verify.h"
 
 #include "../../builtin-bpm.c"
 
@@ -33,6 +34,40 @@ int upatch_install(const char *path)
 }
 
 int upatch_remove(const char *path)
+{
+	abort();
+}
+
+int upatch_install_fd(const char *path, int fd)
+{
+	abort();
+}
+
+int upatch_remove_fd(const char *path, int fd)
+{
+	abort();
+}
+
+int upatch_loaded_payload(const char *name,
+			  __u8 payload[UPATCH_PAYLOAD_HASH_LEN])
+{
+	abort();
+}
+
+int upatch_loaded_as(const char *name, __u32 type,
+		     const __u8 payload[UPATCH_PAYLOAD_HASH_LEN])
+{
+	abort();
+}
+
+int upatch_archived_as(const char *name,
+		       const __u8 payload[UPATCH_PAYLOAD_HASH_LEN])
+{
+	abort();
+}
+
+int upatch_leave(const char *name, __u32 type,
+		 const __u8 payload[UPATCH_PAYLOAD_HASH_LEN])
 {
 	abort();
 }

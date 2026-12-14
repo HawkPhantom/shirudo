@@ -236,8 +236,8 @@ installs. ``shirudo`` executes the first of:
 #. ``shirudo-build`` on ``PATH``.
 
 When the helper cannot be executed, ``shirudo`` prints why and exits with
-127. ``shirudo bpm --help`` lists ``build`` and ``push`` only when the
-helper resolves.
+127. The help of ``bpm``, ``bpm config`` and ``bpm tree`` lists the
+subcommands the helper runs only when it resolves.
 
 Exit status
 -----------

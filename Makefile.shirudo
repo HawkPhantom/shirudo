@@ -1430,16 +1430,19 @@ $(FUZZ_OUT)/fuzz-upatch-info: FUZZ_LIBS += $(TSS2_LIBS) $(LIBBPF_A) \
                                            $(LIBELF_LIBS) $(LUAJIT_LIBS)
 $(FUZZ_OUT)/fuzz-bpm-info: testing/fuzz/fuzz-bpm-info.c $(FUZZ_BASE) \
                            testing/fuzz/output.c builtin-bpm.c builtin.h \
-                           $(FUZZ_PACKAGE) util/bpm_source_config.c \
+                           $(FUZZ_PACKAGE) util/bpm_cleanup.c \
+                           util/bpm_install.c util/bpm_source_config.c \
                            util/bpm_state.c util/bpm_tree_state.c \
+                           util/java_agent.c \
                            util/chain.c util/eventlog.c util/help.c \
-                           util/identity.c util/image_keys.c \
+                           util/http.c util/identity.c util/image_keys.c \
                            util/initrd.c util/kconfig.c \
                            util/kernel_build_id.c \
                            util/kernel_release.c util/keyring.c \
                            util/nv_writer.c util/options.c util/paths.c \
-                           util/similar.c util/timefmt.c util/tpm.c \
-                           util/tpm_wire.c util/upatch_pins.c \
+                           util/similar.c util/tenant.c util/timefmt.c \
+                           util/tpm.c util/tpm_wire.c \
+                           util/tree_service.c util/upatch_pins.c \
                            util/upatch_rodata.c util/format.c $(LIBBPF_A)
 $(FUZZ_OUT)/fuzz-bpm-info: FUZZ_CFLAGS += $(TSS2_CFLAGS) $(LIBELF_CFLAGS)
 $(FUZZ_OUT)/fuzz-bpm-info: FUZZ_LIBS += $(TSS2_LIBS) $(LIBBPF_A) $(LIBELF_LIBS)
