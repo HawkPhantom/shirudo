@@ -413,17 +413,14 @@ every verdict, ``tampered`` included. Parse ``.status`` of
      - 2.
    * - ``bpm install``, ``uninstall``, ``upgrade``, ``list``, ``pull``,
        ``info``, ``key``, ``repo update``, ``config register``
-     - 0, an already installed package included; 1 on failure; 2 for a
-       usage error.
+     - 0, an already installed package included; 1 on failure, and for
+       ``config register remove`` of a source that is not registered; 2
+       for a usage error.
    * - ``bpm tree sync``
-     - 0, also when no tree is configured; 1 on failure and for an
-       unknown option; 2 for too many arguments or a ``--report`` path
-       that is too long.
-   * - ``bpm build``, ``bpm config update``, ``bpm tree append``,
-       ``bpm tree show``
-     - 0; 1 on failure and for a usage error; 127 when the helper is
-       missing.
-   * - ``bpm push``, ``bpm tree create``
+     - 0, also when no tree is configured; 1 on failure; 2 for a usage
+       error or a ``--report`` path that is too long.
+   * - ``bpm build``, ``bpm config update``, ``bpm push``,
+       ``bpm tree create``, ``bpm tree append``, ``bpm tree show``
      - 0; 1 on failure; 2 for a usage error; 127 when the helper is
        missing.
    * - ``image`` without a subcommand

@@ -149,7 +149,9 @@ image, the image's ``etc/shirudo/bpm/registries.d/`` is used instead, and
   accepted certificate to ``/etc/shirudo/bpm/keys/<source>.der`` and
   writes the source file.
 - ``list`` prints the registered source names, one per line.
-- ``remove`` and ``rm`` delete the source file and its certificate.
+- ``remove`` and ``rm`` delete the source file and its certificate. A
+  source that is not registered is refused with ``bpm config register
+  remove: <source> is not a registered source`` and exit status 1.
 
 The key file verifies the signed index of the repository
 (:doc:`/reference/formats/bpm-formats`).
@@ -743,8 +745,9 @@ Exit status
    * - 1
      - Failure, printed as ``bpm <action>: <error>``. Also ``config
        register add`` or ``remove`` and ``key add`` on a target with a
-       config image, and ``config register add`` for a certificate it
-       refuses.
+       config image, ``config register add`` for a certificate it
+       refuses, and ``config register remove`` for a source that is not
+       registered.
    * - 2
      - A usage error, printed as ``bpm <subcommand>: <what is wrong>``:
        an unknown subcommand, action or option, an option given twice, a

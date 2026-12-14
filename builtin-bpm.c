@@ -1403,8 +1403,15 @@ static int bpm_register_remove(int argc, const char **argv,
 		return EXIT_USAGE;
 	if (load_source(name, &s) == 0 && s.key_file[0])
 		unlink(s.key_file);
-	if (unlink(p_conf) && errno != ENOENT)
+	if (unlink(p_conf)) {
+		if (errno == ENOENT)
+			pr_err("%s: %s is not a registered source", command,
+			       name);
+		else
+			pr_err("%s: remove %s: %s", command, p_conf,
+			       strerror(errno));
 		return 1;
+	}
 	if (strsprintf(key, sizeof(key), "%s/%s.der", BPM_KEYS_DIR, name) >= 0)
 		unlink(key);
 	return 0;
