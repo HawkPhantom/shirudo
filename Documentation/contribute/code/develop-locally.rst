@@ -255,12 +255,13 @@ way a real upatch's data reaches a collector.
 
       operator$ mkdir -p "$DEV/exec-count/decoders"
       operator$ ln -s "$PWD/vendor" "$DEV/exec-count/vendor"
-      operator$ ln -s "$PWD/bpf" "$DEV/exec-count/bpf"
 
    ``shirudo-build`` compiles in the package directory. It takes the
-   libbpf headers and ``vmlinux.h`` from :src:`vendor/` and
-   ``decoder.h`` from :src:`bpf/lib/`. An installed operator
-   package brings its own copies and needs no links.
+   libbpf headers from :src:`vendor/` and ``decoder.h`` from
+   :src:`bpf/lib/` of the checkout the package directory lies in, and
+   ``vmlinux.h`` from the package directory, which the link provides.
+   An installed operator package brings its own copies and needs no
+   link.
 
 2. Write ``build/dev/exec-count/exec-count.bpf.c``:
 

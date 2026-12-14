@@ -65,7 +65,13 @@ Building a upatch
    -fno-jump-tables -O2 -g -Wall -Wextra -Wshadow -Wtype-limits
    -Wno-missing-declarations -Wno-unused-parameter`` with the
    ``vmlinux.h`` directory, the libbpf headers and the shirudo BPF
-   headers on the include path, plus ``--extra-cflags``. ``-mcpu=v4``
+   headers on the include path, plus ``--extra-cflags``. It takes the
+   two sets of headers from the shirudo checkout that holds the input,
+   or else the current directory: the nearest directory up with
+   ``vendor/libbpf/`` and ``bpf/lib/``. Outside a checkout it takes
+   them from the installed ``/usr/share/shirudo/bpf/include``, and
+   without either it fails rather than let clang find another libbpf in
+   ``/usr/include``. ``-mcpu=v4``
    selects BPF instruction set v4, the newest clang knows and one every
    target kernel runs. ``-fno-jump-tables`` keeps a ``switch`` in
    branches, where clang would otherwise read its results from a table in

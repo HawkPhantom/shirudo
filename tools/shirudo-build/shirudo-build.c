@@ -161,7 +161,7 @@ static int compile_to_temp(const char *source, const char *vmlinux_h,
 		return -errno;
 	close(fd);
 
-	ret = build_compile(source, tmpl, vmlinux_h, extra_cflags, NULL);
+	ret = build_compile(source, tmpl, vmlinux_h, extra_cflags);
 	if (ret) {
 		unlink(tmpl);
 		return ret;
@@ -466,7 +466,7 @@ static int build_upatch_main(int argc, const char **args,
 				return 1;
 			}
 			ret = build_compile(input, artifact_buf,
-					    vmlinux_h, extra_cflags, NULL);
+					    vmlinux_h, extra_cflags);
 			if (ret) {
 				pr_err("compile %s: %d", input, ret);
 				return 1;

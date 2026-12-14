@@ -40,39 +40,76 @@ static int push(const char **argv, int *n, const char *arg)
 	return 0;
 }
 
-static const char *locate_bpf_headers(void)
+static bool readable_under(const char *dir, const char *name)
 {
-	static const char installed[] = "-I" BPF_INCDIR;
-	static const char in_tree[] = "-I./vendor/libbpf";
-	struct stat st;
+	char path[PATH_MAX];
 
-	if (stat("./vendor/libbpf/bpf/bpf_helpers.h", &st) == 0)
-		return in_tree;
-	if (stat(BPF_INCDIR "/bpf/bpf_helpers.h", &st) == 0)
-		return installed;
-	return NULL;
+	return strsprintf(path, sizeof(path), "%s/%s", dir, name) >= 0 &&
+	       !access(path, R_OK);
 }
 
-static const char *locate_shirudo_bpf_headers(void)
+/*
+ * The nearest directory up from start that holds a shirudo checkout's
+ * BPF headers, the vendored libbpf ones and bpf/lib, into root.
+ */
+static bool checkout_root(const char *start, char root[PATH_MAX])
 {
-	static const char in_tree[] = "-I./bpf/lib";
-	static const char installed[] = "-I" BPF_INCDIR;
-	struct stat st;
+	char *slash;
 
-	if (stat("./bpf/lib/serializer.h", &st) == 0)
-		return in_tree;
-	if (stat(BPF_INCDIR "/serializer.h", &st) == 0)
-		return installed;
-	return NULL;
+	if (!realpath(start, root))
+		return false;
+	for (;;) {
+		if (readable_under(root, "bpf/lib/serializer.h") &&
+		    readable_under(root, "vendor/libbpf/bpf/bpf_helpers.h"))
+			return true;
+		slash = strrchr(root, '/');
+		if (!slash || slash == root)
+			return false;
+		*slash = '\0';
+	}
+}
+
+/*
+ * The -I options for libbpf's headers and shirudo's: those of the
+ * checkout the source lies in or the current directory lies in, else the
+ * installed ones. Never none, which would leave clang to find another
+ * libbpf in the host's /usr/include.
+ */
+static int bpf_includes(const char *source, char *libbpf, char *own,
+			size_t cap)
+{
+	char start[PATH_MAX], root[PATH_MAX], *slash;
+	bool found = false;
+
+	if (strscpy(start, source, sizeof(start)) >= 0) {
+		slash = strrchr(start, '/');
+		if (slash)
+			*slash = '\0';
+		found = checkout_root(slash ? start : ".", root);
+	}
+	if (found || checkout_root(".", root)) {
+		if (strsprintf(libbpf, cap, "-I%s/vendor/libbpf", root) < 0 ||
+		    strsprintf(own, cap, "-I%s/bpf/lib", root) < 0)
+			return -ENAMETOOLONG;
+		return 0;
+	}
+	if (readable_under(BPF_INCDIR, "bpf/bpf_helpers.h") &&
+	    readable_under(BPF_INCDIR, "serializer.h")) {
+		own[0] = '\0';
+		return strscpy(libbpf, "-I" BPF_INCDIR, cap) < 0 ?
+		       -ENAMETOOLONG : 0;
+	}
+	pr_err("no BPF headers for %s: no shirudo checkout holds it or the current directory, and %s has none",
+	       source, BPF_INCDIR);
+	return -ENOENT;
 }
 
 int build_compile(const char *source, const char *output,
-		  const char *vmlinux_h, const char *extra_cflags,
-		  const char *shirudo_bpf_incdir)
+		  const char *vmlinux_h, const char *extra_cflags)
 {
 	const char *argv[BUILD_MAX_ARGS] = {};
+	char inc_libbpf[PATH_MAX + 8], inc_own[PATH_MAX + 8];
 	char inc_vmlinux[1024 + 8];
-	char inc_shirudo_bpf_buf[PATH_MAX + 8];
 	char vmlinux_dir[1024];
 	char *cf_copy = NULL;
 	int ret = 0;
@@ -101,6 +138,9 @@ int build_compile(const char *source, const char *output,
 	if (strsprintf(inc_vmlinux, sizeof(inc_vmlinux), "-I%s",
 		       vmlinux_dir) < 0)
 		return -ENAMETOOLONG;
+	ret = bpf_includes(source, inc_libbpf, inc_own, sizeof(inc_libbpf));
+	if (ret)
+		return ret;
 
 	push(argv, &n, CLANG_PATH);
 	push(argv, &n, "-target");
@@ -132,26 +172,9 @@ int build_compile(const char *source, const char *output,
 	push(argv, &n, "-Wno-missing-declarations");
 	push(argv, &n, "-Wno-unused-parameter");
 	push(argv, &n, inc_vmlinux);
-	{
-		const char *inc_bpf = locate_bpf_headers();
-
-		if (inc_bpf)
-			push(argv, &n, inc_bpf);
-	}
-	{
-		const char *inc_shirudo_bpf = locate_shirudo_bpf_headers();
-
-		if (shirudo_bpf_incdir) {
-			if (strsprintf(inc_shirudo_bpf_buf,
-				       sizeof(inc_shirudo_bpf_buf), "-I%s",
-				       shirudo_bpf_incdir) < 0)
-				return -ENAMETOOLONG;
-			inc_shirudo_bpf = inc_shirudo_bpf_buf;
-		}
-
-		if (inc_shirudo_bpf)
-			push(argv, &n, inc_shirudo_bpf);
-	}
+	push(argv, &n, inc_libbpf);
+	if (inc_own[0])
+		push(argv, &n, inc_own);
 	push(argv, &n, "-c");
 	push(argv, &n, source);
 	push(argv, &n, "-o");

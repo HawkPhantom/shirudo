@@ -297,6 +297,7 @@ test_expect_success 'a --uprobe-file without an absolute path or a file, or give
 test_expect_success 'bpm build reads the sysroot for each upatch' '
 	mkdir -p "$WORK/pkg" &&
 	ln -s "$(cd .. && pwd)/vendor" "$WORK/pkg/vendor" &&
+	ln -s "$(cd .. && pwd)/bpf" "$WORK/pkg/bpf" &&
 	write_probe "" "uprobe/$REMOTE:fooFunc" &&
 	cp "$WORK/probe.bpf.c" "$WORK/pkg/probe.bpf.c" &&
 	cat >"$WORK/pkg/Beefile" <<-TOML &&

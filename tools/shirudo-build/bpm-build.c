@@ -1294,18 +1294,6 @@ static const char *build_vmlinux_from_cwd(char *out, size_t cap)
 	return NULL;
 }
 
-static const char *build_shirudo_bpf_include(char *out)
-{
-	char header[PATH_MAX];
-
-	if (!realpath("bpf/lib", out))
-		return NULL;
-	if (strsprintf(header, sizeof(header), "%s/serializer.h",
-		       out) < 0 || access(header, R_OK))
-		return NULL;
-	return out;
-}
-
 static int build_remove_tree(const char *path)
 {
 	struct dirent *entry;
@@ -1438,7 +1426,6 @@ static int build_policy_labels(const struct bpm_build_upatch *u,
 
 static int build_upatches(struct bpm_build_spec *spec, const char *pkey,
 			  const char *cert, const char *vmlinux_override,
-			  const char *shirudo_bpf_incdir,
 			  const struct bpm_build_input_override *overrides,
 			  size_t n_overrides, struct uprobe_source *usrc,
 			  bool update)
@@ -1484,8 +1471,7 @@ static int build_upatches(struct bpm_build_spec *spec, const char *pkey,
 			}
 			if (strsprintf(object, sizeof(object), "%s.bpf.o", load) < 0)
 				return -ENAMETOOLONG;
-			ret = build_compile(source, object, vmlinux_h, NULL,
-					    shirudo_bpf_incdir);
+			ret = build_compile(source, object, vmlinux_h, NULL);
 			if (ret) {
 				pr_err("bpm build: compile %s failed", u->source);
 				return ret < 0 ? ret : -EIO;
@@ -1907,10 +1893,8 @@ static int __build_bpm_build(int argc, const char **argv,
 	const char *keys_arg = NULL, *vmlinux_arg = NULL;
 	size_t n_overrides = 0;
 	const char *vmlinux_override = NULL;
-	const char *shirudo_bpf_incdir = NULL;
 	char build_file[PATH_MAX], resolved_file[PATH_MAX];
 	char keys_dir[PATH_MAX], vmlinux_abs[PATH_MAX];
-	char shirudo_bpf_incdir_buf[PATH_MAX];
 	char keys_abs[PATH_MAX], pkey[PATH_MAX], cert_path[PATH_MAX];
 	char fingerprint[CRYPTO_SHA256_LEN * 2 + 1];
 	__u8 digest[CRYPTO_SHA256_LEN];
@@ -2014,7 +1998,6 @@ static int __build_bpm_build(int argc, const char **argv,
 							  sizeof(vmlinux_abs));
 	if (!getcwd(out_dir, sizeof(out_dir)))
 		return -errno;
-	shirudo_bpf_incdir = build_shirudo_bpf_include(shirudo_bpf_incdir_buf);
 	if (file_arg) {
 		if (strscpy(build_file, file_arg, sizeof(build_file)) < 0)
 			return -ENAMETOOLONG;
@@ -2073,8 +2056,7 @@ static int __build_bpm_build(int argc, const char **argv,
 	if (ret)
 		goto out_cert;
 	ret = build_upatches(spec, pkey, cert_path, vmlinux_override,
-			     shirudo_bpf_incdir, overrides, n_overrides, usrc,
-			     false);
+			     overrides, n_overrides, usrc, false);
 	if (!ret)
 		ret = uprobe_source_check_used(usrc, "bpm build");
 	if (!ret)
