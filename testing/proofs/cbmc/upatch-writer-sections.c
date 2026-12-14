@@ -16,6 +16,7 @@
 #include <openssl/evp.h>
 #include <linux/bpf.h>
 #include <bpf/libbpf.h>
+#include <gelf.h>
 
 #include "proof.h"
 #include "../../../util/malloc.c"
