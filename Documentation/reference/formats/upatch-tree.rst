@@ -669,8 +669,10 @@ tree it is told to follow: the publication verifies, is of that tree,
 accepts the node's tree when a service named it, is
 not older than the node left that tree at if it did, and the walk back
 to its first operation is within the limit and every segment of it is
-served. A check that fails leaves the node on its tree, with what the
-tree loaded still loaded. The sync then makes these steps, in this order:
+served. It then scans ``artifacts/`` for what the tree loaded, as the
+unload step does. A check or a scan that fails leaves the node on its
+tree, with what the tree loaded still loaded and no leave recorded, so
+the next sync reads ``upatch-tree.conf`` again. The sync then makes these steps, in this order:
 
 #. It writes ``/var/lib/shirudo/bpm/tree-leaving.json``: the tree it
    leaves, the generation, cursor and projection root it leaves it at,
@@ -713,13 +715,15 @@ its archive without an unload event, so that the next boot does not
 restore a upatch of a tree the node has left.
 
 A leave whose scan cannot tell what the tree loaded fails under
-``leave_unload`` before it unloads anything, and the node stays on its
-tree: an artifact that cannot be read or whose bytes no longer hash to
+``leave_unload`` before it records or unloads anything, and the node
+stays on its tree: an artifact that cannot be read or whose bytes no longer hash to
 the layer digest in its name (``EKEYREJECTED``), or a pin directory or
 Java archive of an artifact's name that cannot be read. A line before
 the failure names the artifact. An artifact that still hashes to its
 name and is no upatch is passed over, as the cache takes a blob before
-the sync checks it and such a blob never loaded.
+the sync checks it and such a blob never loaded. A leave that an
+earlier sync recorded scans again, and one whose scan fails then keeps
+its record and fails every sync until the artifact is intact.
 
 A sync that finds ``tree-leaving.json`` finishes that leave before it
 reads ``upatch-tree.conf``, whatever the file names by then. Every step

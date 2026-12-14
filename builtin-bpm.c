@@ -3356,7 +3356,8 @@ static int bpm_info_cmd(int argc, const char **argv)
  * state names takes away what the old tree loaded, measures that it left
  * and drops the old tree's state, so that the sync after it joins the new
  * tree as a node without a state does. BPM_TREE_LEAVING_PATH records the
- * leave before the first of these steps and goes after the last, and a
+ * leave before the first of these steps, once a scan has shown that the
+ * node can tell what the tree loaded, and goes after the last, and a
  * sync that finds it finishes that leave before anything else, whatever
  * the node is told to follow by then.
  */
@@ -3827,6 +3828,23 @@ static int tree_leave_check(const struct bpm_tree_config *cfg,
  * run finds the leave to make and makes none; its sync then has no tree
  * to report on.
  */
+/*
+ * Whether the leave can tell what the tree loaded. Asked before the leave
+ * is recorded: a recorded leave is finished before anything else, so one
+ * whose scan fails would keep the node from its tree and from any other.
+ */
+static int tree_leave_scan(void)
+{
+	struct tree_leave_item *items;
+	size_t n;
+	int ret;
+
+	ret = tree_leave_items(&items, &n);
+	if (!ret)
+		xfree(items, MEASURED_MAX * sizeof(*items));
+	return ret;
+}
+
 static int tree_leave(const struct bpm_tree_config *cfg,
 		      const struct tree_state *state, bool dry_run, bool *due)
 {
@@ -3844,6 +3862,13 @@ static int tree_leave(const struct bpm_tree_config *cfg,
 	ret = tree_leave_point(state, &l);
 	if (ret) {
 		tree_sync_report_error("leave_pending", NULL, ret);
+		return ret;
+	}
+	ret = tree_leave_scan();
+	if (ret) {
+		pr_err("bpm tree sync: cannot tell what tree %s loaded; the node stays on it",
+		       state->tree_id);
+		tree_sync_report_error("leave_unload", NULL, ret);
 		return ret;
 	}
 	bpm_copy_string(l.to, sizeof(l.to), cfg->tree_id);
