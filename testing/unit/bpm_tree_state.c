@@ -270,6 +270,22 @@ static void leaving_is_a_leave_in_progress(void)
 static void use_tree(void);
 static void drop_tree(void);
 
+static void leaving_is_emitted_with_its_trees_and_its_cursor(void)
+{
+	struct tree_leaving l = { .generation = 5, .last_seq = 12 };
+	char buf[128];
+	struct json_emit e = { .buf = buf, .cap = sizeof(buf) };
+
+	strscpy_literal(l.tree_id, "fleet-base");
+	strscpy_literal(l.to, "fleet-canary");
+	json_obj_open(&e);
+	tree_leaving_emit(&e, &l);
+	json_obj_close(&e);
+	ASSERT_EQ(e.err, 0);
+	EXPECT_STREQ(buf, "{\"leaving\":{\"tree_id\":\"fleet-base\","
+			  "\"last_seq\":12,\"to\":\"fleet-canary\"}}");
+}
+
 static void leaving_reads_back_as_written(void)
 {
 	struct tree_leaving l = { .generation = 5, .last_seq = 12,
@@ -837,6 +853,7 @@ static const struct unit_case cases[] = {
 	UNIT_CASE(gzip_config_is_one_whole_member),
 	UNIT_CASE(pending_is_an_operation_in_flight),
 	UNIT_CASE(leaving_is_a_leave_in_progress),
+	UNIT_CASE(leaving_is_emitted_with_its_trees_and_its_cursor),
 	UNIT_CASE(leaving_reads_back_as_written),
 	UNIT_CASE(left_tree_refuses_an_older_rejoin),
 	UNIT_CASE(left_trees_drop_the_oldest),

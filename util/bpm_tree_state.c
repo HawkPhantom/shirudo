@@ -1156,6 +1156,15 @@ int tree_eventlog_matches(const struct tree_state *s, int state_rc,
 	return 0;
 }
 
+void tree_leaving_emit(struct json_emit *e, const struct tree_leaving *l)
+{
+	json_obj_open_key(e, "leaving");
+	json_kv_string(e, "tree_id", l->tree_id);
+	json_kv_int(e, "last_seq", l->last_seq);
+	json_kv_string(e, "to", l->to);
+	json_obj_close(e);
+}
+
 /* The leave in progress: null without one, empty when it cannot be read. */
 static void tree_emit_leaving(struct json_emit *e)
 {
@@ -1164,15 +1173,12 @@ static void tree_emit_leaving(struct json_emit *e)
 
 	if (ret == -ENOENT) {
 		json_kv_null(e, "leaving");
-		return;
+	} else if (ret) {
+		json_obj_open_key(e, "leaving");
+		json_obj_close(e);
+	} else {
+		tree_leaving_emit(e, &l);
 	}
-	json_obj_open_key(e, "leaving");
-	if (!ret) {
-		json_kv_string(e, "tree_id", l.tree_id);
-		json_kv_int(e, "last_seq", l.last_seq);
-		json_kv_string(e, "to", l.to);
-	}
-	json_obj_close(e);
 }
 
 void tree_emit_status(struct json_emit *e)

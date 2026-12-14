@@ -91,6 +91,15 @@ import json, sys
 print(json.load(sys.stdin)["upatch_tree"].get(sys.argv[1]))' "$1"
 }
 
+# The leave the report in file $1 names: the tree left, the cursor it is
+# left at and the tree joined.
+report_leaving() {
+	python3 -c '
+import json, sys
+l = json.load(open(sys.argv[1]))["leaving"]
+print(l["tree_id"], l["last_seq"], l["to"])' "$1"
+}
+
 left_marks() {
 	python3 -c '
 import json, sys
@@ -115,6 +124,8 @@ test_expect_success 'the node joins the first tree and follows it' '
 	tree_sync "$WORK/a.json" &&
 	[ "$(tree_state_field tree_id)" = shirudo-test-tree ] &&
 	[ "$(report_field last_seq <"$WORK/a.json")" = 2 ] &&
+	[ "$(report_field assigned <"$WORK/a.json")" = None ] &&
+	[ "$(report_field leaving <"$WORK/a.json")" = None ] &&
 	tree_configure migrate-a2 &&
 	tree_sync "$WORK/a2.json" &&
 	[ "$(report_field last_seq <"$WORK/a2.json")" = 3 ] &&
@@ -138,6 +149,11 @@ test_expect_success 'a dry run reports the leave and makes none' '
 		>"$WORK/dry.out" 2>"$WORK/dry.err" &&
 	grep -q "would leave tree shirudo-test-tree at seq 3 for tree shirudo-test-move" \
 		"$WORK/dry.err" &&
+	[ "$(report_leaving "$WORK/dry.out")" = "shirudo-test-tree 3 shirudo-test-move" ] &&
+	[ "$(report_field dry_run <"$WORK/dry.out")" = True ] &&
+	[ "$(report_field assigned <"$WORK/dry.out")" = None ] &&
+	[ "$(report_field applied <"$WORK/dry.out")" = 0 ] &&
+	[ "$(report_field last_seq <"$WORK/dry.out")" = 3 ] &&
 	cmp -s "$TREE_STATE_FILE" "$WORK/state-a" &&
 	[ -e "$MATCH_PIN" ] && [ -e "$SKIP_PIN" ] &&
 	[ ! -e "$BPM/tree-leaving.json" ]

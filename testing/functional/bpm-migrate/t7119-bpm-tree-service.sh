@@ -208,12 +208,19 @@ test_expect_success 'a repository takes no authority of a service' '
 	node_kept
 '
 
-test_expect_success 'a node the service assigns no tree syncs nothing' '
+test_expect_success 'a node the service assigns no tree syncs nothing and reports it' '
 	tree_configure service-up &&
 	mock_start unassigned &&
-	service_sync "$WORK/unassigned.out" &&
+	echo stale >"$WORK/unassigned.json" &&
+	BPM_OCI_SCHEME=http "$SHIRUDO_BIN" bpm tree sync \
+		--report "$WORK/unassigned.json" >"$WORK/unassigned.out" 2>&1 &&
 	grep -q "the tree service assigns this node no tree" \
 		"$WORK/unassigned.out" &&
+	test "$(field "$WORK/unassigned.json" assigned)" = False &&
+	test "$(field "$WORK/unassigned.json" leaving)" = None &&
+	test "$(field "$WORK/unassigned.json" applied)" = 0 &&
+	test "$(field "$WORK/unassigned.json" last_seq)" = \
+		"$(tree_state_field last_seq)" &&
 	test "$(queries)" = 1 &&
 	node_kept
 '
@@ -263,6 +270,7 @@ test_expect_success 'the node syncs the tree the service assigns it' '
 	mock_start assign &&
 	tree_sync "$WORK/assigned.json" &&
 	test "$(report_field last_seq <"$WORK/assigned.json")" = 3 &&
+	test "$(report_field assigned <"$WORK/assigned.json")" = True &&
 	node_same &&
 	grep -q "upatch-tree/manifests/updated" "$WORK/requests.log" &&
 	test "$(queries)" = 1

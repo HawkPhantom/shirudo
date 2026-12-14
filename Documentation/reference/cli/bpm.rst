@@ -214,9 +214,10 @@ once, without reading its options.
    file's from there on, with one difference: the target leaves its
    tree for the one the service names only when that tree's publication
    lists the target's tree in ``accepts``. A service that answers
-   ``unassigned`` ends the sync with exit status 0 and a message,
-   without a report, and nothing is unloaded. A service that cannot be reached fails the
-   sync, and the target keeps what it has loaded.
+   ``unassigned`` ends the sync with exit status 0, a message and a
+   report whose ``assigned`` is false, and nothing is unloaded. A
+   service that cannot be reached fails the sync, and the target keeps
+   what it has loaded.
 #. It fetches the publication, refuses one of another tree than the
    file's ``tree_id`` names, when it names one, and checks the
    publication's tree ID, generation, parent and sequence numbers
@@ -255,7 +256,9 @@ none: it fetches and checks every segment of a walk, but neither
 records a segment nor writes a line for a new operation, and reports
 the recorded ``last_seq``. It still drops the leftovers in ``outcomes``
 and completes an operation left in progress. A leave it would make or
-finish it reports in a message, makes none of it and prints no report.
+finish it reports in a message and under ``leaving`` of the report, and
+makes none of it: that report counts no operation, as the dry run does
+not go on to the tree the target would join.
 An ``add`` whose kprobe target
 module is not loaded is skipped and recorded as ``skipped: module not
 loaded``.

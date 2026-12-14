@@ -755,8 +755,9 @@ event is not measured twice in one boot when it is the last tree record
 of the eventlog, the mark is the same, and the rename and the removals
 take away what is left. A sync that finds the state of the tree joined
 beside the record only removes the record. After a reboot in between,
-the event is measured again in the new boot. ``bpm tree sync --dry-run`` reports a leave it
-would make or finish and makes none; it then prints no report.
+the event is measured again in the new boot. ``bpm tree sync --dry-run``
+reports a leave it would make or finish, in a message and under
+``leaving`` of its report, and makes none.
 
 ``tree-left.json`` holds one mark for each tree the node left,
 ``tree_id``, ``generation`` and ``last_seq``, the highest of each when it

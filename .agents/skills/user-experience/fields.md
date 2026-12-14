@@ -67,6 +67,8 @@ to that command brings in line.
 | Package version | `Version:` | VERSION | `version` | `bpm list` | |
 | Where it came from | `Source:` | SOURCE | `source` | `bpm list` | |
 | Manifest digest of a package | | | `manifest_digest` | `bpm tree show`, the signed index | the options `--package-digest` and `--base-digest` take it |
+| Leave of a upatch tree, recorded or found by a dry run | | | `leaving`, with `tree_id`, `last_seq` and `to` | `status`, the `bpm tree sync` report | |
+| Whether the tree service assigned a tree | | | `assigned` | the `bpm tree sync` report | `status`, `assigned` or `unassigned`, in the service's answer |
 
 ## Results
 

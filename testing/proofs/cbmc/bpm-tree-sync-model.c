@@ -833,6 +833,12 @@ void json_kv_null(struct json_emit *e, const char *key)
 {
 }
 
+/* A dry run alone reports a leave, and stops before the sync of a tree. */
+void tree_leaving_emit(struct json_emit *e, const struct tree_leaving *l)
+{
+	__CPROVER_assert(false, "a sync of a tree reports no leave");
+}
+
 bool upatch_name_valid(const char *name)
 {
 	return true;

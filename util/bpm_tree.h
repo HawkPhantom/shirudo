@@ -279,6 +279,8 @@ int tree_leaving_parse(const char *body, size_t len,
 		       struct tree_leaving *out);
 int tree_leaving_read(struct tree_leaving *out);
 int tree_leaving_write(const struct tree_leaving *l);
+/* The member "leaving" of status and of a sync's report, for the leave l. */
+void tree_leaving_emit(struct json_emit *e, const struct tree_leaving *l);
 
 /*
  * The trees a node has left, the record of BPM_TREE_LEFT_PATH: each with

@@ -1041,7 +1041,8 @@ signed config image.
        tree is refused, under ``tree_identity``, a publication of
        another tree than the one named. A node that follows a tree
        stays on it under a subscription without ``tree_id``; a dry run
-       reports the leave and makes none; a sync leaves the tree, with an
+       reports the leave, in a message and under ``leaving`` of its
+       report, and makes none; a sync leaves the tree, with an
        ``upatch_unload`` of the reason ``tree_leave`` for each upatch the
        tree loaded, in name order, then a ``tree_leave`` event of the
        cursor and root, and joins the new tree from its first
@@ -1058,7 +1059,9 @@ signed config image.
        config image does not hold, though the host does, is refused
        before the node asks anyone. Against
        :src:`testing/helper/tree-mock.py`: a node the service assigns
-       no tree syncs nothing; an assignment without a reference fails
+       no tree syncs nothing and writes a report whose ``assigned`` is
+       false over the one at its path; an assignment without a
+       reference fails
        under ``assignment_parse``; a status 503, an assignment past
        4 KiB and a service under another authority, which gets no
        query, fail under ``assignment_fetch``; a service does not move

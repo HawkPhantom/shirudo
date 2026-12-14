@@ -1530,6 +1530,14 @@ static int cmd_bpm_config(int argc, const char **argv)
 	return EXIT_USAGE;
 }
 
+/* What the tree service of a subscription answered. */
+enum tree_answer {
+	/* The subscription names a repository, or nothing asked yet. */
+	TREE_NOT_ASKED,
+	TREE_UNASSIGNED,
+	TREE_ASSIGNED,
+};
+
 struct bpm_tree_config {
 	char endpoint[BPM_MAX_ENDPOINT];
 	char reference[BPM_MAX_DIGEST];
@@ -1538,10 +1546,11 @@ struct bpm_tree_config {
 	/* The authority of the tree service an endpoint names, or "". */
 	char ca_file[PATH_MAX];
 	/*
-	 * A tree service named the tree, where the signed config did not:
-	 * the node leaves its tree for it only if that tree accepts it.
+	 * A tree service that assigned the tree named it where the signed
+	 * config did not: the node leaves its tree for it only if that
+	 * tree accepts it.
 	 */
-	bool assigned;
+	enum tree_answer answer;
 };
 
 /*
@@ -2565,8 +2574,13 @@ static void tree_state_start(struct tree_state *st, const char *tree_id)
 	memset(st->projection_root_tpm, '0', 64);
 }
 
-/* The report of sync, to path, or to standard output for none or "-". */
-static int tree_write_report(const char *path, const struct tree_sync *sync)
+/*
+ * The report of sync, to path, or to standard output for none or "-".
+ * leaving is the leave a dry run found to make, or NULL.
+ */
+static int tree_write_report(const char *path, const struct tree_sync *sync,
+			     enum tree_answer answer,
+			     const struct tree_leaving *leaving)
 {
 	bool tpm_available = chain_bound();
 	char buf[4096];
@@ -2586,6 +2600,14 @@ static int tree_write_report(const char *path, const struct tree_sync *sync)
 			       sync->state.projection_root_tpm);
 	else
 		json_kv_null(&e, "projection_root_tpm");
+	if (answer == TREE_NOT_ASKED)
+		json_kv_null(&e, "assigned");
+	else
+		json_kv_bool(&e, "assigned", answer == TREE_ASSIGNED);
+	if (leaving)
+		tree_leaving_emit(&e, leaving);
+	else
+		json_kv_null(&e, "leaving");
 	json_obj_close(&e);
 	if (e.err)
 		return e.err;
@@ -2598,6 +2620,26 @@ static int tree_write_report(const char *path, const struct tree_sync *sync)
 	}
 	printf("%s\n", buf);
 	return 0;
+}
+
+/*
+ * The report of a run that syncs no tree, as the tree service assigns the
+ * node none or a dry run found a leave to make: it counts no operation
+ * and gives the cursor the node is at.
+ */
+static int tree_report_idle(const char *path, bool dry_run,
+			    enum tree_answer answer,
+			    const struct tree_leaving *leaving)
+{
+	struct tree_sync sync = { .dry_run = dry_run };
+	int ret;
+
+	ret = tree_state_read(&sync.state);
+	if (ret == -ENOENT)
+		tree_state_start(&sync.state, "");
+	else if (ret)
+		return ret;
+	return tree_write_report(path, &sync, answer, leaving);
 }
 
 static int cmd_bpm_tree_sync(const struct bpm_tree_config *cfg, bool dry_run,
@@ -2667,7 +2709,7 @@ static int cmd_bpm_tree_sync(const struct bpm_tree_config *cfg, bool dry_run,
 	} else {
 		sync.state.last_seq = sync.dry_seq;
 	}
-	ret = tree_write_report(report_path, &sync);
+	ret = tree_write_report(report_path, &sync, cfg->answer, NULL);
 out:
 	tree_walk_free(&walk);
 	tree_publication_free(&pub);
@@ -3935,7 +3977,7 @@ static int tree_leave_check(const struct bpm_tree_config *cfg,
 	if (!ret)
 		ret = tree_expected_check(&pub, cfg);
 	/* A config that names the tree is signed; a service's answer is not. */
-	if (!ret && cfg->assigned &&
+	if (!ret && cfg->answer == TREE_ASSIGNED &&
 	    !tree_publication_accepts(&pub, state->tree_id)) {
 		pr_err("bpm tree sync: tree %s does not accept nodes from tree %s",
 		       pub.tree_id, state->tree_id);
@@ -3957,11 +3999,6 @@ static int tree_leave_check(const struct bpm_tree_config *cfg,
 }
 
 /*
- * Leave the tree of state for the one cfg names. *due is set when a dry
- * run finds the leave to make and makes none; its sync then has no tree
- * to report on.
- */
-/*
  * Whether the leave can tell what the tree loaded. Asked before the leave
  * is recorded: a recorded leave is finished before anything else, so one
  * whose scan fails would keep the node from its tree and from any other.
@@ -3982,8 +4019,20 @@ static int tree_leave_scan(bool dry_run)
 	return ret;
 }
 
+/* The leave a dry run found to make, which it reports and does not make. */
+struct tree_leave_due {
+	bool found;
+	struct tree_leaving leaving;
+};
+
+/*
+ * Leave the tree of state for the one cfg names. A dry run that finds the
+ * leave to make makes none and gives it in *due: its sync then has no
+ * tree to sync.
+ */
 static int tree_leave(const struct bpm_tree_config *cfg,
-		      const struct tree_state *state, bool dry_run, bool *due)
+		      const struct tree_state *state, bool dry_run,
+		      struct tree_leave_due *due)
 {
 	struct tree_leaving l = {};
 	struct tree_segment first;
@@ -4015,7 +4064,7 @@ static int tree_leave(const struct bpm_tree_config *cfg,
 	if (dry_run) {
 		pr_info("bpm tree sync: would leave tree %s at seq %lld for tree %s",
 			l.tree_id, (__s64)l.last_seq, l.to);
-		*due = true;
+		*due = (struct tree_leave_due){ .found = true, .leaving = l };
 		return 0;
 	}
 	ret = tree_leaving_write(&l);
@@ -4026,8 +4075,11 @@ static int tree_leave(const struct bpm_tree_config *cfg,
 	return tree_leave_run(&l);
 }
 
-/* Finish a leave an earlier sync recorded and did not finish. */
-static int tree_leave_resume(bool dry_run, bool *due)
+/*
+ * Finish a leave an earlier sync recorded and did not finish. A dry run
+ * finishes none and gives it in *due.
+ */
+static int tree_leave_resume(bool dry_run, struct tree_leave_due *due)
 {
 	struct tree_leaving l;
 	int ret;
@@ -4042,15 +4094,18 @@ static int tree_leave_resume(bool dry_run, bool *due)
 	if (dry_run) {
 		pr_info("bpm tree sync: would finish leaving tree %s for tree %s",
 			l.tree_id, l.to);
-		*due = true;
+		*due = (struct tree_leave_due){ .found = true, .leaving = l };
 		return 0;
 	}
 	return tree_leave_run(&l);
 }
 
-/* Leave the tree the node follows when the subscription names another. */
+/*
+ * Leave the tree the node follows when the subscription names another,
+ * as tree_leave() does.
+ */
 static int tree_leave_told(const struct bpm_tree_config *cfg, bool dry_run,
-			   bool *due)
+			   struct tree_leave_due *due)
 {
 	struct tree_state state;
 	int ret;
@@ -4192,21 +4247,24 @@ static int tree_assignment_ask(const char *url, const char *ca_file,
  * more: its repository and reference take the checks a subscription of
  * the config takes, the tree is fetched and verified as any is, and a
  * node that follows another tree leaves it only for one that accepts it.
- * *assigned is false for a node the service assigns no tree.
+ * cfg->answer says whether the service assigns the node a tree.
  */
-static int tree_assignment_fetch(struct bpm_tree_config *cfg, bool *assigned)
+static int tree_assignment_fetch(struct bpm_tree_config *cfg)
 {
 	struct bpm_oci_client c __cleanup(bpm_oci_client_clear) = {};
 	char repository[BPM_MAX_ENDPOINT], url[TREE_SERVICE_URL_MAX];
 	struct tree_assignment a;
 	int ret;
 
-	*assigned = false;
 	ret = tree_service_url(cfg->endpoint, url, sizeof(url));
 	if (!ret)
 		ret = tree_assignment_ask(url, cfg->ca_file, &a);
-	if (ret || !a.assigned)
+	if (ret)
 		return ret;
+	if (!a.assigned) {
+		cfg->answer = TREE_UNASSIGNED;
+		return 0;
+	}
 	ret = bpm_oci_parse_tree_repo(a.endpoint, &c, repository,
 				      sizeof(repository));
 	if (ret) {
@@ -4216,8 +4274,7 @@ static int tree_assignment_fetch(struct bpm_tree_config *cfg, bool *assigned)
 	bpm_copy_string(cfg->endpoint, sizeof(cfg->endpoint), a.endpoint);
 	bpm_copy_string(cfg->reference, sizeof(cfg->reference), a.reference);
 	bpm_copy_string(cfg->tree_id, sizeof(cfg->tree_id), a.tree_id);
-	cfg->assigned = true;
-	*assigned = true;
+	cfg->answer = TREE_ASSIGNED;
 	return 0;
 }
 
@@ -4228,31 +4285,36 @@ static int tree_assignment_fetch(struct bpm_tree_config *cfg, bool *assigned)
  */
 static int tree_follow(bool dry_run, const char *report_path)
 {
+	struct tree_leave_due due = {};
 	struct bpm_tree_config cfg;
-	bool due = false, assigned;
 	int ret;
 
 	/* Before a leave, which a sync refused for its report would follow. */
 	if (report_path && strlen(report_path) >= PATH_MAX)
 		return -ENAMETOOLONG;
 	ret = tree_leave_resume(dry_run, &due);
-	if (ret || due)
+	if (ret)
 		return ret;
+	if (due.found)
+		return tree_report_idle(report_path, dry_run, TREE_NOT_ASKED,
+					&due.leaving);
 	ret = load_tree_config(&cfg);
 	/* Optional integration: manual `shirudo upatch` remains valid. */
 	if (ret == -ENOENT)
 		return 0;
-	if (!ret && tree_service_named(cfg.endpoint)) {
-		ret = tree_assignment_fetch(&cfg, &assigned);
-		if (!ret && !assigned) {
-			pr_info("bpm tree sync: the tree service assigns this node no tree; nothing is synced");
-			return 0;
-		}
+	if (!ret && tree_service_named(cfg.endpoint))
+		ret = tree_assignment_fetch(&cfg);
+	if (!ret && cfg.answer == TREE_UNASSIGNED) {
+		pr_info("bpm tree sync: the tree service assigns this node no tree; nothing is synced");
+		return tree_report_idle(report_path, dry_run, cfg.answer, NULL);
 	}
 	if (!ret)
 		ret = tree_leave_told(&cfg, dry_run, &due);
-	if (ret || due)
+	if (ret)
 		return ret;
+	if (due.found)
+		return tree_report_idle(report_path, dry_run, cfg.answer,
+					&due.leaving);
 	return cmd_bpm_tree_sync(&cfg, dry_run, report_path);
 }
 

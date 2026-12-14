@@ -649,6 +649,24 @@ to ``--report=<path>`` with mode ``0600``.
    * - ``projection_root_tpm``
      - string or null
      - The tree's projection root, null without a bound register.
+   * - ``assigned``
+     - boolean or null
+     - Whether the tree service of the subscription assigned this
+       target a tree. Null when the sync asked none: the subscription
+       names a repository, or a dry run stopped at a recorded leave.
+   * - ``leaving``
+     - object or null
+     - The leave a dry run found to make or to finish and did not
+       make: ``tree_id``, ``last_seq`` and ``to``, as ``leaving`` of
+       :doc:`/reference/formats/status-json` has them. Null in every
+       other report.
+
+A sync that ends before it syncs a tree writes the report as well, with
+every count at 0 and the ``last_seq`` and ``projection_root_tpm`` of the
+tree the target is on: one whose tree service answers ``unassigned``,
+with ``assigned`` false, and a dry run that finds a leave to make or to
+finish, with ``leaving``. Without a tree configuration the command
+writes no report.
 
 A failed sync logs ``bpm tree sync: phase=<phase> seq=<seq> id=<id>
 rc=<rc> (<strerror>)`` and exits 1:
