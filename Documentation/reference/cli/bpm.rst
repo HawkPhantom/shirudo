@@ -122,9 +122,8 @@ and ``push`` only where the helper resolves. Elsewhere they are unknown
 subcommands. ``config update``, ``tree create``, ``tree append`` and
 ``tree show`` always execute the helper and fail with 127 without it.
 
-Subcommand names after ``bpm`` and ``bpm key`` may be abbreviated (see
-:doc:`shirudo`). The words after ``config``, ``repo`` and ``tree`` may
-not.
+Subcommand names may be abbreviated at every level, from ``bpm`` to
+``bpm config register`` (see :doc:`shirudo`).
 
 config register
 ---------------

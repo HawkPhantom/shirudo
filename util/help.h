@@ -50,6 +50,9 @@ int is_help(const char *arg);
 
 int is_list_cmds(const char *arg);
 
+/* A subcommand group has no options of its own: it lists none. */
+int is_list_opts(const char *arg);
+
 void print_help(const struct help *h);
 
 /*

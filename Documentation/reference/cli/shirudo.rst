@@ -119,14 +119,16 @@ Command names
    ``init``.
 
 An unknown name prints ``'<input>' is not a shirudo command.``, a list of
-similar names, and exits with 1. The subcommands of ``upatch``, ``keys``,
-``attest``, ``bpm`` and ``bpm key`` resolve the same way. The subcommands
-of ``image``, the actions of ``bpm config register`` and the words
-``repo update``, ``tree sync``, ``tree create``, ``tree append`` and
-``tree show`` must be spelled out.
+similar names, and exits with 1. Subcommands resolve the same way at
+every level, from ``upatch`` and ``image`` to ``bpm config register``.
+An unknown subcommand prints ``<command>: '<input>' is not a subcommand``
+and similar names, an ambiguous one its matches, and both exit with 2.
 
 ``shirudo --list-cmds`` and ``shirudo help --list-cmds`` print the
-command names one per line. Bash completion reads them from there.
+command names one per line, and ``<command> --list-cmds`` the
+subcommands of a group. Bash completion reads them from there. A group
+has no options of its own: ``--list-opts`` on it prints nothing and
+exits with 0.
 
 Option forms
 ~~~~~~~~~~~~

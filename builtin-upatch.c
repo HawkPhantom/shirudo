@@ -5723,18 +5723,20 @@ int cmd_upatch(int argc, const char **argv)
 
 	if (argc < 2 || is_help(argv[1])) {
 		print_help(&upatch_help);
-		return argc < 2 ? 2 : 0;
+		return argc < 2 ? EXIT_USAGE : 0;
 	}
 	if (is_list_cmds(argv[1])) {
 		print_subcmd_list(upatch_subcmds,
 				  ARRAY_SIZE(upatch_subcmds));
 		return 0;
 	}
-	canonical = resolve_subcommand("shirudo upatch", argv[1],
+	if (is_list_opts(argv[1]))
+		return 0;
+	canonical = resolve_subcommand("upatch", argv[1],
 				       upatch_subcmds,
 				       ARRAY_SIZE(upatch_subcmds));
 	if (!canonical)
-		return 2;
+		return EXIT_USAGE;
 	if (strcmp(canonical, "info") == 0)
 		return cmd_upatch_info(argc - 1, argv + 1);
 	if (strcmp(canonical, "load") == 0)
@@ -5749,5 +5751,5 @@ int cmd_upatch(int argc, const char **argv)
 		return cmd_upatch_map(argc - 1, argv + 1);
 	if (strcmp(canonical, "reconcile") == 0)
 		return cmd_upatch_reconcile(argc - 1, argv + 1);
-	return 2;	/* unreachable */
+	return EXIT_USAGE;	/* unreachable */
 }

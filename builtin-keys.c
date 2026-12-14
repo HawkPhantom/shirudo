@@ -1002,10 +1002,10 @@ int cmd_keys(int argc, const char **argv)
 	}
 	if (argc < 2 || argv[1][0] == '-')
 		return keys_show(argc, argv);
-	sub = resolve_subcommand("shirudo keys", argv[1], keys_subcmds,
+	sub = resolve_subcommand("keys", argv[1], keys_subcmds,
 				 ARRAY_SIZE(keys_subcmds));
 	if (!sub)
-		return 2;
+		return EXIT_USAGE;
 	if (!strcmp(sub, "add"))
 		return keys_add(argc - 1, argv + 1);
 	if (!strcmp(sub, "revoke"))

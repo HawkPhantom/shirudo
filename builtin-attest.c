@@ -1636,7 +1636,7 @@ int cmd_attest(int argc, const char **argv)
 					 ARRAY_SIZE(attest_subcmds));
 
 		if (!sub)
-			return 2;
+			return EXIT_USAGE;
 		if ((!strcmp(sub, "enroll") || !strcmp(sub, "predict")) &&
 		    attest_enter(argc, argv))
 			return 1;

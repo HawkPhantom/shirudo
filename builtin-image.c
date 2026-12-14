@@ -167,31 +167,31 @@ static int image_status_cmd(int argc, const char **argv)
 
 int cmd_image(int argc, const char **argv)
 {
-	const char *names[ARRAY_SIZE(image_subcmds)];
-	size_t i;
+	const char *sub;
 
 	if (argc >= 2 && is_list_cmds(argv[1])) {
 		print_subcmd_list(image_subcmds, ARRAY_SIZE(image_subcmds));
 		return 0;
 	}
+	if (argc >= 2 && is_list_opts(argv[1]))
+		return 0;
 	if (argc < 2 || is_help(argv[1])) {
 		print_help(&image_help);
 		return argc < 2 ? EXIT_USAGE : 0;
 	}
-	if (!strcmp(argv[1], "build") || !strcmp(argv[1], "verify"))
-		return build_forward(!strcmp(argv[1], "build") ?
+	sub = resolve_subcommand("image", argv[1], image_subcmds,
+				 ARRAY_SIZE(image_subcmds));
+	if (!sub)
+		return EXIT_USAGE;
+	argv[1] = sub;
+	if (!strcmp(sub, "build") || !strcmp(sub, "verify"))
+		return build_forward(!strcmp(sub, "build") ?
 				     "image build" : "image verify",
 				     (const char *const[]){ "image", NULL },
 				     argc - 1, argv + 1);
-	if (!strcmp(argv[1], "update"))
+	if (!strcmp(sub, "update"))
 		return image_update_cmd(argc - 1, argv + 1);
-	if (!strcmp(argv[1], "stage"))
+	if (!strcmp(sub, "stage"))
 		return image_stage_cmd(argc - 1, argv + 1);
-	if (!strcmp(argv[1], "status"))
-		return image_status_cmd(argc - 1, argv + 1);
-	pr_err("image: '%s' is not a subcommand", argv[1]);
-	for (i = 0; i < ARRAY_SIZE(image_subcmds); i++)
-		names[i] = image_subcmds[i].name;
-	help_suggest(argv[1], names, ARRAY_SIZE(names));
-	return EXIT_USAGE;
+	return image_status_cmd(argc - 1, argv + 1);
 }

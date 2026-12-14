@@ -1505,10 +1505,12 @@ static int cmd_bpm_config(int argc, const char **argv)
 				  ARRAY_SIZE(bpm_config_subcmds));
 		return 0;
 	}
-	if (strcmp(argv[1], "register")) {
-		pr_err("bpm config: '%s' is not a subcommand", argv[1]);
+	if (is_list_opts(argv[1]))
+		return 0;
+	if (strcmp(argv[1], "register") &&
+	    !resolve_subcommand("bpm config", argv[1], bpm_config_subcmds,
+				ARRAY_SIZE(bpm_config_subcmds)))
 		return EXIT_USAGE;
-	}
 	if (!action || is_help(action)) {
 		print_help(&bpm_config_help);
 		return action ? 0 : EXIT_USAGE;
@@ -1518,16 +1520,21 @@ static int cmd_bpm_config(int argc, const char **argv)
 				  ARRAY_SIZE(bpm_register_actions));
 		return 0;
 	}
+	if (is_list_opts(action))
+		return 0;
+	if (!strcmp(action, "rm"))
+		return bpm_register_remove(argc, argv,
+					   "bpm config register rm");
+	action = resolve_subcommand("bpm config register", action,
+				    bpm_register_actions,
+				    ARRAY_SIZE(bpm_register_actions));
+	if (!action)
+		return EXIT_USAGE;
 	if (!strcmp(action, "list"))
 		return bpm_register_list(argc, argv);
 	if (!strcmp(action, "add"))
 		return bpm_register_add(argc, argv);
-	if (!strcmp(action, "remove") || !strcmp(action, "rm"))
-		return bpm_register_remove(argc, argv, !strcmp(action, "rm") ?
-					   "bpm config register rm" :
-					   "bpm config register remove");
-	pr_err("bpm config register: '%s' is not an action", action);
-	return EXIT_USAGE;
+	return bpm_register_remove(argc, argv, "bpm config register remove");
 }
 
 /* What the tree service of a subscription answered. */
@@ -3014,17 +3021,19 @@ static int cmd_bpm_key(int argc, const char **argv)
 
 	if (argc < 2 || is_help(argv[1])) {
 		print_help(&bpm_key_help);
-		return argc < 2 ? 2 : 0;
+		return argc < 2 ? EXIT_USAGE : 0;
 	}
 	if (is_list_cmds(argv[1])) {
 		print_subcmd_list(bpm_key_subcmds,
 				  ARRAY_SIZE(bpm_key_subcmds));
 		return 0;
 	}
+	if (is_list_opts(argv[1]))
+		return 0;
 	sub = resolve_subcommand("bpm key", argv[1], bpm_key_subcmds,
 				 ARRAY_SIZE(bpm_key_subcmds));
 	if (!sub)
-		return 2;
+		return EXIT_USAGE;
 	if (!strcmp(sub, "list")) {
 		OPT_INIT(&p, "bpm key list", bpm_key_list_opts, &bpm_key_help,
 			 argc, argv, 2);
@@ -4322,6 +4331,7 @@ static int bpm_tree_cmd(int argc, const char **argv)
 {
 	const char *values[ARRAY_SIZE(bpm_tree_sync_opts)] = {};
 	struct opt_parser p;
+	const char *sub;
 	int lock, ret;
 	bool dry_run;
 	size_t n;
@@ -4334,13 +4344,16 @@ static int bpm_tree_cmd(int argc, const char **argv)
 		print_subcmd_list(bpm_tree_subcmds, ARRAY_SIZE(bpm_tree_subcmds));
 		return 0;
 	}
-	if (!strcmp(argv[2], "create") || !strcmp(argv[2], "append") ||
-	    !strcmp(argv[2], "show"))
-		return bpm_exec_operator("tree", argc, argv);
-	if (strcmp(argv[2], "sync")) {
-		pr_err("bpm tree: '%s' is not a subcommand", argv[2]);
+	if (is_list_opts(argv[2]))
+		return 0;
+	sub = resolve_subcommand("bpm tree", argv[2], bpm_tree_subcmds,
+				 ARRAY_SIZE(bpm_tree_subcmds));
+	if (!sub)
 		return EXIT_USAGE;
-	}
+	argv[2] = sub;
+	if (!strcmp(sub, "create") || !strcmp(sub, "append") ||
+	    !strcmp(sub, "show"))
+		return bpm_exec_operator("tree", argc, argv);
 	OPT_INIT(&p, "bpm tree sync", bpm_tree_sync_opts, &bpm_tree_help, argc,
 		 argv, 3);
 	ret = bpm_args(&p, values, NULL, 0, 0, NULL, &n);
@@ -4409,10 +4422,11 @@ static int bpm_repo_cmd(int argc, const char **argv)
 		print_subcmd_list(bpm_repo_subcmds, ARRAY_SIZE(bpm_repo_subcmds));
 		return 0;
 	}
-	if (strcmp(argv[2], "update")) {
-		pr_err("bpm repo: '%s' is not a subcommand", argv[2]);
+	if (is_list_opts(argv[2]))
+		return 0;
+	if (!resolve_subcommand("bpm repo", argv[2], bpm_repo_subcmds,
+				ARRAY_SIZE(bpm_repo_subcmds)))
 		return EXIT_USAGE;
-	}
 	opt_init(&p, "bpm repo update", NULL, 0, &bpm_repo_help, argc, argv, 3);
 	ret = bpm_args(&p, NULL, &named, 0, 1, NULL, &n);
 	if (ret != OPT_END)
@@ -4629,13 +4643,22 @@ int cmd_bpm(int argc, const char **argv)
 		print_subcmd_list(subcmds, n_subcmds);
 		return 0;
 	}
-	sub = resolve_subcommand("shirudo bpm", argv[1], subcmds,
+	if (is_list_opts(argv[1]))
+		return 0;
+	sub = resolve_subcommand("bpm", argv[1], subcmds,
 				 n_subcmds);
 	if (!sub)
 		return EXIT_USAGE;
-	if (!strcmp(sub, "config") && argc >= 3 &&
-	    !strcmp(argv[2], "update"))
-		return bpm_exec_operator("config", argc, argv);
+	if (!strcmp(sub, "config") && argc >= 3 && argv[2][0] != '-' &&
+	    !is_help(argv[2])) {
+		argv[2] = resolve_subcommand("bpm config", argv[2],
+					     bpm_config_subcmds,
+					     ARRAY_SIZE(bpm_config_subcmds));
+		if (!argv[2])
+			return EXIT_USAGE;
+		if (!strcmp(argv[2], "update"))
+			return bpm_exec_operator("config", argc, argv);
+	}
 	if (!strcmp(sub, "config"))
 		return cmd_bpm_config(argc - 1, argv + 1);
 	if (!strcmp(sub, "build") || !strcmp(sub, "push"))

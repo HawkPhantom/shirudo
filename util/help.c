@@ -12,6 +12,7 @@
 #include <shirudo/string.h>
 
 #include "help.h"
+#include "log.h"
 #include "options.h"
 #include "similar.h"
 
@@ -70,6 +71,11 @@ int is_help(const char *arg)
 int is_list_cmds(const char *arg)
 {
 	return arg && strcmp(arg, "--list-cmds") == 0;
+}
+
+int is_list_opts(const char *arg)
+{
+	return arg && strcmp(arg, "--list-opts") == 0;
 }
 
 void print_subcmd_list(const struct help_item *items,
@@ -177,8 +183,7 @@ help_unknown_subcommand(const char *cmd_label, const char *bad,
 	const char *names[SUBCMD_MAX];
 	size_t i, n_names = 0;
 
-	fprintf(stderr, "%s: '%s' is not a known subcommand.\n"
-		"See '%s --help'.\n", cmd_label, bad, cmd_label);
+	pr_err("%s: '%s' is not a subcommand", cmd_label, bad);
 	for (i = 0; subcmds && i < n_subcmds && n_names < SUBCMD_MAX; i++)
 		names[n_names++] = subcmds[i].name;
 	help_suggest(bad, names, n_names);
@@ -210,7 +215,7 @@ const char *resolve_subcommand(const char *cmd_label,
 					subcmds, n_subcmds);
 		return NULL;
 	}
-	fprintf(stderr, "%s: '%s' is ambiguous; matches:\n", cmd_label, input);
+	pr_err("%s: '%s' is ambiguous; it matches:", cmd_label, input);
 	for (i = 0; i < n; i++)
 		fprintf(stderr, "\t%s\n", names[matches[i]]);
 	return NULL;
