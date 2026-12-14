@@ -141,10 +141,12 @@ share.
   also in the helper list of `build-bundle-payload.sh`. `make` alone
   does not rebuild helpers: `make -C testing test-helpers`.
 - A mock service a target command calls, as `enroll-mock.py` is for
-  `attest enroll` in `t4105`, runs no `shirudo` command while it
-  answers: the target command holds the config operation lock that
-  every `shirudo` command on the target waits for. `t4105` makes the
-  challenge before `attest enroll` and verifies the answers after it.
+  `attest enroll` in `t4105` and `tree-mock.py` for `bpm tree sync` in
+  `t7119`, runs no `shirudo` command while it answers: the target
+  command holds the config operation lock that every `shirudo` command
+  on the target waits for. `t4105` makes the challenge before `attest
+  enroll` and verifies the answers after it, and `t7119` reads the
+  queries the service kept after the sync.
 
 ## Harness traps
 

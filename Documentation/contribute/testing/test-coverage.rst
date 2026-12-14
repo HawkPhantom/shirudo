@@ -1056,7 +1056,17 @@ signed config image.
        the tree loaded; one that names a service and a reference, a
        repository and a service's authority, or an authority the
        config image does not hold, though the host does, is refused
-       before the node asks anyone
+       before the node asks anyone. Against
+       :src:`testing/helper/tree-mock.py`: a node the service assigns
+       no tree syncs nothing; an assignment without a reference fails
+       under ``assignment_parse``; a status 503, an assignment past
+       4 KiB and a service under another authority, which gets no
+       query, fail under ``assignment_fetch``; a service does not move
+       the node to a tree whose publication does not accept the one it
+       follows, and moves it to one that does, with a ``tree_leave``
+       event for the tree it leaves; the node syncs the tree the
+       service assigns it, and its query names its attestation key and
+       its tenant's token
    * - ``t7120-bpm-tree-empty``
      - In ``functional/bpm-migrate/``, after ``t7119``. A node told to
        follow a tree that ``bpm tree create`` published without

@@ -133,6 +133,7 @@ testing/end2end/policy-exec
 testing/helper/otel-mock.py
 testing/helper/test-oci-registry.py
 testing/helper/enroll-mock.py
+testing/helper/tree-mock.py
 EOF
 # The backend's quote checker, a static PIE, checks the quotes of t4104.
 install -m 0755 "$REPO_ROOT/tools/quote-check/shirudo-quote-check" \
@@ -397,11 +398,25 @@ moved = {
 }
 payloads.with_name(payloads.name + "-move-stable.json") \
     .write_bytes(json.dumps(moved, separators=(",", ":")).encode())
+
+# Its next generation accepts the nodes of the first tree, so t7119 has a
+# tree service move a node to it.
+accepting = {
+    "schema": 1,
+    "tree_id": "shirudo-test-move",
+    "generation": 2,
+    "accepts": ["shirudo-test-tree"],
+    "base": {"seq": 0},
+    "operations": moved["operations"],
+    "head": {"seq": 1},
+}
+payloads.with_name(payloads.name + "-move-accepting.json") \
+    .write_bytes(json.dumps(accepting, separators=(",", ":")).encode())
 PY
 
 	for reference in stable updated deleted restored kconfig reloaded \
 			 outcomes stopped fetched fixes keepalive unmatched \
-			 java-added java-deleted move-stable; do
+			 java-added java-deleted move-stable move-accepting; do
 		openssl cms -sign -binary -md sha512 \
 			-in "$payloads-$reference.json" \
 			-signer "$FIXTURE_WORK/trusted/cert.der" \
@@ -431,7 +446,7 @@ empty_config = b"{}"
 for reference in ("stable", "updated", "deleted", "restored", "kconfig",
                   "reloaded", "outcomes", "stopped", "fetched", "fixes",
                   "keepalive", "unmatched", "java-added", "java-deleted",
-                  "move-stable"):
+                  "move-stable", "move-accepting"):
     # The second tree has a repository of its own.
     repo = registry / "shirudo" / "upatch-tree"
     tag = reference

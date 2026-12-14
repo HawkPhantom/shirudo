@@ -2267,7 +2267,8 @@ R28 A tree service is trusted with the choice of a tree
    is fetched from the registry and verified against the config's signer
    set as any tree is, the tree ID it names is held against the
    publication, and a target that follows a tree leaves it only for a
-   tree whose signed publication lists that tree in ``accepts``. Within
+   tree whose signed publication lists that tree in ``accepts``
+   (``t7119``). Within
    that, the service decides. A target that follows
    no tree yet takes whichever signed tree it names, an old or an empty
    one included. Between trees that accept each other it can move a
@@ -2294,7 +2295,8 @@ R29 Tree sync takes an answer from the network with runtime authority
    (``tree-service-replies``), which takes a tree ID, an ``oci://``
    repository and a reference of plain bytes and nothing else. TLS to
    the service, under the authority ``ca_file`` of ``upatch-tree.conf``
-   names, keeps another party from answering in its place. With a
+   names, keeps another party from answering in its place (``t7119``).
+   With a
    config image active the authority is read from the image's verified
    root (``t7119``), not through a path, which root can mount over. The
    sync writes

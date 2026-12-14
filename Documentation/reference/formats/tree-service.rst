@@ -142,3 +142,6 @@ tree its config names, and leaves the tree it follows for the one
 assigned only when that tree's publication lists its own in ``accepts``.
 An ``unassigned`` answer ends the sync with exit status 0, and the
 target unloads nothing.
+
+:src:`testing/helper/tree-mock.py` is a service for tests that answers
+with one assignment.

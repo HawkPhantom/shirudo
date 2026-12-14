@@ -139,7 +139,8 @@ for name in config-boot-keys config-live-new-key config-live-revoke-a config-rsa
 	config-tree-java-deleted config-tree-pinned config-tree-mispinned \
 	config-tree-nameless config-tree-migrate-a config-tree-migrate-a2 \
 	config-tree-migrate-b config-tree-migrate-b-any \
-	config-tree-service-down config-tree-service-reference \
+	config-tree-service-down config-tree-service-up \
+	config-tree-service-reference \
 	config-tree-service-outside config-tree-oci-ca \
 	config-tree-segments config-tree-segments-other \
 	config-tree-segments-none config-tree-empty \
@@ -199,18 +200,26 @@ for name in config-boot-keys config-live-new-key config-live-revoke-a config-rsa
 		sed "s/@reference@/$reference/g" \
 			"$templates/upatch-tree.conf.in" \
 			>"$root/etc/shirudo/bpm/upatch-tree.conf"
-		# t7119: a tree service nothing listens at, and subscriptions
-		# that mix the keys of a service with those of a repository.
+		# t7119: a tree service nothing listens at, the one
+		# tree-mock.py is there, and subscriptions that mix the keys
+		# of a service with those of a repository.
 		conf="$root/etc/shirudo/bpm/upatch-tree.conf"
 		case $name in
-		config-tree-service-down)
+		config-tree-service-down|config-tree-service-up)
 			# The node asks with its tenant's token, so it has
-			# one: the test is of a service that does not answer.
+			# one, whether or not a service answers.
 			printf 'endpoint = shirudo://127.0.0.1:9\n' >"$conf"
 			printf '%s\n' 'tenant.token_file = /etc/shirudo/tenant-token' \
 				>"$root/etc/shirudo/shirudo.conf"
 			install -m 0600 "$output/public/tenant-token" \
-				"$root/etc/shirudo/tenant-token" ;;
+				"$root/etc/shirudo/tenant-token"
+			# The mock serves under the certificate of the
+			# enrollment fixtures, which names 127.0.0.1.
+			[ "$name" != config-tree-service-up ] || {
+				printf 'endpoint = shirudo://127.0.0.1:15448\nca_file = /etc/shirudo/enroll-ca.pem\n' >"$conf"
+				install -m 0644 "$output/public/enroll-ca.pem" \
+					"$root/etc/shirudo/enroll-ca.pem"
+			} ;;
 		config-tree-service-reference)
 			printf 'endpoint = shirudo://127.0.0.1:9\nreference = stable\n' >"$conf" ;;
 		config-tree-service-outside)
