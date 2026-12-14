@@ -158,7 +158,8 @@ Options
    * - ``--include-eventlog``
      - none
      - off
-     - Add the eventlog records, all boots.
+     - List the eventlog records of every boot in place of this boot's
+       last 10. The JSON gains ``tpm.eventlog.events``.
    * - ``--check``
      - none
      - off
@@ -257,6 +258,11 @@ Show the state of a target:
      NAME                      LOCATION                       MAPS  MISSED  AGE
      shirudo-test-basic        fentry/do_nanosleep               0       0  2s
 
+   Events (this boot, 2):
+     TIME                  TYPE           NAME                DIGEST
+     2026-12-11T16:41:31Z  init           -                   781f2bbe0f725a1d..
+     2026-12-11T16:41:48Z  upatch_load    shirudo-test-basic  e318631b0aa5c94e..
+
    Folded: keyrings, TPM measurement, assets (--show-full)
 
 Show the folded sections too. ``--show-full`` adds the eventlog and the
@@ -295,6 +301,11 @@ system as well:
      NAME                      LOCATION                       MAPS  MISSED  AGE
      shirudo-test-basic        fentry/do_nanosleep               0       0  2s
 
+   Eventlog (2):
+     TIME                  TYPE           NAME                DIGEST
+     2026-12-11T16:41:31Z  init           -                   781f2bbe0f725a1d..
+     2026-12-11T16:41:48Z  upatch_load    shirudo-test-basic  e318631b0aa5c94e..
+
    Keyring (.bpf):
      Serial:                225748000
      Frozen serial:         225748000  (matches)
@@ -328,11 +339,6 @@ system as well:
      Bound in:              initrd
      Chain vs eventlog:     matches
      Eventlog:              /var/lib/shirudo/eventlog  (2 entries, 2324 bytes)
-
-   Eventlog:
-     TIME                 TYPE          DIGEST        DETAIL
-     2026-12-11T16:41:31Z init          781f2bbe0f72  set_digest=e3b0c44298fc..
-     2026-12-11T16:41:48Z upatch_load   e318631b0aa5  shirudo-test-basic payload=e58d3918ca67..
 
    Assets (/var/lib/shirudo):
      Certificate:           present  (keys/cert.der)
@@ -368,7 +374,7 @@ Print the keepalive body of the same target, which follows no tree:
    target# shirudo status --keepalive
    {"schema":"shirudo.keepalive/1","boot_id":"fe726ff4-b0dc-456f-bbc8-3b084ca0b823","version_id":"f6bdf3bac00f389e530f79e9c13ecb59df583dd60b6c2e491fb641f7c3e9b7d3","config_root":"0bf6491fdc7bf8035c6a2ab68f205e966fd6e930003968d76b68c7cd357ad1cc","kernel_release":"7.4-shirudo-ci-20261123","image_id":"test-vm","image_version":"20ca4aaf2e1b","image_root":null,"verdict":"ok","cond":21845,"flags":0,"tamper":[15,0,0,0,0,1,0,0,0,0,0,8,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"integrity":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"tree_id":null,"generation":null,"base_seq":null,"last_seq":null,"base_root":null,"projection_root":null,"mask":null,"set_sha256":"e464f91ada7cce247eba6d4e32b657ac4c4619c456bef78fa3b37ecc475acf4e","count":1,"not_ok":0}
 
-Add this boot's eventlog to the report:
+List the records of every boot in place of this boot's last 10:
 
 .. code-block:: console
 
@@ -378,11 +384,11 @@ The eventlog section of that report:
 
 .. code-block:: none
 
-   Eventlog:
-     TIME                 TYPE          DIGEST        DETAIL
-     2026-12-11T16:41:31Z init          781f2bbe0f72  set_digest=e3b0c44298fc..
-     2026-12-11T16:41:48Z upatch_load   e318631b0aa5  shirudo-test-basic payload=e58d3918ca67..
-     2026-12-11T16:41:56Z upatch_unload 0c4aa8c914e9  shirudo-test-basic payload=e58d3918ca67..
+   Eventlog (3):
+     TIME                  TYPE           NAME                DIGEST
+     2026-12-11T16:41:31Z  init           -                   781f2bbe0f725a1d..
+     2026-12-11T16:41:48Z  upatch_load    shirudo-test-basic  e318631b0aa5c94e..
+     2026-12-11T16:41:56Z  upatch_unload  shirudo-test-basic  0c4aa8c914e97b02..
 
 Related
 -------

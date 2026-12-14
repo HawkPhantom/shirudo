@@ -71,6 +71,7 @@ last column, never aligned with the names here.
 | Value of the measurement register | `Chain:` | | `chain` | `status`, `--expect-chain` | `tpm.chain_after` in the operation report, `register.value` in evidence, `register %s` in messages |
 | Register after `init` | `Register at boot:` | | `register_at_boot` | `attest predict` | text `register_at_boot:` |
 | Digest of an event | `Digest:` | DIGEST | `digest` | `status` eventlog | |
+| What an event is about | | NAME | `upatch.name`, `tree.id`, `key.fingerprint` | `status` eventlog | |
 | Name of the register's NV index | `NV name:` | | `nv_name` | `status` | |
 | Root hash of the active config | `Root hash:` | | `root_hash` | `image status`, `status` | `config_root` in the keepalive |
 | TPM resets so far | `Reset count:` | | `reset_count` | `image status`, `status` | |

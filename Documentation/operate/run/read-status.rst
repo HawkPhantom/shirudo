@@ -65,6 +65,11 @@ Print the report
         NAME                      LOCATION                       MAPS  MISSED  AGE
         shirudo-test-basic        fentry/do_nanosleep               0       0  2s
 
+      Events (this boot, 2):
+        TIME                  TYPE           NAME                DIGEST
+        2026-12-11T16:41:31Z  init           -                   781f2bbe0f725a1d..
+        2026-12-11T16:41:48Z  upatch_load    shirudo-test-basic  e318631b0aa5c94e..
+
       Folded: keyrings, TPM measurement, assets (--show-full)
 
 2. The report folds the sections whose condition is ``OK``: the
@@ -120,6 +125,11 @@ line; a section unfolds on its own when its condition is not ``OK``.
      NAME                      LOCATION                       MAPS  MISSED  AGE
      shirudo-test-basic        fentry/do_nanosleep               0       0  2s
 
+   Eventlog (2):
+     TIME                  TYPE           NAME                DIGEST
+     2026-12-11T16:41:31Z  init           -                   781f2bbe0f725a1d..
+     2026-12-11T16:41:48Z  upatch_load    shirudo-test-basic  e318631b0aa5c94e..
+
    Keyring (.bpf):
      Serial:                225748000
      Frozen serial:         225748000  (matches)
@@ -153,11 +163,6 @@ line; a section unfolds on its own when its condition is not ``OK``.
      Bound in:              initrd
      Chain vs eventlog:     matches
      Eventlog:              /var/lib/shirudo/eventlog  (2 entries, 2324 bytes)
-
-   Eventlog:
-     TIME                 TYPE          DIGEST        DETAIL
-     2026-12-11T16:41:31Z init          781f2bbe0f72  set_digest=e3b0c44298fc..
-     2026-12-11T16:41:48Z upatch_load   e318631b0aa5  shirudo-test-basic payload=e58d3918ca67..
 
    Assets (/var/lib/shirudo):
      Certificate:           present  (keys/cert.der)
@@ -560,24 +565,30 @@ under ``/var/lib/shirudo`` but for the bpffs.
 ``bpffs``
     Whether the private bpffs ``/run/shirudo/bpffs`` is mounted.
 
-Eventlog
-~~~~~~~~
+Events
+~~~~~~
 
-With ``--include-eventlog`` the report adds an ``Eventlog`` section with
-every record of the eventlog, of all boots, after the loaded upatches,
-or between the ``TPM measurement`` and ``Assets`` sections when those
-are printed. This target recorded its boot, then one load and one
-unload:
+After the loaded upatches, ``Events (this boot, <n>):`` lists the
+records this boot appended to the eventlog, the last 10 of them when
+there are more, with ``, last 10 shown`` in the heading. ``NAME`` is the
+upatch, the tree entry or the first 16 digits of a revoked key's
+fingerprint, ``-`` for ``init``, and ``DIGEST`` the first 16 digits of
+the record's digest. A host without an eventlog, an operator or a
+target before ``init``, prints no such section.
+
+With ``--include-eventlog`` the section is ``Eventlog (<n>):`` and lists
+every record of every boot. This target recorded its boot, then one
+load and one unload:
 
 .. code-block:: console
 
    target# shirudo status --include-eventlog
    ...
-   Eventlog:
-     TIME                 TYPE          DIGEST        DETAIL
-     2026-12-11T16:41:31Z init          781f2bbe0f72  set_digest=e3b0c44298fc..
-     2026-12-11T16:41:48Z upatch_load   e318631b0aa5  shirudo-test-basic payload=e58d3918ca67..
-     2026-12-11T16:41:56Z upatch_unload 0c4aa8c914e9  shirudo-test-basic payload=e58d3918ca67..
+   Eventlog (3):
+     TIME                  TYPE           NAME                DIGEST
+     2026-12-11T16:41:31Z  init           -                   781f2bbe0f725a1d..
+     2026-12-11T16:41:48Z  upatch_load    shirudo-test-basic  e318631b0aa5c94e..
+     2026-12-11T16:41:56Z  upatch_unload  shirudo-test-basic  0c4aa8c914e97b02..
    ...
 
 The ``init`` record comes from the initrd run. Every later record is a

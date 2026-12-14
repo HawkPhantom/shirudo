@@ -105,6 +105,11 @@ Check that init worked
         NAME                      LOCATION                       MAPS  MISSED  AGE
         shirudo-test-basic        fentry/do_nanosleep               0       0  2s
 
+      Events (this boot, 2):
+        TIME                  TYPE           NAME                DIGEST
+        2026-12-11T16:41:31Z  init           -                   781f2bbe0f725a1d..
+        2026-12-11T16:41:48Z  upatch_load    shirudo-test-basic  e318631b0aa5c94e..
+
       Folded: keyrings, TPM measurement, assets (--show-full)
 
    ``Status: ok`` and every condition ``OK`` mean that enforcement is

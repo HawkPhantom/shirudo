@@ -204,8 +204,11 @@ struct ev_proj {
 	char type[24];
 	char digest[65];
 	char set_digest[65];
+	char boot_id[40];
 	char up_name[UPATCH_NAME_MAX + 1];
 	char up_payload[65];
+	char key_fp[65];
+	char tree_id[UPATCH_NAME_MAX + 1];
 };
 
 static int parse_event_line(const char *line, size_t len, struct ev_proj *ev)
@@ -216,6 +219,14 @@ static int parse_event_line(const char *line, size_t len, struct ev_proj *ev)
 		{ "payload_sha256", JSON_T_STRING, ev->up_payload,
 		  sizeof(ev->up_payload), 0, NULL, 0 },
 	};
+	struct json_field key[] = {
+		{ "fingerprint", JSON_T_STRING, ev->key_fp,
+		  sizeof(ev->key_fp), 0, NULL, 0 },
+	};
+	struct json_field tree[] = {
+		{ "id", JSON_T_STRING, ev->tree_id,
+		  sizeof(ev->tree_id), 0, NULL, 0 },
+	};
 	struct json_field f[] = {
 		{ "ts", JSON_T_STRING, ev->ts, sizeof(ev->ts),
 		  0, NULL, 0 },
@@ -225,7 +236,11 @@ static int parse_event_line(const char *line, size_t len, struct ev_proj *ev)
 		  sizeof(ev->digest), 0, NULL, 0 },
 		{ "set_digest", JSON_T_STRING, ev->set_digest,
 		  sizeof(ev->set_digest), 0, NULL, 0 },
+		{ "boot_id", JSON_T_STRING, ev->boot_id,
+		  sizeof(ev->boot_id), 0, NULL, 0 },
 		{ "upatch", JSON_T_OBJECT, NULL, 0, 0, up, 2 },
+		{ "key", JSON_T_OBJECT, NULL, 0, 0, key, 1 },
+		{ "tree", JSON_T_OBJECT, NULL, 0, 0, tree, 1 },
 	};
 
 	*ev = (struct ev_proj){};
@@ -291,43 +306,102 @@ static void emit_eventlog_events(struct json_emit *e)
 	json_arr_close(e);
 }
 
-static int event_detail(const struct ev_proj *ev, char *out, size_t cap)
+/* The rows the report shows: this boot's last EVENTS_SHOWN, or all. */
+#define EVENTS_SHOWN	10
+
+struct event_table {
+	char	boot_id[64];
+	bool	all;
+	size_t	n;		/* rows of the section */
+	size_t	seen;
+	size_t	skip;		/* rows before the last EVENTS_SHOWN */
+	int	name_w;
+};
+
+/* What the event is about: the upatch, the key or the tree entry. */
+static const char *event_name(const struct ev_proj *ev, char *buf,
+			      size_t cap)
 {
 	if (ev->up_name[0])
-		return strsprintf(out, cap, "%s payload=%.12s..", ev->up_name,
-				  ev->up_payload);
-	if (ev->set_digest[0])
-		return strsprintf(out, cap, "set_digest=%.12s..",
-				  ev->set_digest);
-	out[0] = '\0';
-	return 0;
+		return ev->up_name;
+	if (ev->tree_id[0])
+		return ev->tree_id;
+	if (ev->key_fp[0] &&
+	    strsprintf(buf, cap, "%.16s..", ev->key_fp) >= 0)
+		return buf;
+	return "-";
+}
+
+static bool event_shown(const struct event_table *t,
+			const struct ev_proj *ev)
+{
+	return t->all || (ev && !strcmp(ev->boot_id, t->boot_id));
+}
+
+static void count_event(const struct ev_proj *ev, void *ctx)
+{
+	struct event_table *t = ctx;
+	char buf[24];
+	int w;
+
+	if (!event_shown(t, ev))
+		return;
+	t->n++;
+	w = ev ? (int)strlen(event_name(ev, buf, sizeof(buf))) : 1;
+	t->name_w = max(t->name_w, w);
 }
 
 static void print_event(const struct ev_proj *ev, void *ctx)
 {
-	char detail[256];
+	struct event_table *t = ctx;
+	char buf[24];
 
+	if (!event_shown(t, ev) || t->seen++ < t->skip)
+		return;
 	if (!ev) {
-		printf("  %-20s %-13s %-13s\n", "?", "unparseable", "");
+		printf("  %-20s  %-13s  %-*s  %s\n", "?", "unparseable",
+		       t->name_w, "-", "-");
 		return;
 	}
-	event_detail(ev, detail, sizeof(detail));
-	printf("  %-20s %-13s %-13.12s %s\n", ev->ts, ev->type,
-	       ev->digest[0] ? ev->digest : "-", detail);
+	printf("  %-20s  %-13s  %-*s  ", ev->ts, ev->type, t->name_w,
+	       event_name(ev, buf, sizeof(buf)));
+	if (ev->digest[0])
+		printf("%.16s..\n", ev->digest);
+	else
+		printf("-\n");
 }
 
-static void print_eventlog_table(void)
+/*
+ * This boot's last events, or with all every record of every boot. A
+ * host without an eventlog, an operator's or one before init, has no
+ * section.
+ */
+static void print_events(bool all)
 {
+	struct event_table t = { .all = all, .name_w = 4 };
 	size_t len;
 	char *buf;
 
-	if (read_file(eventlog_path(), JSON_MAX_BYTES,
-		      &buf, &len) != 0)
+	if (read_file(eventlog_path(), JSON_MAX_BYTES, &buf, &len))
 		return;
-	printf("\nEventlog:\n");
-	printf("  %-20s %-13s %-13s %s\n", "TIME", "TYPE", "DIGEST",
-	       "DETAIL");
-	eventlog_each(buf, len, print_event, NULL);
+	eventlog_boot_id(t.boot_id, sizeof(t.boot_id));
+	eventlog_each(buf, len, count_event, &t);
+	if (all)
+		printf("\nEventlog (%zu):\n", t.n);
+	else if (t.n > EVENTS_SHOWN)
+		printf("\nEvents (this boot, %zu, last %d shown):\n", t.n,
+		       EVENTS_SHOWN);
+	else
+		printf("\nEvents (this boot, %zu):\n", t.n);
+	if (!t.n) {
+		printf("  none\n");
+	} else {
+		if (!all && t.n > EVENTS_SHOWN)
+			t.skip = t.n - EVENTS_SHOWN;
+		printf("  %-20s  %-13s  %-*s  %s\n", "TIME", "TYPE", t.name_w,
+		       "NAME", "DIGEST");
+		eventlog_each(buf, len, print_event, &t);
+	}
 	xfree(buf, len + 1);
 }
 
@@ -438,7 +512,7 @@ static const struct opt_spec status_opts[] = {
 	[STATUS_INCLUDE_SYSTEM] = { "--include-system", 0, 0, NULL,
 		"add the system section: OS, kernel, machine, memory, disk, uptime" },
 	[STATUS_INCLUDE_EVENTLOG] = { "--include-eventlog", 0, 0, NULL,
-		"add the eventlog records, all boots" },
+		"list the eventlog records of every boot, not this boot's last 10" },
 };
 
 static const struct help_section status_help_sections[] = {
@@ -2261,6 +2335,7 @@ static void status_print_text(const struct status_view *v,
 	upatch_table_print(rows, n_rows);
 	xfree(rows, n_rows * sizeof(*rows));
 	rows = NULL;
+	print_events(a->include_eventlog);
 	if (keyrings_open)
 		print_keyrings(v);
 	else
@@ -2269,8 +2344,6 @@ static void status_print_text(const struct status_view *v,
 		print_tpm(&v->tpm);
 	else
 		folded[nf++] = "TPM measurement";
-	if (a->include_eventlog)
-		print_eventlog_table();
 	if (a->show_full)
 		print_assets(&v->assets);
 	else

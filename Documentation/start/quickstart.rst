@@ -245,6 +245,10 @@ Change to your checkout inside the guest:
       Loaded upatches (0):
         none
 
+      Events (this boot, 1):
+        TIME                  TYPE           NAME  DIGEST
+        2026-12-11T16:41:31Z  init           -     781f2bbe0f725a1d..
+
       Folded: keyrings, TPM measurement, assets (--show-full)
 
    Your serials, digests and counts differ: the bundle generates its own

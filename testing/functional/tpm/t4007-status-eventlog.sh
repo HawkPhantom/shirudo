@@ -39,7 +39,7 @@ test_expect_success 'every record of the log is listed' '
 	[ "$(events upatch_load)" = 1 ] &&
 	[ "$(events upatch_unload)" = 1 ] &&
 	"$SHIRUDO" status --include-eventlog >"$W/table" 2>/dev/null &&
-	grep -q "upatch_unload .* one payload=" "$W/table"
+	grep -q "upatch_unload  *one  *0\{16\}\.\.$" "$W/table"
 '
 
 test_expect_success 'a NUL in the log hides no record behind it' '
@@ -51,7 +51,7 @@ test_expect_success 'a NUL in the log hides no record behind it' '
 	[ "$(events upatch_unload)" = 1 ] &&
 	"$SHIRUDO" status --include-eventlog >"$W/table" 2>/dev/null &&
 	grep -q "unparseable" "$W/table" &&
-	grep -q "upatch_unload .* one payload=" "$W/table"
+	grep -q "upatch_unload  *one  *0\{16\}\.\.$" "$W/table"
 '
 
 test_expect_success 'an append that did not finish is no entry' '
@@ -62,6 +62,20 @@ test_expect_success 'an append that did not finish is no entry' '
 	[ "$(events upatch_unload)" = 0 ] &&
 	"$SHIRUDO" status --include-eventlog >"$W/table" 2>/dev/null &&
 	! grep -q "upatch_unload" "$W/table"
+'
+
+test_expect_success 'status lists this boot only without --include-eventlog' '
+	boot=$(cat /proc/sys/kernel/random/boot_id) &&
+	{ printf "{\"schema\":1,\"ts\":\"2026-11-20T00:00:01Z\",\"type\":\"init\",\"digest\":\"%064d\",\"boot_id\":\"other\"}\n" 1
+	  printf "{\"schema\":1,\"ts\":\"2026-11-20T00:00:02Z\",\"type\":\"init\",\"digest\":\"%064d\",\"boot_id\":\"%s\"}\n" 2 "$boot"; } \
+		>"$SHIRUDO_EVENTLOG_PATH" &&
+	"$SHIRUDO" status >"$W/table" 2>/dev/null &&
+	grep -q "^Events (this boot, 1):" "$W/table" &&
+	grep -q "^  2026-11-20T00:00:02Z  init " "$W/table" &&
+	! grep -q "00:00:01Z" "$W/table" &&
+	"$SHIRUDO" status --include-eventlog >"$W/table" 2>/dev/null &&
+	grep -q "^Eventlog (2):" "$W/table" &&
+	grep -q "00:00:01Z" "$W/table"
 '
 
 test_done
