@@ -1900,16 +1900,37 @@ static void emit_enrollment_json(struct json_emit *e,
 	json_obj_close(e);
 }
 
+/* Why the register has no value, as text and JSON say it. */
+static const char *chain_error(const struct status_tpm *t, char *buf,
+			       size_t size)
+{
+	if (!t->cst.tpm)
+		return "no TPM answered";
+	if (t->chain_rc == -ENODEV)
+		return "register not bound this boot";
+	if (strsprintf(buf, size, "TPM error: %s",
+		       strerror(-t->chain_rc)) < 0)
+		return "TPM error";
+	return buf;
+}
+
 static void emit_tpm_json(struct json_emit *e, const struct status_tpm *t,
 			  bool include_eventlog)
 {
+	char err[96];
+
 	json_obj_open_key(e, "tpm");
 	json_kv_bool(e, "reachable", t->cst.tpm);
+	json_kv_string_lossy(e, "tcti", t->tcti);
 	json_kv_string(e, "nv_index", t->nv_index);
-	if (t->chain_rc == 0)
+	if (t->chain_rc == 0) {
 		json_kv_string(e, "chain", t->chain_hex);
-	else
+		json_kv_null(e, "chain_error");
+	} else {
 		json_kv_null(e, "chain");
+		json_kv_string(e, "chain_error",
+			       chain_error(t, err, sizeof(err)));
+	}
 	if (t->chain_rc == 0)
 		json_kv_string(e, "nv_name", t->name_hex);
 	else
@@ -1936,6 +1957,7 @@ static void emit_tpm_json(struct json_emit *e, const struct status_tpm *t,
 	else
 		json_kv_bool(e, "chain_matches_eventlog", t->match);
 	json_obj_open_key(e, "eventlog");
+	json_kv_string(e, "path", eventlog_path());
 	json_kv_bool(e, "present", t->ev_rc == 0);
 	json_kv_int(e, "entries", t->ev_rc == 0 ? t->ev_entries : 0);
 	json_kv_int(e, "bytes", t->ev_rc == 0 ? t->ev_bytes : 0);
@@ -1948,10 +1970,21 @@ static void emit_tpm_json(struct json_emit *e, const struct status_tpm *t,
 static void status_emit_json(struct json_emit *e, const struct status_view *v,
 			     const struct status_args *a)
 {
+	struct sysinfo_image img;
+
+	sysinfo_image_read(&img);
 	json_obj_open(e);
 	json_kv_int(e, "schema", 1);
 	json_kv_string(e, "version_id", shirudo_version_id);
 	json_kv_string_lossy(e, "host", v->hostname);
+	if (img.id[0])
+		json_kv_string_lossy(e, "image_id", img.id);
+	else
+		json_kv_null(e, "image_id");
+	if (img.version[0])
+		json_kv_string_lossy(e, "image_version", img.version);
+	else
+		json_kv_null(e, "image_version");
 	json_kv_bool(e, "is_target", v->is_target);
 	json_kv_bool(e, "is_operator", v->is_operator);
 	emit_verdict_json(e, &v->cin);
@@ -2121,6 +2154,8 @@ static void print_keyrings(const struct status_view *v)
 
 static void print_tpm(const struct status_tpm *t)
 {
+	char err[96];
+
 	printf("\nTPM measurement:\n");
 	printf("  %-22s %s (%s)\n", "TPM:",
 	       t->cst.tpm ? "reachable" : "not reachable", t->tcti);
@@ -2132,16 +2167,9 @@ static void print_tpm(const struct status_tpm *t)
 		printf("  %-22s %s\n", "Anchored:",
 		       t->cst.anchored ? "yes, name on record" :
 		       "no, the index is not the one init bound");
-	} else if (!t->cst.tpm) {
-		printf("  %-22s %s\n", "Chain:",
-		       "unavailable, no TPM answered");
-	} else if (t->chain_rc == -ENODEV) {
-		printf("  %-22s %s\n", "Chain:",
-		       "unavailable, register not bound this "
-		       "boot");
 	} else {
-		printf("  %-22s unavailable, TPM error: %s\n",
-		       "Chain:", strerror(-t->chain_rc));
+		printf("  %-22s unavailable, %s\n", "Chain:",
+		       chain_error(t, err, sizeof(err)));
 	}
 	if (t->cst.logged) {
 		printf("  %-22s %s\n", "PCR before init:",

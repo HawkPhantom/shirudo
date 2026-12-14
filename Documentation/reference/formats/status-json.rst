@@ -47,6 +47,10 @@ determined, as noted.
    * - ``host``
      - string
      - The host name, with U+FFFD for each byte that is no UTF-8.
+   * - ``image_id``, ``image_version``
+     - string or ``null``
+     - ``IMAGE_ID`` and ``IMAGE_VERSION`` of ``/etc/os-release``, as the
+       keepalive carries them. ``null`` when it has none.
    * - ``is_target``
      - boolean
      - ``true`` when the certificate is present, the LSM link is
@@ -604,12 +608,21 @@ tpm
    * - ``reachable``
      - boolean
      - A TPM answered.
+   * - ``tcti``
+     - string
+     - The TCTI the TPM is reached through, ``device:/dev/tpmrm0`` by
+       default.
    * - ``nv_index``
      - string
      - ``0x01818E00``
    * - ``chain``
      - string or ``null``
      - The live register value. ``null`` when no register is bound.
+   * - ``chain_error``
+     - string or ``null``
+     - Why ``chain`` is ``null``: ``no TPM answered``, ``register not
+       bound this boot`` or ``TPM error: <error>``. ``null`` with a
+       value.
    * - ``nv_name``
      - string or ``null``
      - The register's TPM name. ``null`` when no register is bound.
@@ -651,8 +664,8 @@ tpm
        eventlog replay. ``null`` when no register is bound.
    * - ``eventlog``
      - object
-     - ``present`` (boolean), ``entries`` (lines in
-       ``/var/lib/shirudo/eventlog``, all boots), ``bytes``, and
+     - ``path`` (``/var/lib/shirudo/eventlog``), ``present`` (boolean),
+       ``entries`` (lines in the eventlog, all boots), ``bytes``, and
        ``events`` with ``--include-eventlog``.
 
 :doc:`/reference/eventlog` defines the records and the replay.
@@ -857,6 +870,8 @@ indented here:
      "schema": 1,
      "version_id": "f6bdf3bac00f389e530f79e9c13ecb59df583dd60b6c2e491fb641f7c3e9b7d3",
      "host": "docs",
+     "image_id": null,
+     "image_version": null,
      "is_target": true,
      "is_operator": false,
      "status": "ok",
@@ -1076,8 +1091,10 @@ indented here:
      },
      "tpm": {
        "reachable": true,
+       "tcti": "device:/dev/tpmrm0",
        "nv_index": "0x01818E00",
        "chain": "6f6a0b5cdcfe12ad13bb711286984c347952dee69a0c83a1979f60012dcd67b0",
+       "chain_error": null,
        "nv_name": "000b724675a5fab9d764014241d56a29cbc2741c8904232bad1b6ee6917a8f11c5d6",
        "register_bound": true,
        "register_anchored": true,
@@ -1090,6 +1107,7 @@ indented here:
        "bound_in": "initrd",
        "chain_matches_eventlog": true,
        "eventlog": {
+         "path": "/var/lib/shirudo/eventlog",
          "present": true,
          "entries": 2,
          "bytes": 2324
