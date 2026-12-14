@@ -972,7 +972,7 @@ int image_boot_keys(struct trusted_set *set)
 		return boot_keys_error("mount runtime", ret);
 	ret = enroll_config_keys();
 	if (ret)
-		return boot_keys_error("enrol config certificate", ret);
+		return boot_keys_error("enroll config certificate", ret);
 	ret = open_update();
 	if (ret)
 		return boot_keys_error("open config update state", ret);

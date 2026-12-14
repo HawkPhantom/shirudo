@@ -121,6 +121,9 @@ static int image_done(const char *sub, int ret)
 		return EXIT_INTERRUPTED;
 	if (ret == -EINPROGRESS)
 		pr_err("image: activation is pending; further changes are blocked");
+	else if (ret == -ENODEV)
+		pr_err("image %s: no config activation state on this host; it runs on a target after init",
+		       sub);
 	else if (ret)
 		pr_err("image %s: %s", sub, strerror(-ret));
 	return ret ? 1 : 0;

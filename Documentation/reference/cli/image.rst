@@ -252,13 +252,16 @@ Exit status
        consistent, pending or absent.
    * - 1
      - ``build``: an input that is not a regular file, an output file
-       that exists, or a failing tool. ``verify``: the signature or the hash tree
-       does not verify, or a file is missing. ``update``: refused or
+       that exists, or a failing tool. ``verify``: the signature or the
+       hash tree does not verify, or a file is missing, each with a
+       message that names the file, such as ``image verify: cfg.p7s does
+       not sign cfg.roothash under cert.der``. ``update``: refused or
        failed, and while pending ``image: activation is pending; further
        changes are blocked``. ``status``: the activation is inconsistent,
        and the report is printed before the error. On a host without
-       config activation state, ``update`` fails with ``image update: No
-       such device``.
+       config activation state, ``update`` and ``stage`` fail with
+       ``image update: no config activation state on this host; it runs
+       on a target after init``.
    * - 2
      - No subcommand, an unknown subcommand, an unknown option or one
        given twice, ``build`` without an input or ``-o`` or with a
