@@ -20,29 +20,26 @@ Usage
 
 .. code-block:: none
 
-   shirudo build <input> [-o <output> | --output <output>] [--name <name>]
-                 [--keys-dir <dir> | --keys-dir=<dir>]
-                 [--key <signing-key>] [--cert <certificate>]
-                 [--vmlinux <vmlinux-h>] [--extra-cflags <flags>]
+   shirudo build <input.bpf.c|.bpf.o|.jar> [-o <path>] [--name <upatch-name>]
+                 [--keys-dir <dir>] [--key <signing_key.pem>] [--cert <cert.der>]
+                 [--vmlinux <vmlinux.h>] [--extra-cflags '<flags>']
                  [--sysroot <dir>] [--uprobe-file <path>=<file>]...
                  [--emit-artifacts] [--bpf]
-   shirudo build --unload <name> [-o <output> | --output <output>]
-                 [--payload-sha256 <digest> [--java]]
-                 [--keys-dir <dir> | --keys-dir=<dir>]
-                 [--key <signing-key>] [--cert <certificate>]
+   shirudo build --unload <upatch-name> [-o <path>]
+                 [--payload-sha256 <hex> [--java]]
+                 [--keys-dir <dir>] [--key <signing_key.pem>] [--cert <cert.der>]
    shirudo build --help
    shirudo-build --help
 
-Every option except ``--keys-dir`` takes its value as the next argument.
-The form ``--option=<value>`` is refused as an unknown option, except
+An option takes its value as the next argument or after ``=``, as in
 ``--keys-dir=<dir>``. ``-o`` and ``--output`` are the same option.
 Options and the input may come in any order.
 
 ``shirudo build`` executes the ``shirudo-build`` helper with the same
-arguments (see :doc:`shirudo` for how it finds the helper).
-``shirudo build --help`` prints a short summary and the helper path.
-``shirudo-build --help``, or ``--help`` after any other argument, prints
-the helper's full option list.
+arguments (see :doc:`shirudo` for how it finds the helper), ``--help``
+included, which prints the helper's options. Where shirudo finds no
+helper, ``shirudo build --help`` prints the usage and the places it
+looked.
 
 Description
 -----------

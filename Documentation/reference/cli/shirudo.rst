@@ -232,7 +232,7 @@ installs. ``shirudo`` executes the first of:
 #. The path compiled in from ``libexecdir``:
    ``/usr/libexec/shirudo/shirudo-build`` in the distribution packages,
    ``/usr/local/libexec/shirudo/shirudo-build`` after ``make install``.
-   ``shirudo build --help`` prints the path this binary uses.
+   Where no helper resolves, ``shirudo build --help`` prints this path.
 #. ``shirudo-build`` on ``PATH``.
 
 When the helper cannot be executed, ``shirudo`` prints why and exits with

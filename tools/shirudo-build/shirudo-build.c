@@ -54,7 +54,7 @@ enum build_opt {
 };
 
 static const struct opt_spec build_opts[] = {
-	[BUILD_OUTPUT] = { "--output", 'o', 0, "<output.upatch>",
+	[BUILD_OUTPUT] = { "--output", 'o', 0, "<path>",
 		"where to write the upatch instead of beside the input, or of "
 		"<name>.unload.upatch in the current directory" },
 	[BUILD_NAME] = { "--name", 0, 0, "<upatch-name>",
@@ -74,7 +74,7 @@ static const struct opt_spec build_opts[] = {
 		"more flags for clang" },
 	[BUILD_UNLOAD] = { "--unload", 0, 0, "<upatch-name>",
 		"sign the UNLOAD directive of the named upatch" },
-	[BUILD_PAYLOAD_SHA256] = { "--payload-sha256", 0, 0, "<64-hex>",
+	[BUILD_PAYLOAD_SHA256] = { "--payload-sha256", 0, 0, "<hex>",
 		"with --unload, the payload digest, which the archive "
 		"/var/lib/shirudo/upatches/<name>.upatch gives otherwise" },
 	[BUILD_JAVA] = { "--java", 0, 0, NULL,
@@ -99,26 +99,24 @@ static const struct help_section build_sections[] = {
 
 static const struct help build_help = {
 	.usage	    = "shirudo build <input.bpf.c|.bpf.o|.jar> "
-		      "[-o <output.upatch>] [options]\n"
+		      "[-o <path>] [options]\n"
 		      "       shirudo build --unload <upatch-name> "
-		      "[-o <output.upatch>] [options]",
+		      "[-o <path>] [options]",
 	.summary    = "Compile a .bpf.c, or take a .bpf.o or a Java agent "
 		      ".jar, and sign it into a\n.upatch, or sign the UNLOAD "
-		      "directive of a loaded upatch.\nfoo/bar.bpf.c becomes "
-		      "foo/bar.bpf.upatch, foo/agent.jar foo/agent.upatch.",
+		      "directive of a loaded upatch.\nprobe.bpf.c becomes "
+		      "probe.bpf.upatch, agent.jar agent.upatch. Runs on the\n"
+		      "operator host, with the signing key.",
 	.sections   = build_sections,
 	.n_sections = ARRAY_SIZE(build_sections),
-	.footer	    = "The helper also serves shirudo image build and verify, "
-		      "the operator\nbpm commands and keys vouch; each takes "
-		      "--help.\n\n"
-		      "Examples:\n"
+	.footer	    = "Examples:\n"
 		      "  shirudo build basic.bpf.c --keys-dir <keys-dir> "
 		      "-o basic.upatch\n"
 		      "  shirudo build --bpf basic.bpf.o -o basic.upatch\n"
 		      "  shirudo build uprobe.bpf.c --keys-dir <keys-dir> "
 		      "--sysroot <target-root>\n"
 		      "  shirudo build --unload basic --payload-sha256 "
-		      "<payload-sha256> \\\n"
+		      "<hex> \\\n"
 		      "      --keys-dir <keys-dir>",
 };
 

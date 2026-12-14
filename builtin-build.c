@@ -24,16 +24,20 @@
 #define LIBEXEC_DIR	"/usr/local/libexec/shirudo"
 #endif
 
+/* What build --help prints where the helper, which has the options, is not. */
 static const struct help build_help = {
-	.usage   = "shirudo build <input.bpf.c|.bpf.o|.jar> [-o <output.upatch>] [options]\n"
-		   "       shirudo build --unload <upatch-name> [-o <output.upatch>] [options]",
-	.summary = "Build a signed .upatch or use --bpf to embed an unsigned BPF object.\n"
-		   "Operator-only: "
-		   "dispatches to the separate\nshirudo-build binary. The "
-		   "helper is resolved in this order:\n"
-		   "SHIRUDO_BUILD, " LIBEXEC_DIR "/shirudo-build, "
-		   "then shirudo-build on PATH.\n"
-		   "Run the selected helper with --help for the full option list.",
+	.usage	 = "shirudo build <input.bpf.c|.bpf.o|.jar> [-o <path>] "
+		   "[options]\n"
+		   "       shirudo build --unload <upatch-name> [-o <path>] "
+		   "[options]",
+	.summary = "Compile and sign a .upatch on the operator host, or "
+		   "with --bpf embed an\nunsigned BPF object in one. The "
+		   "shirudo-build helper does the work and\nlists the "
+		   "options, and this host has none: shirudo looks for it "
+		   "in\nSHIRUDO_BUILD, then at " LIBEXEC_DIR
+		   "/shirudo-build,\nthen on PATH.",
+	.footer	 = "Examples:\n"
+		   "  SHIRUDO_BUILD=./shirudo-build shirudo build --help",
 };
 
 /*
@@ -140,7 +144,7 @@ int build_forward(const char *label, const char *const words[], int argc,
 
 int cmd_build(int argc, const char **argv)
 {
-	if (argc >= 2 && is_help(argv[1])) {
+	if (argc >= 2 && is_help(argv[1]) && !build_available()) {
 		print_help(&build_help);
 		return 0;
 	}

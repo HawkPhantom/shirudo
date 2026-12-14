@@ -119,11 +119,15 @@ Install the operator package
    .. code-block:: console
 
       operator$ shirudo build --help
+      usage: shirudo build <input.bpf.c|.bpf.o|.jar> [-o <path>] [options]
       ...
-      SHIRUDO_BUILD, /usr/libexec/shirudo/shirudo-build, then shirudo-build on PATH.
+      options:
+        -o, --output <path>          where to write the upatch instead of beside the input, or
       ...
 
-   The second path is where the package installed the helper.
+   The helper prints its options. Where ``shirudo`` finds no helper,
+   it prints the usage and the places it looked instead, the second of
+   them where the package installs it.
 
 Install the target package
 --------------------------
