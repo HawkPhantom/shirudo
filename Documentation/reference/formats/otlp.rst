@@ -67,10 +67,9 @@ Transport
      - ``http://`` only to ``localhost``, ``127.0.0.1`` or ``[::1]``,
        unless insecure mode is on. Other schemes are refused.
    * - Insecure mode
-     - ``--otel-insecure`` or ``map_export.otel_insecure = true``
-       allows ``http://`` to any host and turns off certificate and
-       host name verification for ``https://``. shirudo prints a
-       warning for each export.
+     - ``map_export.otel_insecure = true`` allows ``http://`` to any
+       host and turns off certificate and host name verification for
+       ``https://``. shirudo prints a warning for each export.
    * - Credentials in the URL
      - Refused.
    * - Timeout
@@ -81,11 +80,10 @@ Transport
        ``partialSuccess`` with ``rejectedLogRecords`` or
        ``rejectedDataPoints`` above zero.
    * - Retries
-     - ``map_export.otel_retries`` or ``--otel-retries``, 0 to 10,
-       default 3, after the first attempt. Retried: HTTP ``429``,
-       ``502``, ``503``, ``504``, and failures to resolve, connect,
-       send or receive, and timeouts. Any other response fails at
-       once.
+     - ``map_export.otel_retries``, 0 to 10, default 3, after the first
+       attempt. Retried: HTTP ``429``, ``502``, ``503``, ``504``, and
+       failures to resolve, connect, send or receive, and timeouts. Any
+       other response fails at once.
    * - Backoff
      - The response's ``Retry-After``, at most 30 seconds, else a
        random delay up to 250 ms doubled per retry, at most 4 s.
@@ -107,10 +105,8 @@ shirudo picks the first that is set:
 
    * - Source
      - URL used
-   * - ``--otel-endpoint=<url>`` (``upatch map`` only)
-     - ``<url>`` plus the signal path
    * - ``map_export.otel_endpoint`` (``status --otel`` and
-       ``upatch map --all``)
+       ``upatch map``)
      - The value plus the signal path
    * - ``OTEL_EXPORTER_OTLP_LOGS_ENDPOINT``,
        ``OTEL_EXPORTER_OTLP_METRICS_ENDPOINT``

@@ -47,7 +47,7 @@ for index, expected in enumerate((10, 10, 10, 0)):
 PY
 
 cat >"$WORK/otel-batch.py" <<'PY'
-import http.server, json, pathlib, sys
+import http.server, json, os, pathlib, sys
 port_file, body_file = map(pathlib.Path, sys.argv[1:3])
 bodies = []
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -60,7 +60,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(payload)
     def log_message(self, *args): pass
-server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+server = http.server.HTTPServer(("127.0.0.1", int(os.environ["SHIRUDO_TEST_OTEL_PORT"])), Handler)
 server.timeout = 1
 port_file.write_text(str(server.server_port))
 while len(bodies) < 4:
@@ -107,12 +107,12 @@ test_expect_success 'serialized multi-page metrics preserve peek and drain inter
 	SERVER=$!;
 	i=0; while test ! -s "$WORK/otel.port" && test "$i" -lt 100; do i=$((i+1)); sleep .1; done;
 	test -s "$WORK/otel.port" &&
-	port=$(cat "$WORK/otel.port") &&
+	[ "$(cat "$WORK/otel.port")" = "$SHIRUDO_TEST_OTEL_PORT" ] &&
 	"$SHIRUDO_BIN" upatch load "$LOAD" >/dev/null 2>&1 &&
-	"$SHIRUDO_BIN" upatch map "$NAME" counters --otel --otel-endpoint="http://127.0.0.1:$port" --peek &&
-	"$SHIRUDO_BIN" upatch map "$NAME" counters --otel --otel-endpoint="http://127.0.0.1:$port" --peek &&
-	"$SHIRUDO_BIN" upatch map "$NAME" counters --otel --otel-endpoint="http://127.0.0.1:$port" &&
-	"$SHIRUDO_BIN" upatch map "$NAME" counters --otel --otel-endpoint="http://127.0.0.1:$port" &&
+	"$SHIRUDO_BIN" upatch map "$NAME" counters --otel --peek &&
+	"$SHIRUDO_BIN" upatch map "$NAME" counters --otel --peek &&
+	"$SHIRUDO_BIN" upatch map "$NAME" counters --otel &&
+	"$SHIRUDO_BIN" upatch map "$NAME" counters --otel &&
 	wait "$SERVER" || return 1;
 	SERVER="";
 	python3 "$WORK/check-batch.py" "$WORK/bodies.json" &&

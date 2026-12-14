@@ -152,8 +152,8 @@ per-signal variable takes precedence over the generic one. See
      - Effect
    * - ``OTEL_EXPORTER_OTLP_ENDPOINT``
      - Base URL, ``/v1/logs`` or ``/v1/metrics`` appended. Used when
-       neither ``map_export.otel_endpoint``, ``--otel-endpoint`` nor the
-       per-signal variable is set. Default ``http://localhost:4318``,
+       neither ``map_export.otel_endpoint`` nor the per-signal variable is
+       set. Default ``http://localhost:4318``,
        except that ``status --otel`` sends nothing without a configured
        endpoint.
    * - ``OTEL_EXPORTER_OTLP_<SIGNAL>_ENDPOINT``

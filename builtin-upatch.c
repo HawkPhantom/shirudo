@@ -326,10 +326,6 @@ enum upatch_map_opt {
 	UPATCH_MAP_PEEK,
 	UPATCH_MAP_RAW,
 	UPATCH_MAP_OTEL,
-	UPATCH_MAP_OTEL_ENDPOINT,
-	UPATCH_MAP_OTEL_INSECURE,
-	UPATCH_MAP_OTEL_RETRIES,
-	UPATCH_MAP_S3_URI,
 };
 
 static const struct opt_spec upatch_map_opts[] = {
@@ -344,15 +340,7 @@ static const struct opt_spec upatch_map_opts[] = {
 	[UPATCH_MAP_RAW] = { "--raw", 0, 0, NULL,
 		"show the map as read, not what its decoder returns" },
 	[UPATCH_MAP_OTEL] = { "--otel", 0, 0, NULL,
-		"send the maps to an OTLP collector" },
-	[UPATCH_MAP_OTEL_ENDPOINT] = { "--otel-endpoint", 0, 0, "<url>",
-		"OTLP base URL (signal path is appended)" },
-	[UPATCH_MAP_OTEL_INSECURE] = { "--otel-insecure", 0, 0, NULL,
-		"allow remote cleartext OTLP, or unverified HTTPS" },
-	[UPATCH_MAP_OTEL_RETRIES] = { "--otel-retries", 0, 0, "<0-10>",
-		"OTLP retries after the first attempt (default: 3)" },
-	[UPATCH_MAP_S3_URI] = { "--s3-uri", 0, 0, "<uri>",
-		"S3 overflow destination for OTLP payloads" },
+		"send the maps to the OTLP collector map_export names" },
 };
 
 static const struct help_section upatch_map_sections[] = {
@@ -363,10 +351,6 @@ static const struct help upatch_map_help = {
 	.usage      = "shirudo upatch map [--all] [--json[=<path>]] "
 		      "[--show-full] [--peek]\n"
 		      "                          [--raw] [--otel] "
-		      "[--otel-endpoint <url>]\n"
-		      "                          [--otel-insecure] "
-		      "[--otel-retries <0-10>]\n"
-		      "                          [--s3-uri <uri>] "
 		      "[<upatch> [<map>]]",
 	.summary    = "Read the pinned maps of loaded upatches. With no "
 		      "arguments, list every\npinned map; with <upatch>, the "
@@ -386,8 +370,7 @@ static const struct help upatch_map_help = {
 "  shirudo upatch map kernel-obs exec --json\n"
 "  shirudo upatch map cve-2026-63984-rpl-detector hits --raw --show-full\n"
 "  shirudo upatch map kernel-obs exec --json=/var/log/shirudo/maps.ndjson\n"
-"  shirudo upatch map kernel-obs exec --otel \\\n"
-"    --otel-endpoint https://collector.example:4318\n"
+"  shirudo upatch map kernel-obs exec --otel\n"
 "  shirudo upatch map --all",
 };
 
@@ -4652,14 +4635,41 @@ static int export_one_map(const char *upatch, const char *map,
 	return ret;
 }
 
-/* Sends the tenant token, when tenant.token_file names one, with an export. */
-static int map_tenant_token(const struct config *cfg,
-			    char token[TENANT_TOKEN_SIZE],
-			    struct otel_opts *opts)
+/*
+ * An OTLP export takes the map_export settings, and the tenant token
+ * when tenant.token_file names one.
+ */
+static int map_export_settings(const struct config *cfg,
+			       char token[TENANT_TOKEN_SIZE],
+			       struct otel_opts *opts)
 {
+	if (cfg->map_export_otel_endpoint[0])
+		opts->endpoint = cfg->map_export_otel_endpoint;
+	opts->allow_insecure = cfg->map_export_otel_insecure;
+	opts->retries = cfg->map_export_otel_retries;
+	opts->log_record_max_bytes = cfg->map_export_log_record_max_bytes;
+	opts->otlp_max_bytes = cfg->map_export_otlp_max_bytes;
+	if (cfg->map_export_s3_uri[0])
+		opts->s3_uri = cfg->map_export_s3_uri;
 	if (otel_tenant_token_load(cfg, "upatch map", token))
 		return 1;
 	opts->tenant_token = token[0] ? token : NULL;
+	return 0;
+}
+
+static int map_export_config_load(struct config *cfg)
+{
+	int err = config_load(cfg);
+
+	if (err) {
+		pr_err("upatch map: load export configuration: %s",
+		       strerror(-err));
+		return 1;
+	}
+	if (!cfg->map_export_valid) {
+		pr_err("upatch map: invalid map_export configuration");
+		return 1;
+	}
 	return 0;
 }
 
@@ -4678,7 +4688,6 @@ static int cmd_upatch_map(int argc, const char **argv)
 	struct opt_parser p;
 	int ret = 0, opt;
 	size_t n = 0;
-	__u64 retries;
 
 	OPT_INIT(&p, "upatch map", upatch_map_opts, &upatch_map_help, argc,
 		 argv, 1);
@@ -4703,20 +4712,6 @@ static int cmd_upatch_map(int argc, const char **argv)
 		case UPATCH_MAP_OTEL:
 			otel = true;
 			break;
-		case UPATCH_MAP_OTEL_ENDPOINT:
-			otel_opts.endpoint = p.value;
-			break;
-		case UPATCH_MAP_OTEL_INSECURE:
-			otel_opts.allow_insecure = true;
-			break;
-		case UPATCH_MAP_OTEL_RETRIES:
-			if (opt_u64(&p, 0, 10, &retries))
-				return EXIT_USAGE;
-			otel_opts.retries = (__u32)retries;
-			break;
-		case UPATCH_MAP_S3_URI:
-			otel_opts.s3_uri = p.value;
-			break;
 		case OPT_ARG:
 			if (map) {
 				opt_usage(&p, "unexpected argument '%s'",
@@ -4735,44 +4730,17 @@ static int cmd_upatch_map(int argc, const char **argv)
 		}
 	}
 	if (all) {
-		int err = config_load(&export_cfg);
-
-		if (err) {
-			pr_err("upatch map: load export configuration: %s",
-			       strerror(-err));
+		if (map_export_config_load(&export_cfg))
 			return 1;
-		}
-		if (!export_cfg.map_export_valid) {
-			pr_err("upatch map: invalid map_export configuration");
-			return 1;
-		}
 		if (!json_output && export_cfg.map_export_json_path[0]) {
 			json_path = export_cfg.map_export_json_path;
 			json_output = true;
 		}
 		if (!otel && export_cfg.map_export_otel_endpoint[0])
 			otel = true;
-		if (otel) {
-			if (!otel_opts.endpoint &&
-			    export_cfg.map_export_otel_endpoint[0])
-				otel_opts.endpoint =
-					export_cfg.map_export_otel_endpoint;
-			if (!opt_given(&p, UPATCH_MAP_OTEL_INSECURE))
-				otel_opts.allow_insecure =
-					export_cfg.map_export_otel_insecure;
-			if (!opt_given(&p, UPATCH_MAP_OTEL_RETRIES))
-				otel_opts.retries =
-					export_cfg.map_export_otel_retries;
-			otel_opts.log_record_max_bytes =
-				export_cfg.map_export_log_record_max_bytes;
-			otel_opts.otlp_max_bytes =
-				export_cfg.map_export_otlp_max_bytes;
-			if (!otel_opts.s3_uri && export_cfg.map_export_s3_uri[0])
-				otel_opts.s3_uri = export_cfg.map_export_s3_uri;
-			if (map_tenant_token(&export_cfg, tenant_token,
-					     &otel_opts))
-				return 1;
-		}
+		if (otel && map_export_settings(&export_cfg, tenant_token,
+						&otel_opts))
+			return 1;
 	}
 
 	/*
@@ -4782,12 +4750,6 @@ static int cmd_upatch_map(int argc, const char **argv)
 	if (!all && !json_path && !otel)
 		peek = true;
 
-	if ((otel_opts.endpoint || otel_opts.s3_uri ||
-	     opt_given(&p, UPATCH_MAP_OTEL_INSECURE) ||
-	     opt_given(&p, UPATCH_MAP_OTEL_RETRIES)) && !otel) {
-		opt_usage(&p, "OTLP options require --otel");
-		return EXIT_USAGE;
-	}
 	if (all && (upatch || map)) {
 		opt_usage(&p, "--all does not accept positional arguments");
 		return EXIT_USAGE;
@@ -4823,18 +4785,10 @@ static int cmd_upatch_map(int argc, const char **argv)
 	}
 	if (upatch && map) {
 		/* --all loaded the configuration above; one map loads it here. */
-		if (otel) {
-			int err = config_load(&export_cfg);
-
-			if (err) {
-				pr_err("upatch map: load export configuration: %s",
-				       strerror(-err));
-				return 1;
-			}
-			if (map_tenant_token(&export_cfg, tenant_token,
-					     &otel_opts))
-				return 1;
-		}
+		if (otel && (map_export_config_load(&export_cfg) ||
+			     map_export_settings(&export_cfg, tenant_token,
+						 &otel_opts)))
+			return 1;
 		return export_one_map(upatch, map, json_output, json_path, otel,
 				      &otel_opts, show_full, peek, raw);
 	}

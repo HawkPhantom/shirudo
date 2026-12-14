@@ -412,7 +412,7 @@ Send one map to a collector with :doc:`cli/upatch-map`:
 
 .. code-block:: console
 
-   target# shirudo upatch map kernel-obs exec --otel --otel-endpoint=https://collector.example:4318
+   target# shirudo upatch map kernel-obs exec --otel
 
 Export every map to the configured destinations, as
 ``shirudo-map-export.timer`` does, with :doc:`cli/upatch-map`:

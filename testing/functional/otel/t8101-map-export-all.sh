@@ -93,14 +93,17 @@ test_expect_success '--all auto exports mixed metric and log maps' '
 	test -s "$WORK/otel.port" &&
 	port=$(cat "$WORK/otel.port") &&
 	"$SHIRUDO_BIN" image update "$SHIRUDO_TEST_KEY_FIXTURES/config-otel" &&
-	"$SHIRUDO_BIN" upatch map --all --otel --otel-endpoint="http://127.0.0.1:$port/base" &&
-	"$SHIRUDO_BIN" upatch map --all --otel --otel-endpoint="http://127.0.0.1:$port/base";
+	[ "$port" = "$SHIRUDO_TEST_OTEL_PORT" ] &&
+	"$SHIRUDO_BIN" upatch map --all --otel &&
+	"$SHIRUDO_BIN" upatch map --all --otel;
 	kill "$SERVER" >/dev/null 2>&1 || true; wait "$SERVER" 2>/dev/null || true; SERVER="";
 	python3 "$WORK/check-otel.py" "$WORK/otel.meta"
 '
 
 # One map sends the tenant token too. config-enroll-local names a token
-# file, config-otel none; the sink keeps each request's Authorization.
+# file and no endpoint, so the export goes where OTEL_EXPORTER_OTLP_ENDPOINT
+# says; config-otel names no token file and the sink's port. The sink
+# keeps each request's Authorization.
 cat >"$WORK/auth.py" <<'PY'
 import http.server, os, pathlib, sys
 port_file, auth_file = map(pathlib.Path, sys.argv[1:3])
@@ -112,7 +115,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body))); self.end_headers()
         self.wfile.write(body); self.server.done = True
     def log_message(self, *args): pass
-server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+server = http.server.HTTPServer(("127.0.0.1", int(os.environ["SHIRUDO_TEST_OTEL_PORT"])), Handler)
 server.done = False; server.timeout = 5; port_file.write_text(str(server.server_port))
 while not server.done: server.handle_request()
 PY
@@ -124,8 +127,8 @@ export_one() {
 	"$SHIRUDO_BIN" image update "$SHIRUDO_TEST_KEY_FIXTURES/$1" >/dev/null &&
 	{ python3 "$WORK/auth.py" "$WORK/auth.port" "$WORK/auth" & SERVER=$!; } &&
 	i=0 && while test ! -s "$WORK/auth.port" && test "$i" -lt 100; do i=$((i+1)); sleep .02; done &&
-	"$SHIRUDO_BIN" upatch map "$NAME" first --otel \
-		--otel-endpoint="http://127.0.0.1:$(cat "$WORK/auth.port")/base"
+	OTEL_EXPORTER_OTLP_ENDPOINT="http://127.0.0.1:$(cat "$WORK/auth.port")/base" \
+		"$SHIRUDO_BIN" upatch map "$NAME" first --otel
 	status=$?
 	kill "$SERVER" >/dev/null 2>&1 || true; wait "$SERVER" 2>/dev/null || true; SERVER=""
 	return "$status"

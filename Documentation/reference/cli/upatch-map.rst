@@ -21,13 +21,10 @@ Usage
 
    shirudo upatch map [<upatch>] [--json[=<path>]]
    shirudo upatch map <upatch> <map> [--json[=<path>]] [--show-full] [--peek] [--raw]
-                      [--otel [--otel-endpoint <url>] [--otel-insecure]
-                              [--otel-retries <0-10>] [--s3-uri <uri>]]
-   shirudo upatch map --all [--json[=<path>]] [--show-full] [--peek]
-                      [--otel [<otlp-options>]]
+                      [--otel]
+   shirudo upatch map --all [--json[=<path>]] [--show-full] [--peek] [--otel]
 
-``--json`` takes its path after ``=`` only. The other options with a
-value take it after ``=`` or as the next argument.
+``--json`` takes its path after ``=`` only.
 
 Description
 -----------
@@ -74,10 +71,12 @@ as read, in text or JSON alike:
   and the keys of the undecoded body in
   :doc:`/reference/formats/map-export`.
 - A decoder that fails prints its error, and the command exits 1.
-- ``--otel`` sends the map to an OTLP collector, with the tenant token
-  of the file ``tenant.token_file`` names as ``Authorization: Bearer``
-  when the setting is set. A map with a signed Lua
-  decoder is sent as the log or metric the decoder declares. A map
+- ``--otel`` sends the map to an OTLP collector with the ``map_export``
+  settings (:doc:`/reference/configuration`): the endpoint, TLS, retry,
+  size and S3 settings, and the tenant token of the file
+  ``tenant.token_file`` names as
+  ``Authorization: Bearer`` when the setting is set. A map with a signed
+  Lua decoder is sent as the log or metric the decoder declares. A map
   without one is classified by shirudo (see
   :doc:`/reference/formats/map-export`).
 
@@ -88,8 +87,7 @@ Every map
 ``map_export`` settings (:doc:`/reference/configuration`):
 ``map_export.json_path`` turns on JSON output to that file and
 ``map_export.otel_endpoint`` turns on OTLP, together with the tenant,
-TLS, retry, size and S3 settings. Options on the command line take
-precedence. An OTLP export sends the tenant token as for one map.
+TLS, retry, size and S3 settings, as for one map.
 
 With neither a JSON nor an OTLP destination, ``--all`` prints every map in
 full detail on standard output, draining every serializer-backed map
@@ -134,30 +132,12 @@ Options
    * - ``--otel``
      - none
      - off
-     - Export through OTLP. Without ``--all`` it needs ``<upatch>`` and
-       ``<map>``.
-   * - ``--otel-endpoint``
-     - ``<url>``
-     - ``map_export.otel_endpoint`` with ``--all``, else the
-       ``OTEL_EXPORTER_OTLP_*`` variables, else ``http://localhost:4318``
-     - OTLP base URL. The signal path is appended.
-   * - ``--otel-insecure``
-     - none
-     - ``map_export.otel_insecure`` with ``--all``
-     - Allow cleartext OTLP to a remote host, or turn off HTTPS
-       certificate verification. Refused at the send when
-       ``tenant.token_file`` names a token: the export fails.
-   * - ``--otel-retries``
-     - ``<retries>``, 0 to 10
-     - 3
-     - Retries after the first attempt.
-   * - ``--s3-uri``
-     - ``<uri>``
-     - ``map_export.s3_uri`` with ``--all``
-     - Where to store an OTLP payload that is too large to send.
+     - Export through OTLP to ``map_export.otel_endpoint``, else to the
+       endpoint of the ``OTEL_EXPORTER_OTLP_*`` variables, else to
+       ``http://localhost:4318``. Without ``--all`` it needs
+       ``<upatch>`` and ``<map>``.
 
-The OTLP options require ``--otel``. ``--all``, ``--json``, ``--otel`` and
-each OTLP option may appear once.
+``--all``, ``--json`` and ``--otel`` may appear once.
 
 Exit status
 -----------
@@ -174,15 +154,14 @@ Exit status
      - ``<upatch>`` is not loaded or has no map ``<map>``, or a map
        could not be read, decoded, written as JSON or sent. With ``--all``
        the other maps are still handled. Also, with ``--all`` or
-       ``--otel``, the configuration cannot be loaded; with ``--all``, the
+       ``--otel``, the configuration cannot be loaded or its
        ``map_export`` settings are invalid; with ``--otel``, the tenant
        settings are invalid or the tenant token cannot be read.
    * - 2
      - A usage error: an unknown or repeated option, a value missing,
        empty or invalid, positional arguments with
        ``--all``, ``--otel`` or ``--raw`` without a map, ``--raw`` with
-       ``--otel``, OTLP options without ``--otel``, or an invalid upatch
-       name.
+       ``--otel``, or an invalid upatch name.
 
 Files and environment
 ---------------------
@@ -215,7 +194,7 @@ Send one map to a collector:
 
 .. code-block:: console
 
-   target# shirudo upatch map kernel-obs exec --otel --otel-endpoint=https://collector.example:4318
+   target# shirudo upatch map kernel-obs exec --otel
 
 Related
 -------

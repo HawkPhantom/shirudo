@@ -84,7 +84,7 @@ struct otel_state {
 	long timeout_ms;
 	bool gzip;
 	bool insecure_tls;
-	/* http:// to a host other than loopback, by --otel-insecure. */
+	/* http:// to a host other than loopback, by map_export.otel_insecure. */
 	bool cleartext_remote;
 	bool s3_reference;
 	struct curl_slist *headers;
@@ -727,12 +727,12 @@ static int validate_endpoint_security(struct otel_state *st)
 		}
 		st->cleartext_remote = !loopback_host(host);
 		if (st->opts.allow_insecure)
-			pr_warn("otel: --otel-insecure sends OTLP data to http://%s without encryption; data and credentials may be intercepted or modified",
+			pr_warn("otel: map_export.otel_insecure sends OTLP data to http://%s without encryption; data and credentials may be intercepted or modified",
 				host);
 	} else if (strcmp(scheme, "https") == 0) {
 		st->insecure_tls = st->opts.allow_insecure;
 		if (st->insecure_tls)
-			pr_warn("otel: --otel-insecure disables TLS certificate and hostname verification for %s; the collector's identity is not verified",
+			pr_warn("otel: map_export.otel_insecure disables TLS certificate and hostname verification for %s; the collector's identity is not verified",
 				host);
 	} else {
 		ret = -EPROTONOSUPPORT;
@@ -977,7 +977,7 @@ static int configure_state(struct otel_state *st, const char *spec,
 	 */
 	if (st->opts.tenant_token &&
 	    (st->cleartext_remote || st->insecure_tls)) {
-		pr_err("otel: the tenant token is not sent to %s without TLS that verifies the collector; drop map_export.otel_insecure and --otel-insecure",
+		pr_err("otel: the tenant token is not sent to %s without TLS that verifies the collector; drop map_export.otel_insecure",
 		       st->host);
 		return -EPERM;
 	}
@@ -1802,7 +1802,7 @@ static int validate_s3_endpoint(struct otel_s3_state *st)
 	if (!st->custom_endpoint) {
 		if (st->opts.allow_insecure) {
 			st->insecure_tls = true;
-			pr_warn("otel.s3: --otel-insecure disables TLS certificate and hostname verification for Amazon S3");
+			pr_warn("otel.s3: map_export.otel_insecure disables TLS certificate and hostname verification for Amazon S3");
 		}
 		return 0;
 	}
@@ -1844,12 +1844,12 @@ static int validate_s3_endpoint(struct otel_s3_state *st)
 			goto out;
 		}
 		if (st->opts.allow_insecure)
-			pr_warn("otel.s3: --otel-insecure sends S3 snapshots and credentials to http://%s without encryption",
+			pr_warn("otel.s3: map_export.otel_insecure sends S3 snapshots and credentials to http://%s without encryption",
 				host);
 	} else if (strcmp(scheme, "https") == 0) {
 		st->insecure_tls = st->opts.allow_insecure;
 		if (st->insecure_tls)
-			pr_warn("otel.s3: --otel-insecure disables TLS certificate and hostname verification for S3 endpoint %s",
+			pr_warn("otel.s3: map_export.otel_insecure disables TLS certificate and hostname verification for S3 endpoint %s",
 				host);
 	} else {
 		ret = -EPROTONOSUPPORT;

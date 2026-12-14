@@ -620,7 +620,7 @@ static int security_check(void)
 				    &opts);
 	failed += ret != -EPERM;
 	/*
-	 * --otel-insecure allows both, but not with the tenant token, which
+	 * map_export.otel_insecure allows both, but not with the tenant token, which
 	 * is refused before anything is sent.
 	 */
 	opts.allow_insecure = true;

@@ -266,12 +266,11 @@ Run it on a target
 
    .. code-block:: console
 
-      target# shirudo-runtime upatch map <upatch> <map> --peek --otel \
-          --otel-endpoint=<url>
+      target# shirudo-runtime upatch map <upatch> <map> --peek --otel
 
-   ``<url>`` is the collector's OTLP/HTTP base URL. A log decoder's record
-   goes to ``<url>/v1/logs``, a metric decoder's metrics to
-   ``<url>/v1/metrics``.
+   The snapshot goes to the collector ``map_export.otel_endpoint``
+   names, ``<url>``: a log decoder's record to ``<url>/v1/logs``, a
+   metric decoder's metrics to ``<url>/v1/metrics``.
 
 A map without a decoder is exported over OTLP as a log record whose body
 lists its entries or serializer pages in hex, and ``--json`` writes that

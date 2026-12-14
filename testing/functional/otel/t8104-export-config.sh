@@ -2,13 +2,13 @@
 # SPDX-License-Identifier: BSD-2-Clause
 # Copyright (c) 2026 Authors of shirudo
 #
-# t8104 -- what the signed config sets for `upatch map --all` and what
-# overrides it: map_export.otel_endpoint wins over the
-# OTEL_EXPORTER_OTLP_* variables, and --otel-endpoint over it. An export that fails, the collector down, fails
-# that run of the map-export service, the timer runs it again, and the
-# interval the failed run drained is not sent again: the next one holds
-# only what was collected since. The serialized-metric fixture counts 10
-# packets once after a load.
+# t8104 -- what the signed config sets for `upatch map --all`:
+# map_export.otel_endpoint wins over the OTEL_EXPORTER_OTLP_* variables,
+# and the command line cannot name another. An export that fails, the
+# collector down, fails that run of the map-export service, the timer
+# runs it again, and the interval the failed run drained is not sent
+# again: the next one holds only what was collected since. The
+# serialized-metric fixture counts 10 packets once after a load.
 
 cd "$(dirname "$0")/../.."
 . ./integration-lib.sh
@@ -125,15 +125,11 @@ test_expect_success 'the config names the endpoint, over the environment' '
 	[ ! -s "$W/env.seen" ]
 '
 
-test_expect_success 'the command line wins over the config' '
-	sink 0 cli &&
-	cli_url="http://127.0.0.1:$(cat "$W/cli.port")" &&
-	"$SHIRUDO_BIN" upatch map --all --otel-endpoint="$cli_url" \
-		>/dev/null &&
-	seen cli >"$W/cli.seen" && seen config >"$W/config.seen2" &&
-	grep -qx "/v1/metrics 0" "$W/cli.seen" &&
-	grep -q "^/v1/logs " "$W/cli.seen" &&
-	cmp -s "$W/config.seen" "$W/config.seen2"
+test_expect_success 'the command line cannot name another endpoint' '
+	rc=0 &&
+	"$SHIRUDO_BIN" upatch map --all --otel-endpoint=http://127.0.0.1:1 \
+		>/dev/null 2>&1 || rc=$?
+	[ "$rc" = 2 ]
 '
 
 stop_sinks

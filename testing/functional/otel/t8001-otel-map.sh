@@ -13,11 +13,8 @@ trap 'rm -rf "$W"' EXIT
 cd "$W" || exit 1
 
 test_expect_success 'OTLP CLI options reject invalid combinations early' '
-	for args in "--otel-retries=11" "--otel --otel-retries=" \
-		    "--otel-insecure" \
-		    "--s3-uri=s3://bucket" "--otel-endpoint=http://127.0.0.1:1" \
-		    "--otel" "--otel --otel" "--otel --otel-endpoint=" \
-		    "--otel=s3" "--all unexpected"; do
+	for args in "--otel" "--otel --otel" "--otel=s3" "--all unexpected" \
+		    "--otel-endpoint=http://127.0.0.1:1"; do
 		rc=0
 		"$S" upatch map $args >/dev/null 2>&1 || rc=$?
 		[ "$rc" = 2 ] || {
@@ -29,13 +26,10 @@ test_expect_success 'OTLP CLI options reject invalid combinations early' '
 
 test_expect_success 'a map that cannot be read fails before any export or JSON line' '
 	rc=0
-	"$S" upatch map missing values --json=combined.ndjson --otel \
-		--otel-endpoint=http://127.0.0.1:1 >/dev/null 2>&1 || rc=$?
-	[ "$rc" = 1 ] && [ ! -e combined.ndjson ] || return 1
-	rc=0
-	"$S" upatch map missing values --otel \
-		--s3-uri=s3://test-bucket/prefix >/dev/null 2>&1 || rc=$?
-	[ "$rc" = 1 ]
+	OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:1 \
+		"$S" upatch map missing values --json=combined.ndjson --otel \
+		>/dev/null 2>&1 || rc=$?
+	[ "$rc" = 1 ] && [ ! -e combined.ndjson ]
 '
 
 test_expect_success 'automatic OTLP signal classification is structural' '
@@ -349,7 +343,7 @@ test_expect_success 'OTLP request and decoded-record limits reject only oversize
 	python3 -c '\''import json; assert json.load(open("otel.meta"))["attempts"] == 0'\''
 '
 
-test_expect_success 'HTTPS verifies by default and --otel-insecure disables verification noisily' '
+test_expect_success 'HTTPS verifies by default and insecure mode disables verification noisily' '
 	command -v openssl >/dev/null || exit 0;
 	# The exporter only speaks TLS 1.3 with a hybrid ML-KEM group, which
 	# the mock server can offer only on an OpenSSL >= 3.5.

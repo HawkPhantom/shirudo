@@ -616,7 +616,7 @@ Temporary files
 
 The target commands create none. ``bpm info`` and ``bpm key`` keep a
 downloaded package in a memory file, ``memfd:shirudo-bpm-package``, and
-``upatch map --s3-uri`` its snapshot in ``memfd:shirudo-map-snapshot``:
+``upatch map`` its S3 snapshot in ``memfd:shirudo-map-snapshot``:
 a file of ``/tmp`` or of ``TMPDIR``, which root chooses, could be
 created in a sealed directory bound there, with the label and content
 from a registry.

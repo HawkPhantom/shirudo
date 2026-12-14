@@ -122,10 +122,10 @@ error as ``otel: selected <signal> for <type> map <name>: <reason>``.
 S3 snapshots
 ------------
 
-When a decoded map's document fails with ``E2BIG`` and an S3 URI is
-set (``--s3-uri=<uri>`` or ``map_export.s3_uri``), shirudo uploads the
-snapshot to S3 and sends a reference log record instead. Undecoded,
-skipped and truncated maps are not uploaded.
+When a decoded map's document fails with ``E2BIG`` and
+``map_export.s3_uri`` is set, shirudo uploads the snapshot to S3 and
+sends a reference log record instead. Undecoded, skipped and truncated
+maps are not uploaded.
 ``map_export.s3_uri`` requires ``map_export.otel_endpoint``.
 
 .. list-table::

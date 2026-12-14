@@ -13,6 +13,7 @@ otel_setup()
 
 otel_export()
 {
-	"$SHIRUDO_BIN" upatch map "$NAME" "$1" --json="$2" --otel \
-		--otel-endpoint=https://10.0.2.2:14318 >/dev/null
+	OTEL_EXPORTER_OTLP_ENDPOINT=https://10.0.2.2:14318 \
+		"$SHIRUDO_BIN" upatch map "$NAME" "$1" --json="$2" --otel \
+		>/dev/null
 }
