@@ -11,6 +11,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdio.h>
 
 #include <shirudo/misc.h>
 #include <shirudo/upatch.h>
@@ -122,6 +123,18 @@ int  upatch_maps_read(const char *upatch, const char *map,
 void upatch_maps_print_summary(const struct map_summary *list,
 			       size_t n);
 void upatch_maps_print_detail(const struct map_view *v);
+
+/*
+ * What a map's decoder returned, doc of len bytes, under the map's
+ * heading: upatch_maps_outline() prints it on f as an outline, a member
+ * as "<key>: <value>", a nested value two columns in under its key and
+ * an array element after "- ", each line indent columns in. 0, or the
+ * -errno of a document json_walk() refuses, after the lines before it.
+ */
+int upatch_maps_outline(FILE *f, const char *doc, size_t len,
+			__u32 indent);
+int upatch_maps_print_decoded(const struct map_view *v, const char *doc,
+			      size_t len);
 
 /* NULL v emits nothing. The shape is part of the status report. */
 void upatch_maps_emit_json_fields(struct json_emit *e,

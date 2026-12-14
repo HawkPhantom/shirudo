@@ -42,6 +42,18 @@ for line in lines:
 '\'' "$WORK/maps.ndjson"
 '
 
+test_expect_success 'upatch map takes --raw for one map, not for an export' '
+	for args in "--raw" "kernel-obs --raw" "--all --raw" \
+		    "kernel-obs exec --raw --otel"; do
+		rc=0
+		"$S" upatch map $args >/dev/null 2>&1 || rc=$?
+		[ "$rc" = 2 ] || {
+			echo "upatch map $args: exit $rc"
+			return 1
+		}
+	done
+'
+
 test_expect_success 'upatch map rejects removed emitter option' '
 	! "$S" upatch map --emit=json >/dev/null 2>&1
 '

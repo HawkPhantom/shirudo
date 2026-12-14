@@ -20,7 +20,7 @@ Usage
 .. code-block:: none
 
    shirudo upatch map [<upatch>] [--json | --json=<path>]
-   shirudo upatch map <upatch> <map> [--json | --json=<path>] [--show-full] [--peek]
+   shirudo upatch map <upatch> <map> [--json | --json=<path>] [--show-full] [--peek] [--raw]
                       [--otel [--otel-endpoint=<url>] [--otel-insecure]
                               [--otel-retries=<retries>] [--s3-uri=<uri>]]
    shirudo upatch map --all [--json | --json=<path>] [--show-full] [--peek]
@@ -44,12 +44,16 @@ upatch. ``--json`` prints the list as ``{"schema":1,"maps":[...]}`` with
 One map
 ~~~~~~~
 
-With ``<upatch> <map>``, ``map`` reads the map:
+With ``<upatch> <map>``, ``map`` reads the map and shows what the
+map's signed Lua decoder returns (:doc:`/upatches/write/decoders`), as
+an outline of members and elements, or as one JSON line with
+``--json``. A map without a decoder, or any map with ``--raw``, is shown
+as read, in text or JSON alike:
 
-- A map is decoded through its BTF types when the build kept them
-  (``shirudo build`` compiles with ``-g``).
+- Its entries are typed from BTF when the build kept it (``shirudo
+  build`` compiles with ``-g``).
 - When the upatch pins a serializer program for the map, ``map`` runs it
-  and prints the pages it returns. Printed on standard output, the
+  and shows the pages it returns, in hex. Printed on standard output, the
   pages are the interval being collected, which stays for the export
   timer. An export, to a ``--json=<path>`` file or a collector with
   ``--otel``, drains the serializer: records it returns are gone for the
@@ -57,14 +61,13 @@ With ``<upatch> <map>``, ``map`` reads the map:
   serializer clears the records can lose the interval before the
   command saves or sends it. ``--peek`` exports the interval being
   collected without taking it.
-- The human output shows at most 256 entries unless ``--show-full``.
+- The human output reads at most 256 entries of a map without a
+  serializer unless ``--show-full``, and a decoder then sees only those.
   JSON and OTLP output have no limit.
-- ``--json`` prints one JSON line to standard output. ``--json=<path>``
-  appends it to ``<path>``. The line is what the map's signed Lua
-  decoder returns (:doc:`/upatches/write/decoders`). A map without a
-  decoder has no JSON form: the command prints ``upatch map:
-  <upatch>/<map> has no decoder, and --json writes what a decoder
-  returns`` and exits 1. The output without ``--json`` needs no decoder.
+- ``--json`` prints the JSON line to standard output. ``--json=<path>``
+  appends it to ``<path>``. The map as read has the keys of the
+  undecoded body in :doc:`/reference/formats/map-export`.
+- A decoder that fails prints its error, and the command exits 1.
 - ``--otel`` sends the map to an OTLP collector, with the tenant token
   of the file ``tenant.token_file`` names as ``Authorization: Bearer``
   when the setting is set. A map with a signed Lua
@@ -117,6 +120,11 @@ Options
      - off
      - Export serializer-backed maps, or print them with ``--all``,
        without draining them.
+   * - ``--raw``
+     - none
+     - off
+     - Show the map as read, not what its decoder returns. Needs
+       ``<upatch> <map>`` and refuses ``--otel``.
    * - ``--otel``
      - none
      - off
@@ -157,7 +165,7 @@ Exit status
    * - 0
      - Every map was read and exported.
    * - 1
-     - A map could not be read, written as JSON or sent. With ``--all``
+     - A map could not be read, decoded, written as JSON or sent. With ``--all``
        the other maps are still handled. Also, with ``--all`` or
        ``--otel``, the configuration cannot be loaded, or with
        ``--otel`` the tenant settings are invalid or the tenant token
@@ -165,9 +173,9 @@ Exit status
    * - 2
      - A usage error: an unknown or repeated option, a value missing,
        empty or invalid, positional arguments with
-       ``--all``, ``--otel`` without a map, OTLP options without
-       ``--otel``, an invalid upatch name, or with ``--all`` an invalid
-       ``map_export`` configuration.
+       ``--all``, ``--otel`` or ``--raw`` without a map, ``--raw`` with
+       ``--otel``, OTLP options without ``--otel``, an invalid upatch
+       name, or with ``--all`` an invalid ``map_export`` configuration.
 
 Files and environment
 ---------------------

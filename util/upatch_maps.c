@@ -9,6 +9,8 @@
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
+#include <stdarg.h>
 #include <stdint.h>
 #include <linux/bpf.h>
 #include <linux/btf.h>
@@ -1480,18 +1482,13 @@ static void print_serialized_hex(const __u8 *data, __u32 len)
 	}
 }
 
+static void print_map_heading(const struct map_view *v);
+
 void upatch_maps_print_detail(const struct map_view *v)
 {
 	__u32 i;
 
-	printf("%-22s %s\n", "Name:", v->upatch);
-	printf("%-22s %s\n", "Map:", v->name);
-	if (upatch_map_is_percpu(v->type))
-		printf("%-22s %s (%u CPUs)\n", "Type:",
-		       v->type_name, v->n_cpus);
-	else
-		printf("%-22s %s\n", "Type:", v->type_name);
-	printf("%-22s %u\n", "Max entries:", v->max_entries);
+	print_map_heading(v);
 	if (v->skipped) {
 		printf("%-22s skipped: %s\n", "Status:",
 		       v->skipped_reason ? v->skipped_reason : "(no reason)");
@@ -1591,6 +1588,223 @@ void upatch_maps_print_detail(const struct map_view *v)
 		}
 		xstrfree(key_s);
 	}
+}
+
+/*
+ * A container of the outline: a member's value prints "<key>:" before
+ * its first line, an array element puts "- " in front of it, and one
+ * that stays empty prints as {} or [] on that line instead.
+ */
+enum outline_kind {
+	OUTLINE_TOP,
+	OUTLINE_MEMBER,
+	OUTLINE_ELEMENT,
+};
+
+struct outline_level {
+	enum outline_kind	kind;
+	bool			array;
+	bool			shown;	/* a line inside it was printed */
+	bool			dash;	/* its "- " is still to print */
+	char			key[128];
+};
+
+struct outline {
+	FILE			*f;
+	__u32			indent;
+	__u32			depth;	/* containers open, lv[1] the outermost */
+	char			key[128];	/* of the member whose value is next */
+	struct outline_level	lv[JSON_MAX_DEPTH + 1];
+};
+
+/* A line at level ind, two columns each, with the "- " still owed. */
+static void __printf(3, 4)
+outline_put(struct outline *o, __u32 ind, const char *fmt, ...)
+{
+	__u32 c;
+	va_list ap;
+
+	fprintf(o->f, "%*s", (int)o->indent, "");
+	for (c = 0; c < ind; c++) {
+		/* The element whose members print at level c + 1. */
+		struct outline_level *l = c + 2 <= o->depth ?
+			&o->lv[c + 2] : NULL;
+
+		if (l && l->dash) {
+			fputs("- ", o->f);
+			l->dash = false;
+		} else {
+			fputs("  ", o->f);
+		}
+	}
+	va_start(ap, fmt);
+	vfprintf(o->f, fmt, ap);
+	va_end(ap);
+	fputc('\n', o->f);
+}
+
+/* The "<key>:" lines of the containers up to level to not shown yet. */
+static void outline_show(struct outline *o, __u32 to)
+{
+	__u32 j;
+
+	for (j = 1; j <= to; j++) {
+		struct outline_level *l = &o->lv[j];
+
+		if (l->shown)
+			continue;
+		l->shown = true;
+		if (l->kind == OUTLINE_MEMBER)
+			outline_put(o, j - 2, "%s:", l->key);
+	}
+}
+
+static void outline_value(struct outline *o, const char *val, size_t len)
+{
+	__u32 k = o->depth;
+	int n = len > INT_MAX ? INT_MAX : (int)len;
+
+	outline_show(o, k);
+	if (!k)
+		outline_put(o, 0, "%.*s", n, val);
+	else if (o->lv[k].array)
+		outline_put(o, k - 1, "- %.*s", n, val);
+	else
+		outline_put(o, k - 1, "%s: %.*s", o->key, n, val);
+}
+
+static int outline_open(void *ctx, bool array)
+{
+	struct outline *o = ctx;
+	struct outline_level *l;
+
+	if (o->depth >= JSON_MAX_DEPTH)
+		return -E2BIG;
+	l = &o->lv[++o->depth];
+	l->array = array;
+	l->shown = false;
+	l->dash = false;
+	if (o->depth == 1) {
+		l->kind = OUTLINE_TOP;
+	} else if (o->lv[o->depth - 1].array) {
+		l->kind = OUTLINE_ELEMENT;
+		l->dash = true;
+	} else {
+		l->kind = OUTLINE_MEMBER;
+		memcpy(l->key, o->key, sizeof(l->key));
+	}
+	return 0;
+}
+
+static int outline_close(void *ctx, bool array)
+{
+	struct outline *o = ctx;
+	__u32 k = o->depth;
+	struct outline_level *l = &o->lv[k];
+	const char *empty = array ? "[]" : "{}";
+
+	if (!l->shown) {
+		outline_show(o, k - 1);
+		if (l->kind == OUTLINE_MEMBER)
+			outline_put(o, k - 2, "%s: %s", l->key, empty);
+		else if (l->kind == OUTLINE_ELEMENT)
+			outline_put(o, k - 1, "%s", empty);
+		else
+			outline_put(o, 0, "%s", empty);
+	}
+	o->depth--;
+	return 0;
+}
+
+static int outline_key(void *ctx, const char *key)
+{
+	struct outline *o = ctx;
+
+	if (strscpy(o->key, key, sizeof(o->key)) < 0)
+		memcpy(o->key + sizeof(o->key) - 4, "...", 4);
+	text_sanitize(o->key, strlen(o->key), false);
+	return 0;
+}
+
+static int outline_string(void *ctx, const char *s)
+{
+	size_t len = strlen(s);
+	char *shown;
+
+	if (!len) {
+		outline_value(ctx, "\"\"", 2);
+		return 0;
+	}
+	shown = xstrdup(s);
+	if (!shown)
+		return -ENOMEM;
+	text_sanitize(shown, len, false);
+	outline_value(ctx, shown, len);
+	xstrfree(shown);
+	return 0;
+}
+
+static int outline_number(void *ctx, const char *text, size_t len,
+			  bool integer)
+{
+	outline_value(ctx, text, len);
+	return 0;
+}
+
+static int outline_literal(void *ctx, int value)
+{
+	const char *s = value > 0 ? "true" : value ? "null" : "false";
+
+	outline_value(ctx, s, strlen(s));
+	return 0;
+}
+
+int upatch_maps_outline(FILE *f, const char *doc, size_t len,
+			__u32 indent)
+{
+	static const struct json_visitor visitor = {
+		.open		= outline_open,
+		.close		= outline_close,
+		.key		= outline_key,
+		.string		= outline_string,
+		.number		= outline_number,
+		.literal	= outline_literal,
+	};
+	struct outline *o;
+	int ret;
+
+	o = xcalloc(1, sizeof(*o));
+	if (!o)
+		return -ENOMEM;
+	o->f = f;
+	o->indent = indent;
+	ret = json_walk(doc, len, &visitor, o);
+	xfree(o, sizeof(*o));
+	return ret;
+}
+
+static void print_map_heading(const struct map_view *v)
+{
+	printf("%-22s %s\n", "Name:", v->upatch);
+	printf("%-22s %s\n", "Map:", v->name);
+	if (upatch_map_is_percpu(v->type))
+		printf("%-22s %s (%u CPUs)\n", "Type:",
+		       v->type_name, v->n_cpus);
+	else
+		printf("%-22s %s\n", "Type:", v->type_name);
+	printf("%-22s %u\n", "Max entries:", v->max_entries);
+}
+
+int upatch_maps_print_decoded(const struct map_view *v, const char *doc,
+			      size_t len)
+{
+	print_map_heading(v);
+	if (!v->serialized && !v->skipped)
+		printf("%-22s %u of %u%s\n", "Entries:", v->n_entries,
+		       v->max_entries,
+		       v->truncated ? "  (truncated; use --show-full)" : "");
+	printf("\nDecoded:\n");
+	return upatch_maps_outline(stdout, doc, len, 2);
 }
 
 void upatch_maps_emit_json_fields(struct json_emit *e,

@@ -338,6 +338,7 @@ enum upatch_map_opt {
 	UPATCH_MAP_JSON,
 	UPATCH_MAP_SHOW_FULL,
 	UPATCH_MAP_PEEK,
+	UPATCH_MAP_RAW,
 	UPATCH_MAP_OTEL,
 	UPATCH_MAP_OTEL_ENDPOINT,
 	UPATCH_MAP_OTEL_INSECURE,
@@ -354,6 +355,8 @@ static const struct opt_spec upatch_map_opts[] = {
 		"lift the per-map 256-entry truncation cap" },
 	[UPATCH_MAP_PEEK] = { "--peek", 0, 0, NULL,
 		"export serializer-backed maps without draining them" },
+	[UPATCH_MAP_RAW] = { "--raw", 0, 0, NULL,
+		"show the map as read, not what its decoder returns" },
 	[UPATCH_MAP_OTEL] = { "--otel", 0, 0, NULL,
 		"export maps through signed decoders or automatic classification" },
 	[UPATCH_MAP_OTEL_ENDPOINT] = { "--otel-endpoint", 0, 0, "<url>",
@@ -372,21 +375,19 @@ static const struct help_section upatch_map_sections[] = {
 
 static const struct help upatch_map_help = {
 	.usage      = "shirudo upatch map [--all] [<upatch>] [<map>] "
-		      "[--json[=<path>]] [--show-full] [--peek]\n"
+		      "[--json[=<path>]] [--show-full] [--peek] [--raw]\n"
 		      "                          [--otel] "
 		      "[--otel-endpoint=<url>]\n"
 		      "                          [--otel-insecure] "
 		      "[--otel-retries=<0-10>] [--s3-uri=<uri>]",
-	.summary    = "Read the contents of a pinned upatch map from the\n"
-		      "target kernel. With no positional args, list every "
-		      "pinned\nmap across every loaded upatch. With "
-		      "<upatch>, list maps\nfor that upatch only. With "
-		      "<upatch> <map>, dump the map's\ncontents, BTF "
-		      "type-aware where the build embedded `-g`. If the "
-		      "upatch\npins a serializer for the map, run it and "
-		      "print the serialized\npages. With --all, export detailed "
-		      "contents for every loaded map\nusing command-line or "
-		      "map_export.* configuration.",
+	.summary    = "Read the pinned maps of loaded upatches. With no "
+		      "arguments, list every\npinned map; with <upatch>, the "
+		      "maps of that upatch. With <upatch> <map>,\nshow what "
+		      "the map's signed decoder returns, or the map as read "
+		      "when it\nhas none: its entries typed from BTF where the "
+		      "build kept it, or the\npages its serializer returns. "
+		      "With --all, show or export every loaded\nmap as the "
+		      "command line and the map_export settings say.",
 	.sections   = upatch_map_sections,
 	.n_sections = ARRAY_SIZE(upatch_map_sections),
 	.footer     =
@@ -4530,30 +4531,86 @@ static void emit_line_info_json(struct json_emit *e,
 	json_arr_close(e);
 }
 
-static int append_one_map_json(const char *path,
-			       const struct map_view *v)
+/*
+ * What a map shows, printed or as JSON: what its signed decoder returns,
+ * in *doc, or the map as read, *doc NULL, when it has none or raw asks
+ * for that.
+ */
+static int map_decode(const struct map_view *v, bool raw, char **doc,
+		      size_t *len, size_t *alloc)
 {
-	char *decoded = NULL;
-	size_t decoded_len = 0, decoded_alloc;
 	int ret;
 
-	ret = upatch_decode_map_json(v, &decoded, &decoded_len);
-	if (ret == 0) {
-		decoded_alloc = decoded_len + 1;
-		while (decoded_len && (decoded[decoded_len - 1] == '\n' ||
-				       decoded[decoded_len - 1] == '\r'))
-			decoded_len--;
-		ret = emit_json_record(path, decoded, decoded_len);
-		xfree(decoded, decoded_alloc);
+	*doc = NULL;
+	*len = 0;
+	*alloc = 0;
+	if (raw)
+		return 0;
+	ret = upatch_decode_map_json(v, doc, len);
+	if (ret == -ENODATA)
+		return 0;
+	if (ret)
 		return ret;
+	*alloc = *len + 1;
+	while (*len && ((*doc)[*len - 1] == '\n' || (*doc)[*len - 1] == '\r'))
+		(*len)--;
+	return 0;
+}
+
+static int emit_map_json(const char *path, const struct map_view *v,
+			 const char *doc, size_t len)
+{
+	struct json_emit e = { .max = JSON_MAX_BYTES };
+	int ret;
+
+	if (doc)
+		return emit_json_record(path, doc, len);
+	upatch_maps_emit_json_object(&e, v);
+	ret = e.err ? e.err : emit_json_record(path, e.buf, e.len);
+	xfree(e.buf, e.cap);
+	return ret;
+}
+
+static int show_one_map(const char *upatch, const char *map,
+			const struct map_view *v, bool raw, bool json_output,
+			const char *json_path)
+{
+	size_t len, alloc;
+	char *doc;
+	int err, ret = 0;
+
+	err = map_decode(v, raw, &doc, &len, &alloc);
+	if (err) {
+		pr_err("upatch map: cannot decode %s/%s: %s", upatch, map,
+		       strerror(-err));
+		return 1;
 	}
+	if (json_output) {
+		err = emit_map_json(json_path, v, doc, len);
+		if (err && json_path) {
+			pr_err("upatch map: append JSON to %s: %s", json_path,
+			       strerror(-err));
+			ret = 1;
+		} else if (err) {
+			pr_err("upatch map: print JSON: %s", strerror(-err));
+			ret = 1;
+		}
+	} else {
+		if (doc)
+			ret = upatch_maps_print_decoded(v, doc, len) ? 1 : 0;
+		else
+			upatch_maps_print_detail(v);
+		if (ferror(stdout))
+			ret = 1;
+	}
+	xfree(doc, alloc);
 	return ret;
 }
 
 static int export_one_map(const char *upatch, const char *map,
 			  bool json_output, const char *json_path, bool otel,
 			  const struct otel_opts *otel_opts,
-			  bool show_full, bool peek, bool print_detail)
+			  bool show_full, bool peek, bool raw)
 {
 	struct map_view v = {};
 	__u32 cap = (show_full || json_output || otel) ? 0 :
@@ -4568,22 +4625,9 @@ static int export_one_map(const char *upatch, const char *map,
 		map_view_free(&v);
 		return 1;
 	}
-	if (json_output) {
-		err = append_one_map_json(json_path, &v);
-		if (err) {
-			if (err == -ENODATA)
-				pr_err("upatch map: %s/%s has no decoder, and "
-				       "--json writes what a decoder returns",
-				       upatch, map);
-			else if (json_path)
-				pr_err("upatch map: append JSON to %s: %s",
-				       json_path, strerror(-err));
-			else
-				pr_err("upatch map: print JSON: %s",
-				       strerror(-err));
-			ret = 1;
-		}
-	}
+	if (json_output || !otel)
+		ret = show_one_map(upatch, map, &v, raw, json_output,
+				   json_path);
 	if (otel) {
 		__u32 decoder_signal;
 
@@ -4599,11 +4643,6 @@ static int export_one_map(const char *upatch, const char *map,
 			       strerror(-err));
 			ret = 1;
 		}
-	}
-	if (print_detail) {
-		upatch_maps_print_detail(&v);
-		if (ferror(stdout))
-			ret = 1;
 	}
 	map_view_free(&v);
 	return ret;
@@ -4631,7 +4670,7 @@ static int cmd_upatch_map(int argc, const char **argv)
 	};
 	const char *upatch = NULL, *map = NULL, *json_path = NULL;
 	bool all = false, json_output = false, show_full = false;
-	bool otel = false, peek = false;
+	bool otel = false, peek = false, raw = false;
 	struct opt_parser p;
 	int ret = 0, opt;
 	size_t n = 0;
@@ -4653,6 +4692,9 @@ static int cmd_upatch_map(int argc, const char **argv)
 			break;
 		case UPATCH_MAP_PEEK:
 			peek = true;
+			break;
+		case UPATCH_MAP_RAW:
+			raw = true;
 			break;
 		case UPATCH_MAP_OTEL:
 			otel = true;
@@ -4750,6 +4792,10 @@ static int cmd_upatch_map(int argc, const char **argv)
 		opt_usage(&p, "--otel requires <upatch> and <map>");
 		return EXIT_USAGE;
 	}
+	if (raw && (!map || otel)) {
+		opt_usage(&p, "--raw requires <upatch> and <map>, and no --otel");
+		return EXIT_USAGE;
+	}
 	if (upatch && map) {
 		if (!upatch_name_valid(upatch)) {
 			opt_usage(&p, "invalid upatch name '%s'", upatch);
@@ -4769,8 +4815,7 @@ static int cmd_upatch_map(int argc, const char **argv)
 				return 1;
 		}
 		return export_one_map(upatch, map, json_output, json_path, otel,
-				      &otel_opts, show_full, peek,
-				      !json_output && !otel);
+				      &otel_opts, show_full, peek, raw);
 	}
 
 	if (all) {
@@ -4780,8 +4825,7 @@ static int cmd_upatch_map(int argc, const char **argv)
 		for (k = 0; k < n; k++) {
 			if (export_one_map(list[k].upatch, list[k].name,
 					   json_output, json_path, otel,
-					   &otel_opts, show_full, peek,
-					   !json_output && !otel) != 0)
+					   &otel_opts, show_full, peek, false) != 0)
 				ret = 1;
 		}
 		map_summary_free(list, n);

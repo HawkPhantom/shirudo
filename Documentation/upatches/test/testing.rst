@@ -120,14 +120,13 @@ Load and observe it
 
    .. code-block:: console
 
-      target# shirudo-runtime upatch map <name> <map> --peek
+      target# shirudo-runtime upatch map <name> <map>
 
-   ``shirudo-runtime upatch map <name>`` lists the upatch's maps. A map
-   with a serializer is rendered by it, and ``--peek`` asks the serializer
-   to leave the records for the exporter. Add ``--json`` to see what the
-   map's decoder returns. For a map without a decoder, ``--json`` fails
-   with ``upatch map: <name>/<map> has no decoder, and --json writes what
-   a decoder returns``.
+   ``shirudo-runtime upatch map <name>`` lists the upatch's maps. The
+   command shows what the map's decoder returns, or the map as read when
+   it has none; ``--raw`` shows it as read either way. A map with a
+   serializer is read through it, which leaves the records for the
+   exporter. Add ``--json`` for the same as one JSON line.
 
 Unload it
 ---------

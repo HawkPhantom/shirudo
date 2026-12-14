@@ -254,12 +254,13 @@ Run it on a target
    ``shirudo-runtime`` is the command in the test VM, as
    :doc:`/upatches/test/testing`
    explains. ``<upatch>`` is the upatch name and ``<map>`` the map's. The
-   command prints what the decoder returned as one JSON document. A failure
-   prints one of ``upatch map: decoder load failed: <message>``, ``upatch
-   map: decoder entrypoint '<name>' not found``, ``upatch map: decoder
-   failed: <message>`` or ``upatch map: decoder encode failed: <message>``,
-   and the instruction limit shows as ``decoder instruction limit
-   exceeded``.
+   command prints what the decoder returned as one JSON document, and
+   without ``--json`` as an outline; ``--raw`` shows the map as the
+   decoder got it. A failure prints one of ``upatch map: decoder load
+   failed: <message>``, ``upatch map: decoder entrypoint <name> not
+   found``, ``upatch map: decoder failed: <message>`` or ``upatch map:
+   decoder encode failed: <message>``, the instruction limit shows as
+   ``decoder instruction limit exceeded``, and the command exits 1.
 
 8. Send one snapshot to a collector:
 
@@ -273,8 +274,8 @@ Run it on a target
    ``<url>/v1/metrics``.
 
 A map without a decoder is exported over OTLP as a log record whose body
-lists its entries or serializer pages in hex, and ``--json`` reports ``No
-data available`` for it. An unsigned per-CPU integer map without a decoder
+lists its entries or serializer pages in hex, and ``--json`` writes that
+body as its line. An unsigned per-CPU integer map without a decoder
 is classified as a metric and then fails to export over OTLP with the same
 message, so give such a map a metric decoder.
 

@@ -1345,8 +1345,8 @@ The unit suites in :src:`testing/unit/` cover 49 of the modules in
 ``options``,
 ``paths``, ``report``, ``seal``, ``string``, ``sysinfo``, ``tenant``,
 ``timefmt``, ``tpm``, ``tree_service``, ``upatch``, ``upatch_decode``,
-``upatch_files``, ``upatch_pins``, ``upatch_resolve``, ``upatch_verify``
-and ``xdp``, and
+``upatch_files``, ``upatch_maps``, ``upatch_pins``, ``upatch_resolve``,
+``upatch_verify`` and ``xdp``, and
 ``overflow`` the arithmetic of
 :src:`include/shirudo/overflow.h`. ``jar`` covers the
 ``shirudo-build`` checks of a Java agent's jar in
@@ -1531,7 +1531,8 @@ Coverage by area
        ``t6109``, ``t6138``
    * - Maps, links and serializers
      - ``t3003``, ``t3004``, ``t3005``, ``t3102``, ``t6109``,
-       ``t6138``, ``t6139``, ``t8101``, ``t8103``
+       ``t6138``, ``t6139``, ``t8101``, ``t8103``. Unit:
+       ``upatch_maps``, the outline of a decoded map
    * - Load and unload
      - ``t3101``, ``t3103``, ``t3104``, ``t3105``, ``t4102``,
        ``t6116``, ``t6122``, ``t6128``. Unit: ``kernel_abi``
