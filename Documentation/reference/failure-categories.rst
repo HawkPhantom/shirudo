@@ -358,11 +358,12 @@ every verdict, ``tampered`` included. Parse ``.status`` of
    * - Command
      - Exit status
    * - ``shirudo`` without a command
-     - 1, after the help text.
+     - 2, after the command list.
    * - ``shirudo help``, ``--help``, ``--list-cmds``
-     - 0.
-   * - Unknown or ambiguous command
-     - 1.
+     - 0; 2 for an unknown command or more than a command and a
+       subcommand.
+   * - Unknown or ambiguous command or subcommand
+     - 2.
    * - Any command
      - 1 when the hardening fails (``hardening: cannot reset the
        personality``, ``cannot reset the resource limits``, ``cannot

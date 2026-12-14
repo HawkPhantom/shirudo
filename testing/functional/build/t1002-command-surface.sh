@@ -22,7 +22,7 @@ test_expect_success 'removed fleet-management commands are rejected' '
 	for command in nodes rollout remote
 	do
 		! $SHIRUDO "$command" >"$W/out" 2>&1 &&
-		grep -q "is not a shirudo command" "$W/out" || return 1
+		grep -q "is not a command" "$W/out" || return 1
 	done
 '
 

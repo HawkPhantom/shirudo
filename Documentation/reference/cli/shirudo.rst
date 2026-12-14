@@ -21,7 +21,8 @@ Usage
 .. code-block:: none
 
    shirudo <command> [<args>]
-   shirudo help [--list-cmds]
+   shirudo help [<command> [<subcommand>]]
+   shirudo help --list-cmds
    shirudo --help | -h
    shirudo --list-cmds
 
@@ -77,7 +78,7 @@ Commands
      - Print the effective ``shirudo.conf``.
    * - ``help``
      - any host
-     - Print the command list.
+     - Print the command list, or the help of a command.
 
 Description
 -----------
@@ -114,15 +115,19 @@ Command names
 #. The exact name.
 #. A unique prefix: ``shirudo stat`` runs ``status``. A prefix that
    matches more than one command (``shirudo i``) prints the matches and
-   exits with 1.
+   exits with 2.
 #. An input that starts with a command name: ``shirudo initialize`` runs
    ``init``.
 
-An unknown name prints ``'<input>' is not a shirudo command.``, a list of
-similar names, and exits with 1. Subcommands resolve the same way at
+An unknown name prints ``shirudo: '<input>' is not a command``, a list
+of similar names, and exits with 2. Subcommands resolve the same way at
 every level, from ``upatch`` and ``image`` to ``bpm config register``.
 An unknown subcommand prints ``<command>: '<input>' is not a subcommand``
 and similar names, an ambiguous one its matches, and both exit with 2.
+
+``shirudo help <command> [<subcommand>]`` prints the help of that
+command, as ``<command> [<subcommand>] --help`` does. ``shirudo`` alone
+prints the command list and exits with 2.
 
 ``shirudo --list-cmds`` and ``shirudo help --list-cmds`` print the
 command names one per line, and ``<command> --list-cmds`` the
@@ -245,12 +250,12 @@ Exit status
    * - 0
      - The command succeeded.
    * - 1
-     - The command failed or was refused, the image gate refused it, the
-       command name is unknown or ambiguous, or ``shirudo`` ran without
-       a command.
+     - The command failed or was refused, or the image gate refused it.
    * - 2
-     - Most commands: a usage error. Several commands use 1 and 2
-       differently. Each command page lists its own.
+     - A usage error: the command name is unknown or ambiguous,
+       ``shirudo`` ran without a command, or the command was given an
+       argument or option it does not take. Several commands use 1 and
+       2 differently. Each command page lists its own.
    * - 127
      - The ``shirudo-build`` helper is missing or cannot be executed.
 
