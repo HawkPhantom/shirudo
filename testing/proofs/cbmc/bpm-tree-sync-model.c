@@ -672,6 +672,14 @@ int bpm_sha256_hex(const void *data, size_t len, char *hex, size_t hex_sz)
 	return 0;
 }
 
+/* The cache holds every artifact, so tree_artifact_fetch() is not reached. */
+int bpm_oci_url(const struct bpm_oci_client *c, const char *repo,
+		const char *kind, const char *ref, char *out, size_t sz)
+{
+	__CPROVER_assert(false, "sync fetches no artifact the cache holds");
+	return -EIO;
+}
+
 /* Every string this harness has is of one byte at most. */
 void bpm_copy_string(char *dst, size_t dst_sz, const char *src)
 {
