@@ -93,7 +93,7 @@ test_expect_success 'the report shows each certificate with its frozen key' '
 	grep -Eqx "    [0-9a-f]{64}  \(config\)" "$W/status.txt" &&
 	grep -Eqx "    [0-9a-f]{64}  \(primary\)" "$W/status.txt" &&
 	grep -Eq "^      key [0-9]+  .*  \(frozen\)$" "$W/status.txt" &&
-	! grep -q "not frozen\|Other links:" "$W/status.txt"
+	! grep -q "not frozen\|Other links (" "$W/status.txt"
 '
 
 test_done

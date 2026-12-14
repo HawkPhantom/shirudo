@@ -40,12 +40,13 @@ Display
   algorithm, ``Fingerprint`` (the SHA-256 of the public key, as ``bpm
   key fingerprint`` prints it), ``Certificate sha256`` (the SHA-256 of
   the DER file) and the start of its validity
-- the trusted set, when it has more than the primary certificate or
-  holds revoked or unvouched entries: each member's SPKI fingerprint, the
-  SHA-256 of its certificate and the certificate that vouched for it
+- the trusted set: each member's SPKI fingerprint and its ``ROLE``,
+  ``primary`` or the first 16 digits of the certificate that vouched for
+  it; ``--json`` adds the SHA-256 of each certificate
 - the ``.bpf`` and ``.dm-verity`` keyrings ``init`` froze: each one's
-  serial, the frozen serial and every member, whatever its type, marked
-  ``(frozen)`` when ``init`` recorded it and ``(not frozen)`` otherwise
+  serial, the frozen serial and a table of every member, whatever its
+  type, with ``FROZEN`` ``yes`` when ``init`` recorded it, ``no`` when it
+  did not and ``-`` when ``init`` froze nothing this boot
 
 The keys directory is ``--keys-dir``, else ``$SHIRUDO_KEYS_DIR``, else
 ``/var/lib/shirudo/keys``. On a target with an active config image it is
@@ -214,24 +215,24 @@ Show the key material on a target:
      Present:               no, a target holds no private key
 
    Trusted set (2 members, 0 revoked, 0 unvouched):
-     a8be2bb837b0f052f7652f9edf446594a5465eed614d939964ddfcc96e61ba7f
-       sha256 79b04130628135a03630a0ed9e92a574f8701847404ec281469348a09b9b3b45
-       vouched by 6bd6b1a28b631295a013102d358d371d52ab1c894587aedceaf02e472c88f858
-     6bd6b1a28b631295a013102d358d371d52ab1c894587aedceaf02e472c88f858  (primary)
-       sha256 c00c2d9a30c11dd98bb53200ac79c744b063a50489e5780968ea97bcb5745eb1
+     FINGERPRINT                                                       ROLE
+     a8be2bb837b0f052f7652f9edf446594a5465eed614d939964ddfcc96e61ba7f  vouched by 6bd6b1a28b631295..
+     6bd6b1a28b631295a013102d358d371d52ab1c894587aedceaf02e472c88f858  primary
 
    Keyring (.bpf):
      Serial:                272801410
      Frozen serial:         272801410  (matches)
      Members (2):
-       serial=465853497   type=asymmetric  shirudo: 30dee65057025367c4c384928bcf1e4cd8fe0265  (frozen)
-       serial=91435879    type=asymmetric  shirudo: 7fa1d435249690766f8b1397122775d26f1ed92e  (frozen)
+       SERIAL      TYPE        FROZEN  DESCRIPTION
+       465853497   asymmetric  yes     shirudo: 30dee65057025367c4c384928bcf1e4cd8fe0265
+       91435879    asymmetric  yes     shirudo: 7fa1d435249690766f8b1397122775d26f1ed92e
 
    Keyring (.dm-verity):
      Serial:                799624487
      Frozen serial:         799624487  (matches)
      Members (1):
-       serial=403194297   type=asymmetric  shirudo: 7fa1d435249690766f8b1397122775d26f1ed92e  (frozen)
+       SERIAL      TYPE        FROZEN  DESCRIPTION
+       403194297   asymmetric  yes     shirudo: 7fa1d435249690766f8b1397122775d26f1ed92e
 
 Vouch for a second operator's certificate:
 

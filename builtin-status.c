@@ -1245,9 +1245,22 @@ static void print_other_links(const struct status_keyring *k)
 	if (!n)
 		return;
 	printf("  Other links (%zu):\n", n);
-	for (i = 0; i < k->n_links; i++)
-		if (!k->state[i].cert)
-			print_link(k, i, "    ");
+	printf("    %-10s  %-10s  %-6s  %s\n", "SERIAL", "TYPE", "FROZEN",
+	       "DESCRIPTION");
+	for (i = 0; i < k->n_links; i++) {
+		const struct keyring_link *l = &k->links[i];
+
+		if (k->state[i].cert)
+			continue;
+		printf("    %-10d  %-10s  %-6s  ", (int)l->serial,
+		       l->err ? "?" : l->type,
+		       k->state[i].frozen ? "yes" : "no");
+		if (l->err)
+			printf("? (cannot describe: %s)", strerror(-l->err));
+		else
+			fputs_sanitized(l->description, stdout);
+		putchar('\n');
+	}
 }
 
 static void print_keyring_serials(const struct status_keyring *k)

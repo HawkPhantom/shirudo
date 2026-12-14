@@ -437,19 +437,21 @@ static int keys_list_keyring(key_serial_t ring, const struct keys_anchor *a,
 	}
 	printf("  Members (%zu):\n", n);
 	if (!n)
-		printf("    (empty)\n");
+		printf("    none\n");
+	else
+		printf("    %-10s  %-10s  %-6s  %s\n", "SERIAL", "TYPE",
+		       "FROZEN", "DESCRIPTION");
 	for (i = 0; i < n; i++) {
 		const struct keyring_link *l = &links[i];
 
-		printf("    serial=%-10d  type=%-10s  ", (int)l->serial,
-		       l->err ? "?" : l->type);
+		printf("    %-10d  %-10s  %-6s  ", (int)l->serial,
+		       l->err ? "?" : l->type,
+		       !frozen ? "-" :
+		       keys_anchor_holds(a, l->serial) ? "yes" : "no");
 		if (l->err)
-			printf("(cannot describe: %s)", strerror(-l->err));
+			printf("? (cannot describe: %s)", strerror(-l->err));
 		else
 			fputs_sanitized(l->description, stdout);
-		if (frozen)
-			printf("  (%s)", keys_anchor_holds(a, l->serial) ?
-			       "frozen" : "not frozen");
 		printf("\n");
 	}
 	xfree(links, n * sizeof(*links));
@@ -1132,15 +1134,14 @@ static int keys_show(int argc, const char **argv)
 	have_set = keys_load(keys_dir, NULL, true, &set) == 0;
 	if (json)
 		json_arr_open(&je, "trusted_set");
-	if (have_set && (json || set.n > 1 || set.n_revoked ||
-			 set.n_unvouched)) {
+	if (have_set) {
 		size_t i;
 
 		if (!json)
-			printf("%sTrusted set (%zu member%s, %zu revoked, "
-			       "%zu unvouched):\n", shown ? "\n" : "", set.n,
-			       set.n == 1 ? "" : "s", set.n_revoked,
-			       set.n_unvouched);
+			printf("%sTrusted set (%zu member%s, %zu revoked, %zu unvouched):\n  %-64s  %s\n",
+			       shown ? "\n" : "", set.n, set.n == 1 ? "" : "s",
+			       set.n_revoked, set.n_unvouched, "FINGERPRINT",
+			       "ROLE");
 		for (i = 0; i < set.n; i++) {
 			char fp[65], sha[65], voucher[65];
 
@@ -1160,10 +1161,11 @@ static int keys_show(int argc, const char **argv)
 				json_obj_close(&je);
 				continue;
 			}
-			printf("  %s%s\n    sha256 %s\n", fp,
-			       set.certs[i].primary ? "  (primary)" : "", sha);
-			if (!set.certs[i].primary)
-				printf("    vouched by %s\n", voucher);
+			if (set.certs[i].primary)
+				printf("  %s  primary\n", fp);
+			else
+				printf("  %s  vouched by %.16s..\n", fp,
+				       voucher);
 		}
 		if (!json)
 			shown = true;

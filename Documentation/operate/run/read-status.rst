@@ -473,9 +473,10 @@ roots, read the same way.
 
 ``Other links (<n>)``
     Shown only when the keyring holds a link that is no certificate's
-    key. Each line names the kind of link, ``key`` for a public key or
-    the kernel's type such as ``keyring``, its serial and description,
-    and ``(not frozen)`` when ``init`` did not record it. The kernel
+    key. A table as ``shirudo keys`` prints its members: ``SERIAL``,
+    ``TYPE``, the kernel's type such as ``asymmetric`` or ``keyring``,
+    ``FROZEN``, ``no`` when ``init`` did not record it, and
+    ``DESCRIPTION``. The kernel
     trusts every key such a link reaches, so ``KeyringSealed`` is
     ``ALERT`` and the verdict ``tampered``.
 
@@ -711,8 +712,8 @@ order ``status`` checks them.
    * - ``a keyring holds a link init did not freeze``
      - ``KeyringSealed``
      - The kernel trusts that link for signatures from then on. The
-       keyring section lists it under ``Other links`` with ``(not
-       frozen)``.
+       keyring section lists it under ``Other links`` with ``FROZEN``
+       ``no``.
    * - ``the config key init froze is gone``
      - ``KeyringSealed``
      - The config key is gone from ``.dm-verity``.

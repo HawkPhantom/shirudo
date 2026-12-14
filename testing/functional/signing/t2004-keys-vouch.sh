@@ -78,7 +78,8 @@ test_expect_success 'add admits a certificate the primary vouched for' '
 	cmp -s "$W/b/cert.der" "$W/keys/trusted/$fp_b.der" &&
 	cmp -s "$W/b/cert.der.vouch" "$W/keys/trusted/$fp_b.vouch" &&
 	./$H load "$W/keys" | grep -qx "n=2 revoked=0 unvouched=0" &&
-	$S keys --keys-dir "$W/keys" 2>/dev/null | grep -q "vouched by $fp_a"
+	$S keys --keys-dir "$W/keys" 2>/dev/null |
+		grep -q "^  $fp_b  vouched by $(printf %.16s "$fp_a")\.\.$"
 '
 
 test_expect_success 'add is idempotent' '
@@ -109,7 +110,8 @@ test_expect_success 'a member other than the primary can vouch' '
 	$S keys vouch "$W/c/cert.der" --keys-dir "$W/b" -o "$W/c-by-b.vouch" >/dev/null 2>&1 &&
 	$S keys add "$W/c/cert.der" --vouch "$W/c-by-b.vouch" --keys-dir "$W/keys" >/dev/null 2>&1 &&
 	./$H load "$W/keys" | grep -qx "n=3 revoked=0 unvouched=0" &&
-	$S keys --keys-dir "$W/keys" 2>/dev/null | grep -q "vouched by $fp_b"
+	$S keys --keys-dir "$W/keys" 2>/dev/null |
+		grep -q "^  $fp_c  vouched by $(printf %.16s "$fp_b")\.\.$"
 '
 
 test_expect_success 'a certificate dropped in without a vouch is not a member' '

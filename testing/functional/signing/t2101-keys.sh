@@ -45,8 +45,7 @@ assert json.load(sys.stdin)[\"certs_enrolled\"] == 2
 
 test_expect_success 'the second certificate is a member by the primary vouch' '
 	"$SHIRUDO_BIN" keys 2>/dev/null >"$W/keys" &&
-	grep -q "^  $OWN_FP\$" "$W/keys" &&
-	grep -q "vouched by" "$W/keys" &&
+	grep -q "^  $OWN_FP  vouched by [0-9a-f]\{16\}\.\.\$" "$W/keys" &&
 	[ -s "/var/lib/shirudo/keys/trusted/$OWN_FP.vouch" ]
 '
 
@@ -62,11 +61,11 @@ for label, members in ((".bpf", 2), (".dm-verity", 2)):
                      re.M), section
     assert "  Members (%d):\n" % members in section, section
     listed = sorted(int(s) for s in re.findall(
-        r"^    serial=(\d+) .*  \(frozen\)$", section, re.M))
+        r"^    (\d+) +\S+ +yes  ", section, re.M))
     out = subprocess.run(["keyctl", "rlist", str(ring)], check=True,
                          capture_output=True, text=True).stdout
     assert listed == sorted(int(s) for s in out.split()), (label, listed, out)
-    assert "NOT frozen" not in section, section
+    assert not re.search(r"^    \d+ +\S+ +no  ", section, re.M), section
 PY
 '
 

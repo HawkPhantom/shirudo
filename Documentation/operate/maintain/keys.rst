@@ -184,33 +184,33 @@ Check what a target trusts
         Present:               no, a target holds no private key
 
       Trusted set (2 members, 0 revoked, 0 unvouched):
-        a8be2bb837b0f052f7652f9edf446594a5465eed614d939964ddfcc96e61ba7f
-          sha256 79b04130628135a03630a0ed9e92a574f8701847404ec281469348a09b9b3b45
-          vouched by 6bd6b1a28b631295a013102d358d371d52ab1c894587aedceaf02e472c88f858
-        6bd6b1a28b631295a013102d358d371d52ab1c894587aedceaf02e472c88f858  (primary)
-          sha256 c00c2d9a30c11dd98bb53200ac79c744b063a50489e5780968ea97bcb5745eb1
+        FINGERPRINT                                                       ROLE
+        a8be2bb837b0f052f7652f9edf446594a5465eed614d939964ddfcc96e61ba7f  vouched by 6bd6b1a28b631295..
+        6bd6b1a28b631295a013102d358d371d52ab1c894587aedceaf02e472c88f858  primary
 
       Keyring (.bpf):
         Serial:                272801410
         Frozen serial:         272801410  (matches)
         Members (2):
-          serial=465853497   type=asymmetric  shirudo: 30dee65057025367c4c384928bcf1e4cd8fe0265  (frozen)
-          serial=91435879    type=asymmetric  shirudo: 7fa1d435249690766f8b1397122775d26f1ed92e  (frozen)
+          SERIAL      TYPE        FROZEN  DESCRIPTION
+          465853497   asymmetric  yes     shirudo: 30dee65057025367c4c384928bcf1e4cd8fe0265
+          91435879    asymmetric  yes     shirudo: 7fa1d435249690766f8b1397122775d26f1ed92e
 
       Keyring (.dm-verity):
         Serial:                799624487
         Frozen serial:         799624487  (matches)
         Members (1):
-          serial=403194297   type=asymmetric  shirudo: 7fa1d435249690766f8b1397122775d26f1ed92e  (frozen)
+          SERIAL      TYPE        FROZEN  DESCRIPTION
+          403194297   asymmetric  yes     shirudo: 7fa1d435249690766f8b1397122775d26f1ed92e
 
    ``Certificate`` is the runtime primary. The trusted set lists each
-   member by its SPKI fingerprint, with the SHA-256 of its DER and the
-   member that vouched for it. ``Keyring (.bpf)`` is what the kernel
-   verifies signed loaders against: the serial init froze, and one key
-   per member. ``Keyring (.dm-verity)`` holds the configured certificates
-   for config roots. ``(frozen)`` marks a member ``init``
-   recorded; a member marked ``(not frozen)`` is trusted by the kernel
-   all the same, and ``shirudo status`` reports the target ``tampered``.
+   member by its SPKI fingerprint, with the member that vouched for it.
+   ``Keyring (.bpf)`` is what the kernel verifies signed loaders against:
+   the serial init froze, and one key per member. ``Keyring
+   (.dm-verity)`` holds the configured certificates for config roots.
+   ``FROZEN`` is ``yes`` for a member ``init`` recorded; a member with
+   ``no`` is trusted by the kernel all the same, and ``shirudo status``
+   reports the target ``tampered``.
 
 2. Read the same set from the status report, each certificate with the
    key that holds it. The report folds the keyring sections while
