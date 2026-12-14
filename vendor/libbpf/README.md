@@ -39,7 +39,11 @@ because the generated loader cannot copy their initial values.
 wrapping them twice, and reads an enum value at an address its size does
 not divide by copying it to an aligned buffer, as it reads such an int,
 where upstream reads it as a bitfield of no bits and shifts a `__u64` by
-64. `include/uapi/linux/types.h` defines `__s128` and
+64. It also prints a `char` array that holds a string, with
+`emit_strings`, as it prints any other member: without a second indent,
+followed by a comma and a line feed, and with `"` and `\` escaped, where
+upstream runs the next member on to the same line.
+`include/uapi/linux/types.h` defines `__s128` and
 `__u128` as the kernel's own `include/uapi/linux/types.h` does: it
 shadows the system's copy, and the arm64 `asm/sigcontext.h` of current
 kernel headers, which `<signal.h>` pulls in, uses `__u128`. In the

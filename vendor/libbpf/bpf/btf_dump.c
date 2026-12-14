@@ -2162,7 +2162,6 @@ static int btf_dump_string_data(struct btf_dump *d,
 		return -EINVAL;
 	}
 
-	btf_dump_data_pfx(d);
 	btf_dump_printf(d, "\"");
 
 	for (i = 0; i < array->nelems; i++) {
@@ -2176,13 +2175,15 @@ static int btf_dump_string_data(struct btf_dump *d,
 			 */
 			break;
 		}
-		if (isprint(c))
+		if (c == '"' || c == '\\')
+			btf_dump_printf(d, "\\%c", c);
+		else if (isprint(c))
 			btf_dump_printf(d, "%c", c);
 		else
 			btf_dump_printf(d, "\\x%02x", (__u8)c);
 	}
 
-	btf_dump_printf(d, "\"");
+	btf_dump_type_values(d, "\"");
 
 	return 0;
 }

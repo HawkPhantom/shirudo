@@ -593,6 +593,37 @@ static void json_hex(struct json_emit *e, const void *bytes,
 	xfree(text, cap);
 }
 
+/*
+ * The length of the string an array of n chars at bytes holds, or -1
+ * when it holds none: as the text does, an array with a NUL in it is a
+ * string, here only when it is well-formed UTF-8 up to that NUL.
+ */
+static ssize_t char_array_string(const struct btf *btf, __u32 elem_id,
+				 const __u8 *bytes, __u32 n)
+{
+	const struct btf_type *t = btf__type_by_id(btf, btf_unwrap(btf, elem_id));
+	const char *s = (const char *)bytes;
+	const __u8 *nul;
+	size_t len, i, w;
+	__u32 enc;
+
+	if (!t || BTF_INFO_KIND(t->info) != BTF_KIND_INT || t->size != 1)
+		return -1;
+	enc = *(const __u32 *)(t + 1);
+	if (BTF_INT_ENCODING(enc) & BTF_INT_BOOL)
+		return -1;
+	nul = memchr(bytes, 0, n);
+	if (!nul)
+		return -1;
+	len = nul - bytes;
+	for (i = 0; i < len; i += w) {
+		w = utf8_width(s + i, len - i);
+		if (!w)
+			return -1;
+	}
+	return len;
+}
+
 static int json_btf_value(struct json_emit *e, const struct btf *btf,
 			  __u32 type_id, const __u8 *bytes, size_t size,
 			  __u32 depth)
@@ -737,10 +768,18 @@ static int json_btf_value(struct json_emit *e, const struct btf *btf,
 		size_t total;
 		__u32 i;
 
+		ssize_t len;
+
 		if (elem_size < 0 ||
 		    check_mul_overflow(elem_size, a->nelems, &total) ||
 		    total > size)
 			return -EINVAL;
+		len = char_array_string(btf, a->type, bytes, a->nelems);
+		if (len >= 0) {
+			/* Well-formed and without a NUL: nothing is lost. */
+			json_str_lossy(e, (const char *)bytes, len);
+			return e->err;
+		}
 		json_arr_open_value(e);
 		for (i = 0; i < a->nelems && !e->err; i++) {
 			if (!elem_size)

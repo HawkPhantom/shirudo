@@ -596,9 +596,13 @@ pull: File exists``, so remove or rename the old one first.
 ``info`` prints the ``README.md`` of a package. ``info upatches`` lists
 its ``upatches/*.upatch`` members, with ``--all`` also the
 ``.unload.upatch`` directives. ``info data`` decodes the initial
-``.rodata`` of one member through its BTF types, with ``--json`` as JSON.
-None of them checks the package signature, so each shows a control
-character, and a byte that starts no UTF-8 character, as ``?``: in the
+``.rodata`` of one member through its BTF types, one member to a line,
+with ``--json`` as JSON. A ``char`` array with a NUL in it is a string:
+in the text in double quotes, with ``\"``, ``\\`` and ``\x`` escapes,
+and in JSON a string where it is UTF-8 up to the NUL, else an array of
+numbers like any other array. None of them checks the package
+signature, so each shows a control character, and a byte that starts no
+UTF-8 character, as ``?``: in the
 ``README.md`` all but tab, line feed and a carriage return before a line
 feed, in a member or upatch name all of them. ``info data`` refuses a
 ``.rodata`` whose BTF names a variable or a type with anything but
