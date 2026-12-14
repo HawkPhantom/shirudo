@@ -21,9 +21,9 @@ Usage
 
 .. code-block:: none
 
-   shirudo upatch unload [--expect-chain=<register>] [--expect-version-id=<version-id>]
-                         [--no-precheck] [--no-version-check] [--report=<path>]
-                         <directive>
+   shirudo upatch unload [--expect-chain <register>]
+                         [--expect-version-id <version-id>] [--no-precheck]
+                         [--no-version-check] [--report <path>] <directive>
 
 The options are those of :doc:`upatch-load`, with the same meaning.
 

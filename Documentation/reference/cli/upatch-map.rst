@@ -19,11 +19,11 @@ Usage
 
 .. code-block:: none
 
-   shirudo upatch map [<upatch>] [--json | --json=<path>]
-   shirudo upatch map <upatch> <map> [--json | --json=<path>] [--show-full] [--peek] [--raw]
-                      [--otel [--otel-endpoint=<url>] [--otel-insecure]
-                              [--otel-retries=<retries>] [--s3-uri=<uri>]]
-   shirudo upatch map --all [--json | --json=<path>] [--show-full] [--peek]
+   shirudo upatch map [<upatch>] [--json[=<path>]]
+   shirudo upatch map <upatch> <map> [--json[=<path>]] [--show-full] [--peek] [--raw]
+                      [--otel [--otel-endpoint <url>] [--otel-insecure]
+                              [--otel-retries <0-10>] [--s3-uri <uri>]]
+   shirudo upatch map --all [--json[=<path>]] [--show-full] [--peek]
                       [--otel [<otlp-options>]]
 
 ``--json`` takes its path after ``=`` only. The other options with a

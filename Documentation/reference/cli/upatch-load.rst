@@ -21,9 +21,9 @@ Usage
 
 .. code-block:: none
 
-   shirudo upatch load [--expect-chain=<register>] [--expect-version-id=<version-id>]
-                       [--no-precheck] [--no-version-check] [--report=<path>]
-                       <file>
+   shirudo upatch load [--expect-chain <register>]
+                       [--expect-version-id <version-id>] [--no-precheck]
+                       [--no-version-check] [--report <path>] <file>
 
 Every option with a value takes it after ``=`` or as the next argument.
 ``--help`` anywhere on the line prints the help. Progress and error
@@ -252,7 +252,7 @@ Load only when the register holds the value you predicted:
 
 .. code-block:: console
 
-   target# shirudo upatch load --expect-chain=<register> fix.upatch
+   target# shirudo upatch load --expect-chain <register> fix.upatch
 
 ``<register>`` is the ``register_at_boot`` or ``register_after_events``
 line of :doc:`attest-predict` for the state you expect. When the register
