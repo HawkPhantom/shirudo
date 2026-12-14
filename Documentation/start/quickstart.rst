@@ -466,8 +466,8 @@ Change to your checkout inside the guest:
       target# shirudo status --show-full
       ...
       Loaded upatches (1):
-        NAME                      LOCATION                       MAPS  MISSED  STATUS                        AGE
-        basic                     fentry/do_nanosleep               0       0  success                       3s
+        NAME                      LOCATION                       MAPS  MISSED  AGE
+        basic                     fentry/do_nanosleep               0       0  3s
       ...
       TPM measurement:
         ...

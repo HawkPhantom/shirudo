@@ -19,9 +19,8 @@ struct json_emit;
 
 struct upatch_table_row {
 	char		name[UPATCH_NAME_MAX + 1];
-	char		location[UPATCH_LOCATION_MAX];	/* SEC()-style */
+	char		location[UPATCH_LOCATION_MAX];	/* SEC()-style, "" if unknown */
 	char		loaded_at[32];	/* ISO-8601 UTC, "" if unknown */
-	char		status[64];	/* success or a tree skip reason */
 	__u32		n_maps;
 	int		missed_ret;	/* of upatch_missed_runs() */
 	__u32		missed_counted;	/* links it counted, 0 for none */

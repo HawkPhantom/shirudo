@@ -61,8 +61,8 @@ Print the report
         none
 
       Loaded upatches (1):
-        NAME                      LOCATION                       MAPS  MISSED  STATUS                        AGE
-        shirudo-test-basic        fentry/do_nanosleep               0       0  success                       2s
+        NAME                      LOCATION                       MAPS  MISSED  AGE
+        shirudo-test-basic        fentry/do_nanosleep               0       0  2s
 
       Folded: keyrings, TPM measurement, assets (--show-full)
 
@@ -115,8 +115,8 @@ line; a section unfolds on its own when its condition is not ``OK``.
      none
 
    Loaded upatches (1):
-     NAME                      LOCATION                       MAPS  MISSED  STATUS                        AGE
-     shirudo-test-basic        fentry/do_nanosleep               0       0  success                       2s
+     NAME                      LOCATION                       MAPS  MISSED  AGE
+     shirudo-test-basic        fentry/do_nanosleep               0       0  2s
 
    Keyring (.bpf):
      Serial:                225748000
@@ -477,8 +477,8 @@ Loaded upatches
 
 One row per upatch pinned in the private bpffs: its name, the attach
 location resolved from kernel BTF, its number of maps, the runs of its
-programs the kernel skipped, ``success`` and the time since it was
-loaded. ``MISSED`` is ``-`` for an upatch of no attach kind the kernel
+programs the kernel skipped and the time since it was loaded. The
+location is ``?`` when it cannot be resolved. ``MISSED`` is ``-`` for an upatch of no attach kind the kernel
 counts skipped runs of, such as ``lsm``, ``xdp`` or a uprobe, and ``?``
 when they cannot be read. A count that grows means the upatch misses
 events it is meant to see; :ref:`runs-the-kernel-skips` says when that

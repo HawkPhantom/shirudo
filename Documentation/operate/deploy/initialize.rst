@@ -101,8 +101,8 @@ Check that init worked
         none
 
       Loaded upatches (1):
-        NAME                      LOCATION                       MAPS  MISSED  STATUS                        AGE
-        shirudo-test-basic        fentry/do_nanosleep               0       0  success                       2s
+        NAME                      LOCATION                       MAPS  MISSED  AGE
+        shirudo-test-basic        fentry/do_nanosleep               0       0  2s
 
       Folded: keyrings, TPM measurement, assets (--show-full)
 

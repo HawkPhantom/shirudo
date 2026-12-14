@@ -1817,7 +1817,7 @@ static size_t build_upatches_table(const struct status_view *v,
 			strscpy_literal(r->name, "?");
 		if (upatch_resolve_location(vbtf, name, r->location,
 					    sizeof(r->location)))
-			strscpy_literal(r->location, "?");
+			r->location[0] = '\0';
 		upatch_loaded_at(name, r->loaded_at,
 				 sizeof(r->loaded_at));
 		upatch_payload_sha256(name,

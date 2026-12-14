@@ -52,8 +52,8 @@ void upatch_table_print(const struct upatch_table_row *rows,
 	}
 	for (i = 0; i < n; i++)
 		width = max(width, strlen(rows[i].name));
-	printf("  %-*s  %-28s  %5s  %6s  %-28s  %s\n", (int)width,
-	       "NAME", "LOCATION", "MAPS", "MISSED", "STATUS", "AGE");
+	printf("  %-*s  %-28s  %5s  %6s  %s\n", (int)width,
+	       "NAME", "LOCATION", "MAPS", "MISSED", "AGE");
 	for (i = 0; i < n; i++) {
 		const struct upatch_table_row *r = &rows[i];
 		char age[16] = "?", missed[24];
@@ -61,10 +61,9 @@ void upatch_table_print(const struct upatch_table_row *rows,
 		if (r->age_sec >= 0 &&
 		    format_duration((long)r->age_sec, age, sizeof(age)))
 			strscpy_literal(age, "?");
-		printf("  %-*s  %-28s  %5u  %6s  %-28s  %s\n", (int)width, r->name,
-		       r->location, r->n_maps,
-		       missed_text(r, missed, sizeof(missed)),
-		       r->status[0] ? r->status : "success", age);
+		printf("  %-*s  %-28s  %5u  %6s  %s\n", (int)width, r->name,
+		       r->location[0] ? r->location : "?", r->n_maps,
+		       missed_text(r, missed, sizeof(missed)), age);
 	}
 }
 
@@ -80,15 +79,19 @@ void upatch_table_emit_json(struct json_emit *e,
 
 		json_obj_open(e);
 		json_kv_string(e, "name", r->name);
-		json_kv_string(e, "location", r->location);
-		json_kv_string(e, "status",
-			       r->status[0] ? r->status : "success");
+		if (r->location[0])
+			json_kv_string(e, "location", r->location);
+		else
+			json_kv_null(e, "location");
 		json_kv_int(e, "n_maps", (__s64)r->n_maps);
 		if (!r->missed_ret && r->missed_counted)
 			json_kv_u64(e, "missed_runs", r->missed_runs);
 		else
 			json_kv_null(e, "missed_runs");
-		json_kv_string(e, "loaded_at", r->loaded_at);
+		if (r->loaded_at[0])
+			json_kv_string(e, "loaded_at", r->loaded_at);
+		else
+			json_kv_null(e, "loaded_at");
 		if (r->age_sec >= 0)
 			json_kv_int(e, "age_sec", r->age_sec);
 		else

@@ -514,12 +514,9 @@ upatches_loaded
      - string
      - The upatch name.
    * - ``location``
-     - string
+     - string or ``null``
      - The attach point, for example ``fentry/do_nanosleep``; ``java``
-       for a Java agent, ``?`` when it cannot be read.
-   * - ``status``
-     - string
-     - ``success``
+       for a Java agent, ``null`` when it cannot be read.
    * - ``n_maps``
      - integer
      - Maps pinned for the upatch.
@@ -529,9 +526,9 @@ upatches_loaded
        a lower bound. ``null`` for an upatch of no attach kind that
        counts them, or when they cannot be read.
    * - ``loaded_at``
-     - string
+     - string or ``null``
      - Change time of the upatch's pin directory, or of a Java agent's
-       jar, ISO 8601 UTC.
+       jar, ISO 8601 UTC. ``null`` when it cannot be read.
    * - ``age_sec``
      - integer or ``null``
      - Seconds since ``loaded_at``.
@@ -1036,7 +1033,6 @@ indented here:
        {
          "name": "shirudo-test-basic",
          "location": "fentry/do_nanosleep",
-         "status": "success",
          "n_maps": 0,
          "missed_runs": 0,
          "loaded_at": "2026-12-11T16:41:48Z",
