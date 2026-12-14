@@ -24,11 +24,12 @@ promise.
 Version string
 --------------
 
-``shirudo version`` prints the version string and the version ID
-(:doc:`/reference/cli/version`)::
+``shirudo version`` prints the version string, the release name and the
+version ID (:doc:`/reference/cli/version`)::
 
-   shirudo (<describe><extraversion>, "<release-name>")
-   version-id: <version-id>
+   Version:               <describe><extraversion>
+   Release name:          <release-name>
+   Version ID:            <version-id>
 
 .. list-table::
    :header-rows: 1

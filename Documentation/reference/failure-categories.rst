@@ -468,7 +468,7 @@ every verdict, ``tampered`` included. Parse ``.status`` of
        ``enroll`` or ``tls.classical_hosts`` is invalid; 2 for an unknown
        option.
    * - ``version``
-     - 0; 2 for a usage error.
+     - 0; 2 for a usage error, ``--version-id`` with ``--json`` included.
 
 Operation report
 ----------------

@@ -61,8 +61,9 @@ it after the release:
 .. code-block:: console
 
    target# shirudo version
-   shirudo (58d3fa7-dirty-rc0, "Social BPF Coding")
-   version-id: 58b05ab35a2bcefaa649faf15f8c6be0211e24cea710450c1a29298c3b5c7de0
+   Version:               58d3fa7-dirty-rc0
+   Release name:          Social BPF Coding
+   Version ID:            58b05ab35a2bcefaa649faf15f8c6be0211e24cea710450c1a29298c3b5c7de0
 
 The build computes the ID as a SHA-256 over the source revision, a
 ``-dirty`` mark when the tree has uncommitted changes, and a digest of

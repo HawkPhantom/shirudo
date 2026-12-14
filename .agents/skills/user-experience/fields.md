@@ -11,6 +11,7 @@ to that command brings in line.
 - [Measurement](#measurement)
 - [Packages](#packages)
 - [Results](#results)
+- [Build](#build)
 
 ## Upatches
 
@@ -87,3 +88,11 @@ to that command brings in line.
 | State of a condition | | STATUS | `status`, `OK`, `WARN` or `ALERT` | `status` | |
 | Outcome of an operation | | | `result`, `ok` or `failed` | `--report` of `upatch load`, `unload`, `reconcile` | none in the `bpm tree sync` report |
 | Format version | | | `schema` | every JSON document | |
+
+## Build
+
+| Field | Label | Column | JSON key | Shown by | Also spelled |
+|---|---|---|---|---|---|
+| Version string of the binary | `Version:` | | `version` | `version` | `bpm_version` in a package's build environment |
+| Name of the release | `Release name:` | | `release_name` | `version` | |
+| Version ID of the build | `Version ID:` | | `version_id` | `version`, `status` | |

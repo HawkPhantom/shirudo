@@ -107,7 +107,8 @@ text, the same column header in tables and the matching JSON key.
 These commands take `--json`: `status`, `init --check-only`,
 `keys`, `upatch list`, `upatch info`, `upatch get`, `upatch map`,
 `attest verify`, `attest predict`, `image status`, `bpm list`,
-`bpm key list`, `bpm config register list` and `bpm info data`.
+`bpm key list`, `bpm config register list`, `bpm info data` and
+`version`.
 `upatch map --json=<path>` appends to a file. An operation writes its
 report with `--report=<path>`: `upatch load`, `unload` and `reconcile`
 through `util/report.c`, `-` for standard output, and `bpm tree sync`.

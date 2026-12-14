@@ -42,10 +42,11 @@ Collect on the target
 
       target# shirudo version > bug/version.txt
 
-   It prints two lines, for example::
+   It prints three lines, for example::
 
-      shirudo (58d3fa7-dirty-rc0, "Social BPF Coding")
-      version-id: 58b05ab35a2bcefaa649faf15f8c6be0211e24cea710450c1a29298c3b5c7de0
+      Version:               58d3fa7-dirty-rc0
+      Release name:          Social BPF Coding
+      Version ID:            58b05ab35a2bcefaa649faf15f8c6be0211e24cea710450c1a29298c3b5c7de0
 
 2. Save the status with the system block and the eventlog:
 
