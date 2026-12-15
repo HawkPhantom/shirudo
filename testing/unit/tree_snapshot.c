@@ -369,6 +369,182 @@ static void a_snapshot_fits_while_a_reader_takes_its_document(void)
 	tree_publication_free(&segment);
 }
 
+/*
+ * Every run of up to RUN_MAX adds and deletes over two upatches and the
+ * selectors of the sites x and y. Three nodes stand for every node there
+ * is: one at each site and one at neither.
+ */
+enum {
+	SITE_X = 1,
+	SITE_Y = 2,
+	SITES_ANY = 0,
+	N_SITES = 4,
+	N_NODES = 3,
+	N_STEPS = 10,
+	RUN_MAX = 4,
+};
+
+struct step {
+	bool	add;
+	int	upatch;
+	int	sites;
+};
+
+static const char *const upatch_ids[] = { "a", "b" };
+static const int node_sites[N_NODES] = { SITE_X, SITE_Y, SITES_ANY };
+
+/* Upatch a at every selector, upatch b at the selector of every node. */
+static struct step step_of(int n)
+{
+	if (n < 2 * N_SITES)
+		return (struct step){ .add = n < N_SITES, .sites = n % N_SITES };
+	return (struct step){ .add = n == 2 * N_SITES, .upatch = 1 };
+}
+
+static void then_step(struct tree_publication *pub, struct step step)
+{
+	struct tree_operation *op = operation(pub, step.add ? "add" : "delete",
+					      upatch_ids[step.upatch]);
+	struct tree_selector_kv *label;
+
+	if (step.sites) {
+		ASSERT_EQ(tree_selector_kv_add(&op->selector.labels,
+					       &op->selector.n_labels,
+					       TREE_MAX_LABELS, &label), 0);
+		set(label->key, sizeof(label->key), "site");
+		if (step.sites & SITE_X)
+			set(label->values[label->n_values++],
+			    sizeof(label->values[0]), "x");
+		if (step.sites & SITE_Y)
+			set(label->values[label->n_values++],
+			    sizeof(label->values[0]), "y");
+	}
+	publish(pub, op);
+}
+
+static bool step_selects(struct step step, int node)
+{
+	return !step.sites || (step.sites & node_sites[node]);
+}
+
+/* What a node has loaded after it applied the steps kept, in order. */
+static int loaded_after(const struct step *steps, const bool *kept, int n,
+			int node)
+{
+	int loaded = 0;
+
+	for (int i = 0; i < n; i++) {
+		if (!kept[i] || !step_selects(steps[i], node))
+			continue;
+		if (steps[i].add)
+			loaded |= 1 << steps[i].upatch;
+		else
+			loaded &= ~(1 << steps[i].upatch);
+	}
+	return loaded;
+}
+
+static bool sites_cover(int outer, int inner)
+{
+	return !outer || (inner && !(inner & ~outer));
+}
+
+/* The rule of the format page, step by step. */
+static void expected_kept(const struct step *steps, int n, bool *kept)
+{
+	for (int i = 0; i < n; i++) {
+		kept[i] = steps[i].add;
+		for (int j = i + 1; kept[i] && j < n; j++) {
+			if (!steps[j].add && steps[j].upatch == steps[i].upatch &&
+			    sites_cover(steps[j].sites, steps[i].sites))
+				kept[i] = false;
+		}
+	}
+	for (int i = 0; i < n; i++) {
+		for (int j = 0; !steps[i].add && j < i; j++) {
+			if (kept[j] && steps[j].add &&
+			    steps[j].upatch == steps[i].upatch)
+				kept[i] = true;
+		}
+	}
+}
+
+/*
+ * The snapshot of the steps, sealed after each step whose bit cuts has,
+ * holds exactly the steps kept.
+ */
+static void snapshot_holds(const struct step *steps, int n, __u32 cuts,
+			   const bool *kept)
+{
+	struct tree_publication segment, next, snap;
+	int at = 0;
+
+	tree_start(&segment);
+	tree_start(&snap);
+	for (int i = 0; i < n; i++) {
+		then_step(&segment, steps[i]);
+		if (i + 1 < n && !(cuts & (1U << i)))
+			continue;
+		ASSERT_EQ(tree_snapshot_count(&snap, &segment) >= 0, 1);
+		ASSERT_EQ(tree_snapshot_advance(&snap, &segment), 0);
+		segment_after(&segment, &next);
+		tree_publication_free(&segment);
+		segment = next;
+	}
+	for (int i = 0; i < n; i++) {
+		if (!kept[i])
+			continue;
+		ASSERT_TRUE(at < snap.n_operations);
+		ASSERT_EQ(snap.operations[at++].seq, i + 1);
+	}
+	ASSERT_EQ(snap.n_operations, at);
+	ASSERT_EQ(snap.base_seq, n);
+	ASSERT_EQ(tree_snapshot_verify(&snap, NULL), 0);
+	tree_publication_free(&snap);
+	tree_publication_free(&segment);
+}
+
+static void run_holds(const struct step *steps, int n)
+{
+	__u32 every = (1U << (n - 1)) - 1;
+	bool kept[RUN_MAX], all[RUN_MAX];
+
+	for (int i = 0; i < n; i++)
+		all[i] = true;
+	expected_kept(steps, n, kept);
+	for (int node = 0; node < N_NODES; node++)
+		ASSERT_EQ(loaded_after(steps, kept, n, node),
+			  loaded_after(steps, all, n, node));
+	/* The longest runs take a minute with every way to seal them. */
+	if (n == RUN_MAX) {
+		snapshot_holds(steps, n, 0, kept);
+		snapshot_holds(steps, n, every, kept);
+		return;
+	}
+	for (__u32 cuts = 0; cuts <= every; cuts++)
+		snapshot_holds(steps, n, cuts, kept);
+}
+
+static void runs_hold(struct step *steps, int n, int len)
+{
+	if (n == len) {
+		run_holds(steps, n);
+		return;
+	}
+	for (int s = 0; s < N_STEPS; s++) {
+		steps[n] = step_of(s);
+		runs_hold(steps, n + 1, len);
+	}
+}
+
+static void a_node_loads_from_a_snapshot_what_it_loads_from_every_operation(void)
+{
+	struct step steps[RUN_MAX];
+
+	for (int len = 1; len <= RUN_MAX; len++)
+		runs_hold(steps, 0, len);
+}
+
 static const struct unit_case cases[] = {
 	UNIT_CASE(a_snapshot_keeps_the_adds_no_delete_took_back),
 	UNIT_CASE(a_delete_of_some_nodes_stays_with_its_add),
@@ -376,6 +552,7 @@ static const struct unit_case cases[] = {
 	UNIT_CASE(a_snapshot_advances_over_a_segment_not_sealed),
 	UNIT_CASE(a_snapshot_holds_no_more_than_its_limit),
 	UNIT_CASE(a_snapshot_fits_while_a_reader_takes_its_document),
+	UNIT_CASE(a_node_loads_from_a_snapshot_what_it_loads_from_every_operation),
 	{}
 };
 

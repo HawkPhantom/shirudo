@@ -1445,7 +1445,13 @@ snapshot a sealed segment leaves in
 back, a delete of some nodes kept with its add, a segment that is not
 the next one refused, a segment that is not sealed, with and without
 operations, the limit of 4,096 operations and the 8 MiB of its
-document.
+document. One case goes through every run of up to four adds and
+deletes of two upatches, one of them under each selector of two sites:
+the snapshot holds the operations the format's rule keeps however the
+run was sealed into segments, every way for runs of up to three
+operations and as one segment or one per operation for runs of four, and
+a node at either site or at neither loads from the operations kept what
+it loads from all of them.
 ``quote_check`` covers the rows of
 ``shirudo-quote-check`` in :src:`tools/quote-check/row.c`, on quotes a
 software P-384 key signs: every reject reason, the signer's qualified
