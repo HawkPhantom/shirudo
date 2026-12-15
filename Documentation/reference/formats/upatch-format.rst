@@ -163,7 +163,8 @@ Header
      - ``type``
      - SignedBPF (``UPATCH_TYPE_SIGNED_BPF``) is ``1``.
        Java (``UPATCH_TYPE_JAVA``) is ``2`` (see `Java payloads`_).
-       BPF (``UPATCH_TYPE_BPF``) is ``3`` (see `Unsigned BPF objects`_).
+       PlainBPF (``UPATCH_TYPE_PLAIN_BPF``) is ``3`` (see
+       `Unsigned BPF objects`_).
        For signed artifacts, equal to the signed ``PTYP`` section, or
        ``1`` if absent.
    * - 356

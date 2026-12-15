@@ -30,7 +30,7 @@
 enum upatch_type {
 	UPATCH_TYPE_SIGNED_BPF = 1,
 	UPATCH_TYPE_JAVA = 2,
-	UPATCH_TYPE_BPF = 3,
+	UPATCH_TYPE_PLAIN_BPF = 3,
 };
 
 #define UPATCH_NAME_MAX		256

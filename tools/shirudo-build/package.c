@@ -2455,7 +2455,7 @@ int build_package_bpf_object(const char *obj_path, const char *out_path,
 		err = -EIO;
 		goto out;
 	}
-	err = pack_header(&hdr, upatch_name, UPATCH_TYPE_BPF, 0, digest,
+	err = pack_header(&hdr, upatch_name, UPATCH_TYPE_PLAIN_BPF, 0, digest,
 			  0, 0, 0, 0, sizeof(hdr), (__u32)len, 0, 0, 0, 0);
 	if (!err)
 		err = write_artifact(out_path, &hdr, NULL, 0, NULL, 0, buf, len);
