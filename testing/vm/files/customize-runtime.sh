@@ -20,6 +20,9 @@ resize2fs /dev/sda1
 # Set the host's time before apt checks the dates on its Release files.
 date -u -s "@$(cat "$inputs/time")" >/dev/null
 export DEBIAN_FRONTEND=noninteractive
+# Keep the OpenSSL build used by t9115 available after newer archive
+# revisions replace it on the live mirrors.
+APT_SNAPSHOT=20261002T000000Z
 
 # The appliance rebuilds resolv.conf for each virt-customize command.
 # Add the host resolvers in the same script that runs apt and setup.sh.
@@ -35,6 +38,13 @@ set -- -q -y -o Dpkg::Options::=--force-confnew
 # Split the manifest into package names without expanding globs.
 set -f
 packages=$(cat "$inputs/packages")
+
+# Keep OpenSSL out of the live package install so that it can be pinned after
+# the other runtime packages, some of which may pull in a newer libssl.
+if grep -qx 'openssl=3.5.5-1ubuntu3.7' "$inputs/packages"; then
+	packages=$(grep -vx 'openssl=3.5.5-1ubuntu3.7' "$inputs/packages")
+fi
+
 # While an archive publishes, some of its addresses serve an index their
 # pool does not match yet. update then fails on the size of an index
 # file, or install on a 404 for a package the index names. Fetch the
@@ -46,6 +56,14 @@ for attempt in 1 2 3 4 5; do
 	printf 'apt-get failed; retrying in %ss\n' $((attempt * 15)) >&2
 	sleep $((attempt * 15))
 done
+
+# Install the build t9115 uses after the live packages. In particular, another
+# package can upgrade libssl and pull in its matching openssl package.
+if grep -qx 'openssl=3.5.5-1ubuntu3.7' "$inputs/packages"; then
+	apt-get "$@" --allow-downgrades -S "$APT_SNAPSHOT" update &&
+	apt-get "$@" --allow-downgrades -S "$APT_SNAPSHOT" \
+		install openssl=3.5.5-1ubuntu3.7
+fi
 set +f
 
 if [ -f "$inputs/setup.sh" ]; then
