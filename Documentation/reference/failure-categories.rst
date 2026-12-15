@@ -619,8 +619,10 @@ shirudo prints each report on one line. The examples are wrapped.
 Tree sync report
 ----------------
 
-``shirudo bpm tree sync`` writes its own report to standard output, or
-to ``--report=<path>`` with mode ``0600``.
+``shirudo bpm tree sync`` writes its report to standard output, or to
+``--report=<path>`` with mode ``0600``, ``-`` meaning standard output.
+It writes one when the sync fails too, once a tree is configured. Its
+first fields are those of the ``upatch load`` report.
 
 .. list-table::
    :header-rows: 1
@@ -632,6 +634,34 @@ to ``--report=<path>`` with mode ``0600``.
    * - ``schema``
      - integer
      - ``1``.
+   * - ``result``
+     - string
+     - ``ok`` or ``failed``.
+   * - ``op``
+     - string
+     - ``tree_sync``.
+   * - ``phase``
+     - string
+     - ``done``, or the phase that failed, from the table below.
+   * - ``errno``, ``errno_name``
+     - integer or null, string or null
+     - The error of a failed sync, null on success and where the
+       ``upatch load`` or ``upatch unload`` of an operation failed.
+   * - ``category``
+     - string
+     - ``ok``, or ``unknown`` for a failed sync.
+   * - ``message``
+     - string or null
+     - The line the failed sync logged after ``bpm tree sync:``, null on
+       success.
+   * - ``seq``, ``id``
+     - integer or null, string or null
+     - The operation the sync failed at, null where it failed before
+       one.
+   * - ``upatch_status``
+     - integer or null
+     - The exit status of the failed ``upatch load`` or ``upatch
+       unload``, else null.
    * - ``dry_run``
      - boolean
      - Whether ``--dry-run`` was given.
@@ -652,16 +682,19 @@ to ``--report=<path>`` with mode ``0600``.
      - boolean
      - Whether the register is bound this boot.
    * - ``last_seq``
-     - integer
-     - The last operation sequence number this target has processed.
+     - integer or null
+     - The last operation sequence number this target has processed,
+       null where a failed sync did not read it.
    * - ``projection_root_tpm``
      - string or null
-     - The tree's projection root, null without a bound register.
+     - The tree's projection root, null without a bound register or
+       where a failed sync did not read it.
    * - ``assigned``
      - boolean or null
      - Whether the tree service of the subscription assigned this
-       target a tree. Null when the sync asked none: the subscription
-       names a repository, or a dry run stopped at a recorded leave.
+       target a tree. Null when the sync has no answer: the
+       subscription names a repository, a dry run stopped at a recorded
+       leave, or the sync failed before the service answered.
    * - ``leaving``
      - object or null
      - The leave a dry run found to make or to finish and did not
@@ -676,8 +709,10 @@ with ``assigned`` false, and a dry run that finds a leave to make or to
 finish, with ``leaving``. Without a tree configuration the command
 writes no report.
 
-A failed sync logs ``bpm tree sync: phase=<phase> seq=<seq> id=<id>
-rc=<rc> (<strerror>)`` and exits 1:
+A failed sync logs ``bpm tree sync: <phase> failed at seq <seq>,
+operation <id>: <error>``, without the operation where it failed before
+one, and exits 1. The error is the system's text for the error, or ``the
+upatch command exited with status <status>``:
 
 .. list-table::
    :header-rows: 1
@@ -685,6 +720,13 @@ rc=<rc> (<strerror>)`` and exits 1:
 
    * - Phase
      - Failure
+   * - ``tree_config``
+     - The tree configuration cannot be read or is malformed.
+   * - ``tree_state_read``
+     - ``state.json`` cannot be read or is malformed.
+   * - ``publication_fetch``
+     - The publication cannot be fetched or does not verify, or does
+       not follow the recorded one.
    * - ``tree_identity``
      - The publication is of another tree than the ``tree_id`` of
        ``upatch-tree.conf`` names (``EINVAL``). A line before it names
@@ -809,6 +851,8 @@ rc=<rc> (<strerror>)`` and exits 1:
        recorded, after an operation, or at the end of the sync.
    * - ``tree_status_write``
      - The per-operation status file cannot be written.
+   * - ``operation_apply``
+     - An operation fails at a step without a phase of its own above.
 
 Related
 -------

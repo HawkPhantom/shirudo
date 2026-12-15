@@ -48,7 +48,7 @@ test_expect_success 'the node stays when the tree named is not the one published
 		"$WORK/other.err" &&
 	grep -q "the node follows tree shirudo-test-tree and cannot join tree shirudo-test-other; it stays" \
 		"$WORK/other.err" &&
-	grep -q "phase=leave_check rc=-22 " "$WORK/other.err" &&
+	grep -q "leave_check failed: Invalid argument" "$WORK/other.err" &&
 	cmp -s "$TREE_STATE_FILE" "$WORK/state" &&
 	[ ! -e /var/lib/shirudo/bpm/tree-leaving.json ]
 '
@@ -65,7 +65,7 @@ test_expect_success 'a tree_id that is no tree ID is refused before any fetch' '
 	tree_configure nameless &&
 	: >"$WORK/requests.log" &&
 	! tree_sync_err "$WORK/nameless.err" &&
-	grep -q "bpm tree sync: Invalid argument" "$WORK/nameless.err" &&
+	grep -q "bpm tree sync: tree_config failed: Invalid argument" "$WORK/nameless.err" &&
 	! grep -q "/v2/" "$WORK/requests.log" &&
 	cmp -s "$TREE_STATE_FILE" "$WORK/state"
 '

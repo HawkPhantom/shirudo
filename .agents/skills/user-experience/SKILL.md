@@ -111,7 +111,8 @@ These commands take `--json`: `status`, `init --check-only`,
 `version`.
 `upatch map --json=<path>` appends to a file. An operation writes its
 report with `--report=<path>`: `upatch load`, `unload` and `reconcile`
-through `util/report.c`, `-` for standard output, and `bpm tree sync`.
+through `util/report.c`, `-` for standard output, and `bpm tree sync`
+with the same first fields, on failure too.
 A command that prints a report people read and gains a JSON form takes
 `--json`.
 

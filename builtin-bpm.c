@@ -2245,30 +2245,73 @@ static int tree_recover_pending(const struct tree_publication *pub,
 	return 0;
 }
 
+/* Where a sync failed, for its message and its report. */
+static struct tree_failure_rec {
+	const char *phase;
+	bool have_op;
+	__s64 seq;
+	char id[TREE_STRING_MAX];
+	/* An errno, or the exit status of the upatch command. */
+	int err;
+	bool status;
+} tree_failure;
+
+/*
+ * Records where the sync failed; cmd_bpm_tree_sync() says it once, as
+ * every failure ends the sync, in the words the report carries.
+ */
 static void tree_sync_report_error(const char *phase,
 				   const struct tree_operation *op, int ret)
 {
-	int err;
-
-	if (ret > 0) {
-		if (op)
-			bpm_err("bpm tree sync: phase=%s seq=%lld id=%s rc=%d "
-				"(command status)", phase, (__s64)op->seq,
-				op->id, ret);
-		else
-			bpm_err("bpm tree sync: phase=%s rc=%d (command status)",
-				phase, ret);
-		return;
+	tree_failure.phase = phase;
+	tree_failure.have_op = op;
+	tree_failure.status = ret > 0;
+	tree_failure.err = ret < 0 ? -ret : ret;
+	if (op) {
+		tree_failure.seq = op->seq;
+		bpm_copy_string(tree_failure.id, sizeof(tree_failure.id),
+				op->id);
 	}
-	err = ret < 0 ? -ret : 0;
+}
 
-	if (op)
-		bpm_err("bpm tree sync: phase=%s seq=%lld id=%s rc=%d (%s)",
-			phase, (__s64)op->seq, op->id, ret,
-			err ? strerror(err) : "success");
+/* In the words tree_failure_message() writes to the report. */
+static void tree_sync_log_failure(void)
+{
+	const struct tree_failure_rec *f = &tree_failure;
+
+	if (f->have_op && f->status)
+		bpm_err("bpm tree sync: %s failed at seq %lld, operation %s: the upatch command exited with status %d",
+			f->phase, (__s64)f->seq, f->id, f->err);
+	else if (f->have_op)
+		bpm_err("bpm tree sync: %s failed at seq %lld, operation %s: %s",
+			f->phase, (__s64)f->seq, f->id, strerror(f->err));
+	else if (f->status)
+		bpm_err("bpm tree sync: %s failed: the upatch command exited with status %d",
+			f->phase, f->err);
 	else
-		bpm_err("bpm tree sync: phase=%s rc=%d (%s)", phase, ret,
-			err ? strerror(err) : "success");
+		bpm_err("bpm tree sync: %s failed: %s", f->phase,
+			strerror(f->err));
+}
+
+/* The failure tree_sync_report_error() logged, for the report. */
+static void tree_failure_message(char *buf, size_t size)
+{
+	char at[TREE_STRING_MAX + 48] = "";
+	char why[64];
+
+	if (tree_failure.have_op &&
+	    strsprintf(at, sizeof(at), " at seq %lld, operation %s",
+		       (__s64)tree_failure.seq, tree_failure.id) < 0)
+		at[0] = '\0';
+	if (!tree_failure.status)
+		bpm_copy_string(why, sizeof(why), strerror(tree_failure.err));
+	else if (strsprintf(why, sizeof(why),
+			    "the upatch command exited with status %d",
+			    tree_failure.err) < 0)
+		why[0] = '\0';
+	if (strsprintf(buf, size, "%s failed%s: %s", tree_failure.phase, at,
+		       why) < 0)
+		bpm_copy_string(buf, size, tree_failure.phase);
 }
 
 /*
@@ -2757,29 +2800,72 @@ static void tree_state_start(struct tree_state *st, const char *tree_id)
 }
 
 /*
- * The report of sync, to path, or to standard output for none or "-".
- * leaving is the leave a dry run found to make, or NULL.
+ * The report of sync, to path, or to standard output for none or "-", as
+ * upatch load writes its own: result, op, phase, errno and category first,
+ * then the counts and the cursor, which are null where the sync failed
+ * before it read the node's state. leaving is the leave a dry run found to
+ * make, or NULL.
  */
 static int tree_write_report(const char *path, const struct tree_sync *sync,
-			     enum tree_answer answer,
+			     int ret, enum tree_answer answer,
 			     const struct tree_leaving *leaving)
 {
+	const struct tree_state *s = &sync->state;
+	struct json_emit e = { .max = JSON_MAX_BYTES };
 	bool tpm_available = chain_bound();
-	char buf[4096];
-	struct json_emit e = { .buf = buf, .cap = sizeof(buf) };
+	char message[TREE_STRING_MAX + 160];
+	const char *errname;
+	int err = 0;
 
+	if (ret && tree_failure.phase)
+		tree_failure_message(message, sizeof(message));
+	if (ret && !tree_failure.status)
+		err = tree_failure.phase ? tree_failure.err : -ret;
+	errname = err ? strerrorname_np(err) : NULL;
 	json_obj_open(&e);
 	json_kv_int(&e, "schema", 1);
+	json_kv_string(&e, "result", ret ? "failed" : "ok");
+	json_kv_string(&e, "op", "tree_sync");
+	json_kv_string(&e, "phase", !ret ? "done" :
+		       tree_failure.phase ? tree_failure.phase : "unknown");
+	if (err)
+		json_kv_int(&e, "errno", err);
+	else
+		json_kv_null(&e, "errno");
+	if (errname)
+		json_kv_string(&e, "errno_name", errname);
+	else
+		json_kv_null(&e, "errno_name");
+	json_kv_string(&e, "category", ret ? "unknown" : "ok");
+	if (ret)
+		json_kv_string(&e, "message", tree_failure.phase ?
+			       message : strerror(-ret));
+	else
+		json_kv_null(&e, "message");
+	if (ret && tree_failure.have_op) {
+		json_kv_int(&e, "seq", tree_failure.seq);
+		json_kv_string(&e, "id", tree_failure.id);
+	} else {
+		json_kv_null(&e, "seq");
+		json_kv_null(&e, "id");
+	}
+	if (ret && tree_failure.status)
+		json_kv_int(&e, "upatch_status", tree_failure.err);
+	else
+		json_kv_null(&e, "upatch_status");
 	json_kv_bool(&e, "dry_run", sync->dry_run);
 	json_kv_int(&e, "selected", sync->selected);
 	json_kv_int(&e, "skipped", sync->skipped);
 	json_kv_int(&e, "applied", sync->applied);
 	json_kv_int(&e, "module_skipped", sync->module_skipped);
 	json_kv_bool(&e, "tpm_available", tpm_available);
-	json_kv_int(&e, "last_seq", sync->state.last_seq);
-	if (tpm_available)
+	if (sync->have_state || !ret)
+		json_kv_int(&e, "last_seq", s->last_seq);
+	else
+		json_kv_null(&e, "last_seq");
+	if (tpm_available && (sync->have_state || !ret))
 		json_kv_string(&e, "projection_root_tpm",
-			       sync->state.projection_root_tpm);
+			       s->projection_root_tpm);
 	else
 		json_kv_null(&e, "projection_root_tpm");
 	if (answer == TREE_NOT_ASKED)
@@ -2791,17 +2877,37 @@ static int tree_write_report(const char *path, const struct tree_sync *sync,
 	else
 		json_kv_null(&e, "leaving");
 	json_obj_close(&e);
-	if (e.err)
-		return e.err;
-	if (path && path[0] && strcmp(path, "-")) {
+	err = e.err;
+	if (!err && path && path[0] && strcmp(path, "-")) {
 		struct seal_output out;
-		int ret;
 
-		ret = seal_output_create(&out, path, 0600);
-		return ret ? ret : seal_output_commit(&out, buf, e.len);
+		err = seal_output_create(&out, path, 0600);
+		if (!err)
+			err = seal_output_commit(&out, e.buf, e.len);
+	} else if (!err) {
+		printf("%s\n", e.buf);
 	}
-	printf("%s\n", buf);
-	return 0;
+	xfree(e.buf, e.cap);
+	return err;
+}
+
+/*
+ * The end of every run that has a tree to follow: say once why it failed,
+ * then write its report, failed or not. A report that cannot be written
+ * fails a run that did not.
+ */
+static int tree_sync_end(const char *path, const struct tree_sync *sync,
+			 int ret, enum tree_answer answer,
+			 const struct tree_leaving *leaving)
+{
+	int err;
+
+	if (ret && tree_failure.phase)
+		tree_sync_log_failure();
+	err = tree_write_report(path, sync, ret, answer, leaving);
+	if (err)
+		bpm_err("bpm tree sync: write the report: %s", strerror(-err));
+	return ret ? ret : err;
 }
 
 /*
@@ -2817,11 +2923,24 @@ static int tree_report_idle(const char *path, bool dry_run,
 	int ret;
 
 	ret = tree_state_read(&sync.state);
-	if (ret == -ENOENT)
+	if (!ret) {
+		sync.have_state = true;
+	} else if (ret == -ENOENT) {
 		tree_state_start(&sync.state, "");
-	else if (ret)
-		return ret;
-	return tree_write_report(path, &sync, answer, leaving);
+		ret = 0;
+	} else {
+		tree_sync_report_error("tree_state_read", NULL, ret);
+	}
+	return tree_sync_end(path, &sync, ret, answer, leaving);
+}
+
+/* The end of a run that failed before it synced a tree. */
+static int tree_follow_failed(const char *path, bool dry_run,
+			      enum tree_answer answer, int ret)
+{
+	struct tree_sync sync = { .dry_run = dry_run };
+
+	return tree_sync_end(path, &sync, ret, answer, NULL);
 }
 
 static int cmd_bpm_tree_sync(const struct bpm_tree_config *cfg, bool dry_run,
@@ -2835,17 +2954,22 @@ static int cmd_bpm_tree_sync(const struct bpm_tree_config *cfg, bool dry_run,
 	int ret;
 
 	ret = tree_state_read(&sync.state);
-	if (!ret)
+	if (!ret) {
 		sync.have_state = true;
-	else if (ret != -ENOENT)
+	} else if (ret != -ENOENT) {
+		tree_sync_report_error("tree_state_read", NULL, ret);
 		goto out;
+	}
 	ret = tree_source_open(cfg->endpoint, &src);
-	if (ret)
+	if (!ret)
+		ret = tree_fetch_checked(&src, cfg->reference, &pub,
+					 manifest_digest,
+					 sizeof(manifest_digest));
+	if (ret) {
+		if (!tree_failure.phase)
+			tree_sync_report_error("publication_fetch", NULL, ret);
 		goto out;
-	ret = tree_fetch_checked(&src, cfg->reference, &pub, manifest_digest,
-				 sizeof(manifest_digest));
-	if (ret)
-		goto out;
+	}
 	ret = tree_expected_check(&pub, cfg);
 	if (ret) {
 		tree_sync_report_error("tree_identity", NULL, ret);
@@ -2854,8 +2978,10 @@ static int cmd_bpm_tree_sync(const struct bpm_tree_config *cfg, bool dry_run,
 	ret = tree_publication_follows(&pub, sync.have_state ?
 					     &sync.state : NULL,
 				       manifest_digest);
-	if (ret < 0)
+	if (ret < 0) {
+		tree_sync_report_error("publication_fetch", NULL, ret);
 		goto out;
+	}
 	if (!sync.have_state)
 		tree_state_start(&sync.state, pub.tree_id);
 	bpm_copy_string(sync.state.endpoint, sizeof(sync.state.endpoint),
@@ -2876,11 +3002,17 @@ static int cmd_bpm_tree_sync(const struct bpm_tree_config *cfg, bool dry_run,
 	}
 	ret = tree_walk_back(&src, &pub, manifest_digest, sync.state.last_seq,
 			     &walk);
-	if (ret)
+	if (ret) {
+		if (!tree_failure.phase)
+			tree_sync_report_error("segment_walk", NULL, ret);
 		goto out;
+	}
 	ret = tree_walk_forward(&src, &sync, &walk, &pub, manifest_digest);
-	if (ret)
+	if (ret) {
+		if (!tree_failure.phase)
+			tree_sync_report_error("operation_apply", NULL, ret);
 		goto out;
+	}
 	/* A run of operations without a match at the end moved the cursor. */
 	if (!sync.dry_run) {
 		ret = tree_state_write(&sync.state);
@@ -2891,8 +3023,8 @@ static int cmd_bpm_tree_sync(const struct bpm_tree_config *cfg, bool dry_run,
 	} else {
 		sync.state.last_seq = sync.dry_seq;
 	}
-	ret = tree_write_report(report_path, &sync, cfg->answer, NULL);
 out:
+	ret = tree_sync_end(report_path, &sync, ret, cfg->answer, NULL);
 	tree_walk_free(&walk);
 	tree_publication_free(&pub);
 	tree_source_clear(&src);
@@ -3499,7 +3631,7 @@ static const struct opt_spec bpm_tree_sync_opts[] = {
 	[TREE_SYNC_DRY_RUN] = { "--dry-run", 0, 0, NULL,
 		"say what would change and change nothing" },
 	[TREE_SYNC_REPORT] = { "--report", 0, 0, "<path>",
-		"write the JSON report there" },
+		"write the JSON report there; - is standard output" },
 };
 
 static const struct help_item bpm_tree_subcmds[] = {
@@ -4398,8 +4530,10 @@ static int tree_leave_told(const struct bpm_tree_config *cfg, bool dry_run,
 	ret = tree_state_read(&state);
 	if (ret == -ENOENT)
 		return 0;
-	if (ret)
+	if (ret) {
+		tree_sync_report_error("tree_state_read", NULL, ret);
 		return ret;
+	}
 	if (!strcmp(state.tree_id, cfg->tree_id))
 		return 0;
 	return tree_leave(cfg, &state, dry_run, due);
@@ -4572,12 +4706,10 @@ static int tree_follow(bool dry_run, const char *report_path)
 	struct bpm_tree_config cfg;
 	int ret;
 
-	/* Before a leave, which a sync refused for its report would follow. */
-	if (report_path && strlen(report_path) >= PATH_MAX)
-		return -ENAMETOOLONG;
 	ret = tree_leave_resume(dry_run, &due);
 	if (ret)
-		return ret;
+		return tree_follow_failed(report_path, dry_run, TREE_NOT_ASKED,
+					  ret);
 	if (due.found)
 		return tree_report_idle(report_path, dry_run, TREE_NOT_ASKED,
 					&due.leaving);
@@ -4585,7 +4717,9 @@ static int tree_follow(bool dry_run, const char *report_path)
 	/* Optional integration: manual `shirudo upatch` remains valid. */
 	if (ret == -ENOENT)
 		return 0;
-	if (!ret && tree_service_named(cfg.endpoint))
+	if (ret)
+		tree_sync_report_error("tree_config", NULL, ret);
+	else if (tree_service_named(cfg.endpoint))
 		ret = tree_assignment_fetch(&cfg);
 	if (!ret && cfg.answer == TREE_UNASSIGNED) {
 		pr_info("bpm tree sync: the tree service assigns this node no tree; nothing is synced");
@@ -4594,7 +4728,7 @@ static int tree_follow(bool dry_run, const char *report_path)
 	if (!ret)
 		ret = tree_leave_told(&cfg, dry_run, &due);
 	if (ret)
-		return ret;
+		return tree_follow_failed(report_path, dry_run, cfg.answer, ret);
 	if (due.found)
 		return tree_report_idle(report_path, dry_run, cfg.answer,
 					&due.leaving);
@@ -4639,6 +4773,11 @@ static int bpm_tree_cmd(int argc, const char **argv)
 	ret = bpm_args(&p, values, NULL, 0, 0, NULL, &n);
 	if (ret != OPT_END)
 		return bpm_exit(ret);
+	if (values[TREE_SYNC_REPORT] &&
+	    strlen(values[TREE_SYNC_REPORT]) >= PATH_MAX) {
+		bpm_err("bpm tree sync: the --report path is too long");
+		return EXIT_USAGE;
+	}
 	/*
 	 * The tree is optional. Avoid taking the BPM lock (and avoid
 	 * requiring writable state directories) when it is not configured

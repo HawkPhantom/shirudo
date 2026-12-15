@@ -99,7 +99,7 @@ test_expect_success 'an auth file through a link nobody owns is refused' '
 	before=$(requests) &&
 	! sync_with "$LINKS/auth-nobody.json" "$LINKS/ca.pem" &&
 	refused_for "$LINKS/auth-nobody.json: link $LINKS/auth-nobody.json, owner $NOBODY" &&
-	grep -qxF "bpm tree sync: Operation not permitted" "$WORK/err" &&
+	grep -qxF "bpm tree sync: publication_fetch failed: Operation not permitted" "$WORK/err" &&
 	[ "$(requests)" = "$before" ]
 '
 

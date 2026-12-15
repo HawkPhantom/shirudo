@@ -878,6 +878,11 @@ char *strerror(int err)
 	return "e";
 }
 
+const char *strerrorname_np(int err)
+{
+	return "E";
+}
+
 /* The model. */
 
 struct mstate {

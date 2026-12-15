@@ -955,9 +955,9 @@ The reason ``a tree operation did not complete`` comes with a
 anything and removes it once the operation is recorded, and ``status``
 waits for a running sync to finish, so the file is an operation a sync
 did not finish. The journal of ``shirudo-bpm-tree-sync.service`` has
-the sync's ``bpm tree sync: phase=<phase> seq=<seq> id=<id>`` line, see
-:doc:`/reference/failure-categories`, after the error of the load or
-unload. The timer runs the sync again every 60 seconds, and the sync
+the sync's ``bpm tree sync: <phase> failed at seq <seq>, operation
+<id>`` line, see :doc:`/reference/failure-categories`, after the error
+of the load or unload. The timer runs the sync again every 60 seconds, and the sync
 starts with that operation. A sync that was killed, or could not fetch
 the artifact, finishes it then. A load the target refuses fails again
 at every run, and the operations after it wait. With ``uprobe target

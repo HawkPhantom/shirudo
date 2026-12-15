@@ -103,7 +103,7 @@ test_expect_success 'a sync stopped before measuring an operation leaves it pend
 	mv "$REPO/manifests/$OTHER" "$WORK/other-manifest" &&
 	! sync_tree stopped &&
 	mv "$WORK/other-manifest" "$REPO/manifests/$OTHER" &&
-	grep -q "phase=artifact_fetch_or_verify " "$WORK/stopped.err" &&
+	grep -q "bpm tree sync: artifact_fetch_or_verify failed" "$WORK/stopped.err" &&
 	[ -e "$PENDING" ] &&
 	state_is 0 2 0 2
 '

@@ -253,8 +253,11 @@ test_expect_success 'a sync that fails at a fetch leaves the publication it acce
 	mv "$SERVED/shirudo/tree-skip-unload" "$WORK/tree-skip-unload" &&
 	! BPM_OCI_SCHEME=http "$SHIRUDO_BIN" bpm tree sync \
 		--report "$WORK/failed.json" >/dev/null 2>"$WORK/failed.err" &&
-	grep -q "phase=artifact_fetch_or_verify seq=13 " "$WORK/failed.err" &&
-	[ ! -e "$WORK/failed.json" ] &&
+	grep -q "bpm tree sync: artifact_fetch_or_verify failed at seq 13," "$WORK/failed.err" &&
+	[ "$(report_field result <"$WORK/failed.json")" = failed ] &&
+	[ "$(report_field phase <"$WORK/failed.json")" = artifact_fetch_or_verify ] &&
+	[ "$(report_field seq <"$WORK/failed.json")" = 13 ] &&
+	[ "$(report_field last_seq <"$WORK/failed.json")" = 12 ] &&
 	[ "$(tree_state_field generation)" = 9 ] &&
 	[ "$(tree_state_field head_seq)" = 13 ] &&
 	[ "$(tree_state_field last_seq)" = 12 ] &&

@@ -120,7 +120,7 @@ test_expect_success 'a sync that joins it again stops in the first segment' '
 	mv "$TREE/manifests/$DELETE" "$WORK/delete" &&
 	tree_configure segments-named >/dev/null &&
 	! sync_err first &&
-	grep -q "phase=artifact_fetch_or_verify " "$WORK/first.err" &&
+	grep -q "artifact_fetch_or_verify failed at seq " "$WORK/first.err" &&
 	[ "$(tree_state_field tree_id)" = shirudo-test-segments ] &&
 	[ "$(tree_state_field last_seq)" = 2 ] &&
 	[ "$(tree_state_field generation)" -lt 5 ]
@@ -132,8 +132,9 @@ test_expect_success 'a publication from before the leave is refused and changes 
 	cp "$TREE_STATE_FILE" "$WORK/state" &&
 	before=$(wc -l <"$EVENTLOG") &&
 	! sync_err old &&
-	grep -q "phase=tree_rejoin " "$WORK/old.err" &&
-	[ ! -e "$WORK/old.json" ] &&
+	grep -q "tree_rejoin failed: " "$WORK/old.err" &&
+	[ "$(report_field result <"$WORK/old.json")" = failed ] &&
+	[ "$(report_field phase <"$WORK/old.json")" = tree_rejoin ] &&
 	cmp -s "$TREE_STATE_FILE" "$WORK/state" &&
 	[ "$(wc -l <"$EVENTLOG")" = "$before" ]
 '

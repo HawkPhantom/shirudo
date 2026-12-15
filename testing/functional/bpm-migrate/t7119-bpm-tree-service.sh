@@ -179,15 +179,15 @@ service_sync() {
 test_expect_success 'a tree service that does not answer leaves the node on its tree' '
 	tree_configure service-down &&
 	! tree_sync_err "$WORK/down.err" &&
-	grep -q "phase=assignment_fetch rc=-" "$WORK/down.err" &&
+	grep -q "assignment_fetch failed: " "$WORK/down.err" &&
 	node_kept
 '
 
 test_expect_success 'a service names the reference itself' '
 	tree_configure service-reference &&
 	! tree_sync_err "$WORK/reference.err" &&
-	grep -q "bpm tree sync: Invalid argument" "$WORK/reference.err" &&
-	! grep -q "phase=assignment" "$WORK/reference.err" &&
+	grep -q "bpm tree sync: tree_config failed: Invalid argument" "$WORK/reference.err" &&
+	! grep -q "assignment_[a-z]* failed" "$WORK/reference.err" &&
 	node_kept
 '
 
@@ -196,14 +196,14 @@ test_expect_success 'the authority of a service is read from the config image' '
 	! tree_sync_err "$WORK/outside.err" &&
 	grep -q "ca_file /etc/ssl/certs/ca-certificates.crt cannot be read from the config image" \
 		"$WORK/outside.err" &&
-	! grep -q "phase=assignment" "$WORK/outside.err" &&
+	! grep -q "assignment_[a-z]* failed" "$WORK/outside.err" &&
 	node_kept
 '
 
 test_expect_success 'a repository takes no authority of a service' '
 	tree_configure oci-ca &&
 	! tree_sync_err "$WORK/oci.err" &&
-	grep -q "bpm tree sync: Invalid argument" "$WORK/oci.err" &&
+	grep -q "bpm tree sync: tree_config failed: Invalid argument" "$WORK/oci.err" &&
 	node_kept
 '
 
@@ -227,7 +227,7 @@ test_expect_success 'a node the service assigns no tree syncs nothing and report
 test_expect_success 'an assignment without a reference is refused' '
 	mock_start malformed &&
 	! service_sync "$WORK/malformed.out" &&
-	grep -q "phase=assignment_parse rc=-" "$WORK/malformed.out" &&
+	grep -q "assignment_parse failed: " "$WORK/malformed.out" &&
 	test "$(queries)" = 1 &&
 	node_kept
 '
@@ -236,14 +236,14 @@ test_expect_success 'a service that answers with status 503 fails the sync' '
 	mock_start unavailable &&
 	! service_sync "$WORK/unavailable.out" &&
 	grep -q "answered HTTP 503" "$WORK/unavailable.out" &&
-	grep -q "phase=assignment_fetch rc=-" "$WORK/unavailable.out" &&
+	grep -q "assignment_fetch failed: " "$WORK/unavailable.out" &&
 	node_kept
 '
 
 test_expect_success 'an assignment past 4 KiB is not taken' '
 	mock_start huge &&
 	! service_sync "$WORK/huge.out" &&
-	grep -q "phase=assignment_fetch rc=-" "$WORK/huge.out" &&
+	grep -q "assignment_fetch failed: " "$WORK/huge.out" &&
 	test "$(queries)" = 1 &&
 	node_kept
 '
@@ -251,7 +251,7 @@ test_expect_success 'an assignment past 4 KiB is not taken' '
 test_expect_success 'a service under another authority gets no query' '
 	mock_start assign "" "" "" "$WORK/other.pem" "$WORK/other.key" &&
 	! service_sync "$WORK/other.out" &&
-	grep -q "phase=assignment_fetch rc=-" "$WORK/other.out" &&
+	grep -q "assignment_fetch failed: " "$WORK/other.out" &&
 	test "$(queries)" = 0 &&
 	node_kept
 '

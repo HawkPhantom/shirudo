@@ -207,7 +207,7 @@ test_expect_success 'the service leaves the next query without an answer, and th
 	mock_wait "POST /v1/tree: no answer" 30 &&
 	unit_wait failed 60 &&
 	journal >"$W/failed.log" &&
-	grep -q "phase=assignment_fetch rc=-110" "$W/failed.log"
+	grep -q "bpm tree sync: assignment_fetch failed: Connection timed out" "$W/failed.log"
 '
 
 test_expect_success 'the node stays on its tree at seq 5 and keeps xfs-fix loaded' '
@@ -229,7 +229,7 @@ POST /v1/tree: 200" 120 &&
 	test "$(state last_seq) $(state head_seq)" = "6 6" &&
 	test "$(pinned)" = "net-guard xfs-fix " &&
 	journal >"$W/retried.log" &&
-	test "$(grep -c "phase=assignment_fetch" "$W/retried.log")" = 1 &&
+	test "$(grep -c "bpm tree sync: assignment_fetch failed" "$W/retried.log")" = 1 &&
 	apart=$(runs_apart "$W/retried.log") &&
 	test "$apart" -ge 55 &&
 	test "$apart" -le 90

@@ -283,7 +283,7 @@ test_expect_success 'a joining node refuses a walk past its limit before it fetc
 	serve g9 &&
 	n=$(wc -l <"$LOG") &&
 	! sync_tree join-limit &&
-	grep -q "phase=segment_walk rc=-7 " "$WORK/join-limit.err" &&
+	grep -q "bpm tree sync: segment_walk failed: Argument list too long" "$WORK/join-limit.err" &&
 	! requests_since "$n" | grep -q "/manifests/sha256:" &&
 	[ ! -e "$TREE_STATE_FILE" ] &&
 	[ ! -e "$TREE_EVENTLOG" ]
@@ -385,7 +385,7 @@ test_expect_success 'the next sync completes it from the oldest segment of its w
 test_expect_success 'a predecessor that does not start from the node history is refused on the base check' '
 	serve fork-base &&
 	! sync_tree fork-base &&
-	grep -q "phase=history_base rc=-129 " "$WORK/fork-base.err" &&
+	grep -q "bpm tree sync: history_base failed: Key was rejected by service" "$WORK/fork-base.err" &&
 	state_is 20 20 18 20 &&
 	segments agree 20
 '
@@ -393,7 +393,7 @@ test_expect_success 'a predecessor that does not start from the node history is 
 test_expect_success 'a segment whose operations before the cursor differ is refused on the prefix check' '
 	serve fork-prefix &&
 	! sync_tree fork-prefix &&
-	grep -q "phase=history_prefix rc=-129 " "$WORK/fork-prefix.err" &&
+	grep -q "bpm tree sync: history_prefix failed: Key was rejected by service" "$WORK/fork-prefix.err" &&
 	state_is 20 20 18 20 &&
 	segments agree 20
 '
@@ -404,7 +404,7 @@ test_expect_success 'a sealed segment the registry lost refuses the sync with no
 	n=$(wc -l <"$LOG") &&
 	! sync_tree lost &&
 	mv "$WORK/sealed" "$REPO/manifests/$G22" &&
-	grep -q "phase=segment_fetch rc=-2 " "$WORK/lost.err" &&
+	grep -q "bpm tree sync: segment_fetch failed: No such file or directory" "$WORK/lost.err" &&
 	requests_since "$n" |
 		grep -q "^GET	/v2/shirudo/segments/manifests/$G22	404$" &&
 	state_is 20 20 18 20 &&
@@ -414,7 +414,7 @@ test_expect_success 'a sealed segment the registry lost refuses the sync with no
 test_expect_success 'a predecessor that ends before the base of its successor is refused' '
 	serve head-gap &&
 	! sync_tree head-gap &&
-	grep -q "phase=segment_chain rc=-34 " "$WORK/head-gap.err" &&
+	grep -q "bpm tree sync: segment_chain failed: Numerical result out of range" "$WORK/head-gap.err" &&
 	state_is 20 20 18 20
 '
 
@@ -422,7 +422,7 @@ test_expect_success 'a running node refuses a walk past its limit before anythin
 	serve g28 &&
 	n=$(wc -l <"$LOG") &&
 	! sync_tree walk-limit &&
-	grep -q "phase=segment_walk rc=-7 " "$WORK/walk-limit.err" &&
+	grep -q "bpm tree sync: segment_walk failed: Argument list too long" "$WORK/walk-limit.err" &&
 	! requests_since "$n" | grep -q "/manifests/sha256:" &&
 	state_is 20 20 18 20 &&
 	segments agree 20

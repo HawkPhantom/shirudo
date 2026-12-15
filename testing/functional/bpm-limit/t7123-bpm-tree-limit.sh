@@ -112,7 +112,7 @@ test_expect_success 'the sync stops at the operation that adds one more' '
 	{
 		grep -q "$CAP upatches are loaded, the most a target holds" \
 			"$WORK/join.err" &&
-		grep -q "phase=upatch_install " "$WORK/join.err" &&
+		grep -q "upatch_install failed at seq " "$WORK/join.err" &&
 		[ "$(tree_state_field last_seq)" = "$CAP" ] &&
 		[ "$(loaded)" = "$CAP" ] ||
 		{ tail -n 4 "$WORK/join.err" >&2; false; }
@@ -124,7 +124,7 @@ test_expect_success 'the next sync stops at the same operation and changes nothi
 	cp "$TREE_STATE_FILE" "$WORK/state" &&
 	before=$(wc -l <"$EVENTLOG") &&
 	! sync_err again &&
-	grep -q "phase=upatch_install " "$WORK/again.err" &&
+	grep -q "upatch_install failed at seq " "$WORK/again.err" &&
 	cmp -s "$TREE_STATE_FILE" "$WORK/state" &&
 	[ "$(wc -l <"$EVENTLOG")" = "$before" ] &&
 	[ "$(loaded)" = "$CAP" ]

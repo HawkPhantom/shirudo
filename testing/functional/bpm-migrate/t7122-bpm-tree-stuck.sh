@@ -103,8 +103,9 @@ BEFORE=$(wc -l <"$EVENTLOG")
 test_expect_success 'a node that joins a tree whose first artifact is gone stops at that operation' '
 	tree_configure empty >/dev/null &&
 	! sync_err join &&
-	grep -q "phase=artifact_fetch_or_verify " "$WORK/join.err" &&
-	[ ! -e "$WORK/join.json" ] &&
+	grep -q "artifact_fetch_or_verify failed at seq " "$WORK/join.err" &&
+	[ "$(report_field result <"$WORK/join.json")" = failed ] &&
+	[ "$(report_field phase <"$WORK/join.json")" = artifact_fetch_or_verify ] &&
 	[ "$(tree_state_field tree_id)" = shirudo-test-empty ] &&
 	[ "$(tree_state_field last_seq)" = 0 ] &&
 	[ -z "$(ls "$PINS")" ] &&
@@ -115,7 +116,7 @@ test_expect_success 'every later sync stops there again and changes nothing' '
 	cp "$TREE_STATE_FILE" "$WORK/state" &&
 	before=$(wc -l <"$EVENTLOG") &&
 	! sync_err again &&
-	grep -q "phase=artifact_fetch_or_verify " "$WORK/again.err" &&
+	grep -q "artifact_fetch_or_verify failed at seq " "$WORK/again.err" &&
 	cmp -s "$TREE_STATE_FILE" "$WORK/state" &&
 	[ "$(wc -l <"$EVENTLOG")" = "$before" ] &&
 	[ -z "$(ls "$PINS")" ]

@@ -99,7 +99,7 @@ last column, never aligned with the names here.
 | Outcome of the whole run | `verdict:` | | `verdict`, `ok` or `fail` | `attest verify`, `attest challenge`, `init --check-only` | |
 | Verdict on the host | `Status:` | | `status` | `status` | `verdict` in the keepalive |
 | State of a condition | | STATUS | `status`, `OK`, `WARN` or `ALERT` | `status` | |
-| Outcome of an operation | | | `result`, `ok` or `failed` | `--report` of `upatch load`, `unload`, `reconcile` | none in the `bpm tree sync` report |
+| Outcome of an operation | | | `result`, `ok` or `failed` | `--report` of `upatch load`, `unload`, `reconcile`, `bpm tree sync` | |
 | Format version | | | `schema` | every JSON document | the string `shirudo.keepalive/1` in the keepalive |
 
 ## Build

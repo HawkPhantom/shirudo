@@ -113,8 +113,11 @@ test_expect_success 'a config that cannot be read stops the sync on the operatio
 	require_loaded shirudo-test-tree-match &&
 	! BPM_OCI_SCHEME=http "$SHIRUDO_BIN" bpm tree sync \
 		--report "$WORK/stopped.json" >/dev/null 2>"$WORK/stopped.err" &&
-	grep -q "phase=selector_evaluate seq=6 " "$WORK/stopped.err" &&
-	[ ! -e "$WORK/stopped.json" ] &&
+	grep -q "bpm tree sync: selector_evaluate failed at seq 6," "$WORK/stopped.err" &&
+	[ "$(report_field result <"$WORK/stopped.json")" = failed ] &&
+	[ "$(report_field phase <"$WORK/stopped.json")" = selector_evaluate ] &&
+	[ "$(report_field seq <"$WORK/stopped.json")" = 6 ] &&
+	[ "$(report_field last_seq <"$WORK/stopped.json")" = 5 ] &&
 	[ "$(tree_state_field last_seq)" = 5 ] &&
 	[ -e "$MATCH_PIN" ]
 '

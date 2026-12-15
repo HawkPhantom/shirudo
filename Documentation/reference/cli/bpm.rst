@@ -251,7 +251,8 @@ once, without reading its options.
    loads (``add``) or unloads (``delete``) it, extends the register with
    a tree event and records the new projection root. Every new
    operation, matched or not, gets its line in ``outcomes``.
-#. It prints a JSON report to standard output, or to ``--report``.
+#. It prints a JSON report to standard output, or to ``--report``,
+   also when it fails.
 
 A failure names its phase as :doc:`/reference/failure-categories`
 lists them, and the sync applies nothing past it. The walk, its limits

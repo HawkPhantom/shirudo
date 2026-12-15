@@ -242,7 +242,7 @@ then what fails the check, and the command fails.
 
    target# REGISTRY_AUTH_FILE=/etc/shirudo/bpm/auth.json shirudo bpm tree sync
    /etc/shirudo/bpm/auth.json: link /etc/shirudo/bpm/auth.json, owner 65534: refusing a file another user could replace
-   bpm tree sync: Operation not permitted
+   bpm tree sync: publication_fetch failed: Operation not permitted
 
 Meaning
    A symbolic link on the path belongs to a user other than root and

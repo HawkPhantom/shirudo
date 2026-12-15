@@ -113,7 +113,7 @@ test_expect_success 'a node without a tree is refused a tree it was not told to 
 	! tree_sync_err "$WORK/other.json" "$WORK/other.err" &&
 	grep -q "the publication is of tree shirudo-test-tree, the subscription names shirudo-test-other" \
 		"$WORK/other.err" &&
-	grep -q "phase=tree_identity rc=-22 " "$WORK/other.err" &&
+	grep -q "tree_identity failed: Invalid argument" "$WORK/other.err" &&
 	[ ! -e "$TREE_STATE_FILE" ] &&
 	[ ! -e "$MATCH_PIN" ]
 '
@@ -206,7 +206,7 @@ test_expect_success 'the node does not leave for a publication older than it lef
 	! tree_sync_err "$WORK/old.json" "$WORK/old.err" &&
 	grep -q "the node follows tree shirudo-test-move and cannot join tree shirudo-test-tree; it stays" \
 		"$WORK/old.err" &&
-	grep -q "phase=leave_check rc=-34 " "$WORK/old.err" &&
+	grep -q "leave_check failed: Numerical result out of range" "$WORK/old.err" &&
 	cmp -s "$TREE_STATE_FILE" "$WORK/state-b" &&
 	[ -e "$SKIP_PIN" ] && [ ! -e "$MATCH_PIN" ] &&
 	[ ! -e "$BPM/tree-leaving.json" ]
