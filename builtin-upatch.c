@@ -875,14 +875,6 @@ out:
  * signature or keyring, so the attr is built by hand.
  */
 
-struct loader_ctx {
-	__u32		sz;
-	__u32		flags;
-	__u32		log_level;
-	__u32		log_size;
-	__u64		log_buf;
-};
-
 struct map_desc {
 	int		map_fd;
 	__u32		max_entries;
@@ -892,6 +884,21 @@ struct map_desc {
 struct prog_desc {
 	int		prog_fd;
 };
+
+struct loader_ctx {
+	__u32		sz;
+	__u32		flags;
+	__u32		log_level;
+	__u32		log_size;
+	__u64		log_buf;
+	struct map_desc	maps[];
+};
+
+static const struct prog_desc *loader_progs(const struct loader_ctx *cx,
+					    __u32 nr_maps)
+{
+	return (const void *)&cx->maps[nr_maps];
+}
 
 static int loader_map_create(__u32 value_size, const void *excl_prog_hash,
 			     __u32 excl_prog_hash_sz)
@@ -1820,9 +1827,8 @@ static int attach_xdp_devices(int prog_fd, const struct prog_spec *spec,
  * A failure unpins what this call pinned: the upatch is then neither
  * archived nor measured, so none of its programs may stay attached.
  */
-static int attach_and_pin_progs(const struct loader_ctx *cx,
-				size_t prog_desc_off, __u32 nr_progs,
-				const char *name,
+static int attach_and_pin_progs(const struct prog_desc *progs,
+				__u32 nr_progs, const char *name,
 				const struct prog_spec *specs)
 {
 	char dir[PATH_MAX], serializers_dir[PATH_MAX + 16];
@@ -1882,10 +1888,7 @@ static int attach_and_pin_progs(const struct loader_ctx *cx,
 	count_attach_progs(specs, nr_progs, &attach_count);
 
 	for (i = 0; i < nr_progs; i++) {
-		const struct prog_desc *pd =
-			(const void *)((const char *)cx + prog_desc_off +
-				       (size_t)i * sizeof(*pd));
-		int inner_fd = pd->prog_fd;
+		int inner_fd = progs[i].prog_fd;
 		const struct prog_spec *spec = &specs[i];
 		const char *kind;
 		int link_fd;
@@ -2057,7 +2060,7 @@ out:
  * logged and left unobservable until the next load. bpffs reserves dots
  * in path components, so libbpf's .bss, .data and .rodata are skipped.
  */
-static int pin_upatch_maps(const struct loader_ctx *cx,
+static int pin_upatch_maps(const struct map_desc *maps,
 			   __u32 nr_maps, __u32 shared_policy_map_idx,
 			   __u32 shared_socket_policy_map_idx,
 			   const char *name)
@@ -2080,10 +2083,7 @@ static int pin_upatch_maps(const struct loader_ctx *cx,
 		return 0;
 	}
 	for (i = 0; i < nr_maps; i++) {
-		const struct map_desc *md =
-			(const void *)((const char *)cx +
-				       sizeof(struct loader_ctx) +
-				       (size_t)i * sizeof(*md));
+		const struct map_desc *md = &maps[i];
 		struct bpf_map_info info = {};
 		__u32 info_len = sizeof(info);
 		struct stat st;
@@ -2284,13 +2284,12 @@ static int trust_anchor_keyring(key_serial_t *keyring, key_serial_t *serial,
 static void close_loader_fds(const struct loader_ctx *cx,
 			     __u32 nr_maps, __u32 nr_progs)
 {
-	const struct map_desc *md = (const void *)(cx + 1);
-	const struct prog_desc *pd = (const void *)(md + nr_maps);
+	const struct prog_desc *pd = loader_progs(cx, nr_maps);
 	__u32 i;
 
 	for (i = 0; i < nr_maps; i++) {
-		if (md[i].map_fd > 0)
-			close(md[i].map_fd);
+		if (cx->maps[i].map_fd > 0)
+			close(cx->maps[i].map_fd);
 	}
 	for (i = 0; i < nr_progs; i++) {
 		if (pd[i].prog_fd > 0)
@@ -2456,7 +2455,6 @@ struct signed_load {
 	int			prog_fd;
 	struct loader_ctx	*cx;
 	size_t			ctx_sz;
-	size_t			prog_desc_off;
 	int			policy_map_fd;
 	int			socket_policy_map_fd;
 	__u32			shared_policy_map_idx;
@@ -2747,7 +2745,6 @@ static int loader_ctx_alloc(struct signed_load *sl)
 	cx->log_buf = ptr_to_u64(sl->vlog);
 	sl->cx = cx;
 	sl->ctx_sz = ctx_sz;
-	sl->prog_desc_off = prog_desc_off;
 	return 0;
 }
 
@@ -2757,7 +2754,6 @@ static int loader_ctx_bind_policy_maps(struct signed_load *sl)
 	struct op_report *rep = sl->rep;
 	const struct upatch *u = sl->u;
 	struct loader_ctx *cx = sl->cx;
-	struct map_desc *md;
 
 	if (!u->signed_policy_labels)
 		return 0;
@@ -2789,12 +2785,9 @@ static int loader_ctx_bind_policy_maps(struct signed_load *sl)
 		close(policy_map_fd);
 		return 1;
 	}
-	md = (struct map_desc *)((__u8 *)cx + sizeof(*cx)) +
-		sl->shared_policy_map_idx;
-	md->map_fd = policy_map_fd;
-	md = (struct map_desc *)((__u8 *)cx + sizeof(*cx)) +
-		sl->shared_socket_policy_map_idx;
-	md->map_fd = socket_policy_map_fd;
+	cx->maps[sl->shared_policy_map_idx].map_fd = policy_map_fd;
+	cx->maps[sl->shared_socket_policy_map_idx].map_fd =
+		socket_policy_map_fd;
 	sl->policy_map_fd = policy_map_fd;
 	sl->socket_policy_map_fd = socket_policy_map_fd;
 	return 0;
@@ -2833,7 +2826,7 @@ static int loader_run(struct signed_load *sl)
 		 * The loader closed what it made before it failed; the
 		 * numbers left in the context name nothing of ours now.
 		 */
-		memset(cx + 1, 0, ctx_sz - sizeof(*cx));
+		memset(cx->maps, 0, ctx_sz - sizeof(*cx));
 		pr_err("upatch: the signed loader returned %d",
 		       (__s32)retval);
 		fprintf(stderr, "upatch: runtime log of the signed loader, %zu bytes, the first 4096:\n%.4096s\n",
@@ -2861,7 +2854,7 @@ static int upatch_attach(const struct signed_load *sl)
 {
 	int ret;
 
-	ret = attach_and_pin_progs(sl->cx, sl->prog_desc_off,
+	ret = attach_and_pin_progs(loader_progs(sl->cx, sl->u->hdr.nr_maps),
 				   sl->u->hdr.nr_progs, sl->upatch_name,
 				   sl->prog_specs);
 	if (!ret)
@@ -2888,7 +2881,7 @@ static int signed_load_run(struct signed_load *sl)
 	    loader_run(sl) || upatch_attach(sl))
 		return 1;
 
-	pin_upatch_maps(sl->cx, u->hdr.nr_maps, sl->shared_policy_map_idx,
+	pin_upatch_maps(sl->cx->maps, u->hdr.nr_maps, sl->shared_policy_map_idx,
 			sl->shared_socket_policy_map_idx, sl->upatch_name);
 
 	/*
