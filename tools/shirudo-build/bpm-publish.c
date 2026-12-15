@@ -936,10 +936,14 @@ static int tree_fetch_xdp_classes(struct bpm_oci_client *c,
 	return ret;
 }
 
-/* The classes of the publication's operations, read once each. */
+/* A snapshot holds more operations than a publication. */
+#define TREE_XDP_OPS TREE_MAX_LIVE_OPS
+BUILD_BUG_ON(TREE_XDP_OPS < TREE_MAX_OPS);
+
+/* The classes of a publication's or a snapshot's operations, read once each. */
 struct tree_xdp_classes {
-	__u32	classes[TREE_MAX_OPS];
-	bool	known[TREE_MAX_OPS];
+	__u32	classes[TREE_XDP_OPS];
+	bool	known[TREE_XDP_OPS];
 };
 
 /* The deletes of the segments after the one being checked. */
@@ -1054,10 +1058,43 @@ static int tree_fetch_sealed(struct bpm_oci_client *c, const char *repository,
 }
 
 /*
- * The shared class check of an add over the sealed segments before cur,
- * back to seq 0: sealed when this append seals it, the others fetched
- * by digest. An add stays live until a delete of any later segment
- * withdraws it, so the deletes of every segment walked are kept.
+ * The shared class check of an add over the operations in effect at the
+ * base of cur, which snap holds: an add there stays live until a delete
+ * of cur withdraws it.
+ */
+static int tree_refuse_snapshot_xdp_class(struct bpm_oci_client *c,
+					  const char *repository,
+					  const char *repo_ref,
+					  const struct tree_publication *cur,
+					  const struct tree_publication *snap,
+					  const struct tree_operation *op,
+					  __u32 classes)
+{
+	struct tree_xdp_classes *seen;
+	struct tree_later later = {};
+	int ret;
+
+	if (!snap->n_operations)
+		return 0;
+	seen = xcalloc(1, sizeof(*seen));
+	if (!seen)
+		return -ENOMEM;
+	ret = tree_later_take(&later, cur);
+	if (!ret)
+		ret = tree_refuse_shared_xdp_class(c, repository, repo_ref,
+						   snap, &later, seen, op,
+						   classes);
+	tree_later_free(&later);
+	xfree(seen, sizeof(*seen));
+	return ret;
+}
+
+/*
+ * The same check on a tree whose segments name no snapshot, over the
+ * sealed segments before cur, back to seq 0: sealed when this append
+ * seals it, the others fetched by digest. An add stays live until a
+ * delete of any later segment withdraws it, so the deletes of every
+ * segment walked are kept.
  */
 static int tree_refuse_sealed_xdp_class(struct bpm_oci_client *c,
 					const char *repository,
@@ -1892,13 +1929,17 @@ static int tree_refuse_xdp_classes(struct tree_append *ta, const char *id,
 						   ta->repo_ref, &ta->pub,
 						   NULL, ta->seen, ta->op,
 						   *classes);
-	if (!ret && *classes)
-		ret = tree_refuse_sealed_xdp_class(&ta->c, ta->repository,
-						   ta->repo_ref,
-						   ta->previous_cert,
-						   &ta->pub, ta->sealed,
-						   ta->op, *classes);
-	return ret;
+	if (ret || !*classes)
+		return ret;
+	if (ta->have_snapshot)
+		return tree_refuse_snapshot_xdp_class(&ta->c, ta->repository,
+						      ta->repo_ref, &ta->pub,
+						      &ta->snapshot, ta->op,
+						      *classes);
+	return tree_refuse_sealed_xdp_class(&ta->c, ta->repository,
+					    ta->repo_ref, ta->previous_cert,
+					    &ta->pub, ta->sealed, ta->op,
+					    *classes);
 }
 
 static int tree_append_commit(struct tree_append *ta,

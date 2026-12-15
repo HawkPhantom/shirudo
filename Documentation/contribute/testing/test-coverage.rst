@@ -946,8 +946,10 @@ signed config image.
        selectors across a seal, refuses a current segment that does not
        verify, refuses an XDP ``add`` whose class a live ``add`` of a
        sealed segment selects and takes it once a later segment deleted
-       that ``add``, and fetches no sealed segment for an ``add`` without
-       XDP classes
+       that ``add``, reading the snapshot and no sealed segment, fetches
+       none for an ``add`` without XDP classes either, and on a copy of
+       the tree signed without snapshots fetches every sealed segment by
+       digest and refuses one that is not the one named
    * - ``t7010-bpm-slow-registry``
      - A registry that trickles a package fast enough for the low-speed
        limit is cut off at the transfer's total deadline

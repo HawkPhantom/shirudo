@@ -513,21 +513,27 @@ shared classes, and nothing is published. A Java upatch selects no class.
 - The classes of the earlier upatches are read from their artifacts in
   the registry, so the append fails when one of them cannot be fetched.
   Two upatches of the package being appended are compared as well.
-- The earlier upatches are those of every segment back to ``seq`` 1. For
-  an ``add`` whose XDP programs select a class, the append fetches each
-  sealed segment by its digest, as a target that joins the tree does, and
-  checks that it verifies against ``--previous-cert``, that it is the
-  segment its successor names, ends where the successor starts and has a
-  lower generation, and it passes the checks of the current publication
-  above. A segment that fails is refused with ``bpm tree append: the
-  sealed segment <digest>, which ends at seq <n>, does not verify``.
-  A ``delete`` in any later segment withdraws an ``add`` as one in its
-  own segment does. The walk covers at most 1,048,576 operations, the
-  limit of a joining target; past it the append is refused with ``bpm
-  tree append: a joining node walks back <n> operations, past the limit
-  of 1048576, so the XDP device classes of the sealed segments cannot be
-  checked``. An ``add`` without XDP classes and a ``delete`` fetch no
-  sealed segment.
+- The earlier upatches are those of every segment back to ``seq`` 1.
+  For an ``add`` whose XDP programs select a class, the append reads
+  those of the sealed segments from the snapshot the current segment
+  names (:doc:`/reference/formats/upatch-tree`), which holds every
+  operation in effect at the segment's base, and fetches no sealed
+  segment. A ``delete`` in the current segment withdraws an ``add`` of
+  the snapshot as it does one of its own segment.
+- A tree whose segments name no snapshot is walked instead: the append
+  fetches each sealed segment by its digest, as a target that joins
+  such a tree does, and checks that it verifies against
+  ``--previous-cert``, that it is the segment its successor names, ends
+  where the successor starts and has a lower generation, and it passes
+  the checks of the current publication above. A segment that fails is
+  refused with ``bpm tree append: the sealed segment <digest>, which
+  ends at seq <n>, does not verify``. The walk covers at most 1,048,576
+  operations, the limit of a joining target; past it the append is
+  refused with ``bpm tree append: a joining node walks back <n>
+  operations, past the limit of 1048576, so the XDP device classes of
+  the sealed segments cannot be checked``.
+- An ``add`` without XDP classes and a ``delete`` fetch no sealed
+  segment.
 
 An ``add`` carries the entry's ``fixes``, a ``delete`` none, and every
 earlier operation keeps its own. The append is refused, and nothing is
