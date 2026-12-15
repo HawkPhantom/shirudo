@@ -8,6 +8,7 @@ cd "$(dirname "$0")/../.."
 . ./test-lib.sh
 
 SHIRUDO=$(cd .. && pwd)/shirudo
+SHB=$(cd .. && pwd)/tools/shirudo-build/shirudo-build
 COMPLETION=$(cd .. && pwd)/completion/shirudo.bash
 W=$(mktemp -d) || exit 1
 trap 'rm -rf "$W"' EXIT
@@ -52,6 +53,33 @@ test_expect_success 'a value gets what its placeholder asks for' '
 	mkdir "$W/keys" &&
 	(cd "$W" && complete_words genkey --keys-dir k) >"$W/out" &&
 	grep -qx keys "$W/out"
+'
+
+test_expect_success 'a value or an argument that is no file offers none' '
+	(cd "$W" && complete_words upatch load --expect-chain "") >"$W/out" &&
+	! grep -q . "$W/out" &&
+	(cd "$W" && complete_words upatch unload --expect-version-id "") \
+		>"$W/out" &&
+	! grep -q . "$W/out" &&
+	(cd "$W" && complete_words bpm install "") >"$W/out" &&
+	! grep -q . "$W/out" &&
+	(cd "$W" && export SHIRUDO_BUILD="$SHB" &&
+		complete_words bpm config update "") >"$W/out" &&
+	! grep -q . "$W/out" &&
+	(cd "$W" && complete_words keys revoke "") >"$W/out" &&
+	! grep -q . "$W/out" &&
+	(cd "$W" && export SHIRUDO_BUILD="$SHB" &&
+		complete_words bpm tree create --accept-from "") >"$W/out" &&
+	! grep -q . "$W/out"
+'
+
+test_expect_success 'build offers a BPF source or object and a jar' '
+	mkdir "$W/in" &&
+	touch "$W/in/p.bpf.c" "$W/in/p.bpf.o" "$W/in/agent.jar" \
+		"$W/in/notes.txt" &&
+	(cd "$W/in" && complete_words build "") >"$W/out" &&
+	grep -qx p.bpf.c "$W/out" && grep -qx p.bpf.o "$W/out" &&
+	grep -qx agent.jar "$W/out" && ! grep -qx notes.txt "$W/out"
 '
 
 test_expect_success 'a leaf command lists no subcommands and logs nothing' '
