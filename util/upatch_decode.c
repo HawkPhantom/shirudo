@@ -245,15 +245,132 @@ static void lua_json_emit_key(lua_State *L, int idx, struct json_emit *e,
 		json_str_lossy(e, s, n);
 }
 
+/* A key of a table the decoder returns, and the text it is written as. */
+struct lua_key {
+	int		type;
+	const char	*str;
+	size_t		len;
+	lua_Number	num;
+	char		text[64];
+};
+
+static const char *lua_key_text(const struct lua_key *k, size_t *len)
+{
+	if (k->type == LUA_TSTRING) {
+		*len = k->len;
+		return k->str;
+	}
+	*len = strlen(k->text);
+	return k->text;
+}
+
+/*
+ * schema first, then the keys in the byte order of their text: lua_next()
+ * walks a table in the order of its hash part, which differs from one run
+ * to the next.
+ */
+static int lua_key_compare(const void *a, const void *b)
+{
+	const struct lua_key *ka = a, *kb = b;
+	size_t la, lb;
+	const char *ta = lua_key_text(ka, &la), *tb = lua_key_text(kb, &lb);
+	bool schema_a = ka->type == LUA_TSTRING && span_equals(ta, la, "schema");
+	bool schema_b = kb->type == LUA_TSTRING && span_equals(tb, lb, "schema");
+	int c;
+
+	if (schema_a != schema_b)
+		return schema_a ? -1 : 1;
+	c = memcmp(ta, tb, min(la, lb));
+	if (c)
+		return c;
+	if (la != lb)
+		return la < lb ? -1 : 1;
+	return ka->type - kb->type;
+}
+
+static int lua_key_read(lua_State *L, int idx, struct lua_key *k)
+{
+	memset(k, 0, sizeof(*k));
+	k->type = lua_type(L, idx);
+	switch (k->type) {
+	case LUA_TSTRING:
+		k->str = lua_tolstring(L, idx, &k->len);
+		return k->str ? 0 : -EINVAL;
+	case LUA_TNUMBER:
+		k->num = lua_tonumber(L, idx);
+		return strsprintf(k->text, sizeof(k->text), "%.17g",
+				  (double)k->num) < 0 ? -E2BIG : 0;
+	case LUA_TBOOLEAN:
+		k->num = lua_toboolean(L, idx);
+		if (k->num)
+			strscpy_literal(k->text, "true");
+		else
+			strscpy_literal(k->text, "false");
+		return 0;
+	default:
+		return -EINVAL;
+	}
+}
+
+/*
+ * The keys of the table at idx, sorted, in a userdata pushed on the
+ * stack, which the collector frees when a Lua error cuts the walk short;
+ * the caller pops it, after an error too. A string key points into the
+ * table, which holds it.
+ */
+static int lua_sorted_keys(lua_State *L, int idx, struct lua_key **keys,
+			   size_t *n)
+{
+	size_t count = 0, i = 0;
+	struct lua_key *k;
+	int ret = 0;
+
+	lua_pushnil(L);
+	while (lua_next(L, idx) != 0) {
+		count++;
+		lua_pop(L, 1);
+	}
+	k = lua_newuserdata(L, size_mul(count, sizeof(*k)));
+	lua_pushnil(L);
+	while (lua_next(L, idx) != 0) {
+		if (!ret && i < count)
+			ret = lua_key_read(L, -2, &k[i++]);
+		lua_pop(L, 1);
+	}
+	if (ret)
+		return ret;
+	qsort(k, i, sizeof(*k), lua_key_compare);
+	*keys = k;
+	*n = i;
+	return 0;
+}
+
+/* Pushes the key, then its value in the table at idx. */
+static void lua_push_entry(lua_State *L, int idx, const struct lua_key *k)
+{
+	if (k->type == LUA_TSTRING)
+		lua_pushlstring(L, k->str, k->len);
+	else if (k->type == LUA_TNUMBER)
+		lua_pushnumber(L, k->num);
+	else
+		lua_pushboolean(L, k->num != 0);
+	lua_pushvalue(L, -1);
+	lua_rawget(L, idx);
+}
+
 static int lua_json_emit_value(lua_State *L, int idx, struct json_emit *e,
 			       int depth);
 
 static int lua_json_emit_table(lua_State *L, int idx, struct json_emit *e,
 			       int depth)
 {
+	struct lua_key *keys = NULL;
 	size_t len = 0, i;
+	int ret;
 
 	idx = lua_absindex(L, idx);
+	/* The keys, a key and its value stay while the value is written. */
+	luaL_checkstack(L, 3, "decoder result");
 	if (lua_table_is_array(L, idx, &len)) {
 		json_arr_open_value(e);
 		for (i = 1; i <= len && !e->err; i++) {
@@ -266,24 +383,16 @@ static int lua_json_emit_table(lua_State *L, int idx, struct json_emit *e,
 	}
 
 	json_obj_value_open(e);
-	lua_pushnil(L);
-	while (lua_next(L, idx) != 0) {
-		int key_type = lua_type(L, -2);
-
-		if (key_type != LUA_TSTRING && key_type != LUA_TNUMBER &&
-		    key_type != LUA_TBOOLEAN) {
-			e->err = -EINVAL;
-			lua_pop(L, 2);
-			break;
-		}
+	ret = lua_sorted_keys(L, idx, &keys, &len);
+	if (ret)
+		e->err = ret;
+	for (i = 0; i < len && !e->err; i++) {
+		lua_push_entry(L, idx, &keys[i]);
 		lua_json_emit_key(L, -2, e, true);
 		lua_json_emit_value(L, -1, e, depth + 1);
-		lua_pop(L, 1);
-		if (e->err) {
-			lua_pop(L, 1);
-			break;
-		}
+		lua_pop(L, 2);
 	}
+	lua_pop(L, 1);
 	json_obj_close(e);
 	return e->err;
 }
@@ -294,9 +403,12 @@ static int lua_otel_emit_value(lua_State *L, int idx, struct json_emit *e,
 static int lua_otel_emit_table(lua_State *L, int idx, struct json_emit *e,
 			       int depth)
 {
+	struct lua_key *keys = NULL;
 	size_t len = 0, i;
+	int ret;
 
 	idx = lua_absindex(L, idx);
+	luaL_checkstack(L, 3, "decoder result");
 	json_obj_value_open(e);
 	if (lua_table_is_array(L, idx, &len)) {
 		json_obj_open_key(e, "arrayValue");
@@ -314,28 +426,20 @@ static int lua_otel_emit_table(lua_State *L, int idx, struct json_emit *e,
 
 	json_obj_open_key(e, "kvlistValue");
 	json_arr_open(e, "values");
-	lua_pushnil(L);
-	while (lua_next(L, idx) != 0) {
-		int key_type = lua_type(L, -2);
-
-		if (key_type != LUA_TSTRING && key_type != LUA_TNUMBER &&
-		    key_type != LUA_TBOOLEAN) {
-			e->err = -EINVAL;
-			lua_pop(L, 2);
-			break;
-		}
+	ret = lua_sorted_keys(L, idx, &keys, &len);
+	if (ret)
+		e->err = ret;
+	for (i = 0; i < len && !e->err; i++) {
+		lua_push_entry(L, idx, &keys[i]);
 		json_obj_value_open(e);
 		json_key(e, "key");
 		lua_json_emit_key(L, -2, e, false);
 		json_key(e, "value");
 		lua_otel_emit_value(L, -1, e, depth + 1);
 		json_obj_close(e);
-		lua_pop(L, 1);
-		if (e->err) {
-			lua_pop(L, 1);
-			break;
-		}
+		lua_pop(L, 2);
 	}
+	lua_pop(L, 1);
 	json_arr_close(e);
 	json_obj_close(e);
 	json_obj_close(e);

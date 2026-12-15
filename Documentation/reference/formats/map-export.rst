@@ -219,9 +219,10 @@ value the map's decoder returns, not an OTLP document, as the decoder
 wrote it: a decoder whose lines must say which upatch and map they come
 from puts the names in. A Lua number cannot hold every 64-bit integer,
 so a decoder gets and writes a 64-bit value as a decimal string and a
-narrower integer as a number, and one record can hold both. A map
-without a decoder has a line too: the object of `Undecoded body`_, with
-``schema`` (1) and ``upatch`` before its keys.
+narrower integer as a number, and one record can hold both. The keys of
+each object come in the byte order of their text, ``schema`` first. A
+map without a decoder has a line too: the object of `Undecoded body`_,
+with ``schema`` (1) and ``upatch`` before its keys.
 ``map_export.json_path`` must be an absolute path. A file or directory
 that carries shirudo's seal label is refused. A new file gets mode
 ``0644``.
