@@ -1540,8 +1540,9 @@ both nodes are ``healthy`` with ``4 chain: pass``, ``5 head: pass, seq 5
 of 5`` and ``7 peers: no peers``, node B with ``6 set: pass`` and the
 edge node with its base and its set unverified, as for any node whose
 history the backend does not hold from seq 1. :src:`testing/end2end/pipeline-lib.sh` holds
-what ``t9109`` to ``t9115`` and ``t9121`` do to the nodes, the registry
-and ClickHouse.
+what ``t9109`` to ``t9115``, ``t9121`` and ``t9122`` do to the nodes,
+the registry and ClickHouse, how they build the packages of the
+pipeline fixtures and how they start and stop the tree service.
 
 .. _testing-service-retry:
 

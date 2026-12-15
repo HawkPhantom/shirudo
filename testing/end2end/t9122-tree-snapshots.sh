@@ -70,50 +70,12 @@ command -v python3 >/dev/null 2>&1 || test_skip_all "no python3"
 node_wait edge 0 || test_skip_all "the fresh edge node is not up"
 W=$(mktemp -d)
 
-mock_stop() {
-	[ -s "$W/mock.pid" ] || return 0
-	pid=$(cat "$W/mock.pid")
-	rm -f "$W/mock.pid"
-	kill "$pid" 2>/dev/null || return 0
-	i=0
-	while kill -0 "$pid" 2>/dev/null && [ "$i" -lt 100 ]; do
-		sleep 0.1
-		i=$((i + 1))
-	done
-	! kill -0 "$pid" 2>/dev/null
-}
-
 # Under the library's errexit a failing step would end the cleanup.
 cleanup() {
 	mock_stop || true
 	rm -rf "$W"
 }
 trap cleanup EXIT
-
-# Start the tree service on the host, which the node reaches as
-# 10.0.2.2. It assigns every node that asks the tree of ID $1 in the
-# repository $2.
-mock_start() {
-	mock_stop &&
-	rm -rf "$W/mock" "$W/mock.port" &&
-	mkdir "$W/mock" &&
-	{
-		python3 "$MOCK" assign "$PORT" "$W/mock.port" "$W/mock" \
-			"$1" "oci://$REGISTRY/$2" stable \
-			"$FIXTURES/enroll-server.pem" \
-			"$FIXTURES/enroll-server.key" >"$W/mock.out" 2>&1 &
-		echo $! >"$W/mock.pid"
-	} &&
-	i=0 &&
-	while [ ! -s "$W/mock.port" ] && [ "$i" -lt 100 ]; do
-		sleep 0.1
-		i=$((i + 1))
-	done &&
-	[ -s "$W/mock.port" ] || {
-		cat "$W/mock.out" >&2
-		return 1
-	}
-}
 
 # Append the package $3, a path under $W/pkg without .bee, to the tree of
 # ID $2 in the repository $1, in segments of 2 operations, with the
@@ -129,13 +91,6 @@ append() {
 # tag to the file $2.
 walk() {
 	"$S" bpm tree show "oci://$REGISTRY/$1" --cert "$KEYS/cert.der" --walk >"$2"
-}
-
-# The payload_sha256 of the upatch $2 in the package of release $1.
-payload() {
-	tar -xzf "$W/pkg/$1/$2-$1.bee" -C "$W/pkg/$1" &&
-	"$S" upatch info --json "$W/pkg/$1/$2-$1/upatches/$2.upatch" |
-		python3 -c 'import json, sys; print(json.load(sys.stdin)["payload_sha256"])'
 }
 
 # The file the registry keeps the manifest of digest $1 in, 64 hex digits.
@@ -297,22 +252,8 @@ test_expect_success 'the node trusts the CA and reaches the registry' '
 	node_reach edge
 '
 
-# 1.1.0 differs from 1.0.0 in its program name, so that the two payloads
-# differ, as in t9109.
 test_expect_success 'the operator builds xfs-fix 1.0.0 and 1.1.0, and net-guard 1.0.0' '
-	for p in 1.0.0/xfs-fix 1.1.0/xfs-fix 1.0.0/net-guard; do
-		mkdir -p "$W/pkg/${p%/*}" &&
-		cp -R "$FIX/${p#*/}" "$W/pkg/$p" &&
-		ln -s "$REPO/vendor" "$W/pkg/$p/vendor" &&
-		ln -s "$REPO/bpf" "$W/pkg/$p/bpf" || exit 1
-	done &&
-	sed -i "s/BPF_PROG(xfs_fix)/BPF_PROG(xfs_fix_1_1)/" \
-		"$W/pkg/1.1.0/xfs-fix/xfs-fix.bpf.c" &&
-	for p in 1.0.0/xfs-fix 1.1.0/xfs-fix 1.0.0/net-guard; do
-		(cd "$W/pkg/${p%/*}" && "$S" bpm build "${p#*/}" \
-			--version "${p%/*}" --keys-dir "$KEYS") >&2 &&
-		payload "${p%/*}" "${p#*/}" >"$W/payload-${p#*/}-${p%/*}" || exit 1
-	done &&
+	packages_build 1.0.0/xfs-fix 1.1.0/xfs-fix 1.0.0/net-guard &&
 	! cmp -s "$W/payload-xfs-fix-1.0.0" "$W/payload-xfs-fix-1.1.0"
 '
 
@@ -410,7 +351,7 @@ test_expect_success 'the node activates the config that names the tree service' 
 '
 
 test_expect_success 'the service names the second tree, which does not accept the first, and the node stays' '
-	mock_start "$SECOND_ID" "$SECOND" &&
+	mock_start assign "$SECOND_ID" "oci://$REGISTRY/$SECOND" &&
 	sync_refused &&
 	grep -q "bpm tree sync: leave_check failed: Operation not permitted\$" "$W/refused" &&
 	grep -q "bpm tree sync: tree $SECOND_ID does not accept nodes from tree $FIRST_ID\$" \

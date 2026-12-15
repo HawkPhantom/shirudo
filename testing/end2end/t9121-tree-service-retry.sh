@@ -50,19 +50,6 @@ command -v python3 >/dev/null 2>&1 || test_skip_all "no python3"
 node_wait edge 0 || test_skip_all "the edge node of the second pair is not up"
 W=$(mktemp -d)
 
-mock_stop() {
-	[ -s "$W/mock.pid" ] || return 0
-	pid=$(cat "$W/mock.pid")
-	rm -f "$W/mock.pid"
-	kill "$pid" 2>/dev/null || return 0
-	i=0
-	while kill -0 "$pid" 2>/dev/null && [ "$i" -lt 100 ]; do
-		sleep 0.1
-		i=$((i + 1))
-	done
-	! kill -0 "$pid" 2>/dev/null
-}
-
 # Under the library's errexit a failing step would end the cleanup.
 cleanup() {
 	on edge "systemctl stop $UNIT.timer" >/dev/null 2>&1 || true
@@ -70,29 +57,6 @@ cleanup() {
 	rm -rf "$W"
 }
 trap cleanup EXIT
-
-# Start the tree service in the mode $1 on the host, which the nodes
-# reach as 10.0.2.2, with an empty log. It assigns the tree of t9111.
-mock_start() {
-	mock_stop &&
-	rm -rf "$W/mock" "$W/mock.port" &&
-	mkdir "$W/mock" &&
-	{
-		python3 "$MOCK" "$1" "$PORT" "$W/mock.port" "$W/mock" \
-			"$TREE_ID" "$TREE" stable "$FIXTURES/enroll-server.pem" \
-			"$FIXTURES/enroll-server.key" >"$W/mock.out" 2>&1 &
-		echo $! >"$W/mock.pid"
-	} &&
-	i=0 &&
-	while [ ! -s "$W/mock.port" ] && [ "$i" -lt 100 ]; do
-		sleep 0.1
-		i=$((i + 1))
-	done &&
-	[ -s "$W/mock.port" ] || {
-		cat "$W/mock.out" >&2
-		return 1
-	}
-}
 
 # Wait up to $2 seconds for the service's log to be the lines $1.
 mock_wait() {
@@ -174,7 +138,7 @@ test_expect_success 'the node activates the config that names the tree service' 
 
 # The name comes from the builder of the node's vTPM, never from the node.
 test_expect_success 'the service assigns the node the tree it follows, and the sync changes nothing' '
-	mock_start assign &&
+	mock_start assign "$TREE_ID" "$TREE" &&
 	unit_ok edge "$UNIT.service" &&
 	test "$(cat "$W/mock/log")" = "POST /v1/tree: 200" &&
 	test "$(python3 -c "import json, sys
@@ -201,7 +165,7 @@ test_expect_success 'the operator appends net-guard, which every node takes, as 
 # The timer has not run since the node booted, more than OnBootSec ago,
 # so it starts the sync as it starts itself.
 test_expect_success 'the service leaves the next query without an answer, and the sync the timer starts fails' '
-	mock_start silent &&
+	mock_start silent "$TREE_ID" "$TREE" &&
 	on edge "date +%s" >"$W/start" &&
 	on edge "systemctl start $UNIT.timer" &&
 	mock_wait "POST /v1/tree: no answer" 30 &&

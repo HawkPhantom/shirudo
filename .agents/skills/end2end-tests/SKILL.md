@@ -95,7 +95,9 @@ the registry and the backend, and reaches every node.
 3. Set what `pipeline-lib.sh` reads before calling it: `W`, `CHECKS`,
    `STATE`, `RUNTIME`, `E2E`, `STACK_NAME`, `TREE_ID` and `WINDOW` where
    used, and `S`, `KEYS`, `BACKEND`, `REGISTRY` and `TREE` for
-   `tree_append_pushed`, `tree_ingest`, `sync_to` and `head_report`.
+   `tree_append_pushed`, `tree_ingest`, `sync_to` and `head_report`,
+   `FIX` and `REPO` for `packages_build`, and `MOCK`, `PORT` and
+   `FIXTURES` for `mock_start`.
 4. Act through the libraries rather than open-coding SSH, SQL or
    registry calls:
    - `node-lib.sh`: `node_wait <node> [<seconds>]`, `node_sh <node>
@@ -109,7 +111,11 @@ the registry and the backend, and reaches every node.
      node's records against the backend's rows; `registry_mark` and
      `requests` to read what the registry served between two marks;
      `manifest_status`, `tree_append_pushed`, `tree_ingest`, `sync_to`
-     and `head_report` for a package rolled out to the edge node.
+     and `head_report` for a package rolled out to the edge node;
+     `packages_build <release>/<upatch>...` and `payload <release>
+     <upatch>` for the packages of `fixtures/pipeline`; `mock_start
+     <mode> <tree ID> <repository>` and `mock_stop` for the tree service
+     `helper/tree-mock.py`.
    - `testing/vm/stack-lib.sh`: `stack_backend_schema`,
      `stack_backend_client`, `stack_oci_log`.
    A test that needs a service a node calls starts it on the host,

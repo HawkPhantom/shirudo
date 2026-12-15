@@ -8,7 +8,9 @@
 # STACK_NAME, and TREE_ID and WINDOW where it uses them, and sources
 # node-lib.sh and stack-lib.sh first. t9113 to t9115, which roll one
 # package out to the edge node and take it back, also set S, KEYS,
-# BACKEND, REGISTRY and TREE for the functions at the end.
+# BACKEND, REGISTRY and TREE for the functions at the end. A test that
+# builds packages sets FIX and REPO too, and one that starts the tree
+# service MOCK, PORT and FIXTURES.
 
 # Run the query $1 on the backend's ClickHouse and print its result.
 ch() {
@@ -212,4 +214,70 @@ head_report() {
 	ch "SELECT line FROM shirudo.node_status ARRAY JOIN log AS line" >"$W/log" &&
 	grep -qx "5 head: pass, seq $1 of $1, generation $1" "$W/log" &&
 	grep -qx "6 set: pass, $2 loaded" "$W/log"
+}
+
+# The payload_sha256 of the upatch $2 in the package of release $1.
+payload() {
+	tar -xzf "$W/pkg/$1/$2-$1.bee" -C "$W/pkg/$1" &&
+	"$S" upatch info --json "$W/pkg/$1/$2-$1/upatches/$2.upatch" |
+		python3 -c 'import json, sys; print(json.load(sys.stdin)["payload_sha256"])'
+}
+
+# Build the packages ${1...}, each a <release>/<upatch> of the pipeline
+# fixtures, under $W/pkg, and write the payload_sha256 of each to
+# $W/payload-<upatch>-<release>. xfs-fix 1.1.0 differs from 1.0.0 in its
+# program name, so that the two payloads differ.
+packages_build() {
+	for p in "$@"; do
+		mkdir -p "$W/pkg/${p%/*}" &&
+		cp -R "$FIX/${p#*/}" "$W/pkg/$p" &&
+		ln -s "$REPO/vendor" "$W/pkg/$p/vendor" &&
+		ln -s "$REPO/bpf" "$W/pkg/$p/bpf" || return 1
+	done
+	[ ! -d "$W/pkg/1.1.0/xfs-fix" ] ||
+		sed -i "s/BPF_PROG(xfs_fix)/BPF_PROG(xfs_fix_1_1)/" \
+			"$W/pkg/1.1.0/xfs-fix/xfs-fix.bpf.c" || return 1
+	for p in "$@"; do
+		(cd "$W/pkg/${p%/*}" && "$S" bpm build "${p#*/}" \
+			--version "${p%/*}" --keys-dir "$KEYS") >&2 &&
+		payload "${p%/*}" "${p#*/}" >"$W/payload-${p#*/}-${p%/*}" || return 1
+	done
+}
+
+# Stop the tree service mock_start started, if it runs.
+mock_stop() {
+	[ -s "$W/mock.pid" ] || return 0
+	pid=$(cat "$W/mock.pid")
+	rm -f "$W/mock.pid"
+	kill "$pid" 2>/dev/null || return 0
+	i=0
+	while kill -0 "$pid" 2>/dev/null && [ "$i" -lt 100 ]; do
+		sleep 0.1
+		i=$((i + 1))
+	done
+	! kill -0 "$pid" 2>/dev/null
+}
+
+# Start the tree service in the mode $1 on the host, which the nodes
+# reach as 10.0.2.2, with an empty log. It assigns the tree of ID $2 at
+# the reference stable of the repository $3, an oci:// location.
+mock_start() {
+	mock_stop &&
+	rm -rf "$W/mock" "$W/mock.port" &&
+	mkdir "$W/mock" &&
+	{
+		python3 "$MOCK" "$1" "$PORT" "$W/mock.port" "$W/mock" \
+			"$2" "$3" stable "$FIXTURES/enroll-server.pem" \
+			"$FIXTURES/enroll-server.key" >"$W/mock.out" 2>&1 &
+		echo $! >"$W/mock.pid"
+	} &&
+	i=0 &&
+	while [ ! -s "$W/mock.port" ] && [ "$i" -lt 100 ]; do
+		sleep 0.1
+		i=$((i + 1))
+	done &&
+	[ -s "$W/mock.port" ] || {
+		cat "$W/mock.out" >&2
+		return 1
+	}
 }

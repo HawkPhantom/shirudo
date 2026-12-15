@@ -51,13 +51,6 @@ node_wait edge 0 && node_wait b 0 ||
 W=$(mktemp -d)
 trap 'rm -rf "$W"' EXIT
 
-# The payload_sha256 of the upatch xfs-fix in the package of release $1.
-payload() {
-	tar -xzf "$W/pkg/$1/xfs-fix-$1.bee" -C "$W/pkg/$1" &&
-	"$S" upatch info --json "$W/pkg/$1/xfs-fix-$1/upatches/xfs-fix.upatch" |
-		python3 -c 'import json, sys; print(json.load(sys.stdin)["payload_sha256"])'
-}
-
 # Print the rows of node_status, the age of the record aside.
 status_rows() {
 	ch "SELECT ak_name, status, trust, failed_check,
@@ -77,23 +70,11 @@ test_expect_success 'the backend starts empty, with its schema loaded' '
 	test "$(ch "SELECT count() FROM shirudo.tree_ops")" = 0
 '
 
-# 1.1.0 differs from 1.0.0 in its program name, so that the two payloads
-# differ and the backend has to pick the one the node loaded.
+# The payloads of 1.0.0 and 1.1.0 differ, so that the backend has to pick
+# the one the node loaded.
 test_expect_success 'the operator builds xfs-fix 1.0.0 and 1.1.0' '
-	for v in 1.0.0 1.1.0; do
-		mkdir -p "$W/pkg/$v" &&
-		cp -R "$FIX/xfs-fix" "$W/pkg/$v/xfs-fix" &&
-		ln -s "$REPO/vendor" "$W/pkg/$v/xfs-fix/vendor" &&
-		ln -s "$REPO/bpf" "$W/pkg/$v/xfs-fix/bpf" || exit 1
-	done &&
-	sed -i "s/BPF_PROG(xfs_fix)/BPF_PROG(xfs_fix_1_1)/" \
-		"$W/pkg/1.1.0/xfs-fix/xfs-fix.bpf.c" &&
-	for v in 1.0.0 1.1.0; do
-		(cd "$W/pkg/$v" && "$S" bpm build xfs-fix --version "$v" \
-			--keys-dir "$KEYS") >&2 &&
-		payload "$v" >"$W/payload-$v" || exit 1
-	done &&
-	! cmp -s "$W/payload-1.0.0" "$W/payload-1.1.0"
+	packages_build 1.0.0/xfs-fix 1.1.0/xfs-fix &&
+	! cmp -s "$W/payload-xfs-fix-1.0.0" "$W/payload-xfs-fix-1.1.0"
 '
 
 test_expect_success 'the operator appends add 1.0.0, delete 1.0.0 and add 1.1.0' '
@@ -227,7 +208,7 @@ test_expect_success 'the backend holds what each node recorded and loaded' '
 			WHERE ak_name = '\''$(ak "$n")'\'' FORMAT JSONEachRow" >"$W/latest-$n" &&
 		python3 - "$n" "$W/latest-$n" "$W/view-$n" "$W/keepalive-$n" \
 			"$W/set-$n" "$W/roots" "$W/digests" \
-			"$(cat "$W/payload-1.1.0")" <<-\PY || exit 1
+			"$(cat "$W/payload-xfs-fix-1.1.0")" <<-\PY || exit 1
 		import hashlib, json, sys
 		n = sys.argv[1]
 		latest, view, body = (json.load(open(p)) for p in sys.argv[2:5])

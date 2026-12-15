@@ -71,13 +71,6 @@ ingest() {
 		"$TREE" >&2
 }
 
-# The payload_sha256 of the upatch $2 in the package of release $1.
-payload() {
-	tar -xzf "$W/pkg/$1/$2-$1.bee" -C "$W/pkg/$1" &&
-	"$S" upatch info --json "$W/pkg/$1/$2-$1/upatches/$2.upatch" |
-		python3 -c 'import json, sys; print(json.load(sys.stdin)["payload_sha256"])'
-}
-
 # Sync node $1 in step $2 and print the manifests it fetched from the
 # tree's repository; $W/requests-$1 holds all it asked of that
 # repository. Marks in the registry's access log bound the sync.
@@ -143,22 +136,8 @@ test_expect_success 'both nodes trust the CA and reach the registry' '
 	node_reach b
 '
 
-# 1.1.0 differs from 1.0.0 in its program name, so that the two payloads
-# differ, as in t9109.
 test_expect_success 'the operator builds xfs-fix 1.0.0 and 1.1.0, and net-guard 1.0.0' '
-	for p in 1.0.0/xfs-fix 1.1.0/xfs-fix 1.0.0/net-guard; do
-		mkdir -p "$W/pkg/${p%/*}" &&
-		cp -R "$FIX/${p#*/}" "$W/pkg/$p" &&
-		ln -s "$REPO/vendor" "$W/pkg/$p/vendor" &&
-		ln -s "$REPO/bpf" "$W/pkg/$p/bpf" || exit 1
-	done &&
-	sed -i "s/BPF_PROG(xfs_fix)/BPF_PROG(xfs_fix_1_1)/" \
-		"$W/pkg/1.1.0/xfs-fix/xfs-fix.bpf.c" &&
-	for p in 1.0.0/xfs-fix 1.1.0/xfs-fix 1.0.0/net-guard; do
-		(cd "$W/pkg/${p%/*}" && "$S" bpm build "${p#*/}" \
-			--version "${p%/*}" --keys-dir "$KEYS") >&2 &&
-		payload "${p%/*}" "${p#*/}" >"$W/payload-${p#*/}-${p%/*}" || exit 1
-	done &&
+	packages_build 1.0.0/xfs-fix 1.1.0/xfs-fix 1.0.0/net-guard &&
 	! cmp -s "$W/payload-xfs-fix-1.0.0" "$W/payload-xfs-fix-1.1.0"
 '
 
