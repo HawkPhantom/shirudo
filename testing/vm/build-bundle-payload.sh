@@ -193,6 +193,20 @@ build_fixture()
 	)
 }
 
+# An unsigned BPF object of `shirudo build --bpf`, which a target refuses.
+build_plain_bpf_fixture()
+{
+	(
+		cd "$REPO_ROOT"
+		"$REPO_ROOT/tools/shirudo-build/shirudo-build" --bpf \
+			"$REPO_ROOT/testing/fixtures/basic.bpf.c" \
+			-o "$TMP_DIR/fixtures/shirudo-test-plain-bpf.upatch" \
+			--name shirudo-test-plain-bpf \
+			--vmlinux "$REPO_ROOT/vendor/linux/vmlinux.h" \
+			--extra-cflags "-I$REPO_ROOT/vendor/libbpf"
+	)
+}
+
 build_many_fixture()
 {
 	local name="shirudo-test-many-$1"
@@ -1113,6 +1127,7 @@ queue_fixture build_fixture xdp-virtual.bpf.c shirudo-test-xdp-conflict "$FIXTUR
 queue_fixture build_fixture xdp-vm.bpf.c shirudo-test-xdp-vm "$FIXTURE_WORK/trusted"
 queue_fixture build_fixture basic.bpf.c shirudo-test-foreign "$FIXTURE_WORK/foreign"
 queue_fixture build_fixture basic.bpf.c shirudo-test-own-keyring "$FIXTURE_WORK/own"
+queue_fixture build_plain_bpf_fixture
 queue_fixture build_policy_labels_fixture
 queue_fixture build_policy_exec_graph_fixture
 queue_fixture build_root_targets_fixture

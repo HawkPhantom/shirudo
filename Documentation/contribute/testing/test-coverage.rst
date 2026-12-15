@@ -426,6 +426,11 @@ signed config image.
        file by its signed path. The file rewritten in place, the
        patterns and the reasons a check cannot run are covered by the
        ``upatch_files`` and ``conditions`` unit cases
+   * - ``t3131-plain-bpf-refused``
+     - ``upatch load`` refuses an unsigned BPF object from ``build
+       --bpf`` in its parse phase as ``parser_rejected`` with
+       ``ENOEXEC``, and pins, archives and measures nothing; its
+       program loaded with ``bpf()`` is refused as ``LoadNotLoader``
 
 ``tpm`` (4)
 ~~~~~~~~~~~
@@ -1530,8 +1535,8 @@ Coverage by area
    * - Area
      - Tests
    * - Signed loading
-     - ``t2002``, ``t2101``, ``t3101``, ``t3105``, ``t6102``,
-       ``t6117``, ``t6138``. Fuzz: ``cms``, ``upatch``,
+     - ``t2002``, ``t2101``, ``t3101``, ``t3105``, ``t3131``,
+       ``t6102``, ``t6117``, ``t6138``. Fuzz: ``cms``, ``upatch``,
        ``prog-metadata``
    * - Admission
      - ``t6005``, ``t6101``, ``t6102``, ``t6103``, ``t6104``,
@@ -1654,8 +1659,8 @@ The threats are those of :doc:`/security/threat-model`.
    * - Threat
      - Tests
    * - T1 Loading unsigned BPF
-     - ``t2002``, ``t3101``, ``t6102``, ``t6103``, ``t6104``,
-       ``t6107``, ``t6108``, ``t6138``
+     - ``t2002``, ``t3101``, ``t3131``, ``t6102``, ``t6103``,
+       ``t6104``, ``t6107``, ``t6108``, ``t6138``
    * - T2 Detaching or replacing enforcement
      - ``t6101``, ``t6105``, ``t6106``, ``t6107``, ``t6108``,
        ``t6109``, ``t6116``, ``t6119``, ``t6120``, ``t6121``,
@@ -1706,7 +1711,9 @@ tests assert that a refusal moves its counter:
 
    * - Counter
      - Test
-   * - ``LoadNotLoader``, ``ProgAttach``, ``ObjPin``, ``BpfCommand``
+   * - ``LoadNotLoader``
+     - ``t3131``, ``t6108``
+   * - ``ProgAttach``, ``ObjPin``, ``BpfCommand``
      - ``t6108``
    * - ``ObjGet``, ``PinUnlink``, ``PinRename``, ``BpffsUmount``
      - ``t6108``, ``t6159``

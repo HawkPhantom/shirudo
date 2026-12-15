@@ -598,7 +598,8 @@ any loader the key ever signed passes (R16).
    keyring
 :Counters: ``LoadNotLoader``, ``LoadUnsigned``, ``LoadUnverified``,
    ``LoadKeyringKind``, ``LoadKeyring``, ``MapCreate``, ``MapWrite``
-:Tests: ``t6102``, ``t6103``, ``t6104``, ``t6107``, ``t6108``, ``t6138``
+:Tests: ``t3131``, ``t6102``, ``t6103``, ``t6104``, ``t6107``, ``t6108``,
+   ``t6138``
 :Residual: R7, R16, R18
 
 .. _tm-t2:
