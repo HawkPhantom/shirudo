@@ -130,10 +130,11 @@ command, as ``<command> [<subcommand>] --help`` does. ``shirudo`` alone
 prints the command list and exits with 2.
 
 ``shirudo --list-cmds`` and ``shirudo help --list-cmds`` print the
-command names one per line, and ``<command> --list-cmds`` the
-subcommands of a group. Bash completion reads them from there. A group
-has no options of its own: ``--list-opts`` on it prints nothing and
-exits with 0.
+command names one per line, ``<command> --list-cmds`` the subcommands
+of a group, and ``shirudo help <command> --list-cmds`` the subcommands
+``help`` takes after that command. Bash completion reads them from
+there. A group and ``help`` have no options of their own:
+``--list-opts`` on them prints nothing and exits with 0.
 
 Option forms
 ~~~~~~~~~~~~

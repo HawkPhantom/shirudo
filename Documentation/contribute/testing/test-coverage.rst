@@ -176,8 +176,9 @@ signed config image.
      - The bash completion: commands and subcommands from ``--list-cmds``,
        options from ``--list-opts``, a value by its placeholder, the
        files ``build`` takes, no file for a value or an argument that is
-       not one, and a command without subcommands that answers
-       ``--list-cmds`` with nothing and logs nothing
+       not one, the command and subcommand ``help`` takes, and a command
+       without subcommands that answers ``--list-cmds`` with nothing and
+       logs nothing
    * - ``t1012-messages-once``
      - A message goes to standard error and to syslog, and to syslog
        alone where standard error is the journal stream

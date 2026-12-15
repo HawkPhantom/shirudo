@@ -156,6 +156,27 @@ static int command_help(int argc, const char **argv)
 	return c->fn(argc, args);
 }
 
+/*
+ * `help <command> --list-cmds` lists the subcommands help takes after
+ * that command, for completion; help takes nothing after a subcommand.
+ */
+static int command_list_cmds(int argc, const char **argv)
+{
+	const char *args[3] = {};
+	const struct cmd *c;
+
+	if (argc != 3)
+		return 0;
+	c = find_command(argv[1]);
+	if (!c)
+		return EXIT_USAGE;
+	if (c->fn == cmd_help)
+		return 0;
+	args[0] = c->name;
+	args[1] = "--list-cmds";
+	return c->fn(2, args);
+}
+
 static int cmd_help(int argc, const char **argv)
 {
 	if (argc > 1 && is_list_cmds(argv[1])) {
@@ -163,6 +184,11 @@ static int cmd_help(int argc, const char **argv)
 			printf("%s\n", commands[i].name);
 		return 0;
 	}
+	/* help has no options to list. */
+	if (argc > 1 && is_list_opts(argv[argc - 1]))
+		return 0;
+	if (argc > 2 && is_list_cmds(argv[argc - 1]))
+		return command_list_cmds(argc, argv);
 	if (argc > 1)
 		return command_help(argc, argv);
 	print_commands();

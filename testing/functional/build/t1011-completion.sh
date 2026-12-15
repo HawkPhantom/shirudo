@@ -82,6 +82,19 @@ test_expect_success 'build offers a BPF source or object and a jar' '
 	grep -qx agent.jar "$W/out" && ! grep -qx notes.txt "$W/out"
 '
 
+test_expect_success 'help offers a command, then its subcommands' '
+	complete_words help up >"$W/out" &&
+	grep -qx upatch "$W/out" &&
+	complete_words help upatch "" >"$W/out" &&
+	grep -qx load "$W/out" && grep -qx map "$W/out" &&
+	(cd "$W" && complete_words help upatch load "") >"$W/out" &&
+	! grep -q . "$W/out" &&
+	"$SHIRUDO" help upatch load --list-cmds >"$W/out" 2>"$W/err" &&
+	test ! -s "$W/out" && test ! -s "$W/err" &&
+	"$SHIRUDO" help --list-opts >"$W/out" 2>"$W/err" &&
+	test ! -s "$W/out" && test ! -s "$W/err"
+'
+
 test_expect_success 'a leaf command lists no subcommands and logs nothing' '
 	"$SHIRUDO" upatch load --list-cmds >"$W/out" 2>"$W/err" &&
 	test ! -s "$W/out" && test ! -s "$W/err"
