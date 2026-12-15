@@ -131,8 +131,10 @@ Options
        unreadable), ``trusted_set`` (a list of ``fingerprint``,
        ``cert_sha256``, ``primary`` and ``voucher``), ``certs_revoked``
        and ``certs_unvouched`` (its counts, ``null`` without a set) and
-       ``keyrings`` (``.bpf`` and ``.dm-verity``, each with ``present``,
-       ``serial``, ``frozen_serial`` and ``members``).
+       ``keyrings`` (``.bpf`` and ``.dm-verity``, each with ``name``,
+       ``present``, ``serial``, ``frozen_serial``, ``serial_matches``
+       (``null`` unless both serials are known) and ``members``, or
+       ``reason`` in place of ``members`` when the keyring is absent).
    * - ``--vouch``
      - ``<file>``
      - none, required

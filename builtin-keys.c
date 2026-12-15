@@ -377,10 +377,14 @@ static int keys_list_keyring(key_serial_t ring, const struct keys_anchor *a,
 		json_kv_string(keys_json, "name", a->label);
 		json_kv_bool(keys_json, "present", true);
 		json_kv_int(keys_json, "serial", ring);
-		if (frozen)
+		if (frozen) {
 			json_kv_int(keys_json, "frozen_serial", a->frozen);
-		else
+			json_kv_bool(keys_json, "serial_matches",
+				     a->frozen == ring);
+		} else {
 			json_kv_null(keys_json, "frozen_serial");
+			json_kv_null(keys_json, "serial_matches");
+		}
 		ret = keyring_links(ring, &links, &n);
 		json_arr_open(keys_json, "members");
 		for (i = 0; !ret && i < n; i++) {
@@ -485,6 +489,7 @@ static void keyring_absent(const struct keys_anchor *a, key_serial_t ret,
 			json_kv_int(keys_json, "frozen_serial", a->frozen);
 		else
 			json_kv_null(keys_json, "frozen_serial");
+		json_kv_null(keys_json, "serial_matches");
 		json_kv_string(keys_json, "reason", reason);
 		json_obj_close(keys_json);
 		return;

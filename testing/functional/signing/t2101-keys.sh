@@ -69,6 +69,19 @@ for label, members in ((".bpf", 2), (".dm-verity", 2)):
 PY
 '
 
+test_expect_success 'keys --json says both keyrings are the frozen ones' '
+	"$SHIRUDO_BIN" keys --json 2>/dev/null >"$W/keys.json" &&
+	python3 - "$W/keys.json" <<"PY"
+import json, sys
+doc = json.load(open(sys.argv[1], encoding="utf-8"))
+rings = {r["name"]: r for r in doc["keyrings"]}
+for label in (".bpf", ".dm-verity"):
+    r = rings[label]
+    assert r["present"] and r["serial"] == r["frozen_serial"], r
+    assert r["serial_matches"] is True, r
+PY
+'
+
 test_expect_success 'the init record covers the set' '
 	grep "\"type\":\"init\"" /var/lib/shirudo/eventlog | tail -1 |
 		python3 -c "

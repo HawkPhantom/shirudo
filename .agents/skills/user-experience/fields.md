@@ -61,6 +61,7 @@ last column, never aligned with the names here.
 | Unvouched certificates of the trusted set | `<n> unvouched` in its heading | | `certs_unvouched` | `keys`, `status` | |
 | Keyring serial | `Serial:` | | `serial` | `keys`, `status` | |
 | Serial `init` froze | `Frozen serial:` | | `frozen_serial` | `keys`, `status` | |
+| Whether the live keyring is the one `init` froze | `(matches)`, `(swapped)` after the frozen serial | | `serial_matches` | `keys`, `status` | |
 | Key in a keyring | `Serial:`, `Description:` | SERIAL, TYPE, FROZEN, DESCRIPTION | `serial`, `type`, `frozen`, `description` | `keys`, `status` | `key_serial`, `key_description` in the certificates of `status` |
 
 ## Measurement
