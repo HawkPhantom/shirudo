@@ -2319,11 +2319,20 @@ R29 Tree sync takes an answer from the network with runtime authority
    names, keeps another party from answering in its place (``t7119``).
    With a
    config image active the authority is read from the image's verified
-   root (``t7119``), not through a path, which root can mount over. The
-   sync writes
-   nothing of the answer to the target's state: the tree ID a target
-   records is the one of the signed publication. Detection: the
-   ``assignment_`` phases of a failed sync in the journal.
+   root (``t7119``), not through a path, which root can mount over. Of
+   the answer the sync keeps the repository and the reference, in
+   ``state.json``, after it has fetched and verified the tree there.
+   The tree ID a target records is the one of the signed publication.
+   A leave that finds a damaged artifact in its cache reads the tree
+   again at the recorded repository, even after the config has stopped
+   naming the service that gave it, and presents the registry
+   credentials there as a sync does (R28). What it takes from that
+   registry is held to the recorded tree ID, to the signer set and,
+   for each artifact, to the digest in the name of its cached file, as
+   :doc:`/reference/formats/upatch-tree` describes for a leave.
+   Detection: the ``assignment_`` phases of a failed sync in the
+   journal, and the warning of a leave that reads its tree again,
+   which names the repository.
 
 R30 No node checks a snapshot against the segments it stands for
    A node that joins a tree loads the operations of the snapshot its
