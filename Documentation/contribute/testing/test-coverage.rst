@@ -283,6 +283,10 @@ signed config image.
        that is no jar, a jar without a ``Premain-Class``, ``--java``
        alone, rodata on a Java upatch and a header relabelled BPF are
        refused
+   * - ``t3022-plain-bpf-build``
+     - ``build --bpf`` writes the header of an unsigned BPF object and
+       the object's bytes as they were, and refuses ``--keys-dir``,
+       ``--key`` and ``--cert``
    * - ``t3101-target-fixtures``
      - Prebuilt fixtures load and unload, foreign and own-keyring
        fixtures are refused, a map fixture exports

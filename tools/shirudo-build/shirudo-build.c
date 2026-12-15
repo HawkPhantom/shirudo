@@ -309,8 +309,9 @@ static int build_upatch_main(int argc, const char **args,
 	}
 	if (bpf && (unload_name ||
 		    name_has_suffix(input, strlen(input), ".jar") ||
-		    usrc->nr_files || usrc->sysroot)) {
-		opt_usage(&p, "--bpf takes a BPF input without --sysroot or --uprobe-file");
+		    usrc->nr_files || usrc->sysroot ||
+		    keys_dir_arg || pkey_explicit || cert_explicit)) {
+		opt_usage(&p, "--bpf takes a BPF input without --sysroot, --uprobe-file, --keys-dir, --key or --cert");
 		return EXIT_USAGE;
 	}
 	if ((usrc->nr_files || usrc->sysroot) &&

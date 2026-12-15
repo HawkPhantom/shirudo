@@ -245,9 +245,10 @@ Options
      - none
      - off
      - Embed the compiled ``.bpf.c`` or the supplied ``.bpf.o`` as an
-       unsigned ELF object in a ``.upatch``. This mode needs no signing
-       key or certificate. It takes neither ``--sysroot`` nor
-       ``--uprobe-file``. See :doc:`/reference/formats/upatch-format`.
+       unsigned ELF object in a ``.upatch``. This mode signs nothing and
+       takes none of ``--keys-dir``, ``--key``, ``--cert``,
+       ``--sysroot`` and ``--uprobe-file``. See
+       :doc:`/reference/formats/upatch-format`.
    * - ``--unload``
      - ``<name>``
      - none
@@ -295,7 +296,8 @@ Exit status
        ``<path>`` twice or a 65th one, or ``--sysroot`` or
        ``--uprobe-file`` with ``--unload`` or a ``.jar`` input. The
        ``--bpf`` option refuses ``.jar`` input, ``--unload``,
-       ``--sysroot`` and ``--uprobe-file``. Also a usage error of
+       ``--keys-dir``, ``--key``, ``--cert``, ``--sysroot`` and
+       ``--uprobe-file``. Also a usage error of
        ``image sign-root``.
    * - 127
      - ``shirudo`` cannot execute the helper.
