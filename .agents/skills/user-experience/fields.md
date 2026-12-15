@@ -99,7 +99,9 @@ last column, never aligned with the names here.
 |---|---|---|---|---|---|
 | Outcome of a check | `OK`, `FAIL`, `NOTE` marks | | `result`, `ok`, `fail` or `note` | `attest verify`, `attest challenge`, `init --check-only` | |
 | Outcome of the whole run | `Verdict:`, `OK` or `FAIL` | | `verdict`, `ok` or `fail` | `attest verify`, `attest challenge`, `init --check-only` | |
-| Checks that passed and that failed, a note among the passed | | | `passed`, `failed` | `attest verify`, `init --check-only` | |
+| Checks that passed and that failed, a note among the passed | | | `passed`, `failed` | `attest verify`, `attest challenge`, `init --check-only` | |
+| Path a challenge was written to | `Challenge:` | | `challenge` | `attest challenge` | |
+| Credential a challenge carries, in hex | `Credential:` | | `credential` | `attest challenge` | the value `attest verify --expect-credential` takes |
 | Verdict on the host | `Status:` | | `status` | `status` | `verdict` in the keepalive |
 | State of a condition | | STATUS | `status`, `OK`, `WARN` or `ALERT` | `status` | |
 | Outcome of an operation | | | `result`, `ok` or `failed` | `--report` of `upatch load`, `unload`, `reconcile`, `bpm tree sync` | |

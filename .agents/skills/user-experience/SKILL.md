@@ -67,8 +67,9 @@ printf("  %-22s %u bytes\n", "Length:", len);        /* in a section */
   upper case, the text at column 8. `say()` and `note()` in
   `util/attest.c` write them for `attest verify` and `attest challenge`,
   `print_preflight()` in `builtin-init.c` for `init --check-only`. The
-  last line is the label `Verdict:` with `OK` or `FAIL`, in capitals
-  as the marks above it.
+  checklist ends in the label `Verdict:` with `OK` or `FAIL`, in
+  capitals as the marks above it; what the command made, as the path
+  and the credential of `attest challenge`, follows the verdict.
 - `status` folds a section whose condition is OK unless `--show-full` is
   given, and its last line names every section it folded. A section
   that is long and usually healthy folds the same way.
@@ -109,9 +110,9 @@ text, the same column header in tables and the matching JSON key.
 
 These commands take `--json`: `status`, `init --check-only`,
 `keys`, `upatch list`, `upatch info`, `upatch get`, `upatch map`,
-`attest verify`, `attest predict`, `image status`, `bpm list`,
-`bpm key list`, `bpm config register list`, `bpm info data` and
-`version`.
+`attest verify`, `attest challenge`, `attest predict`, `image status`,
+`bpm list`, `bpm key list`, `bpm config register list`,
+`bpm info data` and `version`.
 `upatch map --json=<path>` appends to a file. An operation writes its
 report with `--report=<path>`: `upatch load`, `unload` and `reconcile`
 through `util/report.c`, `-` for standard output, and `bpm tree sync`

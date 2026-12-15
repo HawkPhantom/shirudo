@@ -215,9 +215,10 @@ nonce, and a challenge in between.
    report says whether the endorsement key is on P-384. A target
    presents that key unless the TPM's only endorsement certificate is
    for a key on RSA-2048; add ``--require-p384-ek`` to make no
-   challenge for such a key. The command prints its checks, then
-   ``challenge: challenge.json`` and ``credential: <credential>``. Keep
-   the credential on the operator host.
+   challenge for such a key. The command prints its checks and
+   ``Verdict: OK``, then the path it wrote under ``Challenge:`` and the
+   credential under ``Credential:``. Keep the credential on the operator
+   host.
 
 5. Copy ``challenge.json`` to the target and answer it, with a new
    nonce:

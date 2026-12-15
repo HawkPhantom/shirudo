@@ -91,8 +91,8 @@ test_expect_success 'the operator makes a challenge the edge node'\''s CA vouche
 		"$W/challenge.out" &&
 	grep -qx "  OK    endorsement certificate: chains to $EDGE_CA" \
 		"$W/challenge.out" &&
-	grep -qx "challenge: $W/challenge.json" "$W/challenge.out" &&
-	sed -n "s/^credential: //p" "$W/challenge.out" >"$W/credential" &&
+	grep -qx "Challenge: *$W/challenge.json" "$W/challenge.out" &&
+	sed -n "s/^Credential: *//p" "$W/challenge.out" >"$W/credential" &&
 	test "$(wc -c <"$W/credential")" = 65
 '
 

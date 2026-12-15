@@ -301,7 +301,8 @@ test_expect_success 'a challenge made from the evidence activates on the target'
 	grep -q "^  OK    endorsement key: the pinned key" "$WORK/challenge.out" &&
 	grep -q "^  OK    endorsement key: TCG high-range P-384 template" "$WORK/challenge.out" &&
 	grep -q "^  NOTE  no endorsement certificate" "$WORK/challenge.out" &&
-	sed -n "s/^credential: //p" "$WORK/challenge.out" >"$WORK/credential" &&
+	grep -qx "Verdict: *OK" "$WORK/challenge.out" &&
+	sed -n "s/^Credential: *//p" "$WORK/challenge.out" >"$WORK/credential" &&
 	[ "$(wc -c <"$WORK/credential")" = 65 ] &&
 	./helper/test-tpm-wire public "$(py "import json; print(json.load(open(\"$WORK/evidence.json\"))[\"ek\"][\"public\"])")" |
 		grep -q "same=1" &&
@@ -314,6 +315,33 @@ test_expect_success 'a challenge made from the evidence activates on the target'
 	grep -qx "Verdict: *OK" "$WORK/report-cred" &&
 	grep -q "^  OK    attestation key: activated the credential" "$WORK/report-cred" &&
 	grep -q "^  OK    endorsement key: TCG high-range P-384 template" "$WORK/report-cred"
+'
+
+test_expect_success 'challenge --json gives the checks, the path and the credential' '
+	$S attest challenge --evidence="$WORK/evidence.json" \
+		--ak-name="$(cat "$WORK/ak")" --ek-name="$(cat "$WORK/ek")" \
+		--output="$WORK/challenge-json.json" --json >"$WORK/made.json" &&
+	[ -s "$WORK/challenge-json.json" ] &&
+	py "
+import json, re
+d = json.load(open(\"$WORK/made.json\"))
+assert d[\"schema\"] == 1 and d[\"verdict\"] == \"ok\", d
+assert d[\"failed\"] == 0 and d[\"passed\"] == len(d[\"checks\"]) > 0, d
+assert d[\"challenge\"] == \"$WORK/challenge-json.json\", d
+assert re.fullmatch(\"[0-9a-f]{64}\", d[\"credential\"]), d
+" &&
+	! $S attest challenge --evidence="$WORK/evidence.json" \
+		--output="$WORK/challenge-refused.json" --json >"$WORK/refused.json" &&
+	py "
+import json
+d = json.load(open(\"$WORK/refused.json\"))
+assert d[\"verdict\"] == \"fail\" and d[\"failed\"] >= 1, d
+assert d[\"challenge\"] is None and d[\"credential\"] is None, d
+" &&
+	$S attest challenge --evidence="$WORK/evidence.json" --trust-presented-ek \
+		--output=- --json >/dev/null 2>"$WORK/json-stdout.err"; rc=$? &&
+	[ "$rc" = 2 ] &&
+	grep -q -- "--json and --output=- both write to standard output" "$WORK/json-stdout.err"
 '
 
 test_expect_success 'a credential expectation needs the pinned attestation key' '
@@ -354,7 +382,7 @@ test_expect_success 'the P-384 endorsement key protects and activates the challe
 		"$(echo "$out" | field name)" >"$WORK/p384.json" &&
 	$S attest challenge --evidence="$WORK/p384.json" --trust-presented-ek \
 		--output="$WORK/challenge-p384.json" |
-		sed -n "s/^credential: //p" >"$WORK/credential-p384" &&
+		sed -n "s/^Credential: *//p" >"$WORK/credential-p384" &&
 	nonce=1314 &&
 	./$R evidence $nonce "$WORK/challenge-p384.json" >"$WORK/evidence-p384.json" &&
 	[ "$(py "import json; d=json.load(open(\"$WORK/evidence-p384.json\")); print(d[\"ek\"][\"type\"], d[\"credential\"][\"value\"])")" = "ecc-p384 $(cat "$WORK/credential-p384")" ]
@@ -370,7 +398,7 @@ test_expect_success 'an RSA endorsement key protects and activates the challenge
 		"$(echo "$out" | field name)" >"$WORK/rsa.json" &&
 	$S attest challenge --evidence="$WORK/rsa.json" --trust-presented-ek \
 		--output="$WORK/challenge-rsa.json" |
-		sed -n "s/^credential: //p" >"$WORK/credential-rsa" &&
+		sed -n "s/^Credential: *//p" >"$WORK/credential-rsa" &&
 	nonce=1314 &&
 	./$R evidence $nonce "$WORK/challenge-rsa.json" >"$WORK/evidence-rsa.json" &&
 	[ "$(py "import json; d=json.load(open(\"$WORK/evidence-rsa.json\")); print(d[\"ek\"][\"type\"], d[\"credential\"][\"value\"])")" = "rsa $(cat "$WORK/credential-rsa")" ]

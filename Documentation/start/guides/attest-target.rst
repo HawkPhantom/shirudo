@@ -104,8 +104,9 @@ Challenge the attestation key
         OK    endorsement key: on P-384
         OK    endorsement certificate: describes the endorsement key
         NOTE  endorsement certificate: not checked against an issuer bundle (--ek-ca)
-      challenge: .../vms/quickstart/result/challenge.json
-      credential: b17d3f29447eaf539bcffa2556b010082a7a10e2b7ab60746c485d176b7a40cc
+      Verdict:               OK
+      Challenge:             .../vms/quickstart/result/challenge.json
+      Credential:            b17d3f29447eaf539bcffa2556b010082a7a10e2b7ab60746c485d176b7a40cc
 
    The challenge holds a random credential, encrypted to the endorsement
    key and bound to the attestation key's name. Only the TPM that holds

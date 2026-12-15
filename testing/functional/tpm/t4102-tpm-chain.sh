@@ -221,7 +221,7 @@ test_expect_success 'a challenge requires the correct pinned endorsement and att
 test_expect_success 'the production target activates an ECC endorsement-key challenge' '
 	"$SHIRUDO_BIN" attest challenge --evidence="$W/evidence.json" \
 		--ak-name="$AK" --ek-name="$EK" --output="$W/challenge.json" >"$W/challenge.out" &&
-	credential=$(sed -n "s/^credential: //p" "$W/challenge.out") &&
+	credential=$(sed -n "s/^Credential: *//p" "$W/challenge.out") &&
 	[ "${#credential}" = 64 ] &&
 	"$SHIRUDO_BIN" attest --nonce=1112 --challenge="$W/challenge.json" \
 		--output="$W/evidence-credential.json" &&
@@ -274,8 +274,8 @@ test_expect_success 'a challenge goes through a pipe into attest, its evidence i
 	"$SHIRUDO_BIN" attest verify --evidence=- --nonce=1113 --ak-name="$AK" \
 		--ek-name="$EK" --allow-runtime-events >"$W/pipe-verify.report" &&
 	grep -qx "Verdict: *OK" "$W/pipe-verify.report" &&
-	grep -qx "challenge: -" "$W/pipe.report" &&
-	credential=$(sed -n "s/^credential: //p" "$W/pipe.report") &&
+	grep -qx "Challenge: *-" "$W/pipe.report" &&
+	credential=$(sed -n "s/^Credential: *//p" "$W/pipe.report") &&
 	[ "${#credential}" = 64 ] &&
 	"$SHIRUDO_BIN" attest verify --evidence="$W/evidence-pipe.json" \
 		--nonce=1113 --ak-name="$AK" --ek-name="$EK" \
@@ -290,8 +290,8 @@ test_expect_success 'attest challenge --output=- writes the challenge alone to s
 		>"$W/stdout-challenge.json" 2>"$W/stdout-challenge.report" &&
 	python3 -c "import json, sys; assert json.load(open(sys.argv[1]))[\"ak_name\"] == sys.argv[2]" \
 		"$W/stdout-challenge.json" "$AK" &&
-	grep -q "^credential: " "$W/stdout-challenge.report" &&
-	! grep -q "^credential: " "$W/stdout-challenge.json"
+	grep -q "^Credential: " "$W/stdout-challenge.report" &&
+	! grep -q "^Credential: " "$W/stdout-challenge.json"
 '
 
 test_expect_success 'standard input that is no challenge, or too long a one, is refused' '
@@ -327,7 +327,7 @@ json.dump(doc, open(sys.argv[3], "w"))
 PY
 	"$SHIRUDO_BIN" attest challenge --evidence="$W/ek.json" --trust-presented-ek \
 		--output="$W/challenge-ek.json" >"$W/challenge-ek.out" &&
-	credential=$(sed -n "s/^credential: //p" "$W/challenge-ek.out") &&
+	credential=$(sed -n "s/^Credential: *//p" "$W/challenge-ek.out") &&
 	"$SHIRUDO_BIN" attest --nonce=1314 --challenge="$W/challenge-ek.json" \
 		--output="$W/evidence-ek.json" &&
 	"$SHIRUDO_BIN" attest verify --evidence="$W/evidence-ek.json" --nonce=1314 \
@@ -351,7 +351,7 @@ json.dump(doc, open(sys.argv[3], "w"))
 PY
 	"$SHIRUDO_BIN" attest challenge --evidence="$W/rsa.json" --trust-presented-ek \
 		--output="$W/challenge-rsa.json" >"$W/challenge-rsa.out" &&
-	credential=$(sed -n "s/^credential: //p" "$W/challenge-rsa.out") &&
+	credential=$(sed -n "s/^Credential: *//p" "$W/challenge-rsa.out") &&
 	"$SHIRUDO_BIN" attest --nonce=1314 --challenge="$W/challenge-rsa.json" \
 		--output="$W/evidence-rsa.json" &&
 	"$SHIRUDO_BIN" attest verify --evidence="$W/evidence-rsa.json" --nonce=1314 \

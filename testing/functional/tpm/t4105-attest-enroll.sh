@@ -72,7 +72,7 @@ EK=$(field "$W/ek.json" ek.name)
 "$SHIRUDO_BIN" attest challenge --evidence="$W/ek.json" --ak-name="$AK" \
 	--ek-name="$EK" --output="$W/challenge.json" >"$W/challenge.out" 2>&1 ||
 	test_skip_all "attest challenge makes no challenge"
-CREDENTIAL=$(sed -n 's/^credential: //p' "$W/challenge.out")
+CREDENTIAL=$(sed -n 's/^Credential: *//p' "$W/challenge.out")
 
 # Another authority's certificate for the service's address.
 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-384 -nodes \

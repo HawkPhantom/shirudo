@@ -147,6 +147,7 @@ enum challenge_opt {
 	CHALLENGE_TRUST_PRESENTED_EK,
 	CHALLENGE_REQUIRE_P384_EK,
 	CHALLENGE_OUTPUT,
+	CHALLENGE_JSON,
 };
 
 static const struct opt_spec challenge_opts[] = {
@@ -164,6 +165,8 @@ static const struct opt_spec challenge_opts[] = {
 		"refuse an endorsement key that is not on P-384" },
 	[CHALLENGE_OUTPUT] = { "--output", 'o', 0, "<path>",
 		"write the challenge there (0600), - for stdout" },
+	[CHALLENGE_JSON] = { "--json", 0, 0, NULL,
+		"print one JSON document" },
 };
 
 enum enroll_opt {
@@ -730,7 +733,18 @@ static const char *report_next_check(const char **pos, const char **text,
 	return NULL;
 }
 
-static int report_emit_json(const char *report, const char *verdict)
+/*
+ * The challenge attest challenge wrote, the path and the credential in
+ * hex, both NULL when a check failed.
+ */
+struct challenge_made {
+	const char	*path;
+	const char	*credential;
+};
+
+/* made is NULL for attest verify, which makes no challenge. */
+static int report_emit_json(const char *report, const char *verdict,
+			    const struct challenge_made *made)
 {
 	char *buf = xmalloc(ATTEST_REPORT_MAX * 2);
 	struct json_emit e = { .buf = buf, .cap = ATTEST_REPORT_MAX * 2 };
@@ -766,6 +780,13 @@ static int report_emit_json(const char *report, const char *verdict)
 		json_obj_close(&e);
 	}
 	json_arr_close(&e);
+	if (made && made->path) {
+		json_kv_string(&e, "challenge", made->path);
+		json_kv_string(&e, "credential", made->credential);
+	} else if (made) {
+		json_kv_null(&e, "challenge");
+		json_kv_null(&e, "credential");
+	}
 	json_obj_close(&e);
 	if (e.err) {
 		pr_err("%s: encode the JSON report: %s", attest_cmd,
@@ -1047,7 +1068,7 @@ static int cmd_attest_verify(int argc, const char **argv)
 		       input_name(evidence_path));
 		ret = 2;
 	} else if (json) {
-		ret = report_emit_json(report, err ? "fail" : "ok");
+		ret = report_emit_json(report, err ? "fail" : "ok", NULL);
 		if (!ret && err)
 			ret = 1;
 	} else {
@@ -1066,6 +1087,7 @@ out:
 static int cmd_attest_challenge(int argc, const char **argv)
 {
 	struct attest_challenge_policy pol = {};
+	struct challenge_made made = {};
 	__u8 credential[TPM_CREDENTIAL_LEN];
 	__u8 ak_name[TPM_NAME_LEN], ek_name[TPM_EK_NAME_LEN];
 	const char *evidence_path = NULL, *out_path = NULL;
@@ -1075,6 +1097,7 @@ static int cmd_attest_challenge(int argc, const char **argv)
 	size_t evidence_len = 0, len = 0, cap = 0;
 	int err, ret = EXIT_USAGE, opt;
 	struct opt_parser p;
+	bool json = false;
 
 	report = xmalloc(ATTEST_REPORT_MAX);
 	if (!report)
@@ -1115,6 +1138,9 @@ static int cmd_attest_challenge(int argc, const char **argv)
 		case CHALLENGE_OUTPUT:
 			out_path = p.value;
 			break;
+		case CHALLENGE_JSON:
+			json = true;
+			break;
 		case OPT_ARG:
 			opt_usage(&p, "unexpected argument '%s'", p.value);
 			goto out;
@@ -1129,6 +1155,10 @@ static int cmd_attest_challenge(int argc, const char **argv)
 		opt_usage(&p, "--evidence and --output are required");
 		goto out;
 	}
+	if (json && !strcmp(out_path, "-")) {
+		opt_usage(&p, "--json and --output=- both write to standard output");
+		goto out;
+	}
 	if (read_evidence(evidence_path, &evidence, &evidence_len))
 		goto out;
 	if (attest_enter(argc, argv)) {
@@ -1140,7 +1170,8 @@ static int cmd_attest_challenge(int argc, const char **argv)
 	err = attest_challenge_make(evidence, evidence_len, &pol,
 				    credential, &doc, &len, &cap, report,
 				    ATTEST_REPORT_MAX);
-	fputs(report, info);
+	if (!json)
+		fputs(report, info);
 	if (err == -EBADMSG) {
 		pr_err("attest challenge: %s is not a shirudo evidence document",
 		       input_name(evidence_path));
@@ -1153,7 +1184,10 @@ static int cmd_attest_challenge(int argc, const char **argv)
 		goto out;
 	}
 	if (err) {
-		fprintf(info, "%-22s FAIL\n", "Verdict:");
+		if (json)
+			report_emit_json(report, "fail", &made);
+		else
+			fprintf(info, "%-22s FAIL\n", "Verdict:");
 		ret = 1;
 		goto out;
 	}
@@ -1184,7 +1218,15 @@ static int cmd_attest_challenge(int argc, const char **argv)
 		}
 	}
 	hex_encode(credential, sizeof(credential), hex);
-	fprintf(info, "challenge: %s\ncredential: %s\n", out_path, hex);
+	if (json) {
+		made.path = out_path;
+		made.credential = hex;
+		ret = report_emit_json(report, "ok", &made);
+		goto out;
+	}
+	fprintf(info, "%-22s OK\n", "Verdict:");
+	fprintf(info, "%-22s %s\n", "Challenge:", out_path);
+	fprintf(info, "%-22s %s\n", "Credential:", hex);
 	ret = 0;
 out:
 	memzero_explicit(credential, sizeof(credential));

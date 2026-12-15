@@ -23,7 +23,7 @@ Usage
    shirudo attest challenge --evidence <evidence> -o <challenge>
                             (--ek-ca <bundle> | --ek-name <name> |
                              --trust-presented-ek)
-                            [--ak-name <name>] [--require-p384-ek]
+                            [--ak-name <name>] [--require-p384-ek] [--json]
 
 Every option takes its value after ``=`` or as the next argument, and
 ``-o`` is ``--output``.
@@ -56,10 +56,14 @@ to the target's endorsement key:
    Without any of the three, the check fails.
 #. It makes a random 32-byte credential, protects it for the endorsement
    key and the attestation key name, writes the challenge to ``--output``
-   with mode 0600 and prints ``challenge: <path>`` and
-   ``credential: <hex>``. With ``--output=-`` it writes the challenge to
-   standard output, and the report, ``challenge: -`` and the credential
-   to standard error.
+   with mode 0600 and prints ``Verdict: OK``, then the path under
+   ``Challenge:`` and the credential in hex under ``Credential:``. With
+   ``--output=-`` it writes the challenge to standard output, and the
+   report, with ``-`` for the path, to standard error. With ``--json``
+   it prints one JSON document in place of the report: ``schema`` (1),
+   ``verdict``, ``passed``, ``failed`` and ``checks``, as
+   :doc:`attest-verify` writes them, then ``challenge``, the path, and
+   ``credential``, both ``null`` when a check failed.
 
 Give the challenge to ``shirudo attest --challenge=<challenge>`` on the
 target. Its evidence then carries the recovered credential, and
@@ -99,6 +103,10 @@ Options
    * - ``--require-p384-ek``
      - none
      - Refuse an endorsement key that is not on P-384.
+   * - ``--json``
+     - none
+     - Print one JSON document. It takes standard output, so it does not
+       go with ``--output=-``.
 
 Exit status
 -----------
@@ -115,9 +123,9 @@ Exit status
      - A check failed (``Verdict: FAIL``), or the challenge could not be
        written.
    * - 2
-     - A usage error: ``--evidence`` or ``--output`` missing, an unknown
-       option, an option given twice, a value missing, empty or invalid,
-       or an argument. An unreadable evidence file, a file that is no
+     - A usage error: ``--evidence`` or ``--output`` missing, ``--json``
+       with ``--output=-``, an unknown option, an option given twice, a
+       value missing, empty or invalid, or an argument. An unreadable evidence file, a file that is no
        shirudo evidence document, or evidence that carries no
        endorsement key.
 
