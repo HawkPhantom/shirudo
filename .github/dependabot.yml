@@ -4,6 +4,7 @@ updates:
     directories:
       - "/"
       - "/.github/actions/lvh"
+      - "/.github/actions/kernel-obs"
     schedule:
       interval: "weekly"
     groups:
@@ -16,6 +17,14 @@ updates:
       interval: "weekly"
   - package-ecosystem: "docker"
     directory: "/testing/container"
+    schedule:
+      interval: "weekly"
+  - package-ecosystem: "docker"
+    directory: "/upatches/app-sandbox/demo"
+    schedule:
+      interval: "weekly"
+  - package-ecosystem: "bun"
+    directory: "/tools/xtop"
     schedule:
       interval: "weekly"
   - package-ecosystem: "pip"
