@@ -601,14 +601,15 @@ Package tree
      - ``tree_merge_check()``, ``tree_merge_take_operation()``
      - Up to two sources, or a count out of range, with tree IDs of one
        byte, endpoints of one byte after ``oci://`` and any cursor, and
-       0 to 3 operations with any ``from``; every operation the parser
+       0 to 3 operations, each an ``add`` or a ``delete``, with any
+       ``from``; every operation the parser
        hands over, into a publication of one
      - Keys accepted exactly with sources that are tree IDs of other
        trees, each once, with an ``oci://`` endpoint and a cursor that
        is 0 without a root and a manifest or above 0 with both, no copy
        in a tree without sources, and in a merged tree every operation
-       the copy of one that lies as far below its source's cursor as
-       later operations copy that source; an operation kept exactly at
+       the copy of one up to its source's cursor, or a ``delete`` that
+       copies none; an operation kept exactly at
        the publication's ``seq``, its ``from`` whole or absent
    * - ``bpm-tree-manifest``
      - ``bpm_tree_manifest()``, ``tree_manifest_canonical()``,
@@ -1932,6 +1933,41 @@ Package tree
        ``bpm-tree-state-pairs`` and ``bpm-tree-state-options`` for the
        node's match, each on short selectors; the match of a kernel
        option against the config by review
+   * - ``Shirudo.TreeUnion``, ``run_mark()`` of
+       :src:`tools/shirudo-build/tree-snapshot.c`
+     - ``min_equiv``: a node loads from the operations a snapshot keeps
+       the payload of each upatch that it loads from all of them;
+       ``min_idem``: a snapshot of those operations keeps each of them;
+       ``union_defined_iff``: any number of trees have a union exactly
+       when, of each upatch name, any two parts they keep are the same
+       or met by no node together, a part being the operations of a
+       tree between two cuts no node meets an operation on both sides
+       of;
+       ``union_on``, ``union_agree``: a node holds of a union the
+       payloads its sources give it, and two sources that give it a
+       upatch give it the same payload; ``union_perm``, ``union_comm``,
+       ``union_idem``, ``union_one``: the order of the sources and a
+       source named twice change neither whether the union is made nor
+       what it loads on a node, and the union of one tree loads what
+       the tree loads; ``union_congr``, ``union_min``: a source replaced
+       by a tree that loads the same on every node, or every source by
+       its snapshot, leaves what the union loads; ``parts_union``,
+       ``union_flat_defined``, ``union_flat``, ``union_assoc``: the
+       parts of a union are the parts of its sources, so a union named
+       as a source is refused or made, and loads, as its own sources
+       in its place; ``union_shared_part``, ``union_part_whole``: a
+       tree that holds one of two parts of another has a union with
+       it, and one that holds an add without the delete that takes it
+       from some nodes has none; ``refusal_needed``: two trees the
+       union refuses load another payload on a node when their order
+       changes
+     - A node as ``Shirudo.TreeOverlap`` takes one; an operation as its
+       ``op``, upatch name, ``payload_sha256`` and selector; any number
+       of trees. No C computes the union
+     - Review of ``minFrom`` against ``run_mark()``, whose test of an
+       add CBMC compares in ``bpm-tree-overlap-live``; the
+       ``tree_snapshot`` unit case that goes through every run of up to
+       four operations checks the same property of the C
 
 .. _lean-coverage-attestation:
 
