@@ -152,8 +152,9 @@ after a tab, and ``--list-cmds`` its subcommands, none where it has
 none. The bash completion reads both. ``upatch map
 --json=<path>`` takes its path after the equals sign only, as ``--json``
 alone prints the JSON. ``image build`` hands its arguments to
-``shirudo-gen-verity``, which takes each value as the next argument
-only. The same function has the same name on every command:
+``shirudo-gen-verity``, which takes them by these rules but names no
+close option after an unknown one. The same function has the same name
+on every command:
 a file to write is ``-o <path>`` or ``--output <path>``, a certificate
 file is ``--cert``, a signing key ``--key``, the directory that holds
 both ``--keys-dir``, a Beefile ``--file``, and ``--json`` prints the

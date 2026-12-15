@@ -439,8 +439,10 @@ Project layout
    * - :src:`systemd/`
      - Unit and timer templates for the target.
    * - :src:`completion/`
-     - The bash completion. Command names come from
-       ``shirudo --list-cmds``. Option lists are maintained by hand.
+     - The bash completion. It takes the commands from ``--list-cmds``
+       and the options from ``--list-opts``, and keeps by hand only what
+       a placeholder offers, the files a command takes and the options
+       of ``image build``.
    * - :src:`packaging/`
      - The tar, deb and rpm packaging.
    * - :src:`testing/`
