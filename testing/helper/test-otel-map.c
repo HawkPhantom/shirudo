@@ -35,7 +35,7 @@ struct fixture {
 	struct map_entry entry;
 	struct btf *btf;
 	__u32 key;
-	__u8 values[16];
+	__u8 values[32];
 };
 
 /* Build the smallest valid artifact carrying a decoder for offline tests. */
@@ -264,14 +264,22 @@ static int print_payload(bool metric, bool counter, bool with_location)
 	return ret != 0;
 }
 
-static int print_local_json(void)
+/* A wide value is 12 bytes on each CPU, a width no sum is formed for. */
+static int print_local_json(bool wide)
 {
 	struct fixture f;
 	struct json_emit e = {};
 	char buf[4096];
 
-	if (fixture_init(&f, BPF_MAP_TYPE_PERCPU_ARRAY, false, true))
+	if (fixture_init(&f, BPF_MAP_TYPE_PERCPU_ARRAY, false, !wide))
 		return 1;
+	if (wide) {
+		f.view.value_size = 12;
+		f.view.value_stride = 16;
+		memset(f.values, 0, sizeof(f.values));
+		f.values[0] = 5;
+		f.values[16] = 7;
+	}
 	e.buf = buf;
 	e.cap = sizeof(buf);
 	json_obj_open(&e);
@@ -690,7 +698,9 @@ int main(int argc, char **argv)
 	if (strcmp(argv[1], "counter") == 0)
 		return print_payload(true, true, true);
 	if (strcmp(argv[1], "local-json") == 0)
-		return print_local_json();
+		return print_local_json(false);
+	if (strcmp(argv[1], "local-json-wide") == 0)
+		return print_local_json(true);
 	if (strcmp(argv[1], "send-log") == 0 && argc == 4)
 		return send_log(argv[2], (__u32)strtoul(argv[3], NULL, 10),
 				false);

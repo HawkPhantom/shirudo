@@ -52,6 +52,16 @@ assert entry["sum"] == "12"
 '\''
 '
 
+test_expect_success 'local JSON writes a null sum for a value of another width' '
+	"$H" local-json-wide | python3 -c '\''
+import json,sys
+d=json.load(sys.stdin)
+entry=d["entries"][0]
+assert len(entry["values_per_cpu"]) == 2, entry
+assert entry["sum"] is None, entry
+'\''
+'
+
 test_expect_success 'structured OTLP log preserves aligned per-CPU values' '
 	"$H" log | python3 -c '\''
 import json,socket,sys

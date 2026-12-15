@@ -465,7 +465,8 @@ static void emit_log_map_data(struct json_emit *e,
 				xstrfree(one);
 			}
 			otlp_array_end(e);
-			otlp_kv_string(e, "sum", sum ?: "");
+			if (sum)
+				otlp_kv_string(e, "sum", sum);
 			xstrfree(sum);
 		} else {
 			char *value;

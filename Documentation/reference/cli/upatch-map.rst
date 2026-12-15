@@ -52,8 +52,9 @@ as read, in text or JSON alike:
   build`` compiles with ``-g``). The text gives the upatch, the map, its
   type, the CPUs of a per-CPU map, the maximum and the number of entries
   read, whether the read stopped early, the key and value types, then
-  each entry's ``Key`` and ``Value``. A per-CPU entry gives its ``Sum``
-  and each CPU whose value is not zero.
+  each entry's ``Key`` and ``Value``. A per-CPU entry gives its ``Sum``,
+  ``none`` for a value that is not 1, 2, 4 or 8 bytes wide, and each CPU
+  whose value is not zero.
 - When the upatch pins a serializer program for the map, ``map`` runs it
   and shows the pages it returns, in hex. Printed on standard output, the
   pages are the interval being collected, which stays for the export

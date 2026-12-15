@@ -148,6 +148,11 @@ char *upatch_map_format_cell(const struct map_view *v,
 			     __u32 type_id, const void *value,
 			     __u32 value_size,
 			     const char *btf_type);
+/*
+ * The sum over every CPU of a per-CPU value 1, 2, 4 or 8 bytes wide, as a
+ * decimal string to free; NULL for a value of another width, or without
+ * memory.
+ */
 char *upatch_map_format_percpu_sum(const struct map_view *v,
 				   const void *values_per_cpu,
 				   const char *btf_type);

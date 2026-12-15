@@ -89,7 +89,9 @@ Undecoded body
        ``values_per_cpu`` and ``sum``, formatted from BTF. Each is a
        string, as the text shows it, so a 64-bit integer keeps every
        digit a JSON number would round away; read an integer with base
-       0, as it can be decimal or ``0x`` hexadecimal.
+       0, as it can be decimal or ``0x`` hexadecimal. A value that is
+       not 1, 2, 4 or 8 bytes wide has no sum: ``sum`` is ``null`` in a
+       JSON line and left out of an OTLP body.
 
 Map metrics
 -----------

@@ -682,12 +682,17 @@ static char *format_value(const void *value, __u32 value_size,
 	}
 }
 
+static bool percpu_summable(const struct map_view *v)
+{
+	return v->value_size == 1 || v->value_size == 2 ||
+	       v->value_size == 4 || v->value_size == 8;
+}
+
 char *upatch_map_format_percpu_sum(const struct map_view *v,
 				   const void *values_per_cpu,
 				   const char *btf_type)
 {
-	if (v->value_size == 1 || v->value_size == 2 ||
-	    v->value_size == 4 || v->value_size == 8) {
+	if (percpu_summable(v)) {
 		__u32 bits = 8 * v->value_size, i;
 		const struct btf_type *t = NULL;
 		bool is_signed = false;
@@ -718,7 +723,7 @@ char *upatch_map_format_percpu_sum(const struct map_view *v,
 		return is_signed ? xasprintf("%lld", (__s64)sum) :
 				   xasprintf("%llu", sum);
 	}
-	return xstrdup("(unsupported width)");
+	return NULL;
 }
 
 static int open_map_pin(const char *upatch, const char *map_name,
@@ -1511,7 +1516,8 @@ static void print_percpu_value(const struct map_view *v, const void *values)
 						 v->btf_value_type);
 	char label[32];
 
-	printf("  %-22s %s\n", "Sum:", sum ? sum : "?");
+	printf("  %-22s %s\n", "Sum:",
+	       sum ? sum : percpu_summable(v) ? "?" : "none");
 	xstrfree(sum);
 	for (j = 0; j < v->n_cpus; j++) {
 		const __u8 *p = (const __u8 *)values + (size_t)j * stride;
@@ -1921,8 +1927,10 @@ void upatch_maps_emit_json_fields(struct json_emit *e,
 				xstrfree(one);
 			}
 			json_arr_close(e);
-			json_kv_string(e, "sum",
-				       sum_s ? sum_s : "");
+			if (sum_s)
+				json_kv_string(e, "sum", sum_s);
+			else
+				json_kv_null(e, "sum");
 			xstrfree(sum_s);
 		} else {
 			char *val_s;

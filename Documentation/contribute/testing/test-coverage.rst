@@ -1138,7 +1138,8 @@ signed config image.
    * - Test
      - Covers
    * - ``t8001-otel-map``
-     - OTLP mapping, retries, S3 uploads, the insecure override
+     - OTLP mapping, retries, S3 uploads, the insecure override, the
+       per-CPU sum in a JSON line
    * - ``t8002-map-export-config``
      - Map export and enroll settings
    * - ``t8003-systemd-map-export``
