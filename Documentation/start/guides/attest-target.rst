@@ -191,7 +191,7 @@ Verify the enrollment
         NOTE  event after boot: upatch_load basic
         NOTE  event after boot: upatch_unload basic
       ...
-      verdict: ok
+      Verdict:               OK
 
    The credential proves that the attestation key sits in the same TPM
    as the endorsement key. ``--cert`` gives every certificate the target
@@ -279,7 +279,7 @@ Verify evidence
 
 3. Verify it with the pinned key and the predicted register:
 
-   .. guide-check: match ^verdict: ok$
+   .. guide-check: match ^Verdict:\s+OK$
 
    .. code-block:: console
 
@@ -293,15 +293,15 @@ Verify evidence
         NOTE  event after boot: upatch_load basic
         NOTE  event after boot: upatch_unload basic
       ...
-      verdict: ok
+      Verdict:               OK
 
    ``<register-after-events>`` is the last value of the prediction.
 
 ``attest verify`` requires only ``--evidence`` and ``--nonce``. Without
 ``--ak-name`` its report notes ``attestation key not pinned``. Without a state expectation it checks no state at all, yet
-still reports ``verdict: ok``:
+still reports ``Verdict: OK``:
 
-.. guide-check: match ^verdict: ok$
+.. guide-check: match ^Verdict:\s+OK$
 
 .. code-block:: console
 
@@ -311,7 +311,7 @@ still reports ``verdict: ok``:
      NOTE  no expected state given; the register value is 52764aa4e68b762c7e5bbacf1261bd3242b44a0b66876f34c89c5b8d57da7177
      NOTE  event after boot: upatch_load basic
    ...
-   verdict: ok
+   Verdict:               OK
 
 That verdict says only that the pinned TPM signed some state. Always give
 ``--ak-name`` and a state expectation: ``--expect-chain``, or ``--cert``

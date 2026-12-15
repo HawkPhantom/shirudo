@@ -129,7 +129,7 @@ Pre-flight checks
 The checklist prints a check as ``OK``, ``FAIL`` with its reason, or
 ``NOTE`` when it could not run because an earlier one failed, such as
 the certificate checks without a readable certificate, and ends with
-``verdict: ok`` or ``verdict: fail``. It names each check by what
+``Verdict: OK`` or ``Verdict: FAIL``. It names each check by what
 passing means, "the BPF LSM is active"; ``--json`` by the name in the
 table.
 
@@ -214,7 +214,7 @@ Run the pre-flight checks on a target:
      OK    the kernel has keyrings and a .bpf keyring
      OK    the embedded enforcement objects are present
      OK    a TPM 2.0 answers: TCTI from the config: device:/dev/tpmrm0
-   verdict: ok
+   Verdict:               OK
 
 Related
 -------

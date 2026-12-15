@@ -371,7 +371,7 @@ ek_b=$(node_builder_name b ek)
 	--nonce="$(cat "$W/nonce")" --ak-name="$ak_b" --ek-name="$ek_b" \
 	--require-p384-ek \
 	--allow-runtime-events --require-initrd >"$W/node-b-verify.out" 2>&1 &&
-	grep -qx 'verdict: ok' "$W/node-b-verify.out" || {
+	grep -qx 'Verdict: *OK' "$W/node-b-verify.out" || {
 	cat "$W/node-b-verify.out" >&2
 	die "the evidence of node B does not verify against its builder's names"
 }

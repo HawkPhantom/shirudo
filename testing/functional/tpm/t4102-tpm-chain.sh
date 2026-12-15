@@ -109,7 +109,7 @@ test_expect_success 'the installed binary emits evidence that verifies against t
 	"$SHIRUDO_BIN" attest verify --evidence="$W/evidence.json" --nonce="$NONCE" \
 		--ak-name="$AK" --ek-name="$EK" --expect-chain="$CHAIN" \
 		--strict-anchor >"$W/report" &&
-	grep -qx "verdict: ok" "$W/report" &&
+	grep -qx "Verdict: *OK" "$W/report" &&
 	grep -q "^  OK    register: public area is bound to PCRs 9 and 11" "$W/report"
 '
 
@@ -221,7 +221,7 @@ test_expect_success 'the production target activates an ECC endorsement-key chal
 	"$SHIRUDO_BIN" attest verify --evidence="$W/evidence-credential.json" --nonce=1112 \
 		--ak-name="$AK" --ek-name="$EK" --allow-runtime-events \
 		--expect-credential="$credential" >"$W/credential.report" &&
-	grep -qx "verdict: ok" "$W/credential.report"
+	grep -qx "Verdict: *OK" "$W/credential.report"
 '
 
 test_expect_success 'wrong credentials, corrupted blobs and foreign challenges are rejected' '
@@ -266,7 +266,7 @@ test_expect_success 'a challenge goes through a pipe into attest, its evidence i
 	tee "$W/evidence-pipe.json" |
 	"$SHIRUDO_BIN" attest verify --evidence=- --nonce=1113 --ak-name="$AK" \
 		--ek-name="$EK" --allow-runtime-events >"$W/pipe-verify.report" &&
-	grep -qx "verdict: ok" "$W/pipe-verify.report" &&
+	grep -qx "Verdict: *OK" "$W/pipe-verify.report" &&
 	grep -qx "challenge: -" "$W/pipe.report" &&
 	credential=$(sed -n "s/^credential: //p" "$W/pipe.report") &&
 	[ "${#credential}" = 64 ] &&
@@ -274,7 +274,7 @@ test_expect_success 'a challenge goes through a pipe into attest, its evidence i
 		--nonce=1113 --ak-name="$AK" --ek-name="$EK" \
 		--allow-runtime-events --expect-credential="$credential" \
 		>"$W/pipe-credential.report" &&
-	grep -qx "verdict: ok" "$W/pipe-credential.report"
+	grep -qx "Verdict: *OK" "$W/pipe-credential.report"
 '
 
 test_expect_success 'attest challenge --output=- writes the challenge alone to stdout' '
@@ -326,7 +326,7 @@ PY
 	"$SHIRUDO_BIN" attest verify --evidence="$W/evidence-ek.json" --nonce=1314 \
 		--ak-name="$AK" --allow-runtime-events --expect-credential="$credential" \
 		>"$W/ek.report" &&
-	grep -qx "verdict: ok" "$W/ek.report"
+	grep -qx "Verdict: *OK" "$W/ek.report"
 '
 
 test_expect_success 'an RSA endorsement key activates the challenge through the production target' '
@@ -350,7 +350,7 @@ PY
 	"$SHIRUDO_BIN" attest verify --evidence="$W/evidence-rsa.json" --nonce=1314 \
 		--ak-name="$AK" --allow-runtime-events --expect-credential="$credential" \
 		>"$W/rsa.report" &&
-	grep -qx "verdict: ok" "$W/rsa.report"
+	grep -qx "Verdict: *OK" "$W/rsa.report"
 '
 
 test_expect_success 'a non-endorsement public key cannot establish endorsement trust' '

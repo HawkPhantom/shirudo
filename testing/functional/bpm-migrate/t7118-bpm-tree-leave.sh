@@ -196,7 +196,7 @@ print(json.load(open(sys.argv[1]))[\"ak\"][\"name\"])" "$WORK/evidence.json") &&
 	"$SHIRUDO_BIN" attest verify --evidence="$WORK/evidence.json" \
 		--nonce="$NONCE" --ak-name="$ak" \
 		--allow-runtime-events >"$WORK/report" &&
-	grep -qx "verdict: ok" "$WORK/report" &&
+	grep -qx "Verdict: *OK" "$WORK/report" &&
 	grep -q "tree shirudo-test-tree at seq 3" "$WORK/report"
 '
 

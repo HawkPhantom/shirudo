@@ -216,7 +216,7 @@ It changes no persistent or enforcement state:
      OK    the kernel has keyrings and a .bpf keyring
      OK    the embedded enforcement objects are present
      OK    a TPM 2.0 answers: TCTI from the config: device:/dev/tpmrm0
-   verdict: ok
+   Verdict:               OK
 
 :doc:`/reference/cli/init` describes each check.
 

@@ -163,7 +163,7 @@ Read the result
    * - Result
      - Meaning
      - Next
-   * - ``verdict: ok``
+   * - ``Verdict: OK``
      - The TPM certifies a register that your records explain. For a
        ``chain_drift`` refusal, the value the command expected was out of
        date.

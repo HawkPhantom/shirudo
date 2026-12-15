@@ -142,7 +142,7 @@ test_expect_success 'evidence verifies against the pinned key, the binding and t
 		--expect-chain="$value" --strict-anchor --require-initrd \
 		--expect-bind-pcr=9=$Z --expect-bind-pcr=11=$PHASE \
 		>"$WORK/report" &&
-	grep -qx "verdict: ok" "$WORK/report" &&
+	grep -qx "Verdict: *OK" "$WORK/report" &&
 	grep -q "^  OK    register: public area is bound to PCRs 9 and 11" "$WORK/report" &&
 	grep -q "^  OK    binding: PCR 11 held the expected value" "$WORK/report" &&
 	grep -q "^  OK    binding: made while the initrd ran" "$WORK/report" &&
@@ -161,7 +161,7 @@ test_expect_success 'verify passes an endorsement key on P-384, with --require-p
 		--require-p384-ek >"$WORK/report-required" &&
 	grep -qx "  OK    endorsement key: on P-384" "$WORK/report-required" &&
 	! grep -q "not on P-384" "$WORK/report-required" &&
-	grep -qx "verdict: ok" "$WORK/report-required"
+	grep -qx "Verdict: *OK" "$WORK/report-required"
 '
 
 test_expect_success 'verify computes the state from cert and set, flags runtime events' '
@@ -174,7 +174,7 @@ test_expect_success 'verify computes the state from cert and set, flags runtime 
 	grep -q "^  FAIL  state: 1 event after boot" "$WORK/report3" &&
 	$S attest verify --evidence="$WORK/evidence.json" --nonce=$nonce \
 		--ak-name="$(cat "$WORK/ak")" --cert="$WORK/keys/cert.der" \
-		--allow-runtime-events | grep -qx "verdict: ok"
+		--allow-runtime-events | grep -qx "Verdict: *OK"
 '
 
 test_expect_success 'predict reproduces the register after the load' '
@@ -257,7 +257,7 @@ test_expect_success 'a tree operation records its digest as the target writes it
 	$S attest verify --evidence="$WORK/evidence-tree.json" --nonce=$nonce \
 		--ak-name="$(cat "$WORK/ak")" --cert="$WORK/keys/cert.der" \
 		--allow-runtime-events >"$WORK/report-tree" &&
-	grep -qx "verdict: ok" "$WORK/report-tree" &&
+	grep -qx "Verdict: *OK" "$WORK/report-tree" &&
 	grep -q "^  OK    eventlog: 3 records replay to the certified value" "$WORK/report-tree" &&
 	! grep -q "does not derive" "$WORK/report-tree"
 '
@@ -296,7 +296,7 @@ test_expect_success 'a challenge made from the evidence activates on the target'
 		--ak-name="$(cat "$WORK/ak")" --cert="$WORK/keys/cert.der" \
 		--allow-runtime-events \
 		--expect-credential="$(cat "$WORK/credential")" >"$WORK/report-cred" &&
-	grep -qx "verdict: ok" "$WORK/report-cred" &&
+	grep -qx "Verdict: *OK" "$WORK/report-cred" &&
 	grep -q "^  OK    attestation key: activated the credential" "$WORK/report-cred" &&
 	grep -q "^  OK    endorsement key: TCG high-range P-384 template" "$WORK/report-cred"
 '
@@ -371,7 +371,7 @@ test_expect_success 'verify notes an endorsement key that is not on P-384, and f
 		--expect-bind-pcr=9=$Z --expect-bind-pcr=11=$PHASE \
 		>"$WORK/report-rsa" &&
 	grep -qx "  NOTE  endorsement key: on RSA-2048, not on P-384 (--require-p384-ek)" "$WORK/report-rsa" &&
-	grep -qx "verdict: ok" "$WORK/report-rsa" &&
+	grep -qx "Verdict: *OK" "$WORK/report-rsa" &&
 	! $S attest verify --evidence="$WORK/evidence-rsa.json" --nonce=$nonce \
 		--ak-name="$(cat "$WORK/ak")" --ek-name="$ek" \
 		--expect-chain="$value" --strict-anchor --require-initrd \
@@ -379,7 +379,7 @@ test_expect_success 'verify notes an endorsement key that is not on P-384, and f
 		--require-p384-ek >"$WORK/report-rsa-required" &&
 	grep -qx "  FAIL  endorsement key: on RSA-2048, not on P-384" "$WORK/report-rsa-required" &&
 	[ "$(grep -c "^  FAIL" "$WORK/report-rsa-required")" = 1 ] &&
-	grep -qx "verdict: fail" "$WORK/report-rsa-required"
+	grep -qx "Verdict: *FAIL" "$WORK/report-rsa-required"
 '
 
 test_expect_success 'a challenge notes an endorsement key that is not on P-384, and refuses it on request' '
@@ -390,7 +390,7 @@ test_expect_success 'a challenge notes an endorsement key that is not on P-384, 
 		--require-p384-ek --output="$WORK/challenge-required.json" \
 		>"$WORK/required.out" &&
 	grep -qx "  FAIL  endorsement key: on RSA-2048, not on P-384" "$WORK/required.out" &&
-	grep -qx "verdict: fail" "$WORK/required.out" &&
+	grep -qx "Verdict: *FAIL" "$WORK/required.out" &&
 	[ ! -e "$WORK/challenge-required.json" ]
 '
 
@@ -426,7 +426,7 @@ PY
 	! $S attest challenge --evidence="$WORK/fake-ek.json" --trust-presented-ek \
 		--output="$WORK/challenge-fake.json" >"$WORK/fake.out" &&
 	grep -q "^  FAIL  endorsement key: TCG high-range P-384 template" "$WORK/fake.out" &&
-	grep -qx "verdict: fail" "$WORK/fake.out" &&
+	grep -qx "Verdict: *FAIL" "$WORK/fake.out" &&
 	[ ! -e "$WORK/challenge-fake.json" ] &&
 	! $S attest challenge --evidence="$WORK/ecc-ek.json" --trust-presented-ek \
 		--output="$WORK/challenge-fake.json" >/dev/null 2>"$WORK/ecc.err" &&
@@ -478,7 +478,7 @@ test_expect_success 'a late binding is told apart by the phase value and the ini
 	$S attest verify --evidence="$WORK/evidence2.json" --nonce=$nonce \
 		--ak-name="$(cat "$WORK/ak")" --cert="$WORK/keys/cert.der" \
 		--strict-anchor >"$WORK/report6" &&
-	grep -qx "verdict: ok" "$WORK/report6" &&
+	grep -qx "Verdict: *OK" "$WORK/report6" &&
 	grep -q "^  NOTE  binding: made in the root file system" "$WORK/report6" &&
 	grep -q "^  OK    eventlog: one init record for this TPM reset (2 this boot)" "$WORK/report6" &&
 	grep -q "^  OK    register: init record is of the TPM" "$WORK/report6" &&

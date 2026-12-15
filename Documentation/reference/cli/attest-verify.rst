@@ -40,7 +40,7 @@ Description
 -----------
 
 ``verify`` prints one line per check, ``OK`` or ``FAIL``, and one per
-note, ``NOTE``, followed by ``verdict: ok`` or ``verdict: fail``. It
+note, ``NOTE``, followed by ``Verdict: OK`` or ``Verdict: FAIL``. It
 checks:
 
 - the request nonce in the opening certifications, the opening signatures
@@ -71,7 +71,7 @@ checks:
 Without ``--ak-name``, the report notes that the key is not pinned, and
 a document from any TPM passes the key checks. Without ``--cert`` or
 ``--expect-chain``, it compares no state and prints the register value as
-a note. A ``verdict: ok`` then says only that the document is consistent
+a note. A ``Verdict: OK`` then says only that the document is consistent
 in itself. Pin the keys at enrollment (:doc:`attest-challenge`) and always
 give the expected state.
 
@@ -172,9 +172,9 @@ Exit status
    * - Status
      - Meaning
    * - 0
-     - ``verdict: ok``.
+     - ``Verdict: OK``.
    * - 1
-     - ``verdict: fail``.
+     - ``Verdict: FAIL``.
    * - 2
      - A usage error: an unknown option, an option given twice, the same
        PCR twice to ``--expect-pcr`` or ``--expect-bind-pcr``, a value
@@ -224,7 +224,7 @@ attestation key pinned:
      OK    anchor: PCR 9 equals the recorded value extended by the anchor
      OK    state: register equals the expected value
      NOTE  event after boot: upatch_load basic
-   verdict: ok
+   Verdict:               OK
 
 ``$NONCE`` holds the nonce given to ``shirudo attest``, ``<ak-name>`` the
 name pinned at enrollment and ``<register>`` the
@@ -252,7 +252,7 @@ after boot:
      FAIL  state: 2 events after boot change the register
      NOTE  event after boot: upatch_load shirudo-test-basic
      NOTE  event after boot: upatch_unload shirudo-test-basic
-   verdict: fail
+   Verdict:               FAIL
 
 The first ``FAIL`` line says that the target enrolls a certificate set
 other than the one given: that target enrolls two certificates and the

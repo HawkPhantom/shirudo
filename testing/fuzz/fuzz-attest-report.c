@@ -65,9 +65,9 @@ static void text_verdict(const char *s, size_t len, struct verdict *v)
 		n = (size_t)(nl - line);
 		if (line_is_check(line, n))
 			v->checks++;
-		else if (span_equals(line, n, "verdict: ok"))
+		else if (span_equals(line, n, "Verdict:               OK"))
 			v->verdict = "ok";
-		else if (span_equals(line, n, "verdict: fail"))
+		else if (span_equals(line, n, "Verdict:               FAIL"))
 			v->verdict = "fail";
 	}
 }

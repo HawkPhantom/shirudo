@@ -454,7 +454,7 @@ Run the checks as root on a target:
      OK    the kernel has keyrings and a .bpf keyring
      OK    the embedded enforcement objects are present
      OK    a TPM 2.0 answers: TCTI from the config: device:/dev/tpmrm0
-   verdict: ok
+   Verdict:               OK
 
 A failed check prints ``FAIL`` and its reason, and the command exits 1
 after ``init: pre-flight failed, <failed> of <total> checks``.

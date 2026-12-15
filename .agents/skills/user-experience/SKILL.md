@@ -67,14 +67,17 @@ printf("  %-22s %u bytes\n", "Length:", len);        /* in a section */
   upper case, the text at column 8. `say()` and `note()` in
   `util/attest.c` write them for `attest verify` and `attest challenge`,
   `print_preflight()` in `builtin-init.c` for `init --check-only`. The
-  last line is `verdict: ok` or `verdict: fail`.
+  last line is the label `Verdict:` with `OK` or `FAIL`, in capitals
+  as the marks above it.
 - `status` folds a section whose condition is OK unless `--show-full` is
   given, and its last line names every section it folded. A section
   that is long and usually healthy folds the same way.
 - Values are lower case words (`yes`, `no`, `load`, `unload`, `bpf`),
   digests full lower-case hex; a table column may cut a digest to 16
-  digits and `..`. Condition statuses (`OK`, `WARN`, `ALERT`) and the
-  checklist marks are the upper-case exceptions, in text and JSON alike.
+  digits and `..`. Condition statuses (`OK`, `WARN`, `ALERT`) are the
+  upper-case exception in text and JSON alike, and the checklist marks
+  and verdict in text alone: their JSON values are `ok`, `fail` and
+  `note`.
 - shirudo and upatch stay lower case in output as in prose, at the start
   of a line too, and so does any name the command prints. Text that comes
   from outside, a name from a file or a registry's error body, goes out

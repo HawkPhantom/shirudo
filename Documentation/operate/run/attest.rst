@@ -241,7 +241,7 @@ nonce, and a challenge in between.
 
    The report must contain
    ``OK    attestation key: activated the credential made for it under the endorsement key``
-   and end with ``verdict: ok``.
+   and end with ``Verdict: OK``.
 
 7. Record ``<ak-name>`` and ``<ek-name>`` for this target in your
    inventory. Every later verification pins them.
@@ -552,7 +552,7 @@ Verify evidence
    you activated. ``<config-pcr>`` is ``config.pcr`` of the runtime
    bootstrap file.
 
-3. Check the exit status: 0 for ``verdict: ok``, 1 for ``verdict: fail``
+3. Check the exit status: 0 for ``Verdict: OK``, 1 for ``Verdict: FAIL``
    and 2 for a usage error or a file that is not an evidence document.
 
 The report prints one line per check, ``OK`` or ``FAIL``, and ``NOTE``
@@ -599,7 +599,7 @@ verified with ``--ak-name`` and ``--expect-chain`` only:
      OK    anchor: PCR 9 equals the recorded value extended by the anchor
      OK    state: register equals the expected value
      NOTE  event after boot: upatch_load basic
-   verdict: ok
+   Verdict:               OK
 
 Read it in groups:
 
@@ -635,7 +635,7 @@ A wrong or stale nonce fails the first check, and the verdict follows:
      FAIL  nonce matches the request
      OK    attestation key: restricted, fixed to this TPM
    ...
-   verdict: fail
+   Verdict:               FAIL
 
 A target whose state differs from your records fails the state lines.
 This report is from a second test target. The verifier expected the boot
@@ -656,7 +656,7 @@ set only, but a load and an unload happened after boot:
      FAIL  state: 2 events after boot change the register
      NOTE  event after boot: upatch_load shirudo-test-basic
      NOTE  event after boot: upatch_unload shirudo-test-basic
-   verdict: fail
+   Verdict:               FAIL
 
 The init event line fails too, because that target enrolled two
 certificates and the verifier passed one. A failed state check does not
@@ -681,7 +681,7 @@ evidence and the nonce:
      NOTE  no expected state given; the register value is e57e1428ab398e758b63f8eda52bac87b5d85c1368c2d8d786ed446448e46239
      NOTE  event after boot: upatch_load shirudo-test-basic
      NOTE  event after boot: upatch_unload shirudo-test-basic
-   verdict: ok
+   Verdict:               OK
 
 The verdict is ``ok`` and the exit status 0, but the run proves only
 that some TPM signed a consistent document for this nonce. A consistent

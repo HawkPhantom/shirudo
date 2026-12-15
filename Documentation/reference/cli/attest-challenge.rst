@@ -112,7 +112,7 @@ Exit status
    * - 0
      - The challenge was written.
    * - 1
-     - A check failed (``verdict: fail``), or the challenge could not be
+     - A check failed (``Verdict: FAIL``), or the challenge could not be
        written.
    * - 2
      - A usage error: ``--evidence`` or ``--output`` missing, an unknown

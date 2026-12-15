@@ -598,7 +598,7 @@ Meaning
         OK    the kernel has keyrings and a .bpf keyring
         OK    the embedded enforcement objects are present
         OK    a TPM 2.0 answers: TCTI from the config: device:/dev/tpmrm0
-      verdict: ok
+      Verdict:               OK
 
 Causes
    The check names the requirement that is missing: the authenticated

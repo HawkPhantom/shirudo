@@ -82,7 +82,7 @@ static void print_preflight(const struct preflight_result *r)
 		       mark[!c->ok ? 1 : c->skipped ? 2 : 0], c->text,
 		       c->detail[0] ? ": " : "", c->detail);
 	}
-	printf("verdict: %s\n", r->n_failed ? "fail" : "ok");
+	printf("%-22s %s\n", "Verdict:", r->n_failed ? "FAIL" : "OK");
 }
 
 static int print_preflight_json(const struct preflight_result *r)

@@ -546,7 +546,7 @@ nothing but the evidence, your certificates and your artifacts.
 
 5. Verify the evidence against the prediction:
 
-   .. guide-check: match ^verdict: ok$
+   .. guide-check: match ^Verdict:\s+OK$
 
    .. code-block:: console
 
@@ -587,13 +587,13 @@ nothing but the evidence, your certificates and your artifacts.
         OK    anchor: PCR 9 equals the recorded value extended by the anchor
         OK    state: register equals the expected value
         NOTE  event after boot: upatch_load basic
-      verdict: ok
+      Verdict:               OK
 
    ``<register-after-events>`` is the last line of the prediction. The
    checks prove that the target's TPM signed the evidence for your nonce,
    that the eventlog replays to the register value the TPM certified, and
    that this value is the one you predicted. The command exits with 0 on
-   ``verdict: ok`` and with 1 on ``verdict: fail``. The notes name checks
+   ``Verdict: OK`` and with 1 on ``Verdict: FAIL``. The notes name checks
    this page leaves out, such as the approved config image.
    :doc:`/operate/run/attest` covers them.
 

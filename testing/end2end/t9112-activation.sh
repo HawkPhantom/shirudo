@@ -116,7 +116,7 @@ test_expect_success 'the answer carries the credential made for the edge node'\'
 	grep -qx "  OK    endorsement key: on P-384" "$W/verify.out" &&
 	grep -qx "  OK    attestation key: activated the credential made for it under the endorsement key" \
 		"$W/verify.out" &&
-	grep -qx "verdict: ok" "$W/verify.out" &&
+	grep -qx "Verdict: *OK" "$W/verify.out" &&
 	! "$S" attest verify --evidence="$W/answer.json" --nonce="$(cat "$W/nonce-2")" \
 		--ak-name="$(cat "$W/ak")" --ek-name="$(cat "$W/ek")" \
 		--expect-credential="$(printf "%064d" 0)" >"$W/verify-wrong.out"

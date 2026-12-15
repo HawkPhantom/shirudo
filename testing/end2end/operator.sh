@@ -163,7 +163,7 @@ verify() {
 		cat "$W/verify.out" >&2
 		die "the evidence does not verify"
 	}
-	grep -qx 'verdict: ok' "$W/verify.out" || die "the evidence does not verify"
+	grep -qx 'Verdict: *OK' "$W/verify.out" || die "the evidence does not verify"
 	say "the target loaded what was published"
 	# The records replay to the register the TPM certified, so the last load
 	# and tree operation they name are the target's.

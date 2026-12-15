@@ -251,7 +251,7 @@ What attestation does not prove
 - ``shirudo attest verify`` passes weaker checks than the ones above when
   the operator omits options. Without ``--ak-name`` it only warns that the
   signer is not pinned. Without ``--cert`` or ``--expect-chain`` it checks
-  no expected state, and ``verdict: ok`` then means that the evidence is
+  no expected state, and ``Verdict: OK`` then means that the evidence is
   consistent with itself. ``--allow-runtime-events`` accepts any events
   after boot that replay. ``--require-initrd`` reads the target's own
   record, and pinning PCR 11 with ``--expect-bind-pcr`` is what shows that

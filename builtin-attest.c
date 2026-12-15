@@ -1028,7 +1028,7 @@ static int cmd_attest_verify(int argc, const char **argv)
 			ret = 1;
 	} else {
 		fputs(report, stdout);
-		printf("verdict: %s\n", err ? "fail" : "ok");
+		printf("%-22s %s\n", "Verdict:", err ? "FAIL" : "OK");
 		ret = err ? 1 : 0;
 	}
 out:
@@ -1129,7 +1129,7 @@ static int cmd_attest_challenge(int argc, const char **argv)
 		goto out;
 	}
 	if (err) {
-		fprintf(info, "verdict: fail\n");
+		fprintf(info, "%-22s FAIL\n", "Verdict:");
 		ret = 1;
 		goto out;
 	}
