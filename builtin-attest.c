@@ -70,7 +70,7 @@ static const struct opt_spec evidence_opts[] = {
 	[EVIDENCE_CHALLENGE] = { "--challenge", 0, 0, "<path>",
 		"a challenge from the verifier to activate while attesting, - for stdin" },
 	[EVIDENCE_OUTPUT] = { "--output", 'o', 0, "<path>",
-		"write the evidence there (0600) instead of stdout" },
+		"write the evidence there (0600) instead of stdout, - for stdout" },
 };
 
 enum verify_opt {
@@ -1277,7 +1277,7 @@ static int cmd_attest_evidence(int argc, const char **argv)
 		pr_err("attest: evidence failed: %s", strerror(-ret));
 		return 1;
 	}
-	if (out_path) {
+	if (out_path && strcmp(out_path, "-")) {
 		struct seal_output out;
 
 		ret = seal_output_create(&out, out_path, 0600);
@@ -1290,7 +1290,8 @@ static int cmd_attest_evidence(int argc, const char **argv)
 				       strerror(-ret));
 		}
 	} else if (fwrite(doc, 1, len, stdout) != len ||
-		   fputc('\n', stdout) == EOF) {
+		   fputc('\n', stdout) == EOF || fflush(stdout)) {
+		pr_err("attest: write standard output: %s", strerror(errno));
 		ret = -EIO;
 	}
 	xfree(doc, cap);

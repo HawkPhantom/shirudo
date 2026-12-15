@@ -152,10 +152,10 @@ Options
        reads it from standard input, before ``attest`` waits for the
        config operation lock, so another shirudo command can write it.
    * - ``--output``, ``-o``
-     - ``<path>``
+     - ``<path>``, or ``-``
      - standard output
-     - Write the evidence to ``<path>`` with mode 0600. A path in sealed
-       state is refused.
+     - Write the evidence to ``<path>`` with mode 0600; ``-`` writes it to
+       standard output. A path in sealed state is refused.
 
 Exit status
 -----------

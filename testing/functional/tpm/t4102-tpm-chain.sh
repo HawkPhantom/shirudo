@@ -113,6 +113,13 @@ test_expect_success 'the installed binary emits evidence that verifies against t
 	grep -q "^  OK    register: public area is bound to PCRs 9 and 11" "$W/report"
 '
 
+test_expect_success '--output=- writes the evidence to standard output' '
+	(cd "$W" && "$SHIRUDO_BIN" attest --nonce="$NONCE" -o - >stdout.json) &&
+	[ ! -e "$W/-" ] &&
+	python3 -c "import json, sys; d = json.load(open(sys.argv[1])); assert d[\"kind\"] == \"shirudo-attestation\", d" \
+		"$W/stdout.json"
+'
+
 AK=$(evidence_field ak.name) || exit 1
 EK=$(evidence_field ek.name) || exit 1
 CHAIN=$(tpm_chain chain) || exit 1

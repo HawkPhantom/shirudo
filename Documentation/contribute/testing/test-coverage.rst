@@ -500,8 +500,9 @@ signed config image.
        under ``/run``, as ``ip netns add`` does, gets the kernel's
        ``EINVAL`` and no ``BpffsMount`` count
    * - ``t4102-tpm-chain``
-     - Replay, measured load and unload, evidence from the VM's TPM,
-       challenges with P-384 and RSA endorsement keys, the refusal of
+     - Replay, measured load and unload, evidence from the VM's TPM, to
+       a file and with ``--output=-`` to standard output, challenges
+       with P-384 and RSA endorsement keys, the refusal of
        one made for another endorsement key, a challenge piped from
        ``attest challenge --output=-`` into ``attest --challenge=-`` and
        its evidence on into ``attest verify --evidence=-`` in one pipeline,
