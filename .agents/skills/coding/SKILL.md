@@ -60,6 +60,11 @@ when and where to split a function, how to shape interfaces, resources
 and errors, data and types, strings from outside, state that changes
 under you, warnings and dead code, hot paths and refactors.
 
+Before adding or changing an external library or its version source,
+check `.github/dependabot.yml` and the supported dependency manifests in
+the tree. Add any uncovered manifest directory to Dependabot, or record
+why the dependency source needs a different update path.
+
 ## Use util/, and grow it
 
 Write common code once, in `util/`, and call it. Read

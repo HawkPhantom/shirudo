@@ -5,6 +5,11 @@ description: "Changes the kernels shirudo is tested on and deployed with: the ca
 
 # Kernel
 
+When changing a kernel or toolchain dependency source, check whether it
+is represented by a manifest that Dependabot supports. Add uncovered
+manifest directories to `.github/dependabot.yml`; for source pins that
+Dependabot cannot update, keep the update procedure here.
+
 The test kernel and the production kernel are bpf-next at the commit in
 `kernel/bpf-next.commit` with every patch of
 `kernel/patches/` applied, each configured from its own

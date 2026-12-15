@@ -10,6 +10,14 @@ scripts in `.github/scripts/`). Run them on the series before handing it
 over, and again on the commits a fixup or rebase rewrote. The
 `testing` skill covers running the tests and reading their results.
 
+When changing CI dependencies or references, check `.github/dependabot.yml`
+and add any uncovered manifest directory for a supported ecosystem.
+GitHub Actions dependency updates do not update container images named in
+workflow `container:` fields or `docker run` commands. For every new
+image reference, keep its readable tag and append `@sha256:<digest>`.
+Use the image index digest for a multi-architecture image. Refresh workflow
+digests manually from the registry.
+
 ## Where to run
 
 - `build-commits.sh` checks out each commit in the checkout it runs in

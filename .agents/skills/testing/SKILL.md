@@ -5,6 +5,11 @@ description: Runs shirudo's tests and its test VM, and decides which tier a test
 
 # Testing
 
+When adding or changing a test dependency, test container or dependency
+manifest, check `.github/dependabot.yml`. Add any uncovered directory
+for an ecosystem Dependabot supports; give unsupported version sources
+an explicit update path in the relevant skill or documentation.
+
 `Documentation/contribute/testing/testing.rst` is the reference: the
 tiers, the families and how tests are named, and the VM under "Boot an
 interactive VM" and "Run a target test by hand".

@@ -14,6 +14,16 @@ diff shows what changed, so leave that out.
 
 ## Before you commit
 
+When a change adds or moves an external dependency or its manifest, check
+`.github/dependabot.yml`. Add uncovered manifest directories for
+supported ecosystems, and give unsupported dependency sources an
+explicit update path in the relevant skill or documentation.
+
+Pin every new container image reference as
+`<image>:<tag>@sha256:<digest>`. Use the image index digest for a
+multi-architecture image. Apply this to Dockerfiles, Containerfiles,
+workflow `container:` fields and `docker run` commands.
+
 1. One logical change per commit, and each commit builds and passes on
    its own, so the history bisects. A refactor, a mechanical change and
    a behavior change are separate commits, the refactor first. A copy

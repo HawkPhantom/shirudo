@@ -189,6 +189,20 @@ its traps, messages and exit status: start a script from it.
 - An operator script writes only the artifacts its caller names, and no
   state, cache or log beside them: the operator is stateless.
 
+## Dependencies
+
+When adding or changing an installed package, downloaded tool, base
+image or dependency manifest, check `.github/dependabot.yml` and the
+repository's dependency files. Add every uncovered manifest directory
+for an ecosystem Dependabot supports. For a version pinned in a script
+or another unsupported source, keep its update path explicit in the
+relevant skill or documentation.
+
+Pin every new container image reference as
+`<image>:<tag>@sha256:<digest>`. Use the image index digest when one
+reference must work across architectures. Apply this to Dockerfiles,
+Containerfiles and `docker run` commands.
+
 ## Where a script goes
 
 | Script | Directory | Started by |
