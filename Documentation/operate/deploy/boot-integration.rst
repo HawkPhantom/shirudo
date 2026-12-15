@@ -548,11 +548,11 @@ Boot and verify
       Sequence:              1
       Reset count:           1
       Restart count:         1
-      Pending:               no
+      Activation pending:    no
       Consistent:            yes
 
    ``Root hash`` is the root of ``initial``, ``PCR`` is
-   ``config.pcr``, ``Pending`` is ``no`` and ``Consistent`` is ``yes``.
+   ``config.pcr``, ``Activation pending`` is ``no`` and ``Consistent`` is ``yes``.
    The command exits 1 when the activation is pending or inconsistent,
    and ``--json`` prints the same fields as one JSON document.
 

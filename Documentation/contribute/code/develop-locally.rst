@@ -216,14 +216,14 @@ from the config the target runs, and activate it.
       Sequence:              2
       Reset count:           1
       Restart count:         0
-      Pending:               no
+      Activation pending:    no
       Consistent:            yes
       target# shirudo bpm config register list
       Registered sources (1):
         NAME                      REGISTRY                  INDEX
         dev                       oci://10.0.2.2:5000       dev/bpm-index
 
-   ``Root hash`` is the hash the host printed, ``Pending`` is
+   ``Root hash`` is the hash the host printed, ``Activation pending`` is
    ``no`` and ``Consistent`` is ``yes``.
 
 7. Let the target's package commands and services reach the registry

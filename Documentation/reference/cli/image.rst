@@ -185,8 +185,8 @@ an operator host or a target before ``init``, prints ``Present: no``.
 
 With ``--json`` it prints one JSON object instead: ``schema``,
 ``present``, ``root_hash``, ``next_boot_root_hash``, ``pcr``,
-``sequence``, ``reset_count``, ``restart_count``, ``pending`` and
-``consistent``. ``consistent`` is ``null`` while pending, and every key
+``sequence``, ``reset_count``, ``restart_count``, ``activation_pending``
+and ``consistent``. ``consistent`` is ``null`` while pending, and every key
 after ``present`` is ``null`` without activation state.
 
 Options
@@ -317,7 +317,7 @@ Show the active selection:
    Sequence:              1
    Reset count:           1
    Restart count:         0
-   Pending:               no
+   Activation pending:    no
    Consistent:            yes
 
 Related

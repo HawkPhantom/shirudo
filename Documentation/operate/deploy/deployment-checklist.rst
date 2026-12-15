@@ -129,7 +129,7 @@ Boot and enroll
    * - 18
      - First boot completed: ``status`` reports ``ok``, ``status
        --show-full`` shows ``Bound in: initrd``, and ``image status``
-       reports ``Pending: no``.
+       reports ``Activation pending: no``.
      - :doc:`/operate/deploy/initialize`
    * - 19
      - Attestation key name recorded and the target's endorsement key

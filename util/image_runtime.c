@@ -1269,7 +1269,8 @@ static int image_status_absent(bool json)
 {
 	static const char *const keys[] = {
 		"root_hash", "next_boot_root_hash", "pcr", "sequence",
-		"reset_count", "restart_count", "pending", "consistent",
+		"reset_count", "restart_count", "activation_pending",
+		"consistent",
 	};
 	char buffer[256];
 	struct json_emit emit = {
@@ -1329,7 +1330,7 @@ int image_status(bool json)
 		       (long long)record.reset_count);
 		printf("%-22s %lld\n", "Restart count:",
 		       (long long)record.restart_count);
-		printf("%-22s %s\n", "Pending:", record.pending ?
+		printf("%-22s %s\n", "Activation pending:", record.pending ?
 		       "yes, until the next reboot" : "no");
 		printf("%-22s %s\n", "Consistent:", record.pending ?
 		       "not checked while pending" : ret ? "no" : "yes");
@@ -1347,7 +1348,7 @@ int image_status(bool json)
 	json_kv_int(&emit, "sequence", record.sequence);
 	json_kv_int(&emit, "reset_count", record.reset_count);
 	json_kv_int(&emit, "restart_count", record.restart_count);
-	json_kv_bool(&emit, "pending", record.pending);
+	json_kv_bool(&emit, "activation_pending", record.pending);
 	if (record.pending)
 		json_kv_null(&emit, "consistent");
 	else

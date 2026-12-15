@@ -193,7 +193,7 @@ Verify the upgrade
 2. Check init as described in :doc:`/operate/deploy/initialize`:
    ``shirudo status`` reports ``ok``, ``shirudo status --show-full``
    shows ``Bound in: initrd``, and ``shirudo image status`` reports
-   ``Pending: no`` and ``Consistent: yes``.
+   ``Activation pending: no`` and ``Consistent: yes``.
 
 3. Update your verifiers. The new initrd and UKI change the PCR values
    that init records when it binds the register, which a verifier pins

@@ -51,7 +51,7 @@ def main():
     (RESULTS / "crash.events").write_bytes((config.JOURNAL / "events").read_bytes())
     config.require(pcr("crash") == expected, "config PCR did not extend exactly once")
     status = json.loads(config.run("pending-status", "image", "status", "--json"))
-    config.require(status["pending"] and status["consistent"] is None,
+    config.require(status["activation_pending"] and status["consistent"] is None,
                    "interrupted activation looked healthy")
     config.run("blocked-update", "image", "update", config.IMAGES / target, success=False)
     config.run("blocked-init", "init", success=False)

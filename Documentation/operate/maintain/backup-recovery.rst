@@ -150,9 +150,9 @@ Find the state from what the target shows, then follow its section.
    * - What you see
      - State
      - Way out
-   * - ``reboot-pending``, ``Pending: yes`` from ``image status``, and
-       ``<command>: image state: Operation now in progress`` from other
-       commands
+   * - ``reboot-pending``, ``Activation pending: yes`` from ``image
+       status``, and ``<command>: image state: Operation now in
+       progress`` from other commands
      - `A config activation is pending`_
      - Reboot.
    * - The same, with ``init: boot-restore failed`` or ``init:
@@ -178,7 +178,7 @@ Symptoms:
 
 - ``shirudo status`` reports ``reboot-pending`` with the reason ``a
   config activation is pending until the next reboot``.
-- ``shirudo image status`` prints ``Pending: yes``.
+- ``shirudo image status`` prints ``Activation pending: yes``.
 - Every other command prints ``<command>: image state: Operation now in
   progress`` and exits 1.
 
@@ -196,7 +196,7 @@ selection, or ``init`` failed after it recorded this boot's activation
    the node keeps running in this state with enforcement up.
 
 #. Check after the reboot that ``shirudo status`` reports ``ok`` and
-   ``shirudo image status`` prints ``Pending: no`` and
+   ``shirudo image status`` prints ``Activation pending: no`` and
    ``Consistent: yes``.
 
 At the next boot, ``init`` verifies the pending selection, records a

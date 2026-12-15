@@ -109,7 +109,7 @@ def snapshot(label):
         "mappings": mapping_inventory(),
     }
     status = json.loads(run(label + "-status", "image", "status", "--json"))
-    require(status["consistent"] and not status["pending"], status)
+    require(status["consistent"] and not status["activation_pending"], status)
     require(status["pcr"] == 14, status)
     selected = next((name for name in NAMES
                      if (IMAGES / (name + ".roothash")).exists() and

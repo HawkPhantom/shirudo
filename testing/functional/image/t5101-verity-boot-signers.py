@@ -180,7 +180,7 @@ def snapshot(label):
         "mappings": config.mapping_inventory(),
     }
     status = json.loads(config.run(label + "-status", "image", "status", "--json"))
-    require(status["consistent"] and not status["pending"] and
+    require(status["consistent"] and not status["activation_pending"] and
             status["root_hash"] == ROOT and status["pcr"] == 14, status)
     require("# config image config-boot-keys\n" in effects["settings"],
             "selected CONFIG does not contain the boot-key fixture settings")
