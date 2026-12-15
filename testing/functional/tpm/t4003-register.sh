@@ -177,6 +177,21 @@ test_expect_success 'verify computes the state from cert and set, flags runtime 
 		--allow-runtime-events | grep -qx "Verdict: *OK"
 '
 
+test_expect_success 'verify --json counts the checks the text marks' '
+	nonce=0102030405060708090a0b0c0d0e0f10 &&
+	! $S attest verify --evidence="$WORK/evidence.json" --nonce=$nonce \
+		--ak-name="$(cat "$WORK/ak")" --cert="$WORK/keys/cert.der" \
+		--json >"$WORK/report3.json" &&
+	py "
+import json, re
+doc = json.load(open(\"$WORK/report3.json\"))
+marks = re.findall(r\"^  (OK|FAIL|NOTE)  \", open(\"$WORK/report3\").read(), re.M)
+assert doc[\"verdict\"] == \"fail\", doc
+assert doc[\"failed\"] == marks.count(\"FAIL\") == 1, doc
+assert doc[\"passed\"] == len(marks) - 1 == len(doc[\"checks\"]) - 1, doc
+"
+'
+
 test_expect_success 'predict reproduces the register after the load' '
 	value=$(./$R read | field value) &&
 	[ "$($S attest predict --json --cert="$WORK/keys/cert.der" \

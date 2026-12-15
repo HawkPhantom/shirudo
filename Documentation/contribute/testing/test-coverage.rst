@@ -1390,7 +1390,8 @@ output.
      - Evidence as ``attest verify`` reads it, and challenges
    * - ``attest-report``
      - The report ``attest verify`` prints on evidence, as text and as
-       JSON, which give the same checks and verdict
+       JSON, which give the same checks, failures and verdict, and the
+       counts in the JSON add up to the checks
    * - ``beefile``
      - A Beefile
    * - ``bpm-index``

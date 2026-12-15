@@ -153,8 +153,9 @@ Options
    * - ``--json``
      - none
      - Print one JSON object: ``schema`` (1), ``verdict`` (``ok`` or
-       ``fail``) and ``checks``, a list of ``result`` (``ok``, ``fail``
-       or ``note``) and ``text``.
+       ``fail``), ``passed``, ``failed`` and ``checks``, a list of
+       ``result`` (``ok``, ``fail`` or ``note``) and ``text``. A
+       ``note`` counts as passed.
    * - ``--require-initrd``
      - none
      - Fail unless ``init`` bound the register from the initrd.

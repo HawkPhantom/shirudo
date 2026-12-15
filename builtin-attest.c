@@ -700,46 +700,70 @@ static int cmd_attest_predict(int argc, const char **argv)
  * The report is one check or note per line, OK, FAIL or NOTE then the
  * text, which the JSON form carries as an array of objects.
  */
+/*
+ * The result of the next checklist line of the report from *pos on, with
+ * its text in *text and *len, and *pos moved past it; NULL at the end.
+ */
+static const char *report_next_check(const char **pos, const char **text,
+				     size_t *len)
+{
+	while (**pos) {
+		const char *line = *pos, *nl = strchr(line, '\n');
+		size_t line_len = nl ? (size_t)(nl - line) : strlen(line);
+		const char *result = NULL, *rest = line;
+		size_t mark;
+
+		*pos = line + line_len + (nl ? 1 : 0);
+		if (str_skip_prefix(&rest, "  OK    "))
+			result = "ok";
+		else if (str_skip_prefix(&rest, "  FAIL  "))
+			result = "fail";
+		else if (str_skip_prefix(&rest, "  NOTE  "))
+			result = "note";
+		mark = (size_t)(rest - line);
+		if (result && line_len > mark) {
+			*text = rest;
+			*len = line_len - mark;
+			return result;
+		}
+	}
+	return NULL;
+}
+
 static int report_emit_json(const char *report, const char *verdict)
 {
 	char *buf = xmalloc(ATTEST_REPORT_MAX * 2);
 	struct json_emit e = { .buf = buf, .cap = ATTEST_REPORT_MAX * 2 };
-	const char *line = report;
-	int ret = 0;
+	const char *pos, *result, *rest;
+	int ret = 0, passed = 0, failed = 0;
+	size_t len;
 
 	if (!buf)
 		return 1;
+	pos = report;
+	while ((result = report_next_check(&pos, &rest, &len))) {
+		if (!strcmp(result, "fail"))
+			failed++;
+		else
+			passed++;
+	}
 	json_obj_open(&e);
 	json_kv_int(&e, "schema", 1);
 	json_kv_string(&e, "verdict", verdict);
+	json_kv_int(&e, "passed", passed);
+	json_kv_int(&e, "failed", failed);
 	json_arr_open(&e, "checks");
-	while (*line) {
-		const char *nl = strchr(line, '\n');
-		size_t len = nl ? (size_t)(nl - line) : strlen(line);
+	pos = report;
+	while ((result = report_next_check(&pos, &rest, &len))) {
 		char text[ATTEST_REPORT_MAX];
-		const char *kind = NULL, *rest = line;
-		size_t mark;
+		size_t n = min(len, sizeof(text) - 1);
 
-		if (str_skip_prefix(&rest, "  OK    "))
-			kind = "ok";
-		else if (str_skip_prefix(&rest, "  FAIL  "))
-			kind = "fail";
-		else if (str_skip_prefix(&rest, "  NOTE  "))
-			kind = "note";
-		mark = (size_t)(rest - line);
-		if (kind && len > mark) {
-			size_t n = min(len - mark, sizeof(text) - 1);
-
-			memcpy(text, rest, n);
-			text[n] = '\0';
-			json_obj_open(&e);
-			json_kv_string(&e, "result", kind);
-			json_kv_string(&e, "text", text);
-			json_obj_close(&e);
-		}
-		if (!nl)
-			break;
-		line = nl + 1;
+		memcpy(text, rest, n);
+		text[n] = '\0';
+		json_obj_open(&e);
+		json_kv_string(&e, "result", result);
+		json_kv_string(&e, "text", text);
+		json_obj_close(&e);
 	}
 	json_arr_close(&e);
 	json_obj_close(&e);

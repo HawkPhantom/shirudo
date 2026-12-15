@@ -12,11 +12,18 @@
 
 #define NONCE_HEX	"0102030405060708090a0b0c0d0e0f10"
 
-/* What a report says: its exit status, its checks and its verdict. */
+/*
+ * What a report says: its exit status, its checks, how many of them
+ * failed and its verdict, and in JSON the counts it states.
+ */
 struct verdict {
 	int		status;
 	size_t		checks;
+	size_t		failed;
+	__u64		said_passed;
+	__u64		said_failed;
 	const char	*verdict;
+	__u64		*in_count;
 	bool		in_result;
 	bool		in_verdict;
 };
@@ -40,7 +47,8 @@ int LLVMFuzzerInitialize(int *argc, char ***argv)
 	return 0;
 }
 
-static bool line_is_check(const char *line, size_t len)
+/* The mark a checklist line starts with, or NULL for another line. */
+static const char *line_mark(const char *line, size_t len)
 {
 	static const char *const marks[] = {
 		"  OK    ", "  FAIL  ", "  NOTE  ",
@@ -49,13 +57,13 @@ static bool line_is_check(const char *line, size_t len)
 	for (size_t i = 0; i < ARRAY_SIZE(marks); i++)
 		if (len > strlen(marks[i]) &&
 		    !memcmp(line, marks[i], strlen(marks[i])))
-			return true;
-	return false;
+			return marks[i];
+	return NULL;
 }
 
 static void text_verdict(const char *s, size_t len, struct verdict *v)
 {
-	const char *line = s, *end = s + len, *nl;
+	const char *line = s, *end = s + len, *nl, *mark;
 	size_t n;
 
 	for (; line < end; line = nl + 1) {
@@ -63,12 +71,16 @@ static void text_verdict(const char *s, size_t len, struct verdict *v)
 		if (!nl)
 			nl = end;
 		n = (size_t)(nl - line);
-		if (line_is_check(line, n))
+		mark = line_mark(line, n);
+		if (mark) {
 			v->checks++;
-		else if (span_equals(line, n, "Verdict:               OK"))
+			if (!strcmp(mark, "  FAIL  "))
+				v->failed++;
+		} else if (span_equals(line, n, "Verdict:               OK")) {
 			v->verdict = "ok";
-		else if (span_equals(line, n, "Verdict:               FAIL"))
+		} else if (span_equals(line, n, "Verdict:               FAIL")) {
 			v->verdict = "fail";
+		}
 	}
 }
 
@@ -78,6 +90,18 @@ static int on_key(void *ctx, const char *key)
 
 	v->in_result = !strcmp(key, "result");
 	v->in_verdict = !strcmp(key, "verdict");
+	v->in_count = !strcmp(key, "passed") ? &v->said_passed :
+		      !strcmp(key, "failed") ? &v->said_failed : NULL;
+	return 0;
+}
+
+static int on_number(void *ctx, const char *text, size_t len, bool integer)
+{
+	struct verdict *v = ctx;
+
+	if (v->in_count && parse_u64(text, len, UINT32_MAX, v->in_count))
+		abort();
+	v->in_count = NULL;
 	return 0;
 }
 
@@ -85,8 +109,11 @@ static int on_string(void *ctx, const char *s)
 {
 	struct verdict *v = ctx;
 
-	if (v->in_result)
+	if (v->in_result) {
 		v->checks++;
+		if (!strcmp(s, "fail"))
+			v->failed++;
+	}
 	if (v->in_verdict)
 		v->verdict = !strcmp(s, "ok") ? "ok" :
 			     !strcmp(s, "fail") ? "fail" : "?";
@@ -100,6 +127,7 @@ static void json_verdict(const char *s, size_t len, struct verdict *v)
 	static const struct json_visitor visit = {
 		.key = on_key,
 		.string = on_string,
+		.number = on_number,
 	};
 
 	if (len && json_walk(s, len - 1, &visit, v))
@@ -108,7 +136,8 @@ static void json_verdict(const char *s, size_t len, struct verdict *v)
 
 /*
  * A document attest_verify() cannot read gets its partial report in text
- * and nothing in JSON; any other gets both, the same.
+ * and nothing in JSON; any other gets both, the same, and JSON counts
+ * every check as passed or failed.
  */
 static bool verdicts_agree(const struct verdict *text,
 			   const struct verdict *json)
@@ -117,8 +146,11 @@ static bool verdicts_agree(const struct verdict *text,
 		return false;
 	if (!text->verdict)
 		return !json->verdict && !json->checks;
-	return text->checks == json->checks && json->verdict &&
-	       !strcmp(text->verdict, json->verdict);
+	return text->checks == json->checks &&
+	       text->failed == json->failed &&
+	       json->said_failed == json->failed &&
+	       json->said_passed + json->said_failed == json->checks &&
+	       json->verdict && !strcmp(text->verdict, json->verdict);
 }
 
 int LLVMFuzzerTestOneInput(const __u8 *data, size_t size)
