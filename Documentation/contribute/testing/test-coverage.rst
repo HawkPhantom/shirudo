@@ -286,7 +286,8 @@ signed config image.
    * - ``t3022-plain-bpf-build``
      - ``build --bpf`` writes the header of an unsigned BPF object and
        the object's bytes as they were, and refuses ``--keys-dir``,
-       ``--key`` and ``--cert``
+       ``--key`` and ``--cert``; ``upatch info`` says that the file is
+       an unsigned BPF object
    * - ``t3101-target-fixtures``
      - Prebuilt fixtures load and unload, foreign and own-keyring
        fixtures are refused, a map fixture exports

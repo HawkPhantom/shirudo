@@ -153,6 +153,8 @@ Categories
      - ``parse``, ``target_verify``, ``java_verify``
      - - The artifact cannot be read or is malformed: the errno of the
          read.
+       - An unsigned BPF object from ``shirudo build --bpf``:
+         ``ENOEXEC``.
        - Wrong kind (a directive given to ``load`` or the reverse),
          unsafe or unsigned name, ``payload_sha256`` mismatch, or
          unsigned attach metadata: no errno.

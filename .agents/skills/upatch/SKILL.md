@@ -200,7 +200,8 @@ shirudo build --unload <name> --keys-dir <keys> -o <name>.unload.upatch \
   `--payload-sha256`; in a Beefile it is `type = "java"`.
 - `shirudo build --bpf <prog>.bpf.c` compiles and embeds the ELF bytes
   in an unsigned `.upatch`. It also accepts a precompiled `.bpf.o`.
-  The signed upatch reader rejects these artifacts.
+  Every command that reads a `.upatch` refuses these artifacts, and
+  `upatch load` and `upatch info` say what the file is.
 
 ## Build a package
 

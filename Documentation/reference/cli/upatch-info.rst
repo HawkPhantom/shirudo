@@ -87,7 +87,8 @@ Exit status
    * - 0
      - The file was described.
    * - 1
-     - The file cannot be opened or is not a valid ``.upatch``.
+     - The file cannot be opened, is not a valid ``.upatch`` or is an
+       unsigned BPF object from ``shirudo build --bpf``.
    * - 2
      - A usage error: no file, a second file, an unknown option or
        ``--json`` given twice.

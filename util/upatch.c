@@ -119,6 +119,9 @@ static int validate_java_bounds(const struct upatch_host_header *h)
 static int validate_bounds(const struct upatch_host_header *h,
 			   size_t n)
 {
+	/* Its own error, so that a command can say what the file is. */
+	if (h->type == UPATCH_TYPE_PLAIN_BPF)
+		return -ENOEXEC;
 	if (!section_inside(h->signature_off, h->signature_len, n))
 		return -EINVAL;
 	if (!section_inside(h->data_off, h->data_len, n))

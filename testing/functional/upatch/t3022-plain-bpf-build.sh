@@ -4,15 +4,18 @@
 #
 # t3022 -- shirudo build --bpf wraps a BPF object in a .upatch with no
 # loader and no signature: the header of an unsigned BPF object, then the
-# ELF bytes as they were. It signs nothing, so it refuses the key options.
+# ELF bytes as they were. It signs nothing, so it refuses the key options,
+# and upatch info says what the file is instead of describing it.
 
 cd "$(dirname "$0")/../.."
 . ./test-lib.sh
 
+S=../shirudo
 SHB=../tools/shirudo-build/shirudo-build
 OBJ=../bpf/unload.bpf.o
 
 command -v python3 >/dev/null 2>&1 || test_skip_all "no python3"
+[ -x "$S" ] || test_skip_all "shirudo not built"
 [ -x "$SHB" ] || test_skip_all "shirudo-build not built (make shirudo-build)"
 [ -s "$OBJ" ] || test_skip_all "bpf/unload.bpf.o not built (make)"
 
@@ -53,6 +56,14 @@ test_expect_success 'build --bpf refuses --keys-dir, --key and --cert' '
 		grep -q "takes a BPF input without" "$WORK/err" &&
 		[ ! -e "$WORK/key.upatch" ] || return 1
 	done
+'
+
+test_expect_success 'upatch info says the file is an unsigned BPF object' '
+	rc=0 &&
+	"$S" upatch info "$WORK/plain.upatch" >"$WORK/out" 2>"$WORK/err" ||
+		rc=$?
+	[ "$rc" -eq 1 ] && [ ! -s "$WORK/out" ] &&
+	grep -q "plain.upatch is an unsigned BPF object" "$WORK/err"
 '
 
 test_done

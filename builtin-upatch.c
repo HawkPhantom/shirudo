@@ -490,6 +490,11 @@ static int cmd_upatch_info(int argc, const char **argv)
 	}
 
 	err = upatch_open(path, &u);
+	if (err == -ENOEXEC) {
+		pr_err("upatch info: %s is an unsigned BPF object from `shirudo build --bpf`; upatch info reads only signed upatches",
+		       path);
+		return 1;
+	}
 	if (err != 0) {
 		pr_err("upatch info: %s: %s", path, strerror(-err));
 		return 1;
@@ -3677,6 +3682,13 @@ static int upatch_load(const struct op_args *args, int fd)
 		goto done;
 
 	err = read_upatch(file, fd, &buf, &len, &u);
+	if (err == -ENOEXEC) {
+		pr_err("upatch load: %s is an unsigned BPF object from `shirudo build --bpf`; shirudo loads only signed upatches",
+		       file);
+		rep_fail(&rep, "parse", "parser_rejected", ENOEXEC,
+			 "unsigned BPF object");
+		goto done;
+	}
 	if (err) {
 		pr_err("upatch load: read %s: %s", file, strerror(-err));
 		rep_fail(&rep, "parse", "parser_rejected", -err,

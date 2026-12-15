@@ -37,8 +37,9 @@ Description
    binary's ``SHIRUDO_VERSION_ID`` and refuses on a difference
    (``version_mismatch``).
 #. It copies the file to a private staging file and reads it once. Every
-   later step uses that copy. It refuses an unload directive and an
-   unsafe name (``parser_rejected``).
+   later step uses that copy. It refuses an unsigned BPF object from
+   ``shirudo build --bpf``, an unload directive and an unsafe name
+   (``parser_rejected``).
 #. Pre-flight: the kernel has the signed-loader interface
    (``kernel_abi_unsupported``), ``init`` froze a trust anchor this boot
    (``keyring_missing``), the ``.bpf`` keyring is the frozen one and the

@@ -474,8 +474,11 @@ static void java_header_needs_the_signed_type(void)
 	f.trailer.nr_sections = cpu_to_le32(2);
 	EXPECT_EQ(upatch_open_memory(&f, sizeof(f), &u), -EINVAL);
 	java_load(&f, UPATCH_TYPE_JAVA);
-	f.header.type = cpu_to_le32(3);
+	f.header.type = cpu_to_le32(4);
 	EXPECT_EQ(upatch_open_memory(&f, sizeof(f), &u), -EINVAL);
+	java_load(&f, UPATCH_TYPE_JAVA);
+	f.header.type = cpu_to_le32(UPATCH_TYPE_PLAIN_BPF);
+	EXPECT_EQ(upatch_open_memory(&f, sizeof(f), &u), -ENOEXEC);
 }
 
 static void java_header_carries_no_loader(void)

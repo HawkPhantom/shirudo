@@ -77,7 +77,8 @@ struct upatch_decoder_view {
 
 /*
  * Returns 0 on success, -errno on failure. Logs nothing -- caller
- * decides whether to emit user-facing diagnostics.
+ * decides whether to emit user-facing diagnostics. An unsigned BPF
+ * object, which no command reads, is -ENOEXEC.
  */
 int  upatch_open(const char *path, struct upatch *out);
 int  upatch_open_fd(int fd, struct upatch *out);

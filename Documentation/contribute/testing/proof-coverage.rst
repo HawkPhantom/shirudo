@@ -1263,7 +1263,8 @@ upatch format, metadata, and writers
        payload, a signature, every section inside the file and behind
        the header; a BPF payload has a loader of whole aligned
        instructions and a ``.rodata`` offset inside the data, a Java
-       payload data and none of the loader's fields
+       payload data and none of the loader's fields; ``-ENOEXEC`` refuses
+       an unsigned BPF object and no other header
    * - ``upatch-signed-sections``
      - ``parse_signed_sections()``
      - Data of 15, 16, 40 and 64 bytes

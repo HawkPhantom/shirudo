@@ -6,7 +6,8 @@
  * a registry, for files of every size: util/upatch.c reads nothing past
  * the header, and the sections of a header it accepts lie inside the file
  * and behind the header, a BPF payload with its loader and a Java payload
- * with none of the loader's fields.
+ * with none of the loader's fields. An unsigned BPF object, and nothing
+ * else, is refused with -ENOEXEC.
  */
 
 #include "proof.h"
@@ -23,6 +24,7 @@ void harness(void)
 	struct upatch_host_header h;
 	size_t n;
 	__u8 *m;
+	int ret;
 
 	m = any_bytes(UPATCH_HEADER_SIZE);
 	if (parse_header(m, n, &h))
@@ -34,7 +36,10 @@ void harness(void)
 			 "its magic, version and zero reserved fields");
 	__CPROVER_assert(memchr(h.name, '\0', sizeof(h.name)),
 			 "a terminated name");
-	if (validate_bounds(&h, n))
+	ret = validate_bounds(&h, n);
+	__CPROVER_assert((ret == -ENOEXEC) == (h.type == UPATCH_TYPE_PLAIN_BPF),
+			 "-ENOEXEC for an unsigned BPF object alone");
+	if (ret)
 		return;
 	__CPROVER_assert(h.type == UPATCH_TYPE_SIGNED_BPF ||
 			 h.type == UPATCH_TYPE_JAVA, "a known payload");

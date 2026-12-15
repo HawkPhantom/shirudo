@@ -180,7 +180,9 @@ the relocatable BPF ELF object, byte for byte. ``data_off`` is ``360``
 and ``data_len`` is the size of the ELF object. ``payload_sha256`` is
 the digest of those ELF bytes. The flags, loader fields, signature
 offset and signature length are zero. The data contains only ELF bytes.
-The signed upatch reader rejects this format.
+Every command that reads a ``.upatch`` refuses this format, and
+``upatch load`` and ``upatch info`` say that the file is an unsigned BPF
+object.
 
 shirudo writes this format for other programs that take a BPF object in
 a ``.upatch`` container and does not use it itself. No part of the file
