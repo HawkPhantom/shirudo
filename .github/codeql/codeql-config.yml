@@ -14,3 +14,8 @@ query-filters:
       id: cpp/loop-variable-changed
   - exclude:
       id: cpp/poorly-documented-function
+  # The build already fails on an unused static function, through
+  # -Wunused-function and -Werror, and the compilers count a function
+  # that a cleanup attribute names as used, where this query does not.
+  - exclude:
+      id: cpp/unused-static-function
