@@ -2845,6 +2845,27 @@ static bool tree_join_due(const struct tree_sync *sync,
 	return tree_names_snapshot(pub);
 }
 
+static void tree_snapshot_refused(const char *manifest_digest,
+				  const char *tree_id, __s64 seq)
+{
+	bpm_err("bpm tree sync: the snapshot %s of tree %s at seq %lld cannot be fetched or is not the one its segment names",
+		manifest_digest, tree_id, seq);
+}
+
+/* The snapshot pub names, held to all pub says of it. */
+static int tree_snapshot_fetch(struct tree_source *src,
+			       const struct tree_publication *pub,
+			       struct tree_publication *snap)
+{
+	int ret;
+
+	ret = bpm_tree_fetch_snapshot(&src->c, src->repository, pub, snap);
+	if (ret)
+		tree_snapshot_refused(pub->snapshot_manifest_digest,
+				      pub->tree_id, pub->base_seq);
+	return ret;
+}
+
 /*
  * The snapshot pub names, held to all pub says of it, and named in the
  * state for the syncs that go on with it.
@@ -2930,8 +2951,8 @@ static int tree_join(struct tree_source *src, struct tree_sync *sync,
 	else
 		ret = tree_join_start(src, st, pub, &snap);
 	if (ret) {
-		bpm_err("bpm tree sync: the snapshot %s of tree %s at seq %lld cannot be fetched or is not the one its segment names",
-			st->join_manifest_digest, st->tree_id, st->join_seq);
+		tree_snapshot_refused(st->join_manifest_digest, st->tree_id,
+				      st->join_seq);
 		tree_sync_report_error("snapshot_fetch", NULL, ret);
 		return ret;
 	}
@@ -4221,12 +4242,8 @@ static int tree_snapshot_repair(struct tree_source *src,
 
 	if (!tree_names_snapshot(first))
 		return 0;
-	ret = bpm_tree_fetch_snapshot(&src->c, src->repository, first, &snap);
-	if (ret)
-		bpm_err("bpm tree sync: the snapshot %s of tree %s at seq %lld cannot be fetched or is not the one its segment names",
-			first->snapshot_manifest_digest, first->tree_id,
-			first->base_seq);
-	else
+	ret = tree_snapshot_fetch(src, first, &snap);
+	if (!ret)
 		ret = tree_segment_repair(&snap);
 	tree_publication_free(&snap);
 	return ret;
@@ -4631,15 +4648,10 @@ static int tree_join_check(struct tree_source *src,
 
 	*at = (struct tree_join_point){};
 	if (tree_names_snapshot(pub)) {
-		ret = bpm_tree_fetch_snapshot(&src->c, src->repository, pub,
-					      &snap);
+		ret = tree_snapshot_fetch(src, pub, &snap);
 		tree_publication_free(&snap);
-		if (ret) {
-			bpm_err("bpm tree sync: the snapshot %s of tree %s at seq %lld cannot be fetched or is not the one its segment names",
-				pub->snapshot_manifest_digest, pub->tree_id,
-				pub->base_seq);
+		if (ret)
 			return ret;
-		}
 		bpm_copy_string(at->history_root, sizeof(at->history_root),
 				pub->history_root);
 		bpm_copy_string(at->snapshot_digest,
