@@ -849,7 +849,7 @@ test_expect_success '--entry refuses an id the package has no tree entry for' '
 	rc=0 &&
 	{ pair_append --entry "not/a/name" || rc=$?; } &&
 	[ "$rc" -eq 2 ] &&
-	grep -q "invalid --entry not/a/name" "$WORK/pair.err" &&
+	grep -q -- "--entry not/a/name is not a upatch name" "$WORK/pair.err" &&
 	cmp -s "$REG/ns/pair/manifests/stable" "$WORK/pair.manifest"
 '
 

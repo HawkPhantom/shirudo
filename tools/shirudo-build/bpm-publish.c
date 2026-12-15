@@ -1327,7 +1327,7 @@ static bool package_digest_ok(const char *digest)
 static int tree_opt_tree_id(struct opt_parser *p, struct tree_append *ta)
 {
 	if (!bpm_package_name_ok(p->value)) {
-		opt_usage(p, "invalid --tree-id %s", p->value);
+		opt_usage(p, "--tree-id %s is not a package name", p->value);
 		return EXIT_USAGE;
 	}
 	ta->tree_id = p->value;
@@ -1337,11 +1337,11 @@ static int tree_opt_tree_id(struct opt_parser *p, struct tree_append *ta)
 static int tree_opt_accept_from(struct opt_parser *p, struct tree_append *ta)
 {
 	if (!bpm_package_name_ok(p->value)) {
-		opt_usage(p, "invalid --accept-from %s", p->value);
+		opt_usage(p, "--accept-from %s is not a package name", p->value);
 		return EXIT_USAGE;
 	}
 	if (ta->n_accept_from == TREE_MAX_ACCEPTS) {
-		opt_usage(p, "more than %d --accept-from", TREE_MAX_ACCEPTS);
+		opt_usage(p, "at most %d --accept-from", TREE_MAX_ACCEPTS);
 		return EXIT_USAGE;
 	}
 	ta->accept_from[ta->n_accept_from++] = p->value;
@@ -1396,7 +1396,7 @@ static int tree_append_parse(struct tree_append *ta, int argc,
 			break;
 		case TREE_APPEND_ENTRY:
 			if (!upatch_name_valid(p.value)) {
-				opt_usage(&p, "invalid --entry %s", p.value);
+				opt_usage(&p, "--entry %s is not a upatch name", p.value);
 				return EXIT_USAGE;
 			}
 			ta->entry = p.value;

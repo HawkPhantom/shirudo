@@ -119,9 +119,10 @@ test_expect_success 'tree create takes its usage errors before it reads a key' '
 	refused 2 "takes <repository> and --tree-id <id>" "$TREE" &&
 	refused 2 "takes <repository> and --tree-id <id>" --tree-id empty &&
 	refused 2 "unexpected argument" "$TREE" extra --tree-id empty &&
-	refused 2 "invalid --tree-id not/a/name" "$TREE" --tree-id not/a/name &&
-	refused 2 "invalid --accept-from not/a/name" "$TREE" --tree-id empty \
-		--accept-from not/a/name
+	refused 2 "--tree-id not/a/name is not a package name" "$TREE" \
+		--tree-id not/a/name &&
+	refused 2 "--accept-from not/a/name is not a package name" "$TREE" \
+		--tree-id empty --accept-from not/a/name
 '
 
 test_expect_success 'tree create needs readable signing material and an oci:// repository' '

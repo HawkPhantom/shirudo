@@ -373,8 +373,8 @@ package as the next operations of the signed tree at
    * - ``--segment-ops``
      - ``64``
      - Operations after which a segment is sealed, 1 to 512. Any other
-       value is refused with ``bpm tree append: --segment-ops must be 1
-       to 512``. It may differ from one append to the next.
+       value is refused with ``bpm tree append: --segment-ops takes a
+       number from 1 to 512``. It may differ from one append to the next.
    * - ``--package-digest``
      - none
      - ``sha256:`` and 64 lowercase hex digits, the manifest digest of an
