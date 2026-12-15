@@ -1359,7 +1359,7 @@ signed config image.
        the node's status at each step
    * - ``t9115-tls-pqc-kex``
      - The ``tls-pqc-kex`` upatch from its sources to a node and back,
-       run by ``host.sh`` last, on x86-64, on a fifth fresh edge node
+       run by ``host.sh`` last, on x86-64, on a sixth fresh edge node
        and an empty registry: the test stops if the copied
        ``libssl.so.3`` has a different build ID from the one the source's
        offsets require, then ``bpm build --uprobe-file`` signs the copy's
@@ -1384,6 +1384,25 @@ signed config image.
        minute after that run, with nothing else starting it, the
        service answering and the node applying the operation and
        loading its upatch
+   * - ``t9122-tree-snapshots``
+     - A join and a leave through the newest snapshot, run by
+       ``host.sh`` after ``t9114`` on a fifth fresh edge node, with
+       :src:`testing/helper/tree-mock.py` on the host as the tree
+       service: two trees of two sealed segments each, with snapshots
+       at seq 2 and 4; a node without tree state joining the first
+       through the snapshot at seq 4, with no request for the one at
+       seq 2 or for a sealed segment, as the registry's access log
+       shows, ``tree_op`` events for the operations in effect there and
+       the one after, and ``join_seq`` in its keepalive body; the
+       service naming the second tree and the node leaving the first
+       for it through its snapshot at seq 4 the same way, with the
+       unload and the ``tree_leave`` event between the two joins in
+       evidence that ``attest verify`` accepts; a registry that lost
+       the newest snapshot, or serves the one at seq 2 for its digest,
+       refusing the join with nothing recorded or loaded and the leave
+       with the node's tree records unchanged and its upatch loaded;
+       and a second tree that does not accept the first refusing the
+       leave the same way
 
 Quickstart and quick guides
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -1669,7 +1688,8 @@ Coverage by area
      - ``t3011``, ``t5004``, ``t7005``, ``t7007``, ``t7008``, ``t7009``,
        ``t7101``, ``t7102``, ``t7103``, ``t7104``, ``t7105``, ``t7106``,
        ``t7107``, ``t7108``, ``t7109``, ``t7110``, ``t7113``,
-       ``t9105``, ``t9109``, ``t9110``, ``t9111``, ``t9121``.
+       ``t9105``, ``t9109``, ``t9110``, ``t9111``, ``t9121``,
+       ``t9122``.
        Fuzz: ``tree``, ``tree-service``,
        ``tree-state``, ``kconfig``. Unit: ``bpm_tree``,
        ``bpm_tree_overlap``, ``bpm_tree_state``, ``tree_service``,

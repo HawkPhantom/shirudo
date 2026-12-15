@@ -1017,6 +1017,7 @@ test_expect_success 'the runners split the tests by number' '
 	test -e end2end/t9114-app-sandbox.sh &&
 	test -e end2end/t9115-tls-pqc-kex.sh &&
 	test -e end2end/t9121-tree-service-retry.sh &&
+	test -e end2end/t9122-tree-snapshots.sh &&
 	grep -Fqx "	end2end/t9109-pipeline.sh | end2end/t9110-keepalive-history.sh) continue ;;" \
 		run-target-tests.sh &&
 	grep -Fqx "	end2end/t9111-pipeline-segments.sh | end2end/t9112-activation.sh) continue ;;" \
@@ -1033,7 +1034,9 @@ test_expect_success 'the runners split the tests by number' '
 	grep -Fqx "	host_test t9115-tls-pqc-kex" end2end/host.sh &&
 	grep -Fqx "	end2end/t9121-tree-service-retry.sh) continue ;;" \
 		run-target-tests.sh &&
-	grep -Fqx "host_test t9121-tree-service-retry" end2end/host.sh
+	grep -Fqx "host_test t9121-tree-service-retry" end2end/host.sh &&
+	grep -Fqx "	end2end/t9122-tree-snapshots.sh) continue ;;" run-target-tests.sh &&
+	grep -Fqx "host_test t9122-tree-snapshots" end2end/host.sh
 '
 
 test_expect_success 'test-vm rejects unknown policy modes before boot' '

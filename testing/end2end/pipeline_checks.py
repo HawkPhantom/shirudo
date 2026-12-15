@@ -277,6 +277,27 @@ def tree_events(evidence_path):
     return [r["tree"]["seq"] for r in records if r["type"] == "tree_op"]
 
 
+def tree_records(evidence_path):
+    """What the eventlog in evidence holds of the node's trees, in order:
+    "op <seq>" for a tree_op record, "unload <name> <payload>" for an
+    unload a leave caused and "leave <tree> <last_seq> <projection_root>"
+    for a tree_leave record."""
+    with open(evidence_path, encoding="utf-8") as f:
+        records = json.load(f)["eventlog"]
+    out = []
+    for r in records:
+        if r["type"] == "tree_op":
+            out.append(f"op {r['tree']['seq']}")
+        elif r["type"] == "tree_leave":
+            leave = r["leave"]
+            out.append(f"leave {leave['tree_id']} {leave['last_seq']} "
+                       f"{leave['projection_root']}")
+        elif r.get("reason") == "tree_leave":
+            upatch = r["upatch"]
+            out.append(f"unload {upatch['name']} {upatch['payload_sha256']}")
+    return out
+
+
 ACCESS = re.compile(r'"([A-Z]+) /v2/(\S+) HTTP/[0-9.]+" ')
 
 
@@ -336,6 +357,8 @@ def main():
         sys.stdout.writelines(f"{line}\n" for line in loaded(args[0]))
     elif command == "tree-events":
         print(*tree_events(args[0]))
+    elif command == "tree-records":
+        sys.stdout.writelines(f"{line}\n" for line in tree_records(args[0]))
     elif command == "requests":
         sys.stdout.writelines(f"{line}\n" for line in requests(sys.stdin, *args))
     elif command == "set":

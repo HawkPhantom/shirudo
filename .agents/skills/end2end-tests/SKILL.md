@@ -1,6 +1,6 @@
 ---
 name: end2end-tests
-description: Writes shirudo's end-to-end tests in testing/end2end/, the t90?? self-tests that run first on the host, the t91?? tests node A runs, and the host tests t9109 to t9115 and t9121 that end2end/host.sh runs against fresh nodes. Covers host.sh and its rounds, node-lib.sh (node_wait, node_sh b and edge), pipeline-lib.sh, the operator VM and operator.sh, the node roles and their config images, the registry and the keepalive backend, wiring a test into the run and into t1007, what the host needs, and the logs to read. Use when adding or changing an end-to-end test, a step of host.sh or operator.sh, or what the nodes are prepared with.
+description: Writes shirudo's end-to-end tests in testing/end2end/, the t90?? self-tests that run first on the host, the t91?? tests node A runs, and the host tests t9109 to t9115, t9121 and t9122 that end2end/host.sh runs against fresh nodes. Covers host.sh and its rounds, node-lib.sh (node_wait, node_sh b and edge), pipeline-lib.sh, the operator VM and operator.sh, the node roles and their config images, the registry and the keepalive backend, wiring a test into the run and into t1007, what the host needs, and the logs to read. Use when adding or changing an end-to-end test, a step of host.sh or operator.sh, or what the nodes are prepared with.
 paths:
   - "testing/end2end/**"
 ---
@@ -34,7 +34,7 @@ nodes. `<name>` below is `end2end-<pid>`, or `VM_NAME` when set.
 |---|---|---|---|
 | `t90??`, as `t9001` | on the host, before any VM | `test-lib.sh` | `run-tests.sh end2end` |
 | `t9101` to `t9107` | as root in node A, in number order, over SSH from the host | `integration-lib.sh`, `target_guard` | `run-target-tests.sh end2end` |
-| `t9109` to `t9115`, `t9121` | on the host, as the user who runs make, root in CI | `test-lib.sh`, `vm/stack-lib.sh`, `end2end/node-lib.sh`, `end2end/pipeline-lib.sh` | `host_test` in `host.sh`, in the order it names them |
+| `t9109` to `t9115`, `t9121`, `t9122` | on the host, as the user who runs make, root in CI | `test-lib.sh`, `vm/stack-lib.sh`, `end2end/node-lib.sh`, `end2end/pipeline-lib.sh` | `host_test` in `host.sh`, in the order it names them |
 
 | Node | VM | Role | When |
 |---|---|---|---|
@@ -45,7 +45,8 @@ nodes. `<name>` below is `end2end-<pid>`, or `VM_NAME` when set.
 | second pair | `<name>-2-end2end-edge`, `<name>-2-end2end-b` | as above | round 2: `t9111`, then `t9121` on its edge node, which activates `config-assign` |
 | third edge node | `<name>-3-end2end-edge` | `role=edge` | round 3, x86-64 only: `t9113` |
 | fourth edge node | `<name>-4-end2end-edge` | `role=edge` | round 4: `t9114` |
-| fifth edge node | `<name>-5-end2end-edge` | `role=edge` | round 5, x86-64 only: `t9115` |
+| fifth edge node | `<name>-5-end2end-edge` | `role=edge` | round 5: `t9122`, which activates `config-assign` |
+| sixth edge node | `<name>-6-end2end-edge` | `role=edge` | round 6, x86-64 only: `t9115` |
 
 The nodes beside node A boot in node mode (`make -C testing
 vm-node-end2end END2END_NODE=b|edge`): prepared like node A, with their
@@ -120,6 +121,10 @@ the registry and the backend, and reaches every node.
    for such a service it holds the config operation lock, so the test
    reads files and `systemctl` meanwhile and runs no `shirudo` command
    in the node.
+   A test that needs the registry to lose a manifest, or to serve other
+   bytes for its digest, changes the file the registry keeps it in, as
+   `registry_loses` and `registry_serves` of `t9122` do with `docker
+   exec`: the round's registry is thrown away after it.
 5. A test that needs an empty backend drops and loads it again, as the
    case `the backend starts empty` of `t9113` does; one that needs a
    tree from scratch checks that the registry holds none

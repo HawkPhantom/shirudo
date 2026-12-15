@@ -14,8 +14,9 @@
 # service the test starts here. On x86-64, which the java-base64 shield
 # selects, a third fresh edge node takes theirs, the registry empty again,
 # and t9113 runs against it. A fourth fresh edge node and an empty
-# registry are for t9114, and on x86-64, which tls-pqc-kex is written
-# for, a last one for t9115.
+# registry are for t9114, a fifth for t9122 and the tree service it
+# starts, and on x86-64, which tls-pqc-kex is written for, a sixth for
+# t9115.
 
 set -eu
 
@@ -426,8 +427,13 @@ host_test t9114-app-sandbox
 node_down edge ""
 node_clean edge
 
+lone_node -5 fifth
+host_test t9122-tree-snapshots
+node_down edge ""
+node_clean edge
+
 if [ "$(uname -m)" = x86_64 ]; then
-	lone_node -5 fifth
+	lone_node -6 sixth
 	host_test t9115-tls-pqc-kex
 	node_down edge ""
 	node_clean edge

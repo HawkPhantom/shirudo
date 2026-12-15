@@ -14,7 +14,7 @@
 # operator deletes the package from the tree, the node unloads it, and
 # the server takes X25519 and TLS 1.2 again.
 #
-# end2end/host.sh runs it on the host after t9114, as root, on x86-64,
+# end2end/host.sh runs it on the host after t9122, as root, on x86-64,
 # whose registers the upatch writes, against a fresh edge node of its
 # own and a registry that holds no tree.
 
@@ -47,7 +47,7 @@ CLICKHOUSE_CLIENT="docker exec -i $STACK_NAME-backend-clickhouse clickhouse-clie
 export CLICKHOUSE_CLIENT
 
 [ -n "${END2END_BACKEND-}" ] && [ -n "${END2END_KEYS-}" ] ||
-	test_skip_all "end2end/host.sh runs it after t9114, with a keepalive backend"
+	test_skip_all "end2end/host.sh runs it after t9122, with a keepalive backend"
 BACKEND=$END2END_BACKEND
 KEYS=$END2END_KEYS
 command -v docker >/dev/null 2>&1 || test_skip_all "no docker"

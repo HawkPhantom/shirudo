@@ -344,10 +344,10 @@ is the second of the kind: it checks that ``init`` refuses a boot config
 that vouches for a signer whose key is not ML-DSA-87, and runs in a
 separate VM that the ``image`` family boots with such a config.
 
-``t9109`` to ``t9115`` and ``t9121`` carry target numbers but run on
-the host: :src:`testing/end2end/host.sh` runs them after node A's suite,
-``t9109``, ``t9110``, ``t9112``, ``t9111``, ``t9121``, ``t9113``,
-``t9114`` and then ``t9115``, against other nodes (see
+``t9109`` to ``t9115``, ``t9121`` and ``t9122`` carry target numbers but
+run on the host: :src:`testing/end2end/host.sh` runs them after node A's
+suite, ``t9109``, ``t9110``, ``t9112``, ``t9111``, ``t9121``, ``t9113``,
+``t9114``, ``t9122`` and then ``t9115``, against other nodes (see
 :ref:`testing-two-nodes`), and node A's runner leaves them out.
 
 Run the tests
@@ -1095,8 +1095,10 @@ shows the run in order.
          only: the registry starts again empty, a third fresh edge node
          boots and t9113 runs on the host. 10: the registry starts again
          empty, a fourth fresh edge node boots and t9114 runs on the host.
-         11, on x86-64 only: the registry starts again empty, a fifth
-         fresh edge node boots and t9115 runs on the host, then teardown.
+         11: the registry starts again empty, a fifth fresh edge node
+         boots and t9122 runs on the host; on x86-64 only, the registry
+         starts again empty, a sixth boots and t9115 runs on the host,
+         then teardown.
 
    Figure 1. The end-to-end run in order, not to scale. Tinted bars run
    tests.
@@ -1141,9 +1143,12 @@ shows the run in order.
 #. The registry starts again without a volume and a fourth fresh edge
    node boots alone; ``t9114`` runs on the host against it
    (:ref:`testing-sandbox`).
-#. On x86-64, the registry starts again without a volume and a fifth
-   fresh edge node boots alone; ``t9115`` runs on the host against it
-   (:ref:`testing-tls`). Then the nodes and the containers stop.
+#. The registry starts again without a volume and a fifth fresh edge
+   node boots alone; ``t9122`` runs on the host against it
+   (:ref:`testing-snapshots`). On x86-64, the registry then starts again
+   without a volume and a sixth fresh edge node boots alone; ``t9115``
+   runs on the host against it (:ref:`testing-tls`). Then the nodes and
+   the containers stop.
 
 The operator VM boots from the runtime image with clang 23 and the build
 dependencies of the operator package added, which the runner prepares
@@ -1158,8 +1163,8 @@ from the files git sees in the checkout and installs it. The operator VM
 and node A name the registry ``registry.test``, at QEMU's address for
 the host, so the tree names it as node A reaches it. The host's own
 build and the operator key it keeps still play the operator for the
-keepalive backend's example tree and for ``t9109`` to ``t9115`` and
-``t9121``, which run on the host.
+keepalive backend's example tree and for ``t9109`` to ``t9115``,
+``t9121`` and ``t9122``, which run on the host.
 
 To check the collector, :src:`testing/end2end/check-otlp.py` relies on
 the earlier ``kernel-obs`` tests, which export each map snapshot as
@@ -1206,8 +1211,9 @@ ClickHouse, both through QEMU's address for the host. After node A,
 ``host.sh`` runs ``t9109`` to ``t9115`` against the same backend, see
 :ref:`testing-pipeline`, :ref:`testing-history`,
 :ref:`testing-activation`, :ref:`testing-walk`, :ref:`testing-shield`,
-:ref:`testing-sandbox` and :ref:`testing-tls`, and ``t9121``, which
-uses no backend, see :ref:`testing-service-retry`. ``host.sh`` writes
+:ref:`testing-sandbox` and :ref:`testing-tls`, and ``t9121`` and
+``t9122``, which use no backend, see :ref:`testing-service-retry` and
+:ref:`testing-snapshots`. ``host.sh`` writes
 the example tree's digest to ``build/test-vm/end2end/backend-tree.digest``
 when it publishes the tree, and removes it when the backend's tree
 ingest job does not load the tree and when ``host.sh`` stops. Without
@@ -1273,7 +1279,8 @@ config image, as ``t9105`` configures node A:
      - A tree service on the host, ``shirudo://10.0.2.2:15447`` under
        the authority of the enrollment fixtures, asked with the suite's
        tenant token, and the keepalive backend's collector. The edge
-       node of the second pair activates it in ``t9121``.
+       node of the second pair activates it in ``t9121``, and the fifth
+       edge node in ``t9122``.
 
 ``t9109`` needs a node that has run nothing else. By the time it runs,
 node A has loaded ``kernel-obs`` and ``policy-exec-graph``, counted
@@ -1571,6 +1578,72 @@ reaches it at QEMU's address for the host. It:
    events 1 to 6, and that its ``state.json`` names the registry's
    repository and ``stable``, not the service.
 
+.. _testing-snapshots:
+
+A join and a leave through the newest snapshot
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+``t9122`` shows a node taking a tree through its newest snapshot, when
+it joins one and when it leaves one for another, and refusing both
+while the registry does not serve that snapshot as the publication
+names it. ``host.sh`` runs it after ``t9114``, against a fifth fresh
+edge node, a registry that holds no tree and a tree service the test
+starts on the host as ``t9121`` does, without the backend, and its
+output is ``build/test-vm/end2end/t9122.log``. It:
+
+#. builds ``xfs-fix`` 1.0.0 and 1.1.0 and ``net-guard`` on the host and
+   appends five operations to ``shirudo/pipeline-tree`` as the tree
+   ``first-tree``, with ``--segment-ops 2``: add ``xfs-fix`` 1.0.0, add
+   ``net-guard``, delete ``xfs-fix`` 1.0.0, add ``xfs-fix`` 1.1.0 and
+   delete ``net-guard``. That seals two segments and publishes two
+   snapshots. The one at seq 2 holds the first two adds; the one at seq
+   4, which the newest segment names, holds ``net-guard`` and
+   ``xfs-fix`` 1.1.0;
+#. removes the file the registry keeps the manifest of the snapshot at
+   seq 4 in, with ``docker exec`` in the registry's container, so that
+   the registry answers 404 for its digest, then copies the manifest of
+   the snapshot at seq 2 there, so that the registry serves the older
+   snapshot for that digest. The node's sync fails under
+   ``snapshot_fetch``, with ``ENOENT`` and then with ``EKEYREJECTED``,
+   and both times the node has no tree record, no upatch loaded and no
+   ``tree_op`` event;
+#. puts the manifest back and syncs the node. The registry's access log
+   shows that it fetches ``stable``, the snapshot at seq 4 by its digest
+   and the packages of seq 2, 4 and 5, and nothing else of the
+   repository: neither the snapshot at seq 2 nor a sealed segment, by
+   digest or by tag. Its records are those of a join at seq 4, with
+   ``join_seq`` 4 and the mask ``QA==``, its attested eventlog holds the
+   ``tree_op`` events 2, 4 and 5, it has ``xfs-fix`` 1.1.0 loaded, and
+   its keepalive body names ``join_seq`` 4 and starts its window there;
+#. appends four operations to ``shirudo/second-tree`` as the tree
+   ``second-tree``: add ``net-guard``, add ``xfs-fix`` 1.1.0, delete it
+   and add ``xfs-fix`` 1.0.0. It activates ``config-assign`` on the node
+   and starts the tree service, which names that tree. The publication
+   accepts no tree, so the sync fails under ``leave_check`` with
+   ``EPERM``;
+#. appends the delete of ``net-guard`` with ``--accept-from
+   first-tree``, which seals the second segment, then removes the
+   snapshot at seq 4 from the registry and serves the one at seq 2 for
+   it, as before. The sync fails under ``leave_check`` with ``ENOENT``
+   and then with ``EKEYREJECTED``. After each of the three refusals the
+   node's ``state.json``, ``outcomes`` and ``tree-eventlog`` are the
+   bytes they were, ``xfs-fix`` 1.1.0 is loaded, and the node has
+   recorded and measured no leave;
+#. puts the manifest back and syncs the node, which leaves
+   ``first-tree`` and joins ``second-tree`` through its snapshot at seq
+   4: it fetches ``stable``, that snapshot and the packages of seq 1, 4
+   and 5 from the second repository and nothing else, and has
+   ``xfs-fix`` 1.0.0 loaded;
+#. checks that the node's attested eventlog holds, in this order, the
+   ``tree_op`` events 2, 4 and 5, the unload of ``xfs-fix`` 1.1.0 with
+   the reason ``tree_leave``, the ``tree_leave`` event with the cursor
+   and projection root the node left ``first-tree`` at, and the
+   ``tree_op`` events 1, 4 and 5; that ``tree-left.json`` marks
+   ``first-tree`` at generation 5 and seq 5; that the service was asked
+   at each of the four syncs after the activation; and that ``attest
+   verify`` accepts the evidence for the key names the node's builder
+   recorded.
+
 .. _testing-shield:
 
 A shield rolled out and taken back
@@ -1721,7 +1794,7 @@ A TLS server held to ML-KEM and released
 through the whole pipeline, built against the node's own ``libssl``, to
 a node that holds a TLS server to TLS 1.3 with ML-KEM, and back.
 ``host.sh`` runs it last, on x86-64 alone, whose registers the upatch
-writes, against a fifth fresh edge node, a registry that holds no tree,
+writes, against a sixth fresh edge node, a registry that holds no tree,
 and the same backend. Its output is ``build/test-vm/end2end/t9115.log``.
 The package it publishes is the shipped source with
 ``probe.Beefile`` of :src:`testing/fixtures/tls-pqc-kex/` as its
