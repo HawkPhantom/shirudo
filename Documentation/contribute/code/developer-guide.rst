@@ -834,6 +834,11 @@ can rewrite what it finds does so with ``-D patch``:
    * - ``scaled_arith``
      - A ``sizeof`` added to a pointer to anything wider than a byte,
        after CERT C ARR39-C.
+   * - ``cast_arith``
+     - A pointer cast to a type of another size before it is stepped,
+       at once or through a local it is kept in: ``(struct b *)a + n``
+       counts ``struct b`` from where ``a`` points, where
+       ``(struct b *)(a + n)`` steps over ``n`` of ``a``'s own type.
    * - ``fclose_unchecked``
      - ``fclose()`` of a stream opened for writing with its result
        ignored, after CERT C ERR33-C.

@@ -394,11 +394,12 @@ test_expect_success 'each BPF rule reports its sample and spares the safe form' 
 # the forms the rule leaves alone: the count of reports shows they stay
 # quiet.
 SAMPLE_RULES="stale_success break_error sum_overwrite fd_leak getenv_null
-strerror_negative double_test name_after_fd"
+strerror_negative double_test name_after_fd cast_arith"
 SAMPLE_LINES="stale_success:9 break_error:53 sum_overwrite:110 fd_leak:148
 getenv_null:170 getenv_null:177 strerror_negative:196 strerror_negative:202
 double_test:215 double_test:222 double_test:231 double_test:243 double_test:254
-name_after_fd:276 name_after_fd:285 name_after_fd:296 name_after_fd:307"
+name_after_fd:276 name_after_fd:285 name_after_fd:296 name_after_fd:307
+cast_arith:370 cast_arith:375 cast_arith:386"
 write_line_samples() {
 	cat >"$1" <<'EOF'
 int search_left(int fd, int key)
@@ -766,6 +767,54 @@ int committed(int dirfd, const char *name, const char *tmp, const void *data)
 	if (fd < 0)
 		return -errno;
 	return commit_file(dirfd, name, tmp, fd, data);
+}
+
+int header_missed(struct loader_ctx *cx, __u32 idx)
+{
+	return ((struct map_desc *)cx)[idx].map_fd;
+}
+
+int start_kept(const struct loader_ctx *cx, __u32 nr_maps)
+{
+	const struct map_desc *md = (const void *)cx;
+	const struct prog_desc *pd = (const void *)(md + nr_maps);
+
+	return pd->prog_fd;
+}
+
+int start_walked(struct loader_ctx *cx, __u32 n)
+{
+	struct map_desc *md;
+	int sum = 0;
+
+	md = (struct map_desc *)cx;
+	while (n--)
+		sum += (md++)->map_fd;
+	return sum;
+}
+
+int header_skipped(const struct loader_ctx *cx, __u32 nr_maps)
+{
+	const struct map_desc *md = (const void *)(cx + 1);
+
+	return ((struct map_desc *)(cx + 1))[nr_maps].map_fd + md->map_fd;
+}
+
+int bytes_skipped(struct loader_ctx *cx, __u32 idx)
+{
+	return ((struct map_desc *)((__u8 *)cx + sizeof(*cx)) + idx)->map_fd;
+}
+
+__u32 same_width(int *words, __u8 *bytes, __u32 i)
+{
+	return *((__u32 *)words + i) + ((__u32 *)bytes)[i];
+}
+
+int first_only(struct loader_ctx *cx)
+{
+	struct map_desc *md = (void *)cx;
+
+	return ((struct map_desc *)cx)[0].map_fd + md->map_fd;
 }
 EOF
 }
