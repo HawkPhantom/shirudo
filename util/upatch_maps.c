@@ -1796,7 +1796,7 @@ int upatch_maps_outline(FILE *f, const char *doc, size_t len,
 
 static void print_map_heading(const struct map_view *v)
 {
-	printf("%-22s %s\n", "Upatch:", v->upatch);
+	printf("%-22s %s\n", "upatch:", v->upatch);
 	printf("%-22s %s\n", "Map:", v->name);
 	printf("%-22s %s\n", "Type:", v->type_name);
 	if (upatch_map_is_percpu(v->type))

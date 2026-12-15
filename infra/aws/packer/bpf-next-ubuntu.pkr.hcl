@@ -30,7 +30,7 @@ variable "ubuntu_version" {
 variable "image_role" {
   type        = string
   default     = "target"
-  description = "Image role: target initializes Shirudo at boot; dev leaves it uninstalled."
+  description = "Image role: target initializes shirudo at boot; dev leaves it uninstalled."
 
   validation {
     condition     = contains(["dev", "target"], var.image_role)

@@ -151,7 +151,7 @@ shirudo.node_sets
       tenant's.
    :ak_name: Node.
    :tree_id: Tree.
-   :id: Upatch.
+   :id: upatch.
    :last_seq: Newest applied operation for that upatch.
    :last_op: Whether it was loaded or removed.
    :last_payload: payload_sha256 of that operation.

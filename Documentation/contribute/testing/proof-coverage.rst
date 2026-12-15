@@ -1238,7 +1238,7 @@ Config activation and system inputs
 
 .. _cbmc-coverage-upatch:
 
-Upatch format, metadata, and writers
+upatch format, metadata, and writers
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. rst-class:: section-link
@@ -2032,7 +2032,7 @@ Config activation and system inputs
 
 .. _lean-coverage-upatch:
 
-Upatch format, metadata, and writers
+upatch format, metadata, and writers
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. rst-class:: section-link

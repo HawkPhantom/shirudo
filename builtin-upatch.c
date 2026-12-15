@@ -435,7 +435,7 @@ static void print_decoders(const struct upatch *u)
 			continue;
 		if (n++)
 			printf("\n");
-		printf("  %-22s %s\n", "Upatch:",
+		printf("  %-22s %s\n", "upatch:",
 		       d.upatch[0] ? printable(d.upatch) : "none");
 		printf("  %-22s %s\n", "Map:", printable(d.map));
 		printf("  %-22s %s\n", "Language:",
@@ -708,7 +708,7 @@ static void list_rows_print(const struct list_row *rows, size_t n_rows)
 	char payload[19];
 	size_t i;
 
-	printf("Upatches (%zu):\n", n_rows);
+	printf("upatches (%zu):\n", n_rows);
 	if (!n_rows) {
 		printf("  none\n");
 		return;

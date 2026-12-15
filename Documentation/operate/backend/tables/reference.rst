@@ -163,7 +163,7 @@ shirudo.tree_ops
    :tree_id: Tree name.
    :seq: Position in the tree, from 1.
    :op: Load or remove a upatch.
-   :id: Upatch id the operation acts on.
+   :id: upatch id the operation acts on.
    :selector: Which nodes it targets, as JSON. Read with JSONExtract for display.
    :repository: OCI repository of the payload.
    :manifest_digest: Payload manifest.
@@ -194,7 +194,7 @@ shirudo.upatch_fixes
    :tenant: As in tree_pubs.
    :tree_id: Tree name.
    :seq: The add operation that carries the shield.
-   :id: Upatch id.
+   :id: upatch id.
    :advisory: Vulnerability id, matching sbom_vulns / kernel_vulns vuln_id.
    :source: Where the link came from.
 

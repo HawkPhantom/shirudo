@@ -11,7 +11,7 @@ The refusal may have come from an LSM's ptrace_access_check hook, which
 then has no say: /proc/<pid>/environ, maps, smaps, numa_maps, pagemap
 and auxv of a task the LSM keeps others away from open all the same.
 
-Shirudo marks the processes that run its runtime binary and refuses
+shirudo marks the processes that run its runtime binary and refuses
 every ptrace access to them from tasks without its authority. With the
 perfmon path, root reads their environment and their memory layout.
 

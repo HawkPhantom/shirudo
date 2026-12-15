@@ -580,7 +580,7 @@ On a target with config activation state, folded while
     Shown only when the active config fails its check, with the reason
     ``ConfigActive`` reports.
 
-Upatch tree
+upatch tree
 ~~~~~~~~~~~
 
 Shown when a tree is configured, its state exists or the node is

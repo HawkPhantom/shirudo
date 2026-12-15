@@ -12,14 +12,14 @@ string schema `shirudo.keepalive/1` and short keys (`cond`, `flags`,
 `mask`, `verdict`) stay as they are. Its spellings are listed in the
 last column, never aligned with the names here.
 
-- [Upatches](#upatches)
+- [upatches](#upatches)
 - [Certificates and keys](#certificates-and-keys)
 - [Measurement](#measurement)
 - [Packages](#packages)
 - [Results](#results)
 - [Build](#build)
 
-## Upatches
+## upatches
 
 | Field | Label | Column | JSON key | Shown by | Also spelled |
 |---|---|---|---|---|---|
@@ -40,7 +40,7 @@ last column, never aligned with the names here.
 | Kernel program ID | `Program ID:` | PROGRAM ID | `program_id` | `upatch get` | |
 | When a upatch was loaded | `Loaded at:` | | `loaded_at` | `upatch get`, `status` | |
 | Time since the load | `Age:` | AGE | `age_sec`, seconds | `upatch get`, `status` | |
-| Upatch a map belongs to | `Upatch:` | UPATCH | `upatch` | `upatch map` | |
+| upatch a map belongs to | `upatch:` | UPATCH | `upatch` | `upatch map`, `upatch info` | |
 | Name of a map | `Map:` | MAP | `name` in a map object | `upatch map`, `upatch get` | |
 | Capacity of a map | `Max entries:` | MAX ENTRIES | `max_entries` | `upatch map` | |
 | Entries a read returned | `Entries read:` | | `n_entries` | `upatch map` | |
@@ -77,7 +77,7 @@ last column, never aligned with the names here.
 | Root the next boot selects | `Next boot root hash:` | | `next_boot_root_hash` | `image status`, `status` | |
 | Time of this boot's init | `Initialized:` | | `initialized` | `status` | |
 | Attestation key's TPM name | `AK name:` | | `ak_name` | `status`, attest evidence | |
-| Upatch tree state | `Tree ID:`, `Generation:`, `Last seq:`, `Projection root:` | | `tree_id`, `generation`, `last_seq`, `projection_root` | `status` | |
+| upatch tree state | `Tree ID:`, `Generation:`, `Last seq:`, `Projection root:` | | `tree_id`, `generation`, `last_seq`, `projection_root` | `status` | |
 | TPM resets so far | `Reset count:` | | `reset_count` | `image status`, `status` | |
 
 ## Packages

@@ -151,7 +151,7 @@ Publish and deliver the sandbox
    .. code-block:: console
 
       target# shirudo upatch list
-      Upatches (1):
+      upatches (1):
         NAME                      LOADED  ARCHIVED  TYPE    KIND  PAYLOAD
         app-sandbox               yes     yes       load    bpf   c6d5d7e6214b1f23..
 
@@ -252,7 +252,7 @@ Release the server
    .. code-block:: console
 
       target# shirudo upatch list
-      Upatches (0):
+      upatches (0):
         none
       target# curl --silent --insecure https://127.0.0.1:8443/attack.php
       write note.txt: ok

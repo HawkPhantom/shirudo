@@ -4,8 +4,8 @@
 
 set -euo pipefail
 
-: "${SHIRUDO_DIR:?SHIRUDO_DIR must name the Shirudo checkout}"
-: "${SHIRUDO_PACKAGE_DIR:?SHIRUDO_PACKAGE_DIR must name the downloaded Shirudo package artifact}"
+: "${SHIRUDO_DIR:?SHIRUDO_DIR must name the shirudo checkout}"
+: "${SHIRUDO_PACKAGE_DIR:?SHIRUDO_PACKAGE_DIR must name the downloaded shirudo package artifact}"
 : "${OUTPUT_DIR:?OUTPUT_DIR must name the artifact output directory}"
 
 config_root="${SHIRUDO_DIR}/infra/image-inputs/config-root"

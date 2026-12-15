@@ -36,7 +36,7 @@ for file in \
   runtime.img runtime.verity runtime.roothash runtime.p7s \
   runtime-service.conf initrd-bootstrap.conf; do
   if [[ ! -s "$assets_dir/$file" ]]; then
-    echo "Missing Shirudo image asset: $file" >&2
+    echo "Missing shirudo image asset: $file" >&2
     exit 1
   fi
 done
@@ -160,7 +160,7 @@ sudo ukify inspect "$uki_path" >/dev/null
 sudo tee /etc/grub.d/41_shirudo_uki >/dev/null <<EOF
 #!/bin/sh
 cat <<'GRUB_EOF'
-menuentry 'Shirudo UKI (${kernel_release})' {
+menuentry 'shirudo UKI (${kernel_release})' {
     insmod part_gpt
     insmod fat
     search --no-floppy --fs-uuid --set=root ${esp_uuid}
@@ -179,10 +179,10 @@ else
     sudo tee -a /etc/default/grub.d/99-bpf-next.cfg >/dev/null
 fi
 sudo update-grub
-sudo grub-set-default "Shirudo UKI (${kernel_release})"
+sudo grub-set-default "shirudo UKI (${kernel_release})"
 sudo update-grub
 
 sudo ln -sf /run/shirudo/runtime/usr/bin/shirudo /usr/local/bin/shirudo
 
-printf 'Shirudo UKI: %s\n' "$uki_path"
-printf 'GRUB default: %s\n' "Shirudo UKI (${kernel_release})"
+printf 'shirudo UKI: %s\n' "$uki_path"
+printf 'GRUB default: %s\n' "shirudo UKI (${kernel_release})"

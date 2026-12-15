@@ -238,7 +238,7 @@ the journal, selected config, and TPM state.
 
 .. _specifications-upatch:
 
-Upatch format, metadata, and writers
+upatch format, metadata, and writers
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. rst-class:: section-link

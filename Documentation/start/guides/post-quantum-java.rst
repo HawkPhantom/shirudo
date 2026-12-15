@@ -196,7 +196,7 @@ Publish and deliver the agent
    .. code-block:: console
 
       target# shirudo upatch list
-      Upatches (1):
+      upatches (1):
         NAME                      LOADED  ARCHIVED  TYPE    KIND  PAYLOAD
         java-pqc-tls              yes     yes       load    java  4fb08aa0493a0e74..
       target# cat /run/environment.d/shirudo.conf
@@ -327,7 +327,7 @@ Take the agent back
    .. code-block:: console
 
       target# shirudo upatch list
-      Upatches (0):
+      upatches (0):
         none
       target# sh /workspace/shirudo/testing/end2end/pqc_tls_jvm.sh client /workspace/shirudo/upatches/test/pqcTlsProbe.jar
       default any sun TLSv1.3 X25519MLKEM768

@@ -112,7 +112,7 @@ exponent.
    Identity      schema boot_id version_id config_root kernel_release
                  image_id image_version image_root
    Health        verdict cond flags tamper integrity
-   Upatch tree   tree_id generation base_seq last_seq base_root
+   upatch tree   tree_id generation base_seq last_seq base_root
                  projection_root mask
    Loaded set    set_sha256 count not_ok
 
@@ -281,7 +281,7 @@ The bits of ``flags``:
        before or after the read. The tree keys and the loaded set are
        then of a node between two trees.
 
-Upatch tree
+upatch tree
 ~~~~~~~~~~~
 
 Where the node is in the upatch tree it follows and what it did at each
@@ -353,7 +353,7 @@ upatch or a thousand.
        upatch, sorted by name: the ``set_digest`` form of the ``init``
        event (:doc:`/reference/eventlog`), without the ``java`` prefix
        that event gives a Java upatch, as a tree operation names no
-       payload type. Upatches loaded outside the tree are included.
+       payload type. upatches loaded outside the tree are included.
    * - ``count``
      - integer
      - The upatches loaded.

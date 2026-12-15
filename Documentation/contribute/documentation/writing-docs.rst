@@ -147,7 +147,8 @@ Words
   sentence, in a heading, in a navigation label and in a compound such
   as "shirudo-patched". Rephrase a sentence rather than capitalize them.
   The rule holds for the text the programs print, which pages quote, and
-  for code comments and commit messages too.
+  for code comments and commit messages too. A word all in capitals,
+  such as the table header ``UPATCH``, is the one exception.
 - Use one term for one concept and define it in the
   :doc:`/concepts/glossary`. Link the term with ``:term:`` where a reader
   may not know it.

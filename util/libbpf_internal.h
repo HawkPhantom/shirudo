@@ -10,7 +10,7 @@
 
 #include <stddef.h>
 
-/* Shirudo's local version of libbpf's libbpf_internal.h. */
+/* shirudo's local version of libbpf's libbpf_internal.h. */
 int elf_resolve_pattern_offsets(const char *binary_path,
 				const char *pattern,
 				unsigned long **poffsets,

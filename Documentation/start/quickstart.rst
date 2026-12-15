@@ -458,7 +458,7 @@ Change to your checkout inside the guest:
    .. code-block:: console
 
       target# shirudo upatch list
-      Upatches (1):
+      upatches (1):
         NAME                      LOADED  ARCHIVED  TYPE    KIND  PAYLOAD
         basic                     yes     yes       load    bpf   15a249de073f439e..
 
@@ -633,7 +633,7 @@ Change to your checkout inside the guest:
    .. code-block:: console
 
       target# shirudo upatch list
-      Upatches (0):
+      upatches (0):
         none
 
    The register did not return to its boot value. It moved forward to a

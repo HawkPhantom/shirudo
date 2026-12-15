@@ -1,8 +1,8 @@
-# Build the Shirudo AWS AMI
+# Build the shirudo AWS AMI
 
 Use the Packer wrapper in this directory to build an Ubuntu AMI with the
 bpf-next kernel. Target images are the default; choose `image_role=dev` for a
-development AMI without Shirudo provisioning.
+development AMI without shirudo provisioning.
 
 ## Requirements
 
@@ -62,7 +62,7 @@ downstream certificate in the runtime. Keep the matching downstream
 
 ## Build
 
-From the Shirudo repository root:
+From the shirudo repository root:
 
 ```bash
 cd infra/aws/packer

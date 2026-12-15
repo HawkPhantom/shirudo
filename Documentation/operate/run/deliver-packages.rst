@@ -281,7 +281,7 @@ Install a package
    .. code-block:: console
 
       target# shirudo upatch list
-      Upatches (1):
+      upatches (1):
         NAME                      LOADED  ARCHIVED  TYPE    KIND  PAYLOAD
         shirudo-test-basic        yes     yes       load    bpf   8aee7072a1a15e4d..
 

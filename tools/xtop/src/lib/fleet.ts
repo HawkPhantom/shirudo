@@ -33,11 +33,11 @@ export const TRUSTS = ["untrusted", "enrolled"] as const;
 export const LABEL_SOURCES = ["ak_name", "node_id", "config_root"] as const;
 
 export type Shields = {
-  /** Upatches loaded that shield a finding of the node. */
+  /** upatches loaded that shield a finding of the node. */
   applied: number;
-  /** Upatches published for a finding the node has not reached yet. */
+  /** upatches published for a finding the node has not reached yet. */
   pending: number;
-  /** Upatches published for a finding that do nothing on the node. */
+  /** upatches published for a finding that do nothing on the node. */
   idle: number;
 };
 

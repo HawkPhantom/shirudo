@@ -177,7 +177,7 @@ Block the kernel flaw
    .. code-block:: console
 
       target# shirudo upatch list
-      Upatches (1):
+      upatches (1):
         NAME                             LOADED  ARCHIVED  TYPE    KIND  PAYLOAD
         cve-2026-31431-alg-splice-block  yes     yes       load    bpf   42dc3be289a0f3d7..
 
@@ -235,7 +235,7 @@ Guard the JVM
    .. code-block:: console
 
       target# shirudo upatch list
-      Upatches (2):
+      upatches (2):
         NAME                             LOADED  ARCHIVED  TYPE    KIND  PAYLOAD
         cve-2026-31431-alg-splice-block  yes     yes       load    bpf   42dc3be289a0f3d7..
         java-base64                      yes     yes       load    java  fea9e483dd384ec7..
@@ -279,7 +279,7 @@ Take the shields back
    .. code-block:: console
 
       target# shirudo upatch list
-      Upatches (0):
+      upatches (0):
         none
       target# sh /workspace/shirudo/testing/end2end/guarded-jvm.sh /workspace/shirudo/upatches/test/badDecoder.jar
       badDecoder: no guard, the JDK refused: Last unit does not have enough valid bits

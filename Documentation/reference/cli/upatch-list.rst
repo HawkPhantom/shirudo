@@ -27,7 +27,7 @@ Description
 
 ``list`` reads the archive ``/var/lib/shirudo/upatches/*.upatch``, which
 ``init`` restores at boot, and the pin directories under
-``/run/shirudo/bpffs/upatches/``, and prints ``Upatches (<n>):`` with a
+``/run/shirudo/bpffs/upatches/``, and prints ``upatches (<n>):`` with a
 row for each archived artifact and each pinned upatch without one:
 
 - ``NAME``.
@@ -99,7 +99,7 @@ List the upatches of a target with one loaded upatch:
 .. code-block:: console
 
    target# shirudo upatch list
-   Upatches (1):
+   upatches (1):
      NAME                      LOADED  ARCHIVED  TYPE    KIND  PAYLOAD
      shirudo-test-basic        yes     yes       load    bpf   8aee7072a1a15e4d..
 
@@ -108,7 +108,7 @@ The same target after the unload:
 .. code-block:: console
 
    target# shirudo upatch list
-   Upatches (0):
+   upatches (0):
      none
 
 Related

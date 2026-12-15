@@ -2434,7 +2434,7 @@ static void print_tree(const struct status_view *v)
 	const struct tree_leaving *l = v->tree_leaving;
 	const struct tree_state *s = &v->tree;
 
-	printf("\nUpatch tree:\n");
+	printf("\nupatch tree:\n");
 	printf("  %-22s %s\n", "Configured:",
 	       v->tree_configured ? "yes" : "no");
 	if (v->tree_state_rc) {

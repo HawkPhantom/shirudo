@@ -35,11 +35,11 @@ static int check(enum shirudo_tpm_access observed,
 	return 1;
 }
 
-/* Only the Shirudo runtime may use a RUNTIME command; anyone a PUBLIC one. */
+/* Only the shirudo runtime may use a RUNTIME command; anyone a PUBLIC one. */
 static int check_runtime_only(enum shirudo_tpm_access access, const char *name)
 {
 	if (shirudo_tpm_allowed(access, false) || !shirudo_tpm_allowed(access, true)) {
-		fprintf(stderr, "%s: needs exactly the Shirudo runtime\n", name);
+		fprintf(stderr, "%s: needs exactly the shirudo runtime\n", name);
 		return 1;
 	}
 	return 0;
@@ -60,7 +60,7 @@ int main(void)
 	for (i = 0; i < ARRAY_SIZE(nv_commands); i++) {
 		packet(command, nv_commands[i], 18);
 		put32(command + 10, 0x40000001);
-		/* Shirudo's measurement register: every mutation. */
+		/* shirudo's measurement register: every mutation. */
 		put32(command + 14, 0x01818e00);
 		access = shirudo_tpm_access(command, 18, 13);
 		failures += check(access, SHIRUDO_TPM_RUNTIME, "register NV mutation");

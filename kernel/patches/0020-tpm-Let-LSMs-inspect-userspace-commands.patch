@@ -3,10 +3,10 @@ From: KP Singh <kpsingh@kernel.org>
 Date: Wed, 28 Oct 2026 16:26:25 +0100
 Subject: [PATCH] tpm: Let LSMs inspect userspace commands
 
-Shirudo keeps the key that authorizes its TPM NV writes inside the TPM.
+shirudo keeps the key that authorizes its TPM NV writes inside the TPM.
 Another process can recreate that key and ask the TPM to sign. An LSM
 therefore needs the target index of an NV_Extend command to decide
-whether the caller may change Shirudo's register. A check made when the
+whether the caller may change shirudo's register. A check made when the
 TPM device is opened would miss inherited descriptors.
 
 Call a new tpm_command hook after copying the command from userspace and

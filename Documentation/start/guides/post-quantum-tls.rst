@@ -221,7 +221,7 @@ Publish and deliver the policy
    .. code-block:: console
 
       target# shirudo upatch list
-      Upatches (1):
+      upatches (1):
         NAME                      LOADED  ARCHIVED  TYPE    KIND  PAYLOAD
         tls-pqc-kex               yes     yes       load    bpf   cc661dfabd397f85..
 
@@ -324,7 +324,7 @@ Release the server
    .. code-block:: console
 
       target# shirudo upatch list
-      Upatches (0):
+      upatches (0):
         none
       target# curl -vsk -o /dev/null --curves X25519 https://127.0.0.1/ 2>&1 | grep 'SSL connection'
       * SSL connection using TLSv1.3 / TLS_AES_256_GCM_SHA384 / x25519 / RSASSA-PSS

@@ -211,7 +211,7 @@ and its complete library closure from the same image.
 
 Starting the runtime through its dynamic loader made the loader the
 executable. The guard could not tell that from a direct loader invocation
-on any other binary of the image, which then got the full Shirudo role.
+on any other binary of the image, which then got the full shirudo role.
 Fresh full authority is now granted only on exec of an executable the
 bootstrap bound from the image's ``usr/bin``; the loader started directly
 from the image gets none.

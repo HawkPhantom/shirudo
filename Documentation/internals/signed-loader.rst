@@ -17,7 +17,7 @@ the mechanism stops.
 Problem
 -------
 
-Upatches are BPF, so shirudo cannot switch BPF off. It needs a kernel
+upatches are BPF, so shirudo cannot switch BPF off. It needs a kernel
 that accepts BPF the operator signed and refuses BPF from anyone else,
 root with every capability included. Root can issue any system call, so
 the decision has to sit where root cannot step around it.

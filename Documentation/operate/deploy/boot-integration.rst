@@ -372,7 +372,7 @@ the initrd, from the binary the UKI authenticates.
 ``make runtime`` builds ``<runtime-binary>``, the entry the service starts
 directly (``shirudo-runtime``, installed by the target package as
 ``/usr/libexec/shirudo/shirudo-runtime``). It never runs through a loader:
-only exec of that entry gets Shirudo's full role.
+only exec of that entry gets shirudo's full role.
 :doc:`/reference/systemd-units` lists the units and their schedules.
 
 The deb and rpm packages enable ``shirudo.service`` and the five timers

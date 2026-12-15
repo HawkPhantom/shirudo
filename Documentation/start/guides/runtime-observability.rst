@@ -109,7 +109,7 @@ Publish and deliver kernel-obs
    .. code-block:: console
 
       target# shirudo upatch list
-      Upatches (1):
+      upatches (1):
         NAME                      LOADED  ARCHIVED  TYPE    KIND  PAYLOAD
         kernel-obs                yes     yes       load    bpf   c96d3d59730d5aa1..
       target# shirudo upatch map kernel-obs
@@ -272,7 +272,7 @@ Stop observing
    .. code-block:: console
 
       target# shirudo upatch list
-      Upatches (0):
+      upatches (0):
         none
       target# shirudo upatch map
       Pinned maps (0):

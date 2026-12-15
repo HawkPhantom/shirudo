@@ -181,7 +181,7 @@ none, so here the target installs by direct reference.
    .. code-block:: console
 
       target# shirudo upatch list
-      Upatches (1):
+      upatches (1):
         NAME                      LOADED  ARCHIVED  TYPE    KIND  PAYLOAD
         hello                     yes     yes       load    bpf   109848737a32f431..
 

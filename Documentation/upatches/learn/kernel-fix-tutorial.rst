@@ -316,7 +316,7 @@ Read one map:
 .. code-block:: console
 
    target# shirudo-runtime upatch map cve-2026-63984-rpl hits
-   Upatch:                cve-2026-63984-rpl
+   upatch:                cve-2026-63984-rpl
    Map:                   hits
    Type:                  percpu_array
    CPUs:                  64

@@ -699,7 +699,7 @@ The verifier checks what it is asked to check.
 A config PCR is a shared register.
     The guard reserves the configured PCR, but it is also a PCR other
     software may expect to own, and its value at the first event is
-    whatever it held. The config NvPCR is Shirudo's alone and starts at a
+    whatever it held. The config NvPCR is shirudo's alone and starts at a
     known value.
 
 PCR 11 needs a measured UKI boot.
@@ -732,7 +732,7 @@ the BPF program and the unit test include the same code.
 
 The policy is frozen during authenticated initialization:
 
-* Only the full Shirudo task role may mutate the measurement register
+* Only the full shirudo task role may mutate the measurement register
   ``0x01818E00``: definition, deletion, extension, writes, increments, bit
   changes, authorization changes and read/write locks.
 * Only the full role may extend, reset or change the authorization of the
@@ -745,7 +745,7 @@ The policy is frozen during authenticated initialization:
   names.
 * Every other PCR stays the platform's. systemd's ``systemd-pcrmachine`` and
   ``systemd-pcrfs`` extend PCR 15 as root, for example.
-* The config NvPCR ``0x01818E04`` is Shirudo's: every mutation, extensions
+* The config NvPCR ``0x01818E04`` is shirudo's: every mutation, extensions
   included, needs the full role. With it, the config PCR is free, so PCR 13
   is systemd-stub's again.
 * Hierarchy changes, clear, global write locks, shutdown and other

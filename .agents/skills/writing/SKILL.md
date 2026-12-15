@@ -156,9 +156,10 @@ prose they share.
 
 ## The tree's own rules
 
-- "shirudo" and "upatch" are always lowercase, at the start of a
-  sentence too: rephrase rather than capitalize. "a upatch", never "an
-  upatch".
+- "shirudo", "upatch" and "upatches" are always lowercase, at the start
+  of a sentence or a heading too: write them lowercase there or
+  rephrase, never capitalize. A word all in capitals, such as the table
+  header UPATCH, is the one exception. "a upatch", never "an upatch".
 - American English: initialize, behavior, license, enroll.
 - No extra "the" before a generic noun: "for kernel and userspace
   applications", not "for the kernel and userspace applications";
