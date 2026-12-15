@@ -1525,10 +1525,10 @@ seq 4 and ``VA==`` and ``mkA=`` at seq 5, the same ``history_root`` at
 the head of both, ``segment_base_seq`` 2 and then 4, ``join_seq`` 2 on
 the edge node alone, the ``tree_op`` events of its attested eventlog
 and its loaded upatches; that node B's keepalive covers all five
-operations from ``base_seq`` 0 and the edge node's those past its join;
-and that ``tree_pubs`` holds the three segments, ``tree_ops`` the five
-operations and ``node_ops`` node B from seq 1 and the edge node from a
-gap at seq 2, with no contradiction marked, and
+operations from ``base_seq`` 0 and the edge node's those past its join,
+which the body names; and that ``tree_pubs`` holds the three segments,
+``tree_ops`` the five operations and ``node_ops`` node B from seq 1 and
+the edge node from a gap at seq 2, with no contradiction marked, and
 both nodes are ``healthy`` with ``4 chain: pass``, ``5 head: pass, seq 5
 of 5`` and ``7 peers: no peers``, node B with ``6 set: pass`` and the
 edge node with its base and its set unverified, as for any node whose

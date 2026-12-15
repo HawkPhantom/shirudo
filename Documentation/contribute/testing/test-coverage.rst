@@ -1006,10 +1006,14 @@ signed config image.
        one named and one that holds another number of operations than
        the segment says, with nothing recorded, a dry run fetches the segment
        and the snapshot and no sealed segment, and a join killed at the
-       artifact of a snapshot operation goes on with the same snapshot
+       artifact of a snapshot operation sends a keepalive with no
+       window and without ``tree_log_mismatch``, and goes on with the
+       same snapshot
        after the tree sealed again, then walks from it, with the tree
        eventlog, ``tree_op`` records, projection root and outcomes of
-       the snapshot and the operations after it. On a copy of the tree
+       the snapshot and the operations after it; its keepalive window
+       starts at the join, which the body names in ``join_seq``. On a
+       copy of the tree
        signed without snapshots, a new node refuses a walk past its
        limit before it fetches a sealed segment, and a dry run walks
        back through four segments, past the running limit. A node inside the current
@@ -1040,7 +1044,8 @@ signed config image.
        ``base_root`` and mask of the outcomes record over the last 7
        operations up to the head, from inside a segment older than the
        recorded one, as the window slides with each segment and while an
-       operation is pending, its operations past ``last_seq`` not reached
+       operation is pending, its operations past ``last_seq`` not
+       reached, and the ``join_seq`` of ``state.json``
    * - ``t7111-bpm-tree-manifest``
      - The signed layers of a publication served under a manifest that
        is not the one ``bpm tree append`` writes are refused before the
@@ -1306,9 +1311,9 @@ signed config image.
        inside a sealed segment fetching it by its digest, as the
        registry's access log shows, then applying forwards with the
        masks ``UA==`` and ``mg==``, no walk once both are at the new
-       segment's base, keepalives that start at seq 0 and at the
-       join, and both nodes ``healthy`` without being peers, the joiner
-       with its base unverified
+       segment's base, keepalives that start at seq 0 and at the join
+       the body names, and both nodes ``healthy`` without being peers,
+       the joiner with its base unverified
    * - ``t9112-activation``
      - Enrollment through credential activation on a real vTPM, run by
        ``host.sh`` after ``t9110`` on the same nodes: the endorsement

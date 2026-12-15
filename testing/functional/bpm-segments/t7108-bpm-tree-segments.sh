@@ -9,8 +9,10 @@
 # register events, projection root and outcomes are those of the snapshot
 # and the operations after it. A snapshot that is missing, not the one
 # named or of another number of operations than the segment says is
-# refused with nothing recorded, and a join killed in its snapshot
-# goes on with the same one after the tree has sealed again. A tree whose
+# refused with nothing recorded. A join killed in its snapshot sends a
+# keepalive that has no window and reports no damaged record, goes on
+# with the same snapshot after the tree has sealed again, and its
+# keepalive window then starts at the join. A tree whose
 # segments name no snapshot is joined by a walk, refused past its limit.
 # From its join on the node walks back through the sealed segments and
 # applies them oldest first. A node inside the current
@@ -418,6 +420,20 @@ test_expect_success 'a join killed in its snapshot leaves the snapshot named and
 	[ ! -e "$TREE_DIR/outcomes" ]
 '
 
+test_expect_success 'the keepalive of a node in that join has no window and reports no damaged record' '
+	"$SHIRUDO_BIN" status --keepalive >"$WORK/joining-body.json" &&
+	python3 - "$WORK/joining-body.json" <<-\PY
+	import json, pathlib, sys
+	body = json.loads(pathlib.Path(sys.argv[1]).read_bytes())
+	assert body["join_seq"] == 4 and body["base_seq"] == 4, body
+	assert body["last_seq"] == 0, body
+	assert body["base_root"] is None and body["mask"] is None, body
+	assert body["projection_root"] == "0" * 64, body
+	# Bit 2 is tree_log_mismatch, bit 4 the operation the kill left.
+	assert body["flags"] & 4 == 0 and body["flags"] & 16, body
+	PY
+'
+
 test_expect_success 'the next sync goes on with that snapshot after the tree sealed again, then walks from it' '
 	serve g8 &&
 	n=$(wc -l <"$LOG") &&
@@ -438,6 +454,20 @@ test_expect_success 'the next sync goes on with that snapshot after the tree sea
 import json, sys
 assert json.load(sys.stdin)[\"tpm\"][\"chain_matches_eventlog\"] is True
 "
+'
+
+test_expect_success 'the keepalive window of the joined node starts at its join, which the body names' '
+	"$SHIRUDO_BIN" status --keepalive >"$WORK/joined-body.json" &&
+	python3 - "$WORK/joined-body.json" "$TREE_DIR/outcomes" <<-\PY
+	import json, pathlib, sys
+	body = json.loads(pathlib.Path(sys.argv[1]).read_bytes())
+	first = json.loads(pathlib.Path(sys.argv[2]).read_text().splitlines()[0])
+	assert (first["seq"], first["outcome"]) == (4, 4), first
+	# A window of 7 operations, as the bundle has it, would start at 1.
+	assert body["join_seq"] == 4 and body["base_seq"] == 4, body
+	assert body["base_root"] == first["projection_root"], body
+	assert body["last_seq"] == 8 and body["mask"] == "lg==", body
+	PY
 '
 
 test_expect_success 'a node inside the current segment fetches only it' '

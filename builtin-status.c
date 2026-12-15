@@ -601,6 +601,7 @@ static bool status_otel_endpoint_configured(const struct config *cfg)
 /* What a keepalive snapshot reads past the tree state, for one try. */
 struct keepalive_view {
 	__s64	base_seq;
+	bool	joining;
 	int	outcomes_rc;
 	__u8	codes[KEEPALIVE_MASK_OPS];
 	char	base_root[2 * CHAIN_DIGEST_LEN + 1];
@@ -629,7 +630,10 @@ static bool keepalive_leaving(void *ctx)
 /*
  * The window reaches past the recorded segment's base into the segments
  * before it, whose outcomes the record keeps from seq 1, or from the
- * snapshot's seq on a node that joined through one.
+ * snapshot's seq on a node that joined through one. A join that is not
+ * finished has no window yet: last_seq stays 0 until it is, as
+ * tree_state_joining() of builtin-bpm.c has it, and the record of
+ * outcomes starts only then.
  */
 static void keepalive_window(struct keepalive_view *v,
 			     const struct tree_state *s)
@@ -637,12 +641,18 @@ static void keepalive_window(struct keepalive_view *v,
 	__u8 projection[CHAIN_DIGEST_LEN], history[CHAIN_DIGEST_LEN];
 
 	memset(v->codes, 0, sizeof(v->codes));
+	v->joining = false;
+	v->outcomes_rc = 0;
 	if (s->last_seq < 0 || s->last_seq > s->head_seq) {
 		v->outcomes_rc = -EBADMSG;
 		return;
 	}
 	v->base_seq = max_t(__s64, s->head_seq - KEEPALIVE_WINDOW_OPS,
 			    s->join_seq);
+	if (s->join_seq && s->last_seq < s->join_seq) {
+		v->joining = true;
+		return;
+	}
 	if (s->last_seq < v->base_seq) {
 		v->outcomes_rc = -EBADMSG;
 		return;
@@ -875,9 +885,10 @@ keepalive_body(const struct conditions_input *cin,
 		in.generation = (__u64)state.generation;
 		in.base_seq = (__u64)v.base_seq;
 		in.last_seq = (__u64)state.last_seq;
-		in.base_root = v.outcomes_rc ? NULL : v.base_root;
+		in.base_root = v.outcomes_rc || v.joining ? NULL : v.base_root;
 		in.projection_root = state.projection_root;
-		in.mask = v.outcomes_rc ? NULL : v.mask;
+		in.mask = v.outcomes_rc || v.joining ? NULL : v.mask;
+		in.join_seq = (__u64)state.join_seq;
 	}
 	ret = keepalive_emit(&in, body, KEEPALIVE_BODY_MAX, len);
 	if (ret)

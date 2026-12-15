@@ -191,7 +191,7 @@ for them and their lines say why:
    * - ``no tree``
      - The record's ``tree_id`` is ``null``: the node follows no tree. Checks 1 to 3 still run.
    * - ``no mask``
-     - The node follows a tree but its record has no ``mask``: its record of outcomes is damaged. The node says so in ``flags`` bit 2, so check 3 fails.
+     - The node follows a tree but its record has no ``mask``. Either its record of outcomes is damaged, which the node says in ``flags`` bit 2, so check 3 fails. Or its join through a snapshot is not finished: the record then has a ``join_seq`` and a ``last_seq`` of 0, bit 2 is clear, and no check holds the node to the tree until the join is done.
    * - ``publication unknown``
      - The record names a generation newer than the newest in ``tree_pubs`` for its tree, or a tree with no publication there: the ingest job is behind, and ``tree_ops`` may end before the record does. A record naming an older generation that was never loaded is checked as usual, since operations never change and no check looks a generation up.
 

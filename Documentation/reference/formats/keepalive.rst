@@ -103,9 +103,10 @@ The body is the record the quote covers, the bytes that ``status
 or newline between tokens, no trailing newline, at most 4095 bytes. Its
 23 keys are always present and come in the order of the tables below,
 which group them as identity, health, upatch tree and loaded set; a key
-that does not apply is ``null``, never left out. A hash is 64 lowercase
-hex digits. An integer is a JSON number with no sign, fraction or
-exponent.
+that does not apply is ``null``, never left out. A node that joined its
+tree through a snapshot, or is joining it through one, has ``join_seq``
+after ``mask`` as a 24th. A hash is 64 lowercase hex digits. An integer
+is a JSON number with no sign, fraction or exponent.
 
 .. code-block:: none
 
@@ -113,7 +114,7 @@ exponent.
                  image_id image_version image_root
    Health        verdict cond flags tamper integrity
    upatch tree   tree_id generation base_seq last_seq base_root
-                 projection_root mask
+                 projection_root mask [join_seq]
    Loaded set    set_sha256 count not_ok
 
 A collector reads a condition, a tamper counter and an integrity counter
@@ -285,8 +286,9 @@ upatch tree
 ~~~~~~~~~~~
 
 Where the node is in the upatch tree it follows and what it did at each
-operation of a window of the last 512. All seven keys are ``null`` when
-the node follows no tree or its tree state cannot be read. The window
+operation of a window of the last 512. The seven keys that are always
+present are ``null`` when the node follows no tree or its tree state
+cannot be read. The window
 and the outcomes come from the outcomes record of
 :doc:`/reference/formats/upatch-tree`, which keeps every operation the
 node processed, those of sealed segments included.
@@ -313,13 +315,15 @@ node processed, those of sealed segments included.
        lower than the ``seq`` of the snapshot.
    * - ``last_seq``
      - integer or ``null``
-     - The last operation the node processed.
+     - The last operation the node processed, 0 until a join through a
+       snapshot is done.
    * - ``base_root``
      - hash or ``null``
      - The node's projection root after ``base_seq``, 64 zeros at 0, or
        the root the snapshot's operations left at the ``seq`` of a
        snapshot the node joined through.
-       ``null`` with ``tree_log_mismatch``.
+       ``null`` with ``tree_log_mismatch`` and during a join through a
+       snapshot.
    * - ``projection_root``
      - hash or ``null``
      - The node's projection root after ``last_seq``, as ``state.json``
@@ -327,7 +331,23 @@ node processed, those of sealed segments included.
    * - ``mask``
      - string or ``null``
      - The outcome of every operation of the window. ``""`` for a
-       window of no operation, ``null`` with ``tree_log_mismatch``.
+       window of no operation, ``null`` with ``tree_log_mismatch`` and
+       during a join through a snapshot.
+   * - ``join_seq``
+     - integer
+     - The ``seq`` of the snapshot the node joined its tree through,
+       or is joining it through (:doc:`upatch-tree`), 1 or more. The
+       one key that is not always present: a node that joined at
+       ``seq`` 1, or that follows no tree, has none.
+
+A node works through its snapshot before it has an outcome of the
+window to report, and a join that one sync did not finish goes on at
+the next. Until the join is done the record has ``join_seq``, a
+``last_seq`` of 0, and ``null`` for ``base_root`` and ``mask``.
+``tree_log_mismatch`` is not set for that, because the outcomes record
+starts once the join is done and no line of it is missing.
+``projection_root`` is then the root after the operations of the
+snapshot the node has applied.
 
 ``mask`` is standard base64 with padding of two bits per operation, from
 ``base_seq + 1`` to the head of the recorded publication: ``01``

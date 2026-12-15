@@ -5,7 +5,8 @@
 # t7110 -- the keepalive body reports the last operations up to the head of
 # a segmented tree whatever segments hold them: its base_seq, base_root and
 # mask are those of the outcomes record over a window that starts in an
-# older segment than the recorded one, also while an operation is pending.
+# older segment than the recorded one, also while an operation is pending,
+# and it names the seq the node joined at.
 # In bpm-segments, after t7108, since the bpm VM's node follows another
 # tree. The bundle lowers the window to 7 operations, the segments hold 2.
 
@@ -107,6 +108,9 @@ base = max(0, head - window)
 for key in ("tree_id", "generation", "last_seq", "projection_root"):
     if body[key] != state[key]:
         sys.exit(f"{key} is {body[key]}, state.json has {state[key]}")
+if body.get("join_seq", 0) != state.get("join_seq", 0):
+    sys.exit(f"join_seq is {body.get('join_seq')}, state.json has "
+             f"{state.get('join_seq')}")
 root = outcome[base]["projection_root"] if base else "00" * 32
 if body["base_seq"] != base or body["base_root"] != root:
     sys.exit(f"the window starts at {body['base_seq']} {body['base_root']}, "

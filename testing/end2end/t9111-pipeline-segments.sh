@@ -286,7 +286,7 @@ test_expect_success 'the publisher chains three segments by sealed digest and hi
 	done
 '
 
-test_expect_success 'a keepalive covers the operations from seq 0, or from the snapshot its node joined through' '
+test_expect_success 'a keepalive covers the operations from seq 0, or from the join it names' '
 	report 4 &&
 	test "$(view edge base_seq) $(view b base_seq)" = "2 0" &&
 	for n in edge b; do
@@ -297,6 +297,7 @@ test_expect_success 'a keepalive covers the operations from seq 0, or from the s
 		body, view = (json.load(open(p)) for p in sys.argv[1:3])
 		for key in "base_seq", "base_root", "mask", "last_seq", "projection_root":
 		    assert body[key] == view[key], (key, body[key], view[key])
+		assert body.get("join_seq", 0) == view["join_seq"], body
 		assert body["last_seq"] == 5, body
 		PY
 	done

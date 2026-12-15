@@ -179,6 +179,8 @@ static void kv_tree(struct json_emit *e, const struct keepalive_input *in)
 		json_kv_string(e, "mask", in->mask);
 	else
 		json_kv_null(e, "mask");
+	if (in->join_seq)
+		json_kv_u64(e, "join_seq", in->join_seq);
 }
 
 static void body(struct json_emit *e, const struct keepalive_input *in)
@@ -212,6 +214,7 @@ static bool tree_state_same(const struct tree_state *a, int a_rc,
 	return a->schema == b->schema && a->generation == b->generation &&
 	       a->last_seq == b->last_seq && a->head_seq == b->head_seq &&
 	       a->segment_base_seq == b->segment_base_seq &&
+	       a->join_seq == b->join_seq &&
 	       !strcmp(a->tree_id, b->tree_id) &&
 	       !strcmp(a->projection_root, b->projection_root) &&
 	       !strcmp(a->projection_root_tpm, b->projection_root_tpm) &&

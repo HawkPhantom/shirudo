@@ -81,6 +81,11 @@ struct keepalive_input {
 	const char	*projection_root;	/* hash */
 	/* From keepalive_mask(): NULL is null, "" a window of no operation. */
 	const char	*mask;
+	/*
+	 * The seq of the snapshot the node joined its tree through, 0 for
+	 * a node that joined at seq 1: the body has the key only past 0.
+	 */
+	__u64		join_seq;
 	const char	*set_sha256;		/* hash */
 	__u64		count;
 	__u64		not_ok;

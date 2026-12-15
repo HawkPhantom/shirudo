@@ -545,6 +545,23 @@ static void body_tells_an_empty_mask_from_none(void)
 	expect_member(&in, ",\"mask\":\"\",\"set_sha256\":");
 }
 
+/* Only a node that joined through a snapshot says where. */
+static void body_names_the_join_of_a_snapshot(void)
+{
+	struct keepalive_input in = node_a_at_1_0_0();
+	char body[KEEPALIVE_BODY_MAX];
+	size_t len;
+
+	ASSERT_EQ(keepalive_emit(&in, body, sizeof(body), &len), 0);
+	EXPECT_TRUE(!span_find(body, len, "join_seq"));
+	in.join_seq = 128;
+	in.mask = NULL;
+	expect_member(&in, ",\"mask\":null,\"join_seq\":128,\"set_sha256\":");
+	in.tree = false;
+	ASSERT_EQ(keepalive_emit(&in, body, sizeof(body), &len), 0);
+	EXPECT_TRUE(!span_find(body, len, "join_seq"));
+}
+
 struct key_walk {
 	size_t	n;
 	size_t	depth;
@@ -788,6 +805,7 @@ static void body_of_the_largest_values_fits(void)
 		.base_root = ONES,
 		.projection_root = ONES,
 		.mask = mask,
+		.join_seq = ~0ULL,
 		.set_sha256 = ONES,
 		.count = ~0ULL,
 		.not_ok = ~0ULL,
@@ -809,7 +827,7 @@ static void body_of_the_largest_values_fits(void)
 	in.integrity = integrity;
 
 	ASSERT_EQ(keepalive_emit(&in, body, sizeof(body), &whole), 0);
-	EXPECT_EQ(whole, 3900);
+	EXPECT_EQ(whole, 3932);
 	EXPECT_LT(whole, KEEPALIVE_BODY_MAX);
 	EXPECT_EQ(keepalive_emit(&in, body, whole, &len), -ENOSPC);
 	EXPECT_EQ(keepalive_emit(&in, body, whole + 1, &len), 0);
@@ -1028,6 +1046,7 @@ static const struct unit_case cases[] = {
 	UNIT_CASE(body_without_a_tree_ignores_the_tree_values),
 	UNIT_CASE(body_gives_each_nullable_key_as_null),
 	UNIT_CASE(body_tells_an_empty_mask_from_none),
+	UNIT_CASE(body_names_the_join_of_a_snapshot),
 	UNIT_CASE(body_has_every_key_in_order),
 	UNIT_CASE(tamper_counters_keep_their_places),
 	UNIT_CASE(integrity_counters_keep_their_places),
