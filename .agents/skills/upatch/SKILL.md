@@ -241,10 +241,14 @@ upatch of the tree selects on the same nodes, in any segment: give each
 class to one upatch, or the two entries selectors that exclude each
 other. A segment that holds `--segment-ops` operations (64 by default,
 1 to 512) is sealed and tagged `segment-<k>`, and the append starts the
-next one; keep the `segment-*` tags in the registry, since targets walk
-back through the sealed segments by digest: up to 65,536 operations from
-where they are, or 1,048,576 for one that has applied none, past which
-`bpm tree sync` refuses with the `segment_walk` phase. A target refuses
+next one, which names a snapshot of the operations still in effect,
+tagged `snapshot-<hex>` for its digest; an `add` that would leave more
+than 4096 in effect, or a snapshot longer than 8 MiB, is refused. Keep
+the `segment-*` and `snapshot-*` tags in the registry: a target that
+joins loads the snapshot, and one that is behind walks back through the
+sealed segments by digest, up to 65,536 operations from where it is,
+past which `bpm tree sync` refuses with the `segment_walk` phase. A
+target refuses
 a segment that does not start from its own `history_root`, or whose
 operations up to its cursor differ from the ones it processed
 (`history_base`, `history_prefix`), so never republish a sealed segment

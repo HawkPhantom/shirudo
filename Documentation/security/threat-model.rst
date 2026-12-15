@@ -40,7 +40,7 @@ Every entry has a stable ID that commits, issues and other pages cite:
      - Adversaries.
    * - T1 to T15
      - Threats shirudo addresses, each with a fact box.
-   * - R1 to R29
+   * - R1 to R30
      - Residual risks: known and bounded limits of the mechanisms.
    * - U1 to U20
      - Threats to resolve: gaps in the code that are not closed yet.
@@ -1309,7 +1309,16 @@ refused before the node records anything. A node behind the segment the tag name
 through the sealed segments by digest, each signed and naming the one
 before it, up to a limit of 65,536 operations, or 1,048,576 for a node
 that has processed none, so a registry can neither splice another
-history in nor keep a node walking without end. A delete applies
+history in nor keep a node walking without end. A node that has
+processed no operation joins through the snapshot its segment names
+and fetches no sealed segment. The signed publication names the
+snapshot's manifest by digest and its number of operations, and the
+node takes it only under the one canonical manifest, for the tree and
+``seq`` of the segment's base, with the base's ``history_root`` and with
+every operation carrying the digest of its canonical form, so a
+registry can serve no other snapshot than the one the operator signed
+for. Nothing the node holds says that those operations are the ones in
+effect in the sealed segments (R30). A delete applies
 the signed unload directive whose name equals the operation's id. An
 operation's ``fixes``, which the backend reads and the operation digest
 does not cover, the target's parser skips: a malformed one cannot make
@@ -1346,7 +1355,7 @@ environment of the bpm units selects parts of the transport (U3).
    ``bpm-tree-state-pending``, ``bpm-tree-state-replay``,
    ``bpm-tree-reader``, ``tree-service-replies``, ``json-string``,
    ``json-limits``
-:Residual: R8, R9, R28, R29, U3, U15
+:Residual: R8, R9, R28, R29, R30, U3, U15
 
 T8 Quantum and cryptanalytic attacks on the trust anchor
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -2316,6 +2325,33 @@ R29 Tree sync takes an answer from the network with runtime authority
    records is the one of the signed publication. Detection: the
    ``assignment_`` phases of a failed sync in the journal.
 
+R30 No node checks a snapshot against the segments it stands for
+   A node that joins a tree loads the operations of the snapshot its
+   segment names. The publication's signature covers the snapshot's
+   digest, and the node checks its tree, ``seq``, ``history_root`` and
+   operation digests, but ``history_root`` folds every operation up to
+   the base and says nothing about which of them are still in effect.
+   The node fetches no sealed segment to compare. A snapshot that
+   leaves out an ``add``, or keeps one a ``delete`` withdrew, is
+   therefore taken by every node that joins at that segment, while the
+   nodes already on the tree, which never read a snapshot, are
+   unaffected. Only a holder of the signing key can publish one, by a
+   fault of ``bpm tree append`` or on purpose, and that holder can
+   sign any operation as it is (ADV-F); what the snapshot adds is that
+   the difference reaches joining nodes alone and no operation of the
+   tree shows it. Detection: ``bpm tree show --walk`` prints every
+   segment, from which the operations in effect at a base follow by
+   the rule of :doc:`/reference/formats/upatch-tree`; a joined node's
+   evidence holds a ``tree_op`` event for every snapshot operation it
+   applied; its keepalive names ``join_seq``. The example backend does
+   not read that key: check 7 of :doc:`/operate/backend/status` holds a
+   joined node against every node at the same place of its tree, and
+   its root differs from theirs once the snapshot leaves out an
+   operation they applied, whether or not the snapshot is right.
+   Mitigation, not built: a node already on the tree compares the
+   snapshot with what it has loaded when it crosses into the segment
+   that names it.
+
 Threats to resolve
 ------------------
 
@@ -2490,7 +2526,9 @@ U20 The keepalive reports only the last 512 tree operations
       and compare the node with nodes of the same labels, but not which
       upatches added before the window the node should run, so it
       cannot check ``set_sha256`` against them. Every node that joins a
-      tree of more than 512 operations is in that case. The node keeps
+      tree of more than 512 operations is in that case, and so is one
+      that joined through a snapshot, whose window never starts before
+      its join. The node keeps
       every outcome in ``upatch-tree/outcomes``; only the body leaves
       them out.
    :Status: Confirmed in code.

@@ -171,7 +171,11 @@ passed. Checks 3 to 6 have a section each below.
 
 An outlier is a reason to attest a node, not an alarm by itself: a node
 whose labels changed partway through a tree differs from its peers for
-a good reason.
+a good reason. So does a node that joined its tree through a snapshot
+(:doc:`/reference/formats/upatch-tree`), once the snapshot leaves out
+an operation its peers applied: its root folds the snapshot's
+operations alone, and the backend, which does not read the ``join_seq``
+of a keepalive, holds it against every node of its group.
 
 Whoever can post to the collector can make keys, as many as it takes to
 be the most common pair of a group. Untrusted keys therefore have no
@@ -459,7 +463,8 @@ operations of its tree only (U20 of :doc:`/security/threat-model`). A node first
 heard from after its tree has grown past that window never tells the
 backend which earlier operations it applied. Check 4 anchors its
 history at that first record's ``base_root`` and verifies the records
-after it; comparing it with its peers (check 7) works from the start;
+after it; comparing it with its peers (check 7) works from the start,
+with what `Checks`_ says of a node that joined through a snapshot;
 but check 6 stays ``set unverified (gap)`` for as long as the node
 follows that tree, and ``node_vulns`` is ``unknown`` for shields added
 before the window. Every node that joins a tree of more than 512

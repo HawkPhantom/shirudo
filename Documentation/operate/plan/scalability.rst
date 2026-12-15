@@ -40,8 +40,11 @@ Registry requests
        and signature, in full. A target that is behind the segment the
        reference names also fetches each sealed segment back to the one
        its last applied operation lies in, twice: once on the walk back,
-       once to apply it. A upatch the tree adds is fetched once,
-       manifest and blob, and cached by its layer digest.
+       once to apply it. A target that joins fetches the snapshot the
+       segment names in place of the sealed segments, a manifest and
+       one blob of at most 4096 operations and 8 MiB. A upatch the
+       tree adds is fetched once, manifest and blob, and cached by its
+       layer digest.
    * - ``bpm upgrade``
      - Nothing until the cached index lists a newer version of an
        installed package. Then the package manifest and the whole
@@ -97,9 +100,16 @@ Staged rollouts
 - A tree publication, a segment, holds at most 512 operations.
   ``bpm tree append`` seals the segment when it holds ``--segment-ops``
   operations, 64 by default, or when the new ones would not fit, and
-  starts one that names it by digest. A target that is behind fetches
-  the sealed segments back to its position, up to the walk limit of
-  :ref:`upatch-tree-limits`.
+  starts one that names it by digest and, with it, a snapshot of the
+  operations still in effect. A target that is behind fetches the
+  sealed segments back to its position, up to the walk limit of
+  :ref:`upatch-tree-limits`; one that joins loads the snapshot, so the
+  cost of a join follows the upatches in effect and not the tree's age.
+- A tree holds at most 4096 operations in effect. ``bpm tree append``
+  refuses an ``add`` past that and always takes a ``delete``. Their
+  snapshot is one document of at most 8 MiB, about 2 KiB an operation
+  at that count; operations with long selectors fill it sooner, and
+  the append refuses the one that would pass it.
 
 :doc:`/operate/run/deliver-packages` sets up repositories and the tree.
 
