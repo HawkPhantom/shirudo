@@ -365,20 +365,21 @@ out:
 	return ret;
 }
 
-static int asn1_date(const ASN1_TIME *t, char out[11])
+static int asn1_time(const ASN1_TIME *t, char out[CERT_TIME_SIZE])
 {
 	struct tm tm;
 
 	if (!t || !ASN1_TIME_to_tm(t, &tm))
 		return -EINVAL;
-	return strftime(out, 11, "%Y-%m-%d", &tm) == 10 ? 0 : -EINVAL;
+	return strftime(out, CERT_TIME_SIZE, "%Y-%m-%dT%H:%M:%SZ", &tm) ==
+	       CERT_TIME_SIZE - 1 ? 0 : -EINVAL;
 }
 
-int cert_not_before(const struct cert *cert, char out[11])
+int cert_not_before(const struct cert *cert, char out[CERT_TIME_SIZE])
 {
 	if (!cert || !cert->impl)
 		return -EINVAL;
-	return asn1_date(X509_get0_notBefore(cert->impl), out);
+	return asn1_time(X509_get0_notBefore(cert->impl), out);
 }
 
 static bool asn1_string_empty(const ASN1_STRING *str)

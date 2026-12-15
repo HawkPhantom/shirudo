@@ -177,8 +177,7 @@ Check what a target trusts
         Self-signed:           yes
         Algorithm:             ML-DSA-87
         Fingerprint:           6bd6b1a28b631295a013102d358d371d52ab1c894587aedceaf02e472c88f858
-        Certificate sha256:    c00c2d9a30c11dd98bb53200ac79c744b063a50489e5780968ea97bcb5745eb1
-        Not before:            2026-11-03
+        Not before:            2026-11-03T14:52:11Z
 
       Signing key (/run/shirudo/runtime/keys/signing_key.pem):
         Present:               no, a target holds no private key

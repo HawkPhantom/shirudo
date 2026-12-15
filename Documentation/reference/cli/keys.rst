@@ -38,8 +38,8 @@ Display
 - the certificate ``cert.der`` and the signing key ``signing_key.pem`` in
   the keys directory: subject, issuer, whether it is self-signed,
   algorithm, ``Fingerprint`` (the SHA-256 of the public key, as ``bpm
-  key fingerprint`` prints it), ``Certificate sha256`` (the SHA-256 of
-  the DER file) and the start of its validity
+  key fingerprint`` prints it) and the start of its validity in UTC;
+  ``--json`` adds ``cert_sha256``, the SHA-256 of the DER file
 - the trusted set: each member's SPKI fingerprint and its ``ROLE``,
   ``primary`` or the first 16 digits of the certificate that vouched for
   it; ``--json`` adds the SHA-256 of each certificate
@@ -208,8 +208,7 @@ Show the key material on a target:
      Self-signed:           yes
      Algorithm:             ML-DSA-87
      Fingerprint:           6bd6b1a28b631295a013102d358d371d52ab1c894587aedceaf02e472c88f858
-     Certificate sha256:    c00c2d9a30c11dd98bb53200ac79c744b063a50489e5780968ea97bcb5745eb1
-     Not before:            2026-11-03
+     Not before:            2026-11-03T14:52:11Z
 
    Signing key (/run/shirudo/runtime/keys/signing_key.pem):
      Present:               no, a target holds no private key

@@ -940,7 +940,7 @@ struct status_cert {
 	int	info_rc;
 	char	subject[STATUS_SUBJECT_MAX];
 	char	algorithm[32];
-	char	not_before[11];
+	char	not_before[CERT_TIME_SIZE];
 	long	link;			/* into the keyring's links, or -1 */
 };
 
@@ -1227,8 +1227,8 @@ static void print_keyring_certs(const struct status_keyring *k,
 			printf("      (details unreadable: %s)\n",
 			       strerror(-c->info_rc));
 		else
-			printf("      %s, %s, not before %s\n", c->subject,
-			       c->algorithm, c->not_before);
+			printf("      %s, %s, not before %.*s\n", c->subject,
+			       c->algorithm, (int)CERT_DATE_LEN, c->not_before);
 		if (c->link >= 0)
 			print_link(k, (size_t)c->link, "      ");
 		else if (!k->links_rc)

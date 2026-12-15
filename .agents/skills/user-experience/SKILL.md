@@ -47,7 +47,7 @@ printf("  %-22s %u bytes\n", "Length:", len);        /* in a section */
   their colon inside the padding, as in `builtin-status.c`,
   `builtin-upatch.c`, `util/upatch_maps.c`, `builtin-keys.c` and
   `util/image_runtime.c`. A label is sentence case and keeps acronyms as
-  written: "Payload sha256:", "Certificate sha256:", "TPM:".
+  written: "Payload sha256:", "Version ID:", "TPM:".
 - A section heading is sentence case and ends in a colon, after a blank
   line. A section that lists items carries their count: "Loaded upatches
   (1):", "Pinned maps (2):", "Members (3):". A section that groups the
@@ -98,8 +98,8 @@ text, the same column header in tables and the matching JSON key.
   `upatch list`.
 - A value keeps its meaning under its name everywhere: "Fingerprint:"
   and `fingerprint` are the SHA-256 of a certificate's SPKI, the value
-  `bpm key fingerprint` prints, and "Certificate sha256:" and
-  `cert_sha256` the SHA-256 of its DER.
+  `bpm key fingerprint` prints, and `cert_sha256`, in JSON alone, the
+  SHA-256 of its DER.
 - Before naming a field, look it up in [fields.md](fields.md) and grep
   for it: `git grep -n '"<key>"' -- '*.c'` and
   `git grep -n '"<Label>:"' -- '*.c'`. A field shown for the first time

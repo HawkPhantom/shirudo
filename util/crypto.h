@@ -74,8 +74,11 @@ bool cert_is_mldsa87(const struct cert *cert) __must_check;
 /* The subject on one line, "O=Example, CN=fleet", control bytes escaped. */
 int cert_subject(const struct cert *cert, char *out, size_t out_sz)
 	__must_check;
-/* The start of the validity period as a UTC date, YYYY-MM-DD. */
-int cert_not_before(const struct cert *cert, char out[11]) __must_check;
+#define CERT_TIME_SIZE	sizeof("YYYY-MM-DDThh:mm:ssZ")
+#define CERT_DATE_LEN	(sizeof("YYYY-MM-DD") - 1)
+/* The start of the validity period in UTC, to the second. */
+int cert_not_before(const struct cert *cert, char out[CERT_TIME_SIZE])
+	__must_check;
 /*
  * 0 when signature is a detached CMS signature that cert's key made over
  * the payload. Only an ML-DSA-87 certificate verifies one: -EKEYREJECTED

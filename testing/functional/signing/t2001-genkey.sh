@@ -71,9 +71,19 @@ if [ "$have_mldsa" = 1 ]; then
 	test_expect_success 'keys reports ML-DSA-87 and a matching key/cert pair' '
 		"$SHIRUDO" keys --keys-dir "$tmp/keys" >"$tmp/keys.out" 2>&1 &&
 		test "$(grep -c "Algorithm: *ML-DSA-87" "$tmp/keys.out")" = 2 &&
-		grep -q "Not before: *20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]$" "$tmp/keys.out" &&
+		grep -q "Not before: *20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z$" "$tmp/keys.out" &&
 		! grep -Eq "Valid until|Expires in" "$tmp/keys.out" &&
+		! grep -q "Certificate sha256" "$tmp/keys.out" &&
 		grep -q "Matches cert: *yes" "$tmp/keys.out"
+	'
+
+	test_expect_success 'keys --json gives the certificate hash and the time to the second' '
+		"$SHIRUDO" keys --json --keys-dir "$tmp/keys" >"$tmp/keys.json" &&
+		python3 -c "import json, re, sys
+c = json.load(open(sys.argv[1]))[\"cert\"]
+assert re.fullmatch(\"[0-9a-f]{64}\", c[\"cert_sha256\"]), c
+assert re.fullmatch(\"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\",
+                    c[\"not_before\"]), c" "$tmp/keys.json"
 	'
 
 	test_expect_success 'keys --json keeps cert and signing_key it cannot read' '

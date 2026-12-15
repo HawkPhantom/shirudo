@@ -119,13 +119,13 @@ static void name_to_str(const X509_NAME *name, char *out, size_t out_sz)
 	BIO_free(bio);
 }
 
-/* YYYY-MM-DD in UTC, as cert_not_before() writes it for status. */
-static void asn1_time_to_date(const ASN1_TIME *t, char *out, size_t out_sz)
+/* UTC to the second, as cert_not_before() writes it for status. */
+static void asn1_time_to_utc(const ASN1_TIME *t, char *out, size_t out_sz)
 {
 	struct tm tm;
 
 	if ((!ASN1_TIME_to_tm(t, &tm) ||
-	     !strftime(out, out_sz, "%Y-%m-%d", &tm)) &&
+	     !strftime(out, out_sz, "%Y-%m-%dT%H:%M:%SZ", &tm)) &&
 	    strscpy(out, "?", out_sz) < 0)
 		out[0] = '\0';
 }
@@ -210,7 +210,7 @@ static int dump_operator_cert(X509 *cert, const char *cert_path,
 
 	name_to_str(subj, subj_s, sizeof(subj_s));
 	name_to_str(iss, iss_s, sizeof(iss_s));
-	asn1_time_to_date(nb, nb_s, sizeof(nb_s));
+	asn1_time_to_utc(nb, nb_s, sizeof(nb_s));
 	if (pub && format_pkey_algorithm(pub, alg_s, sizeof(alg_s)))
 		strscpy_literal(alg_s, "?");
 	self_signed = (X509_NAME_cmp(subj, iss) == 0);
@@ -245,10 +245,6 @@ static int dump_operator_cert(X509 *cert, const char *cert_path,
 	printf("  %-22s %s\n", "Self-signed:", self_signed ? "yes" : "no");
 	printf("  %-22s %s\n", "Algorithm:", pub ? alg_s : "?");
 	print_fpr("Fingerprint:", cert_spki_fpr);
-	if (compute_cert_fpr(cert, fpr) == 0)
-		print_fpr("Certificate sha256:", fpr);
-	else
-		printf("  %-22s %s\n", "Certificate sha256:", "?");
 	printf("  %-22s %s\n", "Not before:", nb_s);
 	return 0;
 }

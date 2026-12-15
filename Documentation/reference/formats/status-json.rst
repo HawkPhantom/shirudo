@@ -460,9 +460,10 @@ Each entry of ``certs``:
      - The public key algorithm, for example ``ML-DSA-87``.
    * - ``not_before``
      - string or ``null``
-     - The date the certificate was issued, the start of its validity
-       period, ``YYYY-MM-DD`` in UTC. Nothing compares it with the
-       clock, and the end of the period is not reported.
+     - The start of the certificate's validity period, in UTC to the
+       second, ``YYYY-MM-DDThh:mm:ssZ``; the text report shows its
+       date. Nothing compares it with the clock, and the end of the
+       period is not reported.
    * - ``key_serial``
      - integer or ``null``
      - Serial of the key in the keyring that holds the certificate.
@@ -876,11 +877,11 @@ indented here:
 
    {
      "schema": 1,
-     "version_id": "f6bdf3bac00f389e530f79e9c13ecb59df583dd60b6c2e491fb641f7c3e9b7d3",
-     "host": "docs",
-     "image_id": null,
-     "image_version": null,
-     "initialized": "2026-12-11T16:41:31Z",
+     "version_id": "d8c208588c501c50aae0345fe64085d5b1fb4b6b7c6fa5ddb3141e76fe446222",
+     "host": "interactive-FT11wI",
+     "image_id": "test-vm",
+     "image_version": "6da6469689d6",
+     "initialized": "2026-12-15T09:47:32Z",
      "is_target": true,
      "is_operator": false,
      "status": "ok",
@@ -894,7 +895,7 @@ indented here:
        {
          "type": "KeyringSealed",
          "status": "OK",
-         "detail": "bpf serial 225748000, dm-verity serial 1067510859, pins match"
+         "detail": "bpf serial 12845764, dm-verity serial 235928168, pins match"
        },
        {
          "type": "ChainIntact",
@@ -914,7 +915,7 @@ indented here:
        {
          "type": "ConfigActive",
          "status": "OK",
-         "detail": "config 0bf6491fdc7b.. is active"
+         "detail": "config 228ca44968a5.. is active"
        },
        {
          "type": "XdpCovered",
@@ -929,7 +930,7 @@ indented here:
        {
          "type": "TreeApplied",
          "status": "OK",
-         "detail": "no upatch tree configured"
+         "detail": "no operation left incomplete"
        }
      ],
      "lsm_attached": true,
@@ -938,30 +939,30 @@ indented here:
      "certs_enrolled": 2,
      "bpf_keyring": {
        "present": true,
-       "serial": 225748000,
-       "frozen_serial": 225748000,
+       "serial": 12845764,
+       "frozen_serial": 12845764,
        "serial_matches": true,
        "certs": [
          {
-           "fingerprint": "b05c204841940197307fef256b1171ef2bd88f1a86edabf70e6e5979e2aa6be8",
-           "cert_sha256": "271110ae6c27a6c072bf4b4bb057b7423ef31910630ba7273cacec6979dbfbd1",
+           "fingerprint": "ad0327e6fc56317cae63a7848245a4ec4d03e12eed03cd3a0b45e7d26cee72ec",
+           "cert_sha256": "42e70ca522ae5f691a5de5c4a8305612b737c365affda9ac807ae4f2bfde98cd",
            "primary": false,
            "subject": "CN=shirudo",
            "algorithm": "ML-DSA-87",
-           "not_before": "2026-12-11",
-           "key_serial": 710010506,
-           "key_description": "shirudo: ac503d1d4549af97f120b364345f9b44beece361",
+           "not_before": "2026-12-15T09:46:35Z",
+           "key_serial": 1009332908,
+           "key_description": "shirudo: fb692c26dfccc6312bd8aef2dd371001602010a3",
            "frozen": true
          },
          {
-           "fingerprint": "af822c422b1f76f693acb053239b5e857065273f56ba2b0fc5bfa15bbee4e158",
-           "cert_sha256": "ff9831085d363d840e9273e329932894e5dc941214cc899334ab104a445a46cf",
+           "fingerprint": "63f6371ac642849d152bc15603b1a1e3d1b959bc202b0c0976ad57e1b91253d2",
+           "cert_sha256": "bd35d805bafae107b65499c3a1abb6cd9c22c828357b31098fde871ecff74fc3",
            "primary": true,
            "subject": "CN=shirudo",
            "algorithm": "ML-DSA-87",
-           "not_before": "2026-12-11",
-           "key_serial": 674288312,
-           "key_description": "shirudo: 7c9c3997362817b28db8da4de13994332a76e04d",
+           "not_before": "2026-12-15T09:46:35Z",
+           "key_serial": 19494626,
+           "key_description": "shirudo: ebb93b670b3d581cdb9d7f0cd1045e13fba888ab",
            "frozen": true
          }
        ],
@@ -969,30 +970,30 @@ indented here:
      },
      "dm_verity_keyring": {
        "present": true,
-       "serial": 1067510859,
-       "frozen_serial": 1067510859,
+       "serial": 235928168,
+       "frozen_serial": 235928168,
        "serial_matches": true,
        "certs": [
          {
-           "fingerprint": "abd6a17e30cfc66ab6378a833634dc8aefef45740b40f2b95c3dd27bd0058a6f",
-           "cert_sha256": "40f8a8c67dfcbdbe90772116f323e13377e10d0fde10588a9a329950bed5bdbe",
+           "fingerprint": "85ca3c6ee039166986043193e1c44d0625aa7e0269a53f3ec8a54b82e84932c7",
+           "cert_sha256": "a533be424639dc797f1fa8068790c26da89c1d3f7fe48c8fa1e1bd88e77d52ac",
            "config": true,
            "subject": "CN=shirudo",
            "algorithm": "ML-DSA-87",
-           "not_before": "2026-12-11",
-           "key_serial": 556735921,
-           "key_description": "shirudo: f4a90d592af1fbfd6c09b28f9b18c7f6e7853551",
+           "not_before": "2026-12-15T09:46:47Z",
+           "key_serial": 165617448,
+           "key_description": "shirudo: f58ab1a563d52e03ee590c5da6ef38b1d5eb4439",
            "frozen": true
          },
          {
-           "fingerprint": "3614ae1c56ee4a2649fcd3269404a9513d6cb0fc4af4dfcf7fd509569aa1c317",
-           "cert_sha256": "a85e154348d98e807345d0e1f492faedffff8011a7ee00ecdc6a2d1efd6c9898",
+           "fingerprint": "340b823c506792c1da875edbd1cb41eaa287b5badc115bd2431e0f27cd247594",
+           "cert_sha256": "e32d1d7442ac89bac85390b239169d1d6f70907f7400bab54d1ae7f0cca474ba",
            "config": true,
            "subject": "CN=shirudo",
            "algorithm": "ML-DSA-87",
-           "not_before": "2026-12-11",
-           "key_serial": 925186133,
-           "key_description": "shirudo: ad412363f8802bfc6a37e4cbbd1c0202fd4401f8",
+           "not_before": "2026-12-15T09:46:47Z",
+           "key_serial": 1044494520,
+           "key_description": "shirudo: 31a4fc06024b256507616a18eb8baf62f2fb492c",
            "frozen": true
          }
        ],
@@ -1004,9 +1005,9 @@ indented here:
          "location": "fentry/do_nanosleep",
          "n_maps": 0,
          "missed_runs": 0,
-         "loaded_at": "2026-12-11T16:41:48Z",
-         "age_sec": 5,
-         "payload_sha256": "e58d3918ca67b7b6dcc02baaf44a12f3eb0c5c26ca9a67e1ad1fd3324da51c12"
+         "loaded_at": "2026-12-15T09:47:59Z",
+         "age_sec": 3,
+         "payload_sha256": "82a34bab05a16d6068d867b679317f0373b7c529fc75b4be4ebd92d747b990a4"
        }
      ],
      "assets": {
@@ -1094,7 +1095,7 @@ indented here:
        }
      },
      "config": {
-       "root_hash": "0bf6491fdc7bf8035c6a2ab68f205e966fd6e930003968d76b68c7cd357ad1cc",
+       "root_hash": "228ca44968a59533115a1d5be2127aecc6eabb04b18def3949c110dac15f7afe",
        "next_boot_root_hash": null,
        "activation_pending": false,
        "error": null
@@ -1103,9 +1104,9 @@ indented here:
        "reachable": true,
        "tcti": "device:/dev/tpmrm0",
        "nv_index": "0x01818E00",
-       "chain": "6f6a0b5cdcfe12ad13bb711286984c347952dee69a0c83a1979f60012dcd67b0",
+       "chain": "9283dea73dadc3ba081acaec88f26dd457785133c7a87b5fd24b4868b6e2232d",
        "chain_error": null,
-       "nv_name": "000b724675a5fab9d764014241d56a29cbc2741c8904232bad1b6ee6917a8f11c5d6",
+       "nv_name": "000b4a1e541dd3caaba0a3c05de529d63b8b99b8d199d9c5cc0899d15770f3f9b7a9",
        "register_bound": true,
        "register_anchored": true,
        "init_records": 1,
@@ -1124,7 +1125,7 @@ indented here:
        }
      },
      "upatch_tree": {
-       "configured": false,
+       "configured": true,
        "pending": false,
        "state": null,
        "eventlog_projection_root": null,

@@ -95,6 +95,29 @@ static void only_an_mldsa87_certificate_is_one(void)
 	EXPECT_FALSE(cert_is_mldsa87(&none));
 }
 
+static void not_before_is_the_utc_time_to_the_second(void)
+{
+	char out[CERT_TIME_SIZE];
+	struct cert cert = {};
+	struct test_signer s;
+	int len;
+
+	ASSERT_TRUE(test_signer_new(&s, "EC"));
+	ASSERT_TRUE(ASN1_TIME_set_string_X509(X509_getm_notBefore(s.x509),
+					      "20261103145211Z"));
+	ASSERT_TRUE(X509_sign(s.x509, s.key, EVP_sha256()) > 0);
+	OPENSSL_free(s.der);
+	s.der = NULL;
+	len = i2d_X509(s.x509, &s.der);
+	ASSERT_TRUE(len > 0);
+	ASSERT_EQ(cert_read_der(s.der, (size_t)len, &cert), 0);
+	EXPECT_EQ(cert_not_before(&cert, out), 0);
+	EXPECT_STREQ(out, "2026-11-03T14:52:11Z");
+	EXPECT_EQ(cert_not_before(NULL, out), -EINVAL);
+	cert_free(&cert);
+	test_signer_free(&s);
+}
+
 #define SIGNED	"signed for a target"
 
 /* What verify_detached() says of SIGNED under a signature over payload. */
@@ -498,6 +521,7 @@ static const struct unit_case cases[] = {
 	UNIT_CASE(sha256_matches_fips_180_vector),
 	UNIT_CASE(sha256_buffer_zeroes_a_failed_digest),
 	UNIT_CASE(only_an_mldsa87_certificate_is_one),
+	UNIT_CASE(not_before_is_the_utc_time_to_the_second),
 	UNIT_CASE(a_signature_verifies_under_mldsa87_alone),
 	UNIT_CASE(ecdsa_p384_verifies_its_digest_under_its_key_alone),
 	UNIT_CASE(ecdsa_p384_verifies_the_signature_of_rfc_6979),

@@ -51,12 +51,12 @@ last column, never aligned with the names here.
 | Field | Label | Column | JSON key | Shown by | Also spelled |
 |---|---|---|---|---|---|
 | SHA-256 of the certificate's SPKI | `Fingerprint:` | FINGERPRINT | `fingerprint` | `keys`, `status`, `bpm key fingerprint`, `bpm key list`, `keys vouch`, `keys revoke` | `spki_sha256_fingerprint` in the package format |
-| SHA-256 of the certificate's DER | `Certificate sha256:` | | `cert_sha256` | `keys`, `status`, `init`, `keys revoke`, eventlog | |
+| SHA-256 of the certificate's DER | | | `cert_sha256` | `keys`, `status`, `init`, `keys revoke`, eventlog | |
 | Subject | `Subject:` | | `subject`, as `CN=shirudo, O=example` | `keys`, `status` | |
 | Whether the certificate signs itself | `Self-signed:` | | `self_signed` | `keys` | |
 | Issuer | `Issuer:` | | `issuer` | `keys` | |
 | Key algorithm | `Algorithm:` | | `algorithm` | `keys`, `status` | |
-| Start of validity | `Not before:` | | `not_before`, as `YYYY-MM-DD` in UTC | `keys`, `status` | |
+| Start of validity | `Not before:` | | `not_before`, as `YYYY-MM-DDThh:mm:ssZ` in UTC | `keys`, `status` | the date alone in a `status` certificate line |
 | Revoked certificates of the trusted set | `<n> revoked` in its heading | | `certs_revoked` | `keys`, `status` | |
 | Unvouched certificates of the trusted set | `<n> unvouched` in its heading | | `certs_unvouched` | `keys`, `status` | |
 | Keyring serial | `Serial:` | | `serial` | `keys`, `status` | |
