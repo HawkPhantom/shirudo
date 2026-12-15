@@ -119,9 +119,14 @@ append() {
 		--keys-dir "$WORK/keys" "$@" >"$WORK/out" 2>"$WORK/err"
 }
 
-# The checks of the segments of a tree, read from the registry files.
+# The checks of the segments of a tree, read from the registry files,
+# with the snapshot rule of helper/tree_snapshot_rule.py, imported without
+# a cache left in the tree.
+export PYTHONPATH="$PWD/helper" PYTHONDONTWRITEBYTECODE=1
 cat >"$WORK/segments.py" <<\PY
 import hashlib, json, pathlib
+
+from tree_snapshot_rule import in_effect
 
 DOC = "application/vnd.shirudo.upatch.tree.v1+json"
 SIG = "application/vnd.shirudo.upatch.tree.signature.v1"
@@ -158,35 +163,6 @@ def history(ops):
     return root.hex()
 
 
-def covers(outer, inner):
-    """Whether every node selector inner matches, outer matches too."""
-    for key, want in outer.items():
-        have = inner.get(key)
-        if have is None:
-            return False
-        if isinstance(want, dict):
-            if not covers(want, have):
-                return False
-        elif not set(have) <= set(want):
-            return False
-    return True
-
-
-def in_effect(ops):
-    """The operations a snapshot keeps of ops, as the format page says."""
-    kept = []
-    for i, op in enumerate(ops):
-        if op["op"] == "add":
-            if any(d["op"] == "delete" and d["id"] == op["id"] and
-                   covers(d.get("selector", {}), op.get("selector", {}))
-                   for d in ops[i + 1:]):
-                continue
-        elif not any(k["op"] == "add" and k["id"] == op["id"] for k in kept):
-            continue
-        kept.append({k: v for k, v in op.items() if k != "fixes"})
-    return kept
-
-
 def snapshot(repo, doc, ops):
     """The snapshot the segment doc names, checked against the ops before it."""
     base = doc["base"]
@@ -204,7 +180,8 @@ def snapshot(repo, doc, ops):
     snap = json.loads(body)
     assert snap == {"schema": 1, "tree_id": doc["tree_id"],
                     "seq": base["seq"], "history_root": base["history_root"],
-                    "operations": in_effect(ops)}, snap
+                    "operations": [{k: v for k, v in op.items() if k != "fixes"}
+                                   for op in in_effect(ops)]}, snap
     assert named["operations"] == len(snap["operations"]), named
     return snap
 

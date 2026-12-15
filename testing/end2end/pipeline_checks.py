@@ -8,10 +8,17 @@ neither side is taken on trust."""
 import base64
 import hashlib
 import json
+import pathlib
 import re
 import ssl
 import sys
 import urllib.request
+
+# The module is beside the other helpers of the tests, and importing it
+# leaves no cache in the tree.
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "helper"))
+from tree_snapshot_rule import in_effect  # noqa: E402
 
 ZERO = bytes(32)
 HISTORY_TAG = b"shirudo-tree-history\0"
@@ -188,37 +195,6 @@ def selected(selector, labels):
     the selector names has one of its values."""
     return all(labels.get(key) in values
                for key, values in selector.get("labels", {}).items())
-
-
-def covers(outer, inner):
-    """Whether a selector outer matches every node that inner matches."""
-    for key, want in outer.items():
-        have = inner.get(key)
-        if have is None:
-            return False
-        if isinstance(want, dict):
-            if not covers(want, have):
-                return False
-        elif not set(have) <= set(want):
-            return False
-    return True
-
-
-def in_effect(ops):
-    """The operations a snapshot after ops keeps: an add until a later
-    delete of its upatch reaches every node it reaches, a delete while an
-    add of its upatch before it is kept."""
-    kept = []
-    for i, op in enumerate(ops):
-        if op["op"] == "add":
-            if any(d["op"] == "delete" and d["id"] == op["id"] and
-                   covers(d.get("selector", {}), op.get("selector", {}))
-                   for d in ops[i + 1:]):
-                continue
-        elif not any(k["op"] == "add" and k["id"] == op["id"] for k in kept):
-            continue
-        kept.append(op)
-    return kept
 
 
 def expect(view_path, walk_path, *labels):
