@@ -195,7 +195,7 @@ static void a_name_that_holds_nothing_is_not_loaded(void)
 	__u8 payload[UPATCH_PAYLOAD_HASH_LEN] = {};
 
 	EXPECT_EQ(upatch_loaded_as("shirudo-unit-no-such-upatch",
-				   UPATCH_TYPE_BPF, payload), 0);
+				   UPATCH_TYPE_SIGNED_BPF, payload), 0);
 	EXPECT_EQ(upatch_loaded_as("shirudo-unit-no-such-upatch",
 				   UPATCH_TYPE_JAVA, payload), 0);
 }
@@ -215,7 +215,7 @@ static void pins_that_cannot_be_read_are_an_error(void)
 
 	memset(name, 'a', sizeof(name) - 1);
 	name[sizeof(name) - 1] = '\0';
-	EXPECT_EQ(upatch_loaded_as(name, UPATCH_TYPE_BPF, payload),
+	EXPECT_EQ(upatch_loaded_as(name, UPATCH_TYPE_SIGNED_BPF, payload),
 		  -ENAMETOOLONG);
 }
 

@@ -440,7 +440,7 @@ int upatch_open_memory(const void *data, size_t size, struct upatch *u)
 			 "only an artifact as it was fetched");
 	if (garbage[k])
 		return -EINVAL;
-	u->hdr.type = UPATCH_TYPE_BPF;
+	u->hdr.type = UPATCH_TYPE_SIGNED_BPF;
 	memset(u->hdr.payload_sha256, 'a' + k, 32);
 	return 0;
 }
