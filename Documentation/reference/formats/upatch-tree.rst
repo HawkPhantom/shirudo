@@ -882,13 +882,22 @@ A scan that finds an artifact it cannot read, or one whose bytes no
 longer hash to the layer digest in its name, repairs the cache and scans
 once more. The repair reads the tree again at the ``endpoint`` and
 ``reference`` of ``state.json``, from the publication the reference
-names back to the first segment, each held to its signature and to the
-segment after it. For every operation whose artifact the cache holds
-damaged, it fetches the artifact from the operation's repository as a
-sync does and replaces the file with the bytes the layer digest
-addresses. A warning names the tree and where it is read. The repair
-fetches nothing for a state without an ``endpoint``, which a node has
-before its first sync, and a dry run makes none.
+names back to where the node joined, each segment held to its signature
+and to the segment after it. For a node that joined at ``seq`` 1 that
+is the first segment. For a node that joined through a snapshot it is
+the segment that starts at the ``join_seq`` of ``state.json``, with the
+snapshot that segment names, held to it as a join holds it, in place of
+the segments before it, which the node never read. The walk is refused
+with ``E2BIG`` past 1,048,576 operations from where the node joined. A
+newer snapshot cannot shorten the walk, because the cache keeps the
+artifact of every operation the node applied and a snapshot leaves out
+the operations that are no longer in effect. For every operation whose
+artifact the cache holds damaged, the repair fetches the artifact from
+the operation's repository as a sync does and replaces the file with
+the bytes the layer digest addresses. A warning names the tree and
+where it is read. The repair fetches nothing for a state without an
+``endpoint``, which a node has before its first sync, and a dry run
+makes none.
 
 A leave whose scan still cannot tell what the tree loaded fails under
 ``leave_unload`` before it records or unloads anything, and the node
@@ -949,8 +958,10 @@ Limits
    * - Walk of a node that has processed an operation,
        ``TREE_MAX_WALK_OPS``
      - 65,536 operations from its last applied ``seq``
-   * - Walk of a node that has processed none, ``TREE_MAX_JOIN_OPS``
-     - 1,048,576 operations from ``seq`` 0
+   * - Walk of a node that has processed none, and of the cache repair
+       of a leave, ``TREE_MAX_JOIN_OPS``
+     - 1,048,576 operations from ``seq`` 0, for the repair from where
+       the node joined
    * - JSON document
      - 8 MiB, a publication and a snapshot alike. Operations with long
        selectors fill a snapshot before they number 4,096, and ``bpm

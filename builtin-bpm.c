@@ -2405,12 +2405,14 @@ static int tree_walk_add(struct tree_walk *w, const struct tree_publication *pub
  * last_seq lies in, each sealed segment fetched by the digest its
  * successor names and checked as the one it names. Nothing is applied
  * before the whole chain is known, and a gap, a fork or a walk past its
- * limit refuses the sync.
+ * limit refuses the sync. The limit counts the operations past
+ * limit_from: seq 0 for a sync, and for a repair of the cache the seq the
+ * node joined its tree at, where that walk ends.
  */
 static int tree_walk_back(struct tree_source *src,
 			  const struct tree_publication *tag,
 			  const char *tag_digest, __s64 last_seq,
-			  struct tree_walk *w)
+			  __s64 limit_from, struct tree_walk *w)
 {
 	const struct tree_publication *succ = tag;
 	struct tree_publication fetched[2] = {};
@@ -2419,11 +2421,13 @@ static int tree_walk_back(struct tree_source *src,
 
 	ret = tree_walk_add(w, tag, tag_digest);
 	while (!ret && succ->base_seq > last_seq) {
-		ret = tree_walk_within(succ->base_seq, last_seq);
+		ret = tree_walk_within(succ->base_seq - limit_from,
+				       last_seq - limit_from);
 		if (ret) {
 			bpm_err("bpm tree sync: the segment that starts after seq %lld is more than %d operations past seq %lld, where this node is",
 				succ->base_seq,
-				last_seq ? TREE_MAX_WALK_OPS : TREE_MAX_JOIN_OPS,
+				last_seq > limit_from ? TREE_MAX_WALK_OPS :
+							TREE_MAX_JOIN_OPS,
 				last_seq);
 			tree_sync_report_error("segment_walk", NULL, ret);
 			break;
@@ -3175,7 +3179,7 @@ static int cmd_bpm_tree_sync(const struct bpm_tree_config *cfg, bool dry_run,
 		goto out;
 	}
 	ret = tree_walk_back(&src, &pub, manifest_digest, sync.state.last_seq,
-			     &walk);
+			     0, &walk);
 	if (ret) {
 		if (!tree_failure.phase)
 			tree_sync_report_error("segment_walk", NULL, ret);
@@ -4205,14 +4209,43 @@ static int tree_segment_repair(const struct tree_publication *pub)
 }
 
 /*
+ * The artifacts of the snapshot that first names, the segment a repair
+ * walked back to: what a node that joined there fetched in place of the
+ * segments before it. The first segment of a tree names none.
+ */
+static int tree_snapshot_repair(struct tree_source *src,
+				const struct tree_publication *first)
+{
+	struct tree_publication snap = {};
+	int ret;
+
+	if (!tree_names_snapshot(first))
+		return 0;
+	ret = bpm_tree_fetch_snapshot(&src->c, src->repository, first, &snap);
+	if (ret)
+		bpm_err("bpm tree sync: the snapshot %s of tree %s at seq %lld cannot be fetched or is not the one its segment names",
+			first->snapshot_manifest_digest, first->tree_id,
+			first->base_seq);
+	else
+		ret = tree_segment_repair(&snap);
+	tree_publication_free(&snap);
+	return ret;
+}
+
+/*
  * A cached artifact that is no longer the bytes its name addresses tells
  * a leave nothing about what the tree loaded, and no sync fetches the
  * artifact of an applied operation again. The operations of the tree name
  * each artifact with its repository, so the node reads the tree again
- * where its state says it last synced it, from the first segment, and
- * fetches such a file from there. The publications are held to their
- * signatures and their chain alone: what is fetched is held to the digest
- * in its name, whichever publication named it.
+ * where its state says it last synced it, from where it joined, and
+ * fetches such a file from there: from the first segment, or from the
+ * segment whose snapshot it joined through, with that snapshot for the
+ * segments before it, which the node never read. A newer snapshot cannot
+ * stand for the segments since, because the cache keeps the artifact of
+ * an operation that is no longer in effect and a snapshot leaves that
+ * operation out. The publications are held to their signatures and their
+ * chain alone: what is fetched is held to the digest in its name,
+ * whichever publication named it.
  */
 static int tree_cache_repair(void)
 {
@@ -4237,18 +4270,23 @@ static int tree_cache_repair(void)
 	if (!ret)
 		ret = tree_publication_expected(&pub, state.tree_id);
 	if (!ret)
-		ret = tree_walk_back(&src, &pub, digest, 0, &walk);
-	for (size_t i = walk.n; !ret && i-- > 1;) {
+		ret = tree_walk_back(&src, &pub, digest, state.join_seq,
+				     state.join_seq, &walk);
+	for (size_t i = walk.n; !ret && i-- > 0;) {
+		const struct tree_publication *at = &pub;
 		struct tree_publication seg = {};
 
-		ret = tree_walk_segment(&src, &walk.segments[i], &seg,
-					seg_digest, sizeof(seg_digest));
+		if (i) {
+			ret = tree_walk_segment(&src, &walk.segments[i], &seg,
+						seg_digest, sizeof(seg_digest));
+			at = &seg;
+		}
+		if (!ret && i == walk.n - 1)
+			ret = tree_snapshot_repair(&src, at);
 		if (!ret)
-			ret = tree_segment_repair(&seg);
+			ret = tree_segment_repair(at);
 		tree_publication_free(&seg);
 	}
-	if (!ret)
-		ret = tree_segment_repair(&pub);
 	tree_walk_free(&walk);
 	tree_publication_free(&pub);
 	tree_source_clear(&src);
@@ -4609,7 +4647,7 @@ static int tree_join_check(struct tree_source *src,
 				pub->snapshot_manifest_digest);
 		ret = tree_walk_add(&walk, pub, manifest_digest);
 	} else {
-		ret = tree_walk_back(src, pub, manifest_digest, 0, &walk);
+		ret = tree_walk_back(src, pub, manifest_digest, 0, 0, &walk);
 	}
 	if (!ret)
 		at->segment = walk.segments[walk.n - 1];

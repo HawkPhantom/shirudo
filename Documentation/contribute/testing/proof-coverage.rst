@@ -728,18 +728,24 @@ Package tree
        addresses or one that cannot be read; a state that says where
        the node synced the tree or not, and a registry there that
        serves the tree and each artifact or not, as one publication;
+       a node that joined the tree it leaves through a snapshot or
+       not, with each artifact named by that snapshot or by the
+       segment, and the snapshot served or not;
        every first failing call or none, the read of what is loaded
        under an artifact's name among them, and a second run that
        nothing fails
      - Unloads exactly what the tree loaded, in name order, each once,
        and removes an archive the tree left without a load, before the
        leave is measured; on a damaged artifact reads the tree again
-       only where the state says, writes to the cache only a damaged
-       artifact, as the bytes its name addresses and before anything is
-       unloaded or measured, and goes on as with a whole cache once
-       the registry served the tree and every damaged artifact; fails
-       with nothing unloaded or measured while one is still damaged,
-       which without a failing call is one the registry did not serve;
+       only where the state says, from the segment the node joined at
+       and no segment before it, and the snapshot of that segment only
+       for a node that joined through one, writes to the cache only a
+       damaged artifact, as the bytes its name addresses and before
+       anything is unloaded or measured, and goes on as with a whole
+       cache once the registry served the tree, that snapshot and every
+       damaged artifact; fails with nothing unloaded or measured while
+       one is still damaged, which without a failing call is one the
+       registry did not serve, or one of a tree or snapshot it did not;
        measures the leave once, and not
        again when it is this boot's last tree record; marks the tree as
        left only once the leave is measured, renames the directory away

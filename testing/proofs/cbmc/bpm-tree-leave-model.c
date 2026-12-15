@@ -15,14 +15,17 @@
  * order, and takes away an archive the tree left without a load, before
  * it measures the leave; on an artifact the cache no longer holds whole
  * it reads the tree again where the state says the node synced it, when
- * the state says so, writes to the cache only an artifact that is
- * damaged, as the bytes its name addresses, and goes on as if the cache
- * had held it whole once the registry served every such artifact; it
- * fails, with nothing unloaded or measured, while one is still damaged,
- * because a call failed, the state names no place, the registry does not
- * serve the tree, or does not serve the artifact; it measures the
- * leave once, and not again when the leave is this boot's last tree
- * record; it marks the tree as left only once the leave is measured,
+ * the state says so, from the segment the node joined at and none before
+ * it, with the snapshot that segment names when the node joined through
+ * one, whichever of the two names an artifact, writes to the cache only
+ * an artifact that is damaged, as the bytes its name addresses, and goes
+ * on as if the cache had held it whole once the registry served every
+ * such artifact; it fails, with nothing unloaded or measured, while one
+ * is still damaged, because a call failed, the state names no place, or
+ * the registry does not serve the tree, the snapshot or the artifact; it
+ * measures the leave once, and not again when the leave is this boot's
+ * last tree record; it marks the tree as left only once the leave is
+ * measured,
  * renames the tree's directory away only once it is marked, writes the
  * state of the tree joined, at the segment the record names, with
  * nothing applied and with the join through a snapshot the record names
@@ -60,6 +63,8 @@
 #define JOIN_HEAD	3
 /* The seq of the snapshot a leave joins through, or 0 for none. */
 #define JOIN_SEQ	2
+/* The seq of the snapshot the node joined the tree it leaves through. */
+#define LEFT_JOIN_SEQ	5
 
 static __u32 fail_at, fail_call;
 static bool failed;
@@ -81,6 +86,12 @@ static bool swapped;
  * what the registry there serves of it.
  */
 static bool located, serves_tree, serves[ITEMS];
+/*
+ * Whether the node joined the tree it leaves through a snapshot, which
+ * artifacts that snapshot names and not the segment, and whether the
+ * registry serves it.
+ */
+static bool left_joined, in_snapshot[ITEMS], serves_snapshot;
 static bool leave_measured, marked, torn;
 static int extends, last_unloaded;
 
@@ -258,14 +269,15 @@ int bpm_sha256_hex(const void *data, size_t len, char *hex, size_t hex_sz)
 }
 
 /*
- * The registry and the tree read from it again: one publication, whose
- * operations name the two artifacts in the order of their names. A
+ * The registry and the tree read from it again: one publication, the
+ * segment the node joined at, whose operations name the two artifacts in
+ * the order of their names, but for those its snapshot names. A
  * digest is "sha256:" and one letter, an artifact's the letter of its
  * file, and the repair looks at the file whose digest it last checked.
  */
 #define DIGEST_AT	(sizeof("sha256:") - 1)
 
-static struct tree_operation op_store[ITEMS];
+static struct tree_operation op_store[ITEMS], snapshot_store[ITEMS];
 static struct tree_segment segment_store[8];
 static int fetching;
 
@@ -311,6 +323,21 @@ const char *get_cert_path(void)
 	return "c";
 }
 
+/* The operations of the artifacts the snapshot names, or the segment. */
+static int named(struct tree_operation *ops, bool by_the_snapshot)
+{
+	int k, n = 0;
+
+	for (k = 0; k < ITEMS; k++) {
+		if ((left_joined && in_snapshot[k]) != by_the_snapshot)
+			continue;
+		digest_of(ops[n].artifact.layer_digest, (char)('a' + k));
+		digest_of(ops[n].artifact.manifest_digest, 'm');
+		n++;
+	}
+	return n;
+}
+
 int bpm_tree_fetch_publication(struct bpm_oci_client *c,
 			       const char *repository, const char *reference,
 			       const char *cert_path,
@@ -318,8 +345,6 @@ int bpm_tree_fetch_publication(struct bpm_oci_client *c,
 			       struct tree_publication *pub,
 			       char *manifest_digest, size_t digest_sz)
 {
-	int k;
-
 	__CPROVER_assert(located && dir_present && !joined,
 			 "the tree is read again only where the state says, before the node left it");
 	if (!serves_tree)
@@ -327,13 +352,34 @@ int bpm_tree_fetch_publication(struct bpm_oci_client *c,
 	pub->tree_id[0] = 'a';
 	pub->tree_id[1] = '\0';
 	pub->operations = op_store;
-	pub->n_operations = ITEMS;
-	for (k = 0; k < ITEMS; k++) {
-		digest_of(op_store[k].artifact.layer_digest, (char)('a' + k));
-		digest_of(op_store[k].artifact.manifest_digest, 'm');
+	pub->n_operations = named(op_store, false);
+	if (left_joined) {
+		pub->base_seq = LEFT_JOIN_SEQ;
+		digest_of(pub->snapshot_manifest_digest, 'p');
 	}
 	digest_of(manifest_digest, 't');
 	return 0;
+}
+
+int bpm_tree_fetch_snapshot(struct bpm_oci_client *c, const char *repository,
+			    const struct tree_publication *pub,
+			    struct tree_publication *snap)
+{
+	__CPROVER_assert(left_joined && located && dir_present && !joined,
+			 "a snapshot is read only for a node that joined through one, before it left its tree");
+	if (!serves_snapshot)
+		return -ENOENT;
+	snap->operations = snapshot_store;
+	snap->n_operations = named(snapshot_store, true);
+	return 0;
+}
+
+/* The one publication starts where the node joined. */
+int tree_walk_within(__s64 base_seq, __s64 last_seq)
+{
+	__CPROVER_assert(false,
+			 "a repair fetches no segment before the one the node joined at");
+	return -E2BIG;
 }
 
 int tree_publication_verify(const struct tree_publication *pub, int *bad_op)
@@ -649,6 +695,10 @@ int tree_state_read(struct tree_state *out)
 	out->tree_id[0] = joined ? 'b' : 'a';
 	if (located && !joined)
 		out->endpoint[0] = 'e';
+	if (left_joined && !joined) {
+		out->join_seq = LEFT_JOIN_SEQ;
+		out->last_seq = LEFT_JOIN_SEQ;
+	}
 	return 0;
 }
 
@@ -785,6 +835,8 @@ static bool repairable(void)
 
 	if (state_unreadable || !located || !serves_tree)
 		return false;
+	if (left_joined && !serves_snapshot)
+		return false;
 	for (k = 0; k < ITEMS; k++) {
 		if ((changed[k] || unreadable[k]) && !serves[k])
 			return false;
@@ -800,6 +852,7 @@ void harness(void)
 				  .join_head_seq = JOIN_HEAD };
 	bool order, due, no_state, no_state_again;
 	bool place, tree_served, served[ITEMS];
+	bool left_join, snapshot_served, by_its_snapshot[ITEMS];
 	bool snapshot;
 	__u32 first_failure;
 	int ret, k;
@@ -815,8 +868,12 @@ void harness(void)
 	swapped = order;
 	located = place;
 	serves_tree = tree_served;
-	for (k = 0; k < ITEMS; k++)
+	left_joined = left_join;
+	serves_snapshot = snapshot_served;
+	for (k = 0; k < ITEMS; k++) {
 		serves[k] = served[k];
+		in_snapshot[k] = by_its_snapshot[k];
+	}
 	due = dir_present && !leave_measured;
 	fail_at = first_failure;
 	fail_call = 0;
