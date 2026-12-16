@@ -580,6 +580,313 @@ static void a_name_of_too_many_classes_is_taken_by_its_selectors(void)
 	sources_free(s);
 }
 
+/*
+ * A source that adds x for both sites and one that adds it for each:
+ * neither part of b reaches the classes of a's, though a is the union.
+ */
+static void an_add_for_both_sites_and_one_per_site_are_refused(void)
+{
+	struct sources *s = sources();
+	struct tree_operation *op;
+	struct tree_selector_kv *label;
+
+	op = next_operation(&s->states[SOURCE_A], "add", "x", P1);
+	label = label_of(op, "site");
+	label->n_values = 2;
+	set(label->values[0], sizeof(label->values[0]), "east");
+	set(label->values[1], sizeof(label->values[1]), "west");
+	take_operation(&s->states[SOURCE_A], op);
+	holds(&s->states[SOURCE_B], "add", "x", "east", P1);
+	holds(&s->states[SOURCE_B], "add", "x", "west", P1);
+	EXPECT_STREQ(planned(s, -EEXIST), "1:0 0:0");
+	sources_free(s);
+}
+
+/*
+ * The nodes of the exhaustive case: east, west and a node of neither
+ * site, which stands for every other node, one uname() fails on too.
+ */
+enum { NODE_EAST, NODE_WEST, NODE_OTHER, N_NODES };
+
+#define EVERY_NODE	((1 << N_NODES) - 1)
+#define RUN_MAX		3
+#define SYMBOLS		12
+
+/*
+ * An operation of x is one of twelve symbols: an add of P1, an add of
+ * P2 or a delete, for every node, east, west or both sites.
+ */
+static int symbol_nodes(int sym)
+{
+	static const int nodes[] = {
+		EVERY_NODE, 1 << NODE_EAST, 1 << NODE_WEST,
+		1 << NODE_EAST | 1 << NODE_WEST,
+	};
+
+	return nodes[sym / 3];
+}
+
+static bool symbol_add(int sym)
+{
+	return sym % 3 != 2;
+}
+
+/* What a node holds after the symbol: 1 for P1, 2 for P2, 0 for none. */
+static int symbol_leaves(int sym)
+{
+	return symbol_add(sym) ? 1 + sym % 3 : 0;
+}
+
+static void holds_symbol(struct tree_publication *state, int sym)
+{
+	static const char *const sites[] = { "east", "west" };
+	struct tree_operation *op;
+	struct tree_selector_kv *label;
+	int nodes = symbol_nodes(sym);
+
+	op = next_operation(state, symbol_add(sym) ? "add" : "delete", "x",
+			    sym % 3 == 1 ? P2 : P1);
+	if (nodes != EVERY_NODE) {
+		label = label_of(op, "site");
+		for (int k = 0; k < 2; k++)
+			if (nodes & 1 << k)
+				set(label->values[label->n_values++],
+				    sizeof(label->values[0]), sites[k]);
+	}
+	take_operation(state, op);
+}
+
+/* Operations of x as symbols: a run of a source, a part or a union. */
+struct run {
+	int	sym[2 * RUN_MAX];
+	int	len;
+};
+
+/* What the run leaves a node: what its last symbol that reaches it does. */
+static int run_leaves(const struct run *r, int node)
+{
+	for (int i = r->len - 1; i >= 0; i--)
+		if (symbol_nodes(r->sym[i]) & 1 << node)
+			return symbol_leaves(r->sym[i]);
+	return 0;
+}
+
+static int run_nodes(const struct run *r)
+{
+	int nodes = 0;
+
+	for (int i = 0; i < r->len; i++)
+		nodes |= symbol_nodes(r->sym[i]);
+	return nodes;
+}
+
+/*
+ * The parts of a source by the definitions of Shirudo.TreeClass on the
+ * nodes themselves: without a delete that finds nothing to unload on a
+ * node it reaches, cut where no node is reached on both sides.
+ */
+static int run_parts(const struct run *r, struct run *parts)
+{
+	struct run kept = {}, cur = {};
+	int n = 0, after;
+	bool idle;
+
+	for (int i = 0; i < r->len; i++) {
+		idle = !symbol_add(r->sym[i]);
+		for (int node = 0; node < N_NODES; node++)
+			if (symbol_nodes(r->sym[i]) & 1 << node &&
+			    run_leaves(&kept, node))
+				idle = false;
+		if (!idle)
+			kept.sym[kept.len++] = r->sym[i];
+	}
+	for (int i = 0; i < kept.len; i++) {
+		cur.sym[cur.len++] = kept.sym[i];
+		after = 0;
+		for (int j = i + 1; j < kept.len; j++)
+			after |= symbol_nodes(kept.sym[j]);
+		if (!(run_nodes(&cur) & after)) {
+			parts[n++] = cur;
+			cur = (struct run){};
+		}
+	}
+	return n;
+}
+
+/* Two parts reach the same nodes and leave each the same. */
+static bool parts_alike(const struct run *x, const struct run *y)
+{
+	if (run_nodes(x) != run_nodes(y))
+		return false;
+	for (int node = 0; node < N_NODES; node++)
+		if (run_leaves(x, node) != run_leaves(y, node))
+			return false;
+	return true;
+}
+
+/*
+ * unionOfNameB_defined: the union is refused exactly when two parts of
+ * the sources share a node and do not reach the same nodes and leave
+ * each the same.
+ */
+static bool union_defined(const struct run *a, const struct run *b)
+{
+	struct run parts[2 * RUN_MAX];
+	int n;
+
+	n = run_parts(a, parts);
+	n += run_parts(b, &parts[n]);
+	for (int i = 0; i < n; i++)
+		for (int j = i + 1; j < n; j++)
+			if (run_nodes(&parts[i]) & run_nodes(&parts[j]) &&
+			    !parts_alike(&parts[i], &parts[j]))
+				return false;
+	return true;
+}
+
+/* The run of each index below SYMBOLS^RUN_MAX: len symbols in base 12. */
+static struct run run_of(int len, int index)
+{
+	struct run r = { .len = len };
+
+	for (int i = 0; i < len; i++, index /= SYMBOLS)
+		r.sym[i] = index % SYMBOLS;
+	return r;
+}
+
+/*
+ * What the C makes of sources a and b: 0 when it holds to the theorems,
+ * else a line on standard error and -1.
+ */
+static int union_holds_to_the_model(const struct tree_merge *merge,
+				    const struct tree_publication *states,
+				    const struct run *a, const struct run *b)
+{
+	const struct run *runs[2] = { [SOURCE_A] = a, [SOURCE_B] = b };
+	struct tree_publication held = {};
+	struct tree_union_clash clash = {};
+	struct tree_union_plan plan;
+	struct run u = {};
+	int ret, ha, hb;
+	bool ok = true;
+
+	ret = tree_union_plan(merge, states, &held, &plan, &clash);
+	if (ret == -EEXIST) {
+		/* A part of a and one of b that share a node. */
+		ok = !union_defined(a, b) && clash.source_a == SOURCE_A &&
+		     clash.source_b == SOURCE_B &&
+		     symbol_nodes(a->sym[clash.index_a]) &
+		     symbol_nodes(b->sym[clash.index_b]);
+	} else if (!ret) {
+		ok = union_defined(a, b) &&
+		     plan.n_steps <= (size_t)(a->len + b->len);
+		for (size_t i = 0; ok && i < plan.n_steps; i++) {
+			const struct tree_union_step *step = &plan.steps[i];
+
+			ok = (step->source == SOURCE_A ||
+			      step->source == SOURCE_B) && step->index >= 0 &&
+			     step->index < runs[step->source]->len;
+			if (ok)
+				u.sym[u.len++] =
+					runs[step->source]->sym[step->index];
+		}
+		/* unionBy_on: each node holds what a source gives it. */
+		for (int node = 0; ok && node < N_NODES; node++) {
+			ha = run_leaves(a, node);
+			hb = run_leaves(b, node);
+			ok = (!ha || !hb || ha == hb) &&
+			     run_leaves(&u, node) == (ha ? ha : hb);
+		}
+		tree_union_plan_free(&plan);
+	} else {
+		ok = false;
+	}
+	if (ok)
+		return 0;
+	fprintf(stderr, "a %d symbols, b %d symbols:", a->len, b->len);
+	for (int i = 0; i < a->len; i++)
+		fprintf(stderr, " a%d", a->sym[i]);
+	for (int i = 0; i < b->len; i++)
+		fprintf(stderr, " b%d", b->sym[i]);
+	fprintf(stderr, ": %d, clash %d:%d %d:%d\n", ret, clash.source_a,
+		clash.index_a, clash.source_b, clash.index_b);
+	return -1;
+}
+
+static int runs_of(int len)
+{
+	int n = 1;
+
+	for (int i = 0; i < len; i++)
+		n *= SYMBOLS;
+	return n;
+}
+
+/*
+ * Pairs of sources of ops operations of x between them, one in step,
+ * each an add of P1 or P2 or a delete for every node, east, west or
+ * both: a union the C makes holds on each node what a source gives it,
+ * and it refuses only sources with two parts that share a node and
+ * differ on one, as Shirudo.TreeClass proves of its model.
+ */
+static void unions_hold_to_the_model(int ops, int step)
+{
+	struct tree_publication *pubs[RUN_MAX + 1] = {};
+	struct tree_publication pair[2];
+	struct sources *s = sources();
+	int failed = 0, n;
+	struct run a, b;
+
+	for (int len = 0; len <= RUN_MAX; len++) {
+		struct tree_publication *row = xcalloc((size_t)runs_of(len),
+						       sizeof(*row));
+
+		ASSERT_TRUE(row);
+		pubs[len] = row;
+		for (int i = 0; i < runs_of(len); i++) {
+			a = run_of(len, i);
+			for (int k = 0; k < len; k++)
+				holds_symbol(&row[i], a.sym[k]);
+		}
+	}
+	for (int la = 0; la <= RUN_MAX && la <= ops; la++) {
+		if (ops - la > RUN_MAX)
+			continue;
+		n = runs_of(la) * runs_of(ops - la);
+		for (int k = 0; k < n && failed < 5; k += step) {
+			a = run_of(la, k / runs_of(ops - la));
+			b = run_of(ops - la, k % runs_of(ops - la));
+			pair[SOURCE_A] = pubs[la][k / runs_of(ops - la)];
+			pair[SOURCE_B] = pubs[ops - la][k % runs_of(ops - la)];
+			if (union_holds_to_the_model(&s->merge, pair, &a, &b))
+				failed++;
+		}
+	}
+	EXPECT_EQ(failed, 0);
+	for (int len = 0; len <= RUN_MAX; len++) {
+		for (int i = 0; i < runs_of(len); i++)
+			tree_publication_free(&pubs[len][i]);
+		xfree(pubs[len], (size_t)runs_of(len) * sizeof(*pubs[len]));
+	}
+	sources_free(s);
+}
+
+/* Every pair of up to three operations between them. */
+static void a_union_of_three_operations_holds_to_the_model(void)
+{
+	for (int ops = 0; ops <= 3; ops++)
+		unions_hold_to_the_model(ops, 1);
+}
+
+/*
+ * One pair in 13 of four operations: the 62,208 pairs take over a minute
+ * under ASan, which maps memory for each digest union_key() takes.
+ */
+static void a_union_of_four_operations_holds_to_the_model(void)
+{
+	unions_hold_to_the_model(4, 13);
+}
+
 /* What a merged tree of two sources holds of x, as source b. */
 static void a_merged_source_is_taken_by_the_parts_of_its_sources(void)
 {
@@ -814,6 +1121,9 @@ static const struct unit_case cases[] = {
 	UNIT_CASE(a_delete_that_unloads_nothing_after_its_add_is_left_out),
 	UNIT_CASE(parts_that_load_the_same_on_every_node_are_taken_once),
 	UNIT_CASE(a_name_of_too_many_classes_is_taken_by_its_selectors),
+	UNIT_CASE(an_add_for_both_sites_and_one_per_site_are_refused),
+	UNIT_CASE(a_union_of_three_operations_holds_to_the_model),
+	UNIT_CASE(a_union_of_four_operations_holds_to_the_model),
 	UNIT_CASE(a_merged_source_is_taken_by_the_parts_of_its_sources),
 	UNIT_CASE(operations_that_share_a_node_are_one_part),
 	UNIT_CASE(a_tree_that_holds_the_union_gets_no_step),

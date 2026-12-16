@@ -1524,13 +1524,22 @@ once, a merged tree's block taken by the parts of its sources,
 a delete no add before it meets on a node left out of its block,
 a delete that unloads nothing after its add left out, parts that load
 the same on every node taken once, a name of more than 4,096 classes
-taken by its selectors, operations that share a node kept as one part,
+taken by its selectors, an add for two sites refused beside an add for
+each, operations that share a node kept as one part,
 no step for a tree that holds the union, the
 rest of a block the union extends, a delete of each held add, the
 newest first, before any other block is taken again, the steps a
 generation takes without parting a name, and a union of operations at
 every label a selector can name taken below its limit of comparisons
-and refused past it. ``tree_classes`` covers the classes of nodes in
+and refused past it. Two cases hold the plan to the theorems of
+``Shirudo.TreeClass`` on pairs of sources whose operations add one of
+two payloads or delete, for every node, for either of two sites or for
+both: every pair of up to three operations between them, and one in 13
+of four. Each is checked against the parts and the nodes themselves,
+not the classes: a plan the C makes leaves a node at either site or at
+neither holding what a source gives it, and the C refuses exactly the
+sources with two parts that share a node and differ on one, naming a
+pair of their operations that share it. ``tree_classes`` covers the classes of nodes in
 :src:`tools/shirudo-build/tree-classes.c`: the wildcard and a node
 ``uname()`` fails on, a class of each machine named and one of the
 rest, of each release prefix, of each value of each label key and
