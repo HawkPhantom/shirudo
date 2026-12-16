@@ -20,7 +20,9 @@
 # history was rewritten. It takes two payloads of one upatch name when
 # no node is selected by both, and a source whose snapshot keeps the
 # delete of a build it replaced on some nodes beside one that holds the
-# new build.
+# new build. A node of any site follows a run that deletes what the tree
+# holds of a name and takes it again, as the deletes start from the
+# newest add.
 # Needs clang, shirudo-build, python3 and an OpenSSL >= 3.5 (ML-DSA).
 
 cd "$(dirname "$0")/../.."
@@ -464,8 +466,8 @@ test_expect_success 'what the tree holds of a name that changed is deleted and t
 	python3 - "$WORK/c.json" <<'"'"'PY'"'"'
 import json, sys
 ops = json.load(open(sys.argv[1]))["document"]["operations"]
-# Each delete goes to the nodes of the add it unloads.
-assert [o["selector"] for o in ops[6:8]] == [o["selector"] for o in ops[4:6]], ops
+# Each delete goes to the nodes of the add it unloads, the newest first.
+assert [o["selector"] for o in ops[6:8]] == [o["selector"] for o in ops[5:3:-1]], ops
 PY
 '
 
@@ -571,6 +573,75 @@ test_expect_success 'a source that replaced a build has a union with one that ho
 	copies k >"$WORK/copies" &&
 	printf "%s\n" "1 add t7015z i:1" "2 add t7015z i:4" |
 		cmp - "$WORK/copies"
+'
+
+# Package the sources of the package $1 for the nodes of site $2 alone, as
+# $1-$2. Built in the same directory, its upatch has the same payload.
+narrow() {
+	mv "$WORK/$1-1.0.0.bee" "$WORK/$1.bee" &&
+	printf "$SITE[\"%s\"]\n" "$2" >>"$WORK/$1/Beefile" &&
+	( cd "$WORK" && "$S" bpm build "$1" --version 1.0.0 \
+		--keys-dir "$WORK/keys" ) >&2 &&
+	mv "$WORK/$1-1.0.0.bee" "$WORK/$1-$2-1.0.0.bee" &&
+	mv "$WORK/$1.bee" "$WORK/$1-1.0.0.bee"
+}
+
+# The payload a node of site $2 holds of the one upatch in the document of
+# $WORK/$1.json, followed from its first operation. Fails where the sync of
+# the node would stop: at an add over another payload, and at a directive
+# that unloads another payload than the one it holds.
+follow() {
+	python3 - "$WORK/$1.json" "$2" "$REG" "$S" <<-\PY
+	import json, subprocess, sys
+	path, site, registry, shirudo = sys.argv[1:]
+	held = None
+	for op in json.load(open(path))["document"]["operations"]:
+	    labels = op.get("selector", {}).get("labels", {})
+	    if site not in labels.get("site", [site]):
+	        continue
+	    artifact = op["artifact"]
+	    blob = "%s/%s/blobs/%s" % (
+	        registry, artifact["repository"].split("/", 3)[3],
+	        artifact["layer_digest"])
+	    info = json.loads(subprocess.run(
+	        [shirudo, "upatch", "info", blob, "--json"],
+	        check=True, capture_output=True).stdout)
+	    add = op["op"] == "add"
+	    payload = info["payload_sha256" if add else "unload_payload_sha256"]
+	    if held not in (None, payload):
+	        sys.exit("seq %d: %s of %s over %s" % (
+	            op["seq"], op["op"], payload[:12], held[:12]))
+	    held = payload if add else None
+	print(held)
+	PY
+}
+
+# n holds v everywhere but on site a, which went from v-two to v-three. The
+# delete of v that the merge makes reaches site a as well, where the node
+# holds v-two until the delete of that one.
+test_expect_success 'a node of any site follows a merge that takes a name again' '
+	package t7015v "" v one && narrow v a &&
+	package t7015v "$(printf "$SITE[\"a\"]\n")
+" v-two two &&
+	package t7015v "$(printf "$SITE[\"a\"]\n")
+" v-three three &&
+	N="oci://$REGISTRY/ns/n" && O="oci://$REGISTRY/ns/o" &&
+	append v "$N" n && append v-a "$N" n --op delete &&
+	append v-two "$N" n &&
+	create "$O" --tree-id o --merge-from "$N#n" --keys-dir "$WORK/keys" &&
+	merge "$O" --tree-id o &&
+	append v-two "$N" n --op delete && append v-three "$N" n &&
+	merge "$O" --tree-id o &&
+	show "$N" n && show "$O" o &&
+	copies o | sed -n "4,6p" >"$WORK/copies" &&
+	printf "%s\n" "4 delete t7015v -" "5 delete t7015v -" \
+		"6 add t7015v n:1" | cmp - "$WORK/copies" &&
+	for site in a b; do
+		follow n "$site" >"$WORK/source" &&
+		follow o "$site" >"$WORK/merged" &&
+		cmp "$WORK/source" "$WORK/merged" || return 1
+	done &&
+	[ "$(follow o a)" != "$(follow o b)" ]
 '
 
 test_done

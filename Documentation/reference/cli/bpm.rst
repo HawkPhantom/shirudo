@@ -651,7 +651,11 @@ name in byte order, and appends the difference:
 - The rest of the block when the union's block starts with the one the
   tree holds.
 - Otherwise a ``delete`` of each ``add`` the tree holds of the name,
-  under that ``add``'s selector, then the union's block.
+  under that ``add``'s selector, from the newest ``add`` to the oldest,
+  then the union's block. A node holds the newest ``add`` that selects
+  it, and a ``delete`` whose directive unloads another payload stops
+  its sync, so the first ``delete`` to reach a node unloads what it
+  holds.
 
 A copy has the same ``op``, ``id``, ``selector``, ``artifact`` and
 ``fixes`` as the source's operation, the merged tree's next ``seq``, a

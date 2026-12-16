@@ -197,16 +197,16 @@ test_expect_success 'a merge is refused while a source holds xfs-fix for a node 
 '
 
 # The merge compares what it holds of a name with what its sources hold
-# of it as a whole: one add of xfs-fix differs, so it deletes both and
-# takes both again.
+# of it as a whole: one add of xfs-fix differs, so it deletes both, the
+# newer first, and takes both again.
 test_expect_success 'with 1.3.0 for role=edge in its place the merge deletes what it held of xfs-fix and takes both sources again' '
 	append "$EDGE" "$EDGE_ID" 1.2.0 --op delete &&
 	append "$EDGE" "$EDGE_ID" 1.3.0 &&
 	merge &&
 	operations &&
 	cat >>"$W/expected" <<-EOF &&
-	3 delete - core -
-	4 delete - edge -
+	3 delete - edge -
+	4 delete - core -
 	5 add $(cat "$W/payload-1.1.0") core $CORE_ID
 	6 add $(cat "$W/payload-1.3.0") edge $EDGE_ID
 	EOF
@@ -214,8 +214,8 @@ test_expect_success 'with 1.3.0 for role=edge in its place the merge deletes wha
 '
 
 test_expect_success 'the edge node goes from 1.0.0 to 1.3.0, and node B loads 1.1.0 again' '
-	synced edge edge 6 1.3.0 "2 4 6" &&
-	synced b core 6 1.1.0 "1 3 5"
+	synced edge edge 6 1.3.0 "2 3 6" &&
+	synced b core 6 1.1.0 "1 4 5"
 '
 
 test_expect_success 'a merge with nothing new publishes nothing' '

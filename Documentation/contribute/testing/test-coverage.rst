@@ -1000,7 +1000,9 @@ signed config image.
        source that replaced a build on some nodes beside one that holds
        the new build, though its snapshot keeps the delete of the old
        one; deletes and
-       takes again what it holds of a name that changed; refuses a tree
+       takes again what it holds of a name that changed, the newest
+       add first, so that a node of any site follows the run and ends
+       with what a node of the source holds; refuses a tree
        that merges none, a source replaced by a shorter tree and one
        whose history was rewritten, each with nothing written
    * - ``t7101-bpm-tree``
@@ -1402,10 +1404,10 @@ signed config image.
        tree merge`` takes both and each node loads the one that selects
        it; with a build for every node in the first source the merge is
        refused and tree and nodes stay; with a newer build for
-       ``role=edge`` there the merge deletes both adds it held and
-       takes both again, so that the edge node changes build and node B
-       unloads its own and loads it again; and a merge with nothing new
-       publishes nothing
+       ``role=edge`` there the merge deletes both adds it held, the
+       newer first, and takes both again, so that the edge node changes
+       build and node B unloads its own and loads it again; and a merge
+       with nothing new publishes nothing
    * - ``t9115-tls-pqc-kex``
      - The ``tls-pqc-kex`` upatch from its sources to a node and back,
        run by ``host.sh`` last, on x86-64, on a sixth fresh edge node
@@ -1522,9 +1524,9 @@ once, a merged tree's block taken by the parts of its sources,
 a delete no add before it meets on a node left out of its block,
 operations that share a node kept as one part, no step for a tree that
 holds the union, the
-rest of a block the union extends, a delete of each held add before
-any other block is taken again, and the steps a generation takes
-without parting a name.
+rest of a block the union extends, a delete of each held add, the
+newest first, before any other block is taken again, and the steps a
+generation takes without parting a name.
 ``quote_check`` covers the rows of
 ``shirudo-quote-check`` in :src:`tools/quote-check/row.c`, on quotes a
 software P-384 key signs: every reject reason, the signer's qualified

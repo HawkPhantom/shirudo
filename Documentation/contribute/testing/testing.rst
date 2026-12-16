@@ -1700,10 +1700,10 @@ that holds no tree, without the backend, and its output is
    neither node;
 #. replaces 1.2.0 in ``site-edge`` by 1.3.0. The merge compares what it
    holds of a name with what its sources hold of it as a whole, so it
-   appends a delete of each add it held, without ``from``, and then
-   both sources' adds again. The edge node unloads 1.0.0 and loads
-   1.3.0, with the events 2, 4 and 6; node B unloads 1.1.0 and loads it
-   again, with the events 1, 3 and 5;
+   appends a delete of each add it held, the newer first and without
+   ``from``, and then both sources' adds again. The edge node unloads
+   1.0.0 and loads 1.3.0, with the events 2, 3 and 6; node B unloads
+   1.1.0 and loads it again, with the events 1, 4 and 5;
 #. runs the merge once more, which publishes nothing.
 
 .. _testing-shield:

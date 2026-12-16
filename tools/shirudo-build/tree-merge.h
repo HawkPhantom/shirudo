@@ -138,7 +138,7 @@ struct tree_union_clash {
  *
  * The steps run by name. A name whose wanted block starts with the held
  * one gets the rest of it; any other gets a delete of each add held,
- * then the whole wanted block. A tree that holds the union gets no
+ * the newest first, then the whole wanted block. A tree that holds the union gets no
  * step. Shirudo.TreeUnion proves which sources have a union and what a
  * node holds of it.
  *

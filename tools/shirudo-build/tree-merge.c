@@ -386,6 +386,10 @@ static void union_step(struct tree_union_plan *plan, int source, int index)
  * What takes the tree from the block it holds of one name to the block
  * wanted: the rest of the wanted block when it starts with the held
  * one, and otherwise a delete of each add held, then the wanted block.
+ * The deletes go from the newest add to the oldest. A node holds the
+ * newest add that selects it, and a delete whose directive unloads
+ * another payload than the one it holds stops its sync, so the first
+ * delete to reach a node is the one of what it holds.
  */
 static void union_steps_of_name(struct tree_union_plan *plan,
 				const struct union_entry *held, size_t nh,
@@ -396,7 +400,7 @@ static void union_steps_of_name(struct tree_union_plan *plan,
 	if (union_starts_with(want, nw, held, nh)) {
 		from = nh;
 	} else {
-		for (size_t i = 0; i < nh; i++) {
+		for (size_t i = nh; i-- > 0;) {
 			if (!strcmp(held[i].op->op, "add"))
 				union_step(plan, -1, held[i].index);
 		}

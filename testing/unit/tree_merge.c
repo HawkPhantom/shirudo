@@ -511,7 +511,23 @@ static void any_other_held_block_is_deleted_add_by_add_and_taken_again(void)
 	holds(&s->held, "delete", "x", "west", P2);
 	holds(&s->held, "add", "x", "east", P1);
 	holds(&s->held, "add", "gone", NULL, P1);
-	EXPECT_STREQ(planned(s, 0), "-:3 -:0 -:2 a:0");
+	EXPECT_STREQ(planned(s, 0), "-:3 -:2 -:0 a:0");
+	sources_free(s);
+}
+
+/*
+ * A node of west holds the add at 2, which the delete of the add at 0,
+ * whose directive unloads another payload, would stop at.
+ */
+static void the_deletes_of_a_block_start_from_its_newest_add(void)
+{
+	struct sources *s = sources();
+
+	holds(&s->states[SOURCE_A], "add", "x", NULL, P2);
+	holds(&s->held, "add", "x", NULL, P1);
+	holds(&s->held, "delete", "x", "west", P1);
+	holds(&s->held, "add", "x", "west", P2);
+	EXPECT_STREQ(planned(s, 0), "-:2 -:0 a:0");
 	sources_free(s);
 }
 
@@ -640,6 +656,7 @@ static const struct unit_case cases[] = {
 	UNIT_CASE(a_tree_that_holds_the_union_gets_no_step),
 	UNIT_CASE(a_held_block_the_union_extends_gets_the_rest),
 	UNIT_CASE(any_other_held_block_is_deleted_add_by_add_and_taken_again),
+	UNIT_CASE(the_deletes_of_a_block_start_from_its_newest_add),
 	UNIT_CASE(a_generation_takes_the_steps_of_whole_names),
 	UNIT_CASE(sources_are_other_trees_named_once),
 	UNIT_CASE(parse_refuses_a_key_that_is_not_whole),

@@ -1985,6 +1985,38 @@ Package tree
        ``unionBlocks`` against ``union_of_name()`` and of
        ``unionNames`` against ``union_of_sources()``, which the
        ``tree_merge`` unit cases run on two sources
+   * - ``Shirudo.TreeMerge``, ``union_steps_of_name()`` of
+       :src:`tools/shirudo-build/tree-merge.c`, ``tree_merge_apply()``
+       and ``tree_merge_unload_artifact()`` of
+       :src:`tools/shirudo-build/bpm-publish.c`, and a node's sync
+       through ``tree_apply_operations()`` of :src:`builtin-bpm.c` with
+       ``upatch_install()`` and ``upatch_remove()`` of
+       :src:`builtin-upatch.c`
+     - ``run_holds``, ``steps_holds``: a node that follows a merged tree
+       and then a run holds of a upatch the payload the union gives it;
+       ``run_go``, ``steps_go``: a node that followed the merged tree
+       without stopping never stops at the run's steps when a node that
+       holds nothing would not stop at the union's block, as the run
+       deletes the adds the tree held from the newest to the oldest and
+       the first delete to reach a node unloads what it holds;
+       ``newest_first_goes``, ``oldest_first_stops``: a node of
+       architecture 1 that holds build 2 over build 1 for every node
+       goes to the union's build through the run's steps, and stops at
+       the first delete when they start from the oldest add
+     - A node as ``Shirudo.TreeOverlap`` takes one and the operations of
+       one upatch name as ``Shirudo.TreeUnion`` reads them. An add of
+       another payload than the one held and a delete whose directive
+       unloads another payload stop the sync, as ``already_loaded`` and
+       ``payload_mismatch`` do, and an operation fails for no other
+       reason; the directive of a delete the run makes unloads the
+       payload of its add, as ``tree_merge_unload_artifact()`` holds the
+       tag to it; a generation takes the steps of one name whole, which
+       it does unless the name has more than a segment holds
+     - Review of ``steps`` against ``union_steps_of_name()``, which the
+       ``tree_merge`` unit cases run, and of ``take`` against
+       ``upatch_load()`` and ``cmd_upatch_unload()``. ``t7015`` follows
+       a run's operations on the nodes of two sites, and ``t3104``
+       refuses a directive of another payload on a target
 
 .. _lean-coverage-attestation:
 
