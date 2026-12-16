@@ -1018,8 +1018,9 @@ static bool accepts_pub(const struct tree_publication *p)
 
 /*
  * Checked: the numbers of tree_publication_check() and the base keys,
- * present past base 0 and absent at it, and the trees it accepts nodes
- * from. Their form is the decode stubs', which accept any; the generation
+ * present past base 0 and absent at it, the snapshot it names, only past
+ * base 0 and with a count within the limit, and the trees it accepts
+ * nodes from. Their form is the decode stubs', which accept any; the generation
  * tree_parse() keeps from 0.
  */
 static bool checked_pub(const struct tree_publication *p)
@@ -1032,6 +1033,10 @@ static bool checked_pub(const struct tree_publication *p)
 			     p->history_root[0]))
 		return false;
 	if (p->base_seq && !n)
+		return false;
+	if (!p->snapshot_manifest_digest[0] ? p->snapshot_operations != 0 :
+	    !p->base_seq || p->snapshot_operations < 0 ||
+	    p->snapshot_operations > TREE_MAX_LIVE_OPS)
 		return false;
 	if (n && (p->operations[0].seq != p->base_seq + 1 ||
 		  p->head_seq != p->operations[n - 1].seq))
@@ -1351,6 +1356,7 @@ static void any_one(struct tree_publication *out, int first, char *manifest)
 	any_name(pub.parent_manifest_digest, true);
 	any_name(pub.segment_manifest_digest, true);
 	any_name(pub.history_root, true);
+	any_name(pub.snapshot_manifest_digest, true);
 	__CPROVER_assume(pub.generation >= 0 && pub.generation != INT64_MAX &&
 			 pub.base_seq >= 0 && pub.head_seq >= pub.base_seq &&
 			 pub.head_seq != INT64_MAX);

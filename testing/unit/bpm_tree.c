@@ -457,6 +457,120 @@ static void snapshot_verifies_as_a_join_does(void)
 	tree_publication_free(&snap);
 }
 
+/* A segment past the first may name the tree's snapshot at its base. */
+static void segment_names_its_snapshot(void)
+{
+	struct tree_publication pub = { .schema = 1, .generation = 4,
+					.base_seq = 9, .head_seq = 10 };
+	struct tree_publication back = {}, snap;
+	struct tree_operation *op = operation();
+	char *doc = NULL;
+	size_t len = 0;
+
+	set(pub.tree_id, sizeof(pub.tree_id), "t");
+	set(pub.segment_manifest_digest, sizeof(pub.segment_manifest_digest),
+	    SEALED);
+	set(pub.history_root, sizeof(pub.history_root), ROOT);
+	set(pub.snapshot_manifest_digest,
+	    sizeof(pub.snapshot_manifest_digest), DIGEST);
+	pub.snapshot_operations = 2;
+	op->seq = 10;
+	ASSERT_EQ(tree_operation_digest(op, op->operation_digest), 0);
+	ASSERT_EQ(tree_publication_append(&pub, op), 0);
+	ASSERT_EQ(tree_emit_publication(&pub, NULL, &doc, &len), 0);
+	EXPECT_TRUE(str_contains(doc, "\"history_root\":\"" ROOT "\","
+			   "\"snapshot\":{\"manifest_digest\":\"" DIGEST "\","
+			   "\"operations\":2}},"));
+	ASSERT_EQ(tree_parse(doc, len, &back), 0);
+	EXPECT_STREQ(back.snapshot_manifest_digest, DIGEST);
+	EXPECT_EQ(back.snapshot_operations, 2);
+	EXPECT_EQ(tree_publication_check(&back), 0);
+	xfree(doc, len);
+
+	snapshot_start(&snap);
+	snapshot_add(&snap, 2);
+	snapshot_add(&snap, 9);
+	EXPECT_EQ(tree_snapshot_of(&snap, DIGEST, &back), 0);
+	EXPECT_EQ(tree_snapshot_of(&snap, SEALED, &back), -EKEYREJECTED);
+	/* The root is compared as bytes: ROOT holds letters of both cases. */
+	for (char *c = snap.history_root; *c; c++)
+		*c = *c >= 'A' && *c <= 'F' ? (char)(*c - 'A' + 'a') : *c;
+	EXPECT_EQ(tree_snapshot_of(&snap, DIGEST, &back), 0);
+	snap.history_root[0] = '1';
+	EXPECT_EQ(tree_snapshot_of(&snap, DIGEST, &back), -EKEYREJECTED);
+	snap.history_root[0] = '0';
+	snap.base_seq = 8;
+	EXPECT_EQ(tree_snapshot_of(&snap, DIGEST, &back), -EKEYREJECTED);
+	snap.base_seq = 9;
+	set(snap.tree_id, sizeof(snap.tree_id), "u");
+	EXPECT_EQ(tree_snapshot_of(&snap, DIGEST, &back), -EKEYREJECTED);
+	set(snap.tree_id, sizeof(snap.tree_id), "t");
+	back.snapshot_operations = 3;
+	EXPECT_EQ(tree_snapshot_of(&snap, DIGEST, &back), -EKEYREJECTED);
+	back.snapshot_manifest_digest[0] = '\0';
+	EXPECT_EQ(tree_snapshot_of(&snap, DIGEST, &back), -ENOENT);
+	/* Tree, seq and root alone: neither the digest nor the count. */
+	EXPECT_EQ(tree_snapshot_at(&snap, "t", 9, ROOT), 0);
+	EXPECT_EQ(tree_snapshot_at(&snap, "u", 9, ROOT), -EKEYREJECTED);
+	EXPECT_EQ(tree_snapshot_at(&snap, "t", 10, ROOT), -EKEYREJECTED);
+	EXPECT_EQ(tree_snapshot_at(&snap, "t", 9, SEALED), -EKEYREJECTED);
+
+	back.snapshot_operations = 0;
+	EXPECT_EQ(tree_publication_check(&back), 0);
+	back.snapshot_operations = 1;
+	EXPECT_EQ(tree_publication_check(&back), -EINVAL);
+	set(back.snapshot_manifest_digest,
+	    sizeof(back.snapshot_manifest_digest), "sha256:aa");
+	EXPECT_EQ(tree_publication_check(&back), -EINVAL);
+	set(back.snapshot_manifest_digest,
+	    sizeof(back.snapshot_manifest_digest), DIGEST);
+	back.snapshot_operations = TREE_MAX_LIVE_OPS + 1;
+	EXPECT_EQ(tree_publication_check(&back), -EINVAL);
+	back.snapshot_operations = TREE_MAX_LIVE_OPS;
+	EXPECT_EQ(tree_publication_check(&back), 0);
+	tree_publication_free(&back);
+	tree_publication_free(&snap);
+	tree_publication_free(&pub);
+	tree_selector_free(&op->selector);
+	xfree(op, sizeof(*op));
+}
+
+/* The first segment has no snapshot, and one is named whole or not at all. */
+static void snapshot_link_is_whole_and_past_the_first_segment(void)
+{
+	static const char *const docs[] = {
+		"{\"schema\":1,\"tree_id\":\"t\",\"generation\":1,"
+		"\"base\":{\"seq\":0,\"snapshot\":{\"operations\":0}},"
+		"\"operations\":[],\"head\":{\"seq\":0}}",
+		"{\"schema\":1,\"tree_id\":\"t\",\"generation\":1,"
+		"\"base\":{\"seq\":0,\"snapshot\":{\"manifest_digest\":\""
+		DIGEST "\"}},\"operations\":[],\"head\":{\"seq\":0}}",
+		"{\"schema\":1,\"tree_id\":\"t\",\"generation\":1,"
+		"\"base\":{\"seq\":0,\"snapshot\":{\"manifest_digest\":\"\","
+		"\"operations\":0}},\"operations\":[],\"head\":{\"seq\":0}}",
+	};
+	static const char at_first[] =
+		"{\"schema\":1,\"tree_id\":\"t\",\"generation\":1,"
+		"\"base\":{\"seq\":0,\"snapshot\":{\"manifest_digest\":\""
+		DIGEST "\",\"operations\":0}},"
+		"\"operations\":[],\"head\":{\"seq\":0}}";
+	/* A key of base a node does not know is skipped, as this one was. */
+	static const char unknown[] =
+		"{\"schema\":1,\"tree_id\":\"t\",\"generation\":1,"
+		"\"base\":{\"seq\":0,\"later\":{\"manifest_digest\":3}},"
+		"\"operations\":[],\"head\":{\"seq\":0}}";
+	struct tree_publication pub;
+
+	for (size_t i = 0; i < ARRAY_SIZE(docs); i++)
+		EXPECT_EQ(tree_parse(docs[i], strlen(docs[i]), &pub), -EINVAL);
+	ASSERT_EQ(tree_parse(at_first, strlen(at_first), &pub), 0);
+	EXPECT_EQ(tree_publication_check(&pub), -EINVAL);
+	tree_publication_free(&pub);
+	ASSERT_EQ(tree_parse(unknown, strlen(unknown), &pub), 0);
+	EXPECT_EQ(tree_publication_check(&pub), 0);
+	tree_publication_free(&pub);
+}
+
 /* What sync checks of an operation before it applies one. */
 static void operation_validates_against_its_digest(void)
 {
@@ -825,6 +939,8 @@ static const struct unit_case cases[] = {
 	UNIT_CASE(snapshot_holds_more_than_a_publication),
 	UNIT_CASE(snapshot_needs_its_keys),
 	UNIT_CASE(snapshot_verifies_as_a_join_does),
+	UNIT_CASE(segment_names_its_snapshot),
+	UNIT_CASE(snapshot_link_is_whole_and_past_the_first_segment),
 	{}
 };
 

@@ -10,8 +10,9 @@
  * none or a "sha256:" digest, up to two trees it accepts nodes from, each
  * a tree ID, another tree's and named once, or a count out of range, a
  * base at 0 without the segment keys, past 0 with an operation, a
- * "sha256:" digest and a root of 64 hex digits each, and operations that
- * run from the base to the head. A tree ID is one byte here, and
+ * "sha256:" digest and a root of 64 hex digits each, a snapshot named
+ * only past 0, by a "sha256:" digest and with TREE_MAX_LIVE_OPS operations
+ * at most, and operations that run from the base to the head. A tree ID is one byte here, and
  * bpm_package_name_ok() a stub: bpm-names proves which names it takes.
  */
 
@@ -161,7 +162,7 @@ static void check(void)
 {
 	struct tree_operation *op = any_bytes(sizeof(*op));
 	struct tree_publication pub;
-	bool named, keys, runs, parent;
+	bool named, keys, runs, parent, snapshot;
 	__s64 base, head, first;
 	int ret, n_accepts;
 
@@ -183,7 +184,14 @@ static void check(void)
 	pub.segment_manifest_digest[sizeof(pub.segment_manifest_digest) - 1] =
 		'\0';
 	pub.history_root[sizeof(pub.history_root) - 1] = '\0';
+	pub.snapshot_manifest_digest[sizeof(pub.snapshot_manifest_digest) - 1] =
+		'\0';
 	ret = tree_publication_check(&pub);
+	snapshot = pub.snapshot_manifest_digest[0] ?
+		   base && sha256_named(pub.snapshot_manifest_digest) &&
+		   pub.snapshot_operations >= 0 &&
+		   pub.snapshot_operations <= TREE_MAX_LIVE_OPS :
+		   !pub.snapshot_operations;
 	parent = !pub.parent_manifest_digest[0] ||
 		 sha256_named(pub.parent_manifest_digest);
 	keys = pub.segment_manifest_digest[0] || pub.history_root[0];
@@ -192,11 +200,12 @@ static void check(void)
 	runs = LEN ? first == base + 1 && head == first : head == base;
 	__CPROVER_assert(ret == 0 || ret == -EINVAL, "0 or -EINVAL");
 	__CPROVER_assert(!ret == (parent && runs && accepts_distinct(&pub) &&
-				  (base ? LEN && named : !keys)),
+				  snapshot && (base ? LEN && named : !keys)),
 			 "a parent that is none or a digest, accepted trees "
 			 "that are tree IDs of other trees, each once, the "
 			 "first segment without the segment keys, a later one "
-			 "with an operation and both keys well formed, and "
+			 "with an operation and both keys well formed, a "
+			 "snapshot only past the first and well formed, and "
 			 "operations from the base to the head");
 }
 

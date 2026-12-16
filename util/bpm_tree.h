@@ -114,6 +114,12 @@ struct tree_publication {
 	/* Past the first segment: its sealed predecessor, history at base. */
 	char segment_manifest_digest[128];
 	char history_root[65];
+	/*
+	 * And, where the segment names one, the manifest of the tree's
+	 * snapshot at base with the number of operations it holds.
+	 */
+	char snapshot_manifest_digest[128];
+	__s64 snapshot_operations;
 	struct tree_operation *operations;
 	int operations_capacity;
 	int n_operations;
@@ -185,7 +191,13 @@ int tree_emit_publication(const struct tree_publication *pub,
  * tree ID the node can record, a positive seq, a well-formed history
  * root, and operations that each pass tree_operation_validate() and run
  * in rising order up to seq. 0 or the first failure, with *bad_op as
- * tree_publication_verify() sets it.
+ * tree_publication_verify() sets it. tree_snapshot_at() is 0 when snap
+ * is the snapshot of tree tree_id at seq, with history_root there, and
+ * -EKEYREJECTED otherwise. tree_snapshot_of() is 0 when snap, whose
+ * manifest hashed to manifest_digest, is the snapshot pub names: that
+ * manifest, as many operations as pub says, and tree_snapshot_at() pub's
+ * tree, base and history root there. -ENOENT when pub names none,
+ * -EKEYREJECTED for another.
  */
 int tree_snapshot_parse(const char *body, size_t len,
 			struct tree_publication *out);
@@ -195,6 +207,11 @@ int tree_snapshot_append(struct tree_publication *snap,
 			 const struct tree_operation *op);
 int tree_snapshot_verify(const struct tree_publication *snap,
 			 int *bad_op) __must_check;
+int tree_snapshot_at(const struct tree_publication *snap, const char *tree_id,
+		     __s64 seq, const char *history_root) __must_check;
+int tree_snapshot_of(const struct tree_publication *snap,
+		     const char *manifest_digest,
+		     const struct tree_publication *pub) __must_check;
 
 /*
  * What tree sync checks before it applies anything. An operation has a
@@ -204,8 +221,9 @@ int tree_snapshot_verify(const struct tree_publication *snap,
  * well-formed parent digest if any, and its operations run from
  * base_seq + 1 to head_seq, or head_seq is base_seq without them. A
  * segment past the first, base_seq above 0, holds an operation or more
- * and names a well-formed sealed predecessor digest and history root; the
- * first names neither: 0 or -EINVAL.
+ * and names a well-formed sealed predecessor digest and history root,
+ * and may name a snapshot by a well-formed digest, of TREE_MAX_LIVE_OPS
+ * operations at most; the first names none of them: 0 or -EINVAL.
  *
  * tree_publication_verify() makes those checks of a publication, and that
  * its tree ID is a name the node can record: 0 or the first failure, with

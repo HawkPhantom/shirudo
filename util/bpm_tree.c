@@ -338,6 +338,13 @@ static int tree_read(const char *body, size_t len,
 			{ "operation_digest", JSON_T_STRING, o->operation_digest,
 			  sizeof(o->operation_digest), 0, NULL, 0 },
 		};
+		struct json_field link[] = {
+			{ "manifest_digest", JSON_T_STRING,
+			  out->snapshot_manifest_digest,
+			  sizeof(out->snapshot_manifest_digest), 0, NULL, 0 },
+			{ "operations", JSON_T_INT, &out->snapshot_operations, 0,
+			  0, NULL, 0 },
+		};
 		struct json_field base[] = {
 			{ "seq", JSON_T_INT, &out->base_seq, 0, 0, NULL, 0 },
 			{ "segment_manifest_digest", JSON_T_STRING,
@@ -345,6 +352,8 @@ static int tree_read(const char *body, size_t len,
 			  sizeof(out->segment_manifest_digest), 0, NULL, 0 },
 			{ "history_root", JSON_T_STRING, out->history_root,
 			  sizeof(out->history_root), 0, NULL, 0 },
+			{ "snapshot", JSON_T_OBJECT, NULL, 0, 0, link,
+			  ARRAY_SIZE(link) },
 		};
 		struct json_field head[] = {
 			{ "seq", JSON_T_INT, &out->head_seq, 0, 0, NULL, 0 },
@@ -391,6 +400,11 @@ static int tree_read(const char *body, size_t len,
 				     !root[4].seen || !base[0].seen ||
 				     !root[5].seen || !root[6].seen ||
 				     !head[0].seen))
+				ret = -EINVAL;
+			/* A snapshot is named whole, and never by "". */
+			if (!ret && base[3].seen &&
+			    (!link[0].seen || !link[1].seen ||
+			     !out->snapshot_manifest_digest[0]))
 				ret = -EINVAL;
 		}
 	}
@@ -678,7 +692,8 @@ static size_t tree_operation_bound(const struct tree_operation *op)
 /*
  * Serialise a publication in the field order every publisher has used:
  * schema, tree_id, generation, parent_manifest_digest (when any), accepts
- * (when any), base with its segment keys (when any), operations, head.
+ * (when any), base with its segment keys and snapshot (when any),
+ * operations, head.
  * The bound covers
  * the published form; the emitter grows past it only for keys extra adds.
  */
@@ -721,6 +736,13 @@ int tree_emit_publication(const struct tree_publication *pub,
 			       pub->segment_manifest_digest);
 	if (pub->history_root[0])
 		json_kv_string(&e, "history_root", pub->history_root);
+	if (pub->snapshot_manifest_digest[0]) {
+		json_obj_open_key(&e, "snapshot");
+		json_kv_string(&e, "manifest_digest",
+			       pub->snapshot_manifest_digest);
+		json_kv_int(&e, "operations", pub->snapshot_operations);
+		json_obj_close(&e);
+	}
 	json_obj_close(&e);
 	json_arr_open(&e, "operations");
 	for (int i = 0; !ret && i < pub->n_operations; i++)
@@ -808,6 +830,15 @@ static bool tree_base_valid(const struct tree_publication *pub)
 
 	if (pub->base_seq < 0)
 		return false;
+	if (!pub->snapshot_manifest_digest[0]) {
+		if (pub->snapshot_operations)
+			return false;
+	} else if (!pub->base_seq ||
+		   sha256_digest_decode(pub->snapshot_manifest_digest, digest) ||
+		   pub->snapshot_operations < 0 ||
+		   pub->snapshot_operations > TREE_MAX_LIVE_OPS) {
+		return false;
+	}
 	if (!pub->base_seq)
 		return !pub->segment_manifest_digest[0] &&
 		       !pub->history_root[0];
@@ -939,6 +970,32 @@ int tree_snapshot_verify(const struct tree_publication *snap, int *bad_op)
 		before = op->seq;
 	}
 	return 0;
+}
+
+int tree_snapshot_at(const struct tree_publication *snap, const char *tree_id,
+		     __s64 seq, const char *history_root)
+{
+	__u8 expected[32], held[32];
+
+	if (strcmp(snap->tree_id, tree_id) || snap->base_seq != seq ||
+	    hex_decode(history_root, expected, sizeof(expected)) ||
+	    hex_decode(snap->history_root, held, sizeof(held)) ||
+	    memcmp(expected, held, sizeof(held)))
+		return -EKEYREJECTED;
+	return 0;
+}
+
+int tree_snapshot_of(const struct tree_publication *snap,
+		     const char *manifest_digest,
+		     const struct tree_publication *pub)
+{
+	if (!pub->snapshot_manifest_digest[0])
+		return -ENOENT;
+	if (strcmp(pub->snapshot_manifest_digest, manifest_digest) ||
+	    snap->n_operations != pub->snapshot_operations)
+		return -EKEYREJECTED;
+	return tree_snapshot_at(snap, pub->tree_id, pub->base_seq,
+				pub->history_root);
 }
 
 int tree_publication_follows(const struct tree_publication *pub,

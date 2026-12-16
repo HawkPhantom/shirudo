@@ -585,16 +585,18 @@ Package tree
        ``tree_publication_check()``
      - Every pair and operation, into an empty or a full publication;
        every base and head with 0 or 1 operation at any seq, a
-       parent and segment keys of every content the parser leaves, and
-       up to two accepted trees of one byte each, or a count out of
-       range
+       parent, segment keys and a snapshot of every content the parser
+       leaves, and up to two accepted trees of one byte each, or a count
+       out of range
      - A key taken once, with a value, below its limit; an operation
        taken exactly when whole and with room; a publication accepted
        exactly with a parent that is none or a ``sha256:`` digest,
        accepted trees that are tree IDs of other trees, each once, a
        base of 0 without the segment keys or a later one with an
-       operation, a ``sha256:`` digest and a root of 64 hex digits, and
-       operations that run from the base to the head
+       operation, a ``sha256:`` digest and a root of 64 hex digits, a
+       snapshot named only past base 0, by a ``sha256:`` digest and
+       with ``TREE_MAX_LIVE_OPS`` operations at most, and operations
+       that run from the base to the head
    * - ``bpm-tree-manifest``
      - ``bpm_tree_manifest()``, ``tree_manifest_canonical()``, against
        ``bpm_oci_parse_manifest()``

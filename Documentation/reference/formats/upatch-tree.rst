@@ -189,7 +189,9 @@ one that holds none.
     "accepts": ["<tree-id>", ...],
     "base": {"seq": <b>,
              "segment_manifest_digest": "sha256:<hex>",
-             "history_root": "<hex>"},
+             "history_root": "<hex>",
+             "snapshot": {"manifest_digest": "sha256:<hex>",
+                          "operations": <n>}},
     "operations": [<operation>, ...],
     "head": {"seq": <n>}}
 
@@ -229,6 +231,14 @@ one that holds none.
      - Required when ``base.seq`` is above 0 and refused at 0. 64 hex
        digits: the ``history_root`` every node's ``outcomes`` record
        holds at ``base.seq``, see `Node records`_.
+   * - ``base.snapshot``
+     - Optional when ``base.seq`` is above 0 and refused at 0: the
+       tree's snapshot at ``base.seq``, the operations of the segments
+       before this one that are still in effect. ``manifest_digest`` is
+       the digest of the snapshot's manifest and ``operations`` the
+       number of operations it holds, from 0 to 4,096; both are
+       required. The CMS signature covers the key, and a target does
+       not read it.
    * - ``operations``
      - Required. At most 512. Each ``seq`` is one more than the previous
        one, and the first is ``base.seq + 1``. At least one when

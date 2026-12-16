@@ -7,7 +7,7 @@
  * bare and with the publisher's fixes, which must read back with the same
  * base, operations and digests and pass tree_publication_check() exactly
  * when the first did. A segment the check passes names its predecessor
- * when it starts past 0, and never precedes itself. tree_publication_verify()
+ * when it starts past 0, a snapshot only then, and never precedes itself. tree_publication_verify()
  * passes only what the check passes and names the operation that failed.
  *
  * And tree_snapshot_parse() on the same bytes as a snapshot of a tree,
@@ -55,6 +55,9 @@ static void read_back(const struct tree_publication *pub,
 	    strcmp(again.segment_manifest_digest,
 		   pub->segment_manifest_digest) ||
 	    strcmp(again.history_root, pub->history_root) ||
+	    strcmp(again.snapshot_manifest_digest,
+		   pub->snapshot_manifest_digest) ||
+	    again.snapshot_operations != pub->snapshot_operations ||
 	    again.head_seq != pub->head_seq ||
 	    again.n_accepts != pub->n_accepts ||
 	    !tree_publication_check(&again) != !tree_publication_check(pub))
@@ -147,6 +150,7 @@ int LLVMFuzzerTestOneInput(const __u8 *data, size_t size)
 	    (!pub.segment_manifest_digest[0] != !pub.base_seq ||
 	     !pub.history_root[0] != !pub.base_seq ||
 	     (pub.base_seq && !pub.n_operations) ||
+	     (pub.snapshot_manifest_digest[0] && !pub.base_seq) ||
 	     !tree_segment_precedes(&pub, pub.segment_manifest_digest, &pub)))
 		abort();
 	verify_names_its_failure(&pub);
