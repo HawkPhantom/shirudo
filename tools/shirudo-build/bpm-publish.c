@@ -634,6 +634,9 @@ static void tree_selector_canonicalize(struct tree_selector *s)
 }
 
 /* An artifact that is described for its operation and not uploaded yet. */
+/* An add uploads its load artifact and its unload directive. */
+#define TREE_APPEND_MAX_UPLOADS (2 * BPM_BUILD_MAX_ENTRIES)
+
 struct tree_upload {
 	__u8	*body;
 	size_t	body_len;
@@ -843,6 +846,50 @@ static int tree_describe_artifact(const char *raw_repository,
 	sha256_digest_encode(payload, out->payload_sha256);
 	bpm_copy_string(out->repository, sizeof(out->repository), raw_repository);
 	bpm_copy_string(out->layer_digest, sizeof(out->layer_digest), layer.digest);
+	return 0;
+}
+
+/*
+ * 0 when body is the directive that unloads the upatch id whose load
+ * artifact has the payload digest payload_sha256, "sha256:" and 64 hex
+ * digits, and -EKEYREJECTED for any other upatch.
+ */
+static int tree_unload_directive_of(const __u8 *body, size_t len,
+				    const char *id, const char *payload_sha256)
+{
+	char name[UPATCH_NAME_MAX + 1];
+	__u8 want[UPATCH_PAYLOAD_HASH_LEN];
+	const __u8 *unloads;
+	struct upatch u;
+	int ret;
+
+	if (sha256_digest_decode(payload_sha256, want))
+		return -EINVAL;
+	ret = upatch_open_memory(body, len, &u);
+	if (ret)
+		return -EKEYREJECTED;
+	upatch_header_name(&u, name);
+	unloads = upatch_signed_unload_payload(&u);
+	if (!upatch_is_unload(&u) || strcmp(name, id) || !unloads ||
+	    memcmp(unloads, want, sizeof(want)))
+		ret = -EKEYREJECTED;
+	upatch_close(&u);
+	return ret;
+}
+
+/*
+ * The tag a reader of an add finds its unload directive under, in the
+ * repository of the add's artifact: the name and the first 16 hex
+ * digits of the add's payload digest.
+ */
+static int tree_unload_tag(const struct tree_operation *add, char *tag,
+			   size_t size)
+{
+	const char *hex = add->artifact.payload_sha256 + strlen("sha256:");
+
+	if (strsprintf(tag, size, "unload-%s-%.16s", add->id, hex) < 0 ||
+	    strlen(tag) > 128)
+		return -ENAMETOOLONG;
 	return 0;
 }
 
@@ -2089,6 +2136,46 @@ static int tree_append_next_seq(const struct tree_append *ta, __s64 *seq)
 	return 0;
 }
 
+/*
+ * Queues the unload directive the package carries for the add in
+ * ta->op, under the tag tree_unload_tag() gives, so that whoever holds
+ * the add can publish its delete without the package.
+ */
+static int tree_append_unload_of(struct tree_append *ta,
+				 const struct bpm_build_upatch *u)
+{
+	struct tree_upload *up = &ta->uploads[ta->n_uploads];
+	const struct tree_operation *add = ta->op;
+	struct tree_artifact directive;
+	__u8 *body = NULL;
+	size_t body_len;
+	int ret;
+
+	ret = bpm_pkg_read_member_in(ta->package_file, u->tree.unload_artifact,
+				     ta->package_dir, NULL, 0, &body,
+				     &body_len, UPATCH_FILE_MAX);
+	if (ret) {
+		pr_err("bpm tree append: package entry %s not found",
+		       u->tree.unload_artifact);
+		return ret;
+	}
+	up->body = body;
+	up->body_len = body_len;
+	ta->n_uploads++;
+	ret = tree_unload_directive_of(body, body_len, add->id,
+				       add->artifact.payload_sha256);
+	if (ret) {
+		pr_err("bpm tree append: package entry %s is not the directive that unloads %s as the package loads it",
+		       u->tree.unload_artifact, add->id);
+		return ret;
+	}
+	ret = tree_describe_artifact(ta->repo_ref, body, body_len, add->id,
+				     true, &directive, up);
+	if (!ret)
+		ret = tree_unload_tag(add, up->tag, sizeof(up->tag));
+	return ret;
+}
+
 static int tree_append_entry(struct tree_append *ta,
 			     const struct bpm_build_upatch *u)
 {
@@ -2126,6 +2213,11 @@ static int tree_append_entry(struct tree_append *ta,
 	up->body = body;
 	up->body_len = body_len;
 	ta->n_uploads++;
+	if (!ta->unload) {
+		ret = tree_append_unload_of(ta, u);
+		if (ret)
+			return ret;
+	}
 	return tree_append_commit(ta, "the tree entry",
 				  ta->unload ? NULL : &u->tree.fixes, classes);
 }
@@ -2135,7 +2227,7 @@ static int tree_append_scratch(struct tree_append *ta)
 {
 	ta->op = xmalloc(sizeof(*ta->op));
 	ta->seen = xcalloc(1, sizeof(*ta->seen));
-	ta->uploads = xcalloc(BPM_BUILD_MAX_ENTRIES, sizeof(*ta->uploads));
+	ta->uploads = xcalloc(TREE_APPEND_MAX_UPLOADS, sizeof(*ta->uploads));
 	return ta->op && ta->seen && ta->uploads ? 0 : -ENOMEM;
 }
 
@@ -2352,11 +2444,11 @@ static void tree_append_free(struct tree_append *ta)
 		tree_selector_free(&ta->op->selector);
 	xfree(ta->op, sizeof(*ta->op));
 	xfree(ta->seen, sizeof(*ta->seen));
-	for (size_t i = 0; ta->uploads && i < BPM_BUILD_MAX_ENTRIES; i++) {
+	for (size_t i = 0; ta->uploads && i < TREE_APPEND_MAX_UPLOADS; i++) {
 		xfree(ta->uploads[i].manifest, BPM_MANIFEST_CAP);
 		xfree(ta->uploads[i].body, ta->uploads[i].body_len + 1);
 	}
-	xfree(ta->uploads, BPM_BUILD_MAX_ENTRIES * sizeof(*ta->uploads));
+	xfree(ta->uploads, TREE_APPEND_MAX_UPLOADS * sizeof(*ta->uploads));
 	xfree(ta->fixes, ta->n_fixes * sizeof(*ta->fixes));
 	xfree(ta->merge, sizeof(*ta->merge));
 	xfree(ta->from, TREE_MAX_OPS * sizeof(*ta->from));

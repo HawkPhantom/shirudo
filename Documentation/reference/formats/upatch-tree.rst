@@ -163,6 +163,17 @@ Registry objects
        holding the ``.upatch`` file, annotation
        ``org.opencontainers.image.title`` ``<id>.upatch``. An ``add``
        publishes the load artifact, a ``delete`` the unload directive.
+   * - Unload directive of an ``add``
+     - The artifact manifest of the directive that unloads what an
+       ``add`` loads, tagged ``unload-<id>-<payload16>``, where
+       ``<payload16>`` is the first 16 hex digits of the ``add``'s
+       ``artifact.payload_sha256``. ``bpm tree append`` publishes it
+       with each ``add``, from the package, in the repository of the
+       ``add``'s artifact, so that a reader of the ``add`` finds the
+       directive without the package. The tag only locates it: the
+       reader checks that the directive is signed for that ``id`` and
+       the whole payload digest. A ``delete`` of the same build names
+       the same manifest.
    * - Superseded generation
      - A publication manifest that ``<reference>`` named before an
        append that did not seal it. Untagged once the reference moves. A

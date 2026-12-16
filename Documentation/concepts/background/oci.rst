@@ -145,6 +145,11 @@ manifest with shirudo's own media types:
      - ``<repository>:upatch-<id>-<hex>``
      - One ``application/vnd.shirudo.upatch.v1`` layer, a signed
        ``.upatch``. ``<hex>`` is the start of its payload SHA-256.
+   * - Unload directive of a tree's add
+     - ``<repository>:unload-<id>-<hex>``
+     - The same, for the directive that unloads a upatch a tree adds.
+       ``<hex>`` is the start of the payload SHA-256 of the load
+       artifact.
 
 The index, the tree publication and the tree artifacts use the empty
 config and set ``artifactType``.

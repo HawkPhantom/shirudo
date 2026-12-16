@@ -435,12 +435,29 @@ assert op["operation_digest"] == "sha256:" + hashlib.sha256(canonical).hexdigest
 PY
 '
 
+test_expect_success 'an add publishes its unload directive under a tag its payload gives' '
+	python3 - "$WORK/tree1.payload" "$REG/ns/tree" \
+		"$WORK/art/t7005-1.0.0/upatches/t7005.unload.upatch" <<'"'"'PY'"'"'
+import hashlib, json, pathlib, sys
+pub = json.loads(pathlib.Path(sys.argv[1]).read_bytes())
+repo = pathlib.Path(sys.argv[2])
+directive = pathlib.Path(sys.argv[3]).read_bytes()
+op = pub["operations"][0]
+short = op["artifact"]["payload_sha256"][len("sha256:"):][:16]
+manifest = json.loads((repo / "manifests" / f"unload-t7005-{short}").read_bytes())
+assert manifest["artifactType"] == "application/vnd.shirudo.upatch.v1", manifest
+layer = manifest["layers"][0]
+assert layer["digest"] == "sha256:" + hashlib.sha256(directive).hexdigest(), layer
+assert (repo / "blobs" / layer["digest"]).read_bytes() == directive
+PY
+'
+
 test_expect_success 'a delete append chains on the previous publication' '
 	"$S" bpm tree append "$WORK/t7005-1.0.0.bee" "oci://$REGISTRY/ns/tree" \
 		--tree-id t7005 --keys-dir "$WORK/keys" --op delete >/dev/null 2>&1 &&
 	split_layers "$REG/ns/tree/manifests/stable" "$REG/ns/tree" "$WORK/tree2" &&
 	cms_verify "$WORK/tree2.sig" "$WORK/tree2.payload" &&
-	python3 - "$WORK/tree2.payload" "$WORK/tree1.manifest" "$WORK/tree1.payload" "$WORK/unload.json" <<'"'"'PY'"'"'
+	python3 - "$WORK/tree2.payload" "$WORK/tree1.manifest" "$WORK/tree1.payload" "$WORK/unload.json" "$REG/ns/tree" <<'"'"'PY'"'"'
 import hashlib, json, pathlib, sys
 pub = json.loads(pathlib.Path(sys.argv[1]).read_bytes())
 parent = pathlib.Path(sys.argv[2]).read_bytes()
@@ -453,6 +470,9 @@ op = pub["operations"][1]
 assert op["seq"] == 2 and op["op"] == "delete" and op["id"] == "t7005", op
 assert unload["type"] == "unload", unload
 assert op["artifact"]["payload_sha256"] == "sha256:" + unload["payload_sha256"], op
+short = first["operations"][0]["artifact"]["payload_sha256"][len("sha256:"):][:16]
+found = pathlib.Path(sys.argv[5]) / "manifests" / f"unload-t7005-{short}"
+assert op["artifact"]["manifest_digest"] == "sha256:" + hashlib.sha256(found.read_bytes()).hexdigest(), op
 PY
 '
 
