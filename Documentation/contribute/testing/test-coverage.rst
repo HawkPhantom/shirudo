@@ -995,7 +995,8 @@ signed config image.
        hold alike once and keeps it while one holds it; refuses two
        sources that hold one upatch for a node both select, whichever
        is named first, and takes both once no node is, two payloads
-       of one name included; deletes and
+       of one name included; takes a merged tree of two such payloads
+       and the source of one of them, that payload once; deletes and
        takes again what it holds of a name that changed; refuses a tree
        that merges none, a source replaced by a shorter tree and one
        whose history was rewritten, each with nothing written

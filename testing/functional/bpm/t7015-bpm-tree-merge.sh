@@ -535,4 +535,17 @@ assert ops[0]["artifact"]["payload_sha256"] != \
 PY
 '
 
+# r holds the build of p and the build of q; p holds one of the two.
+test_expect_success 'a merged tree named as a source is taken by the parts of its sources' '
+	P="oci://$REGISTRY/ns/p" && R="oci://$REGISTRY/ns/r" &&
+	Z="oci://$REGISTRY/ns/z" &&
+	create "$Z" --tree-id z --merge-from "$R#r" --merge-from "$P#p" \
+		--keys-dir "$WORK/keys" &&
+	merge "$Z" --tree-id z &&
+	show "$Z" z &&
+	copies z >"$WORK/copies" &&
+	printf "%s\n" "1 add t7015y p:1" "2 add t7015y r:2" |
+		cmp - "$WORK/copies"
+'
+
 test_done
