@@ -9,8 +9,7 @@
 # inside the sysinit phase.
 #
 # The initrd loads the authenticated runtime and signed config before
-# switch-root. Install the runtime-service.conf drop-in generated with the
-# runtime image; it starts the trusted loader and executable for this phase.
+# switch-root. This unit starts the runtime image's binary directly.
 # This run adopts the initrd eventlog record and checks the existing state.
 
 [Unit]
@@ -29,7 +28,7 @@ SyslogIdentifier=shirudo
 LimitMEMLOCK=infinity
 RemainAfterExit=yes
 KeyringMode=inherit
-ExecStart=@bindir@/shirudo init
+ExecStart=/run/shirudo/runtime/usr/bin/shirudo init
 
 [Install]
 WantedBy=sysinit.target

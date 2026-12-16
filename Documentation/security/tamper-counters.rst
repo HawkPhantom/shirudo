@@ -343,9 +343,9 @@ Reading the counters
 --------------------
 
 Read the counters with ``shirudo status`` started from the runtime
-image, the way the drop-in that ``shirudo-gen-runtime --unit-output``
-generates starts ``init``. A binary outside the runtime image cannot
-open the counter map, and its attempt moves ``ObjGet``.
+image, the way the shipped units start their commands. A binary outside
+the runtime image cannot open the counter map, and its attempt moves
+``ObjGet``.
 
 ``shirudo status`` prints the section ``Tamper attempts (this
 boot):`` with one line per counter that is not zero: its name, its

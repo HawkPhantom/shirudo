@@ -3,19 +3,22 @@
 # Copyright (c) 2026 Authors of shirudo
 #
 # t4010 -- systemd/shirudo-enroll.service.in as text: it runs attest
-# enroll once enforcement is up and the network is online, retries a
-# failure with growing delays and no start limit, and does not hold up
-# the boot while it does; and the packages enable it.
+# enroll from the runtime image once enforcement is up and the network
+# is online, retries a failure with growing delays and no start limit,
+# and does not hold up the boot while it does; and the packages enable
+# it.
 
 cd "$(dirname "$0")/../.."
 . ./test-lib.sh
 
 U=../systemd/shirudo-enroll.service.in
 
-test_expect_success 'the unit runs attest enroll after init, with the network online' '
-	grep -q "^ExecStart=@bindir@/shirudo attest enroll$" "$U" &&
+test_expect_success 'the unit runs attest enroll from the runtime image after init, with the network online' '
+	grep -q "^ExecStart=/run/shirudo/runtime/usr/bin/shirudo attest enroll$" "$U" &&
+	! grep -q "@bindir@" "$U" &&
 	grep -q "^After=network-online.target shirudo.service$" "$U" &&
 	grep -q "^Wants=network-online.target$" "$U" &&
+	grep -q "^ConditionPathIsMountPoint=/run/shirudo/runtime$" "$U" &&
 	grep -q "^ConditionPathExists=/run/shirudo/bpffs/lsm_link$" "$U" &&
 	grep -q "^RequiresMountsFor=/var/lib/shirudo$" "$U" &&
 	grep -q "^SyslogIdentifier=shirudo$" "$U" &&

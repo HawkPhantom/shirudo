@@ -96,11 +96,8 @@ Prepare the target
        before the first boot with enforcement.
      - :doc:`/operate/deploy/boot-integration`
    * - 14
-     - Drop-ins installed for ``shirudo.service``,
-       ``shirudo-keepalive.service``, ``shirudo-map-export.service``,
-       ``shirudo-bpm-repo-update.service``,
-       ``shirudo-bpm-tree-sync.service`` and
-       ``shirudo-xdp-reconcile.service``.
+     - No drop-in or override starts a shirudo binary outside the
+       runtime image.
      - :ref:`unit-drop-ins`
    * - 15
      - Environment files ``/etc/shirudo/map-export.env`` and

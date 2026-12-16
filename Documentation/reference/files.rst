@@ -326,8 +326,7 @@ to ``/run/shirudo/runtime/``.
    * - Path
      - Content
    * - ``usr/bin/shirudo``
-     - The runtime binary. ``shirudo.service`` runs it through the
-       generated drop-in.
+     - The runtime binary, which the shipped services start.
    * - ``usr/bin/<name>``
      - Binaries added with ``--extra-binary``.
    * - ``etc/shirudo/shirudo.conf``
