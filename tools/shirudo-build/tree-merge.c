@@ -254,6 +254,37 @@ static bool union_starts_with(const struct union_entry *a, size_t na,
 	return true;
 }
 
+/* Whether an add among the n entries at e selects a node op selects. */
+static bool union_adds_meet(const struct union_entry *e, size_t n,
+			    const struct tree_operation *op)
+{
+	for (size_t i = 0; i < n; i++) {
+		if (!strcmp(e[i].op->op, "add") &&
+		    !tree_selectors_disjoint(&e[i].op->selector, &op->selector))
+			return true;
+	}
+	return false;
+}
+
+/*
+ * The n entries at e of one source's block, in place, without a delete
+ * no add before it selects a node with: a snapshot keeps the delete of a
+ * build the source replaced or took back while it keeps an add of the
+ * name for other nodes, though no node has anything of it to unload.
+ */
+static size_t union_drop_idle(struct union_entry *e, size_t n)
+{
+	size_t out = 0;
+
+	for (size_t i = 0; i < n; i++) {
+		if (strcmp(e[i].op->op, "add") &&
+		    !union_adds_meet(e, out, e[i].op))
+			continue;
+		e[out++] = e[i];
+	}
+	return out;
+}
+
 /* No node is selected by an operation of a and by one of b. */
 static bool union_apart(const struct union_entry *a, size_t na,
 			const struct union_entry *b, size_t nb,
@@ -275,6 +306,24 @@ static bool union_apart(const struct union_entry *a, size_t na,
 }
 
 /*
+ * Each source's block of the n entries at e of one name, without its idle
+ * deletes and cut into parts, moved to the front of e: how many are left.
+ */
+static size_t union_blocks(struct union_entry *e, size_t n)
+{
+	size_t len, block, out = 0;
+
+	for (size_t at = 0; at < n; at += len) {
+		len = union_run(&e[at], n - at, true);
+		block = union_drop_idle(&e[at], len);
+		union_parts(&e[at], block);
+		memmove(&e[out], &e[at], block * sizeof(*e));
+		out += block;
+	}
+	return out;
+}
+
+/*
  * The union of the parts the sources hold of one name, which name has n
  * entries at e, moved to the front of e: a part another source holds
  * too is taken once, from the source of the lowest tree ID.
@@ -284,10 +333,7 @@ static int union_of_name(struct union_entry *e, size_t n, size_t *kept,
 {
 	size_t len, out = 0;
 
-	for (size_t at = 0; at < n; at += len) {
-		len = union_run(&e[at], n - at, true);
-		union_parts(&e[at], len);
-	}
+	n = union_blocks(e, n);
 	for (size_t at = 0; at < n; at += len) {
 		bool twice = false;
 		size_t had;

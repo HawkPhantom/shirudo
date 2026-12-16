@@ -431,6 +431,19 @@ static void a_part_another_source_holds_is_taken_once(void)
 	sources_free(s);
 }
 
+/* a replaced x on east; its snapshot keeps that delete, as it holds x on west. */
+static void a_delete_no_add_before_it_meets_is_left_out(void)
+{
+	struct sources *s = sources();
+
+	holds(&s->states[SOURCE_A], "add", "x", "west", P1);
+	holds(&s->states[SOURCE_A], "delete", "x", "east", P1);
+	holds(&s->states[SOURCE_A], "add", "x", "east", P2);
+	holds(&s->states[SOURCE_B], "add", "x", "east", P2);
+	EXPECT_STREQ(planned(s, 0), "a:0 a:2");
+	sources_free(s);
+}
+
 /* What a merged tree of two sources holds of x, as source b. */
 static void a_merged_source_is_taken_by_the_parts_of_its_sources(void)
 {
@@ -621,6 +634,7 @@ static const struct unit_case cases[] = {
 	UNIT_CASE(blocks_that_share_no_node_are_both_taken),
 	UNIT_CASE(blocks_that_share_a_node_are_refused_either_way_round),
 	UNIT_CASE(a_part_another_source_holds_is_taken_once),
+	UNIT_CASE(a_delete_no_add_before_it_meets_is_left_out),
 	UNIT_CASE(a_merged_source_is_taken_by_the_parts_of_its_sources),
 	UNIT_CASE(operations_that_share_a_node_are_one_part),
 	UNIT_CASE(a_tree_that_holds_the_union_gets_no_step),

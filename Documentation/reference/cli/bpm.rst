@@ -621,8 +621,11 @@ order the tree names its sources in changes nothing.
 
 The union is taken one upatch name at a time. The operations a source
 holds of a name are its block, and two operations are the same when
-their ``op``, ``id``, ``selector`` and payload digest are. A block is
-cut into parts after each operation where no operation up to it selects
+their ``op``, ``id``, ``selector`` and payload digest are. A block
+leaves out a ``delete`` that selects no node an ``add`` before it
+selects. A snapshot keeps the ``delete`` of a build the source
+replaced on some nodes while it holds the upatch for others, and that
+``delete`` unloads nothing on any node. A block is cut into parts after each operation where no operation up to it selects
 a node that an operation after it selects, by the rule of the XDP class
 check of ``tree append``. Two builds of a upatch for nodes no selector
 shares are two parts, and an ``add`` with a ``delete`` that takes it

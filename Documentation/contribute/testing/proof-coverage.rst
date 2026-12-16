@@ -1935,7 +1935,7 @@ Package tree
        option against the config by review
    * - ``Shirudo.TreeUnion``, ``run_mark()`` of
        :src:`tools/shirudo-build/tree-snapshot.c`, and
-       ``union_parts()``, ``union_of_name()`` and
+       ``union_drop_idle()``, ``union_parts()``, ``union_of_name()`` and
        ``union_of_sources()`` of
        :src:`tools/shirudo-build/tree-merge.c`
      - ``min_equiv``: a node loads from the operations a snapshot keeps
@@ -1945,7 +1945,9 @@ Package tree
        when, of each upatch name, any two parts they keep are the same
        or met by no node together, a part being the operations of a
        tree between two cuts no node meets an operation on both sides
-       of;
+       of, without a delete that no add before it meets on a node;
+       ``units_snoc_idle``, ``holds_dropIdle``: such a delete is no
+       part of a tree and changes nothing a node holds;
        ``union_on``, ``union_agree``: a node holds of a union the
        payloads its sources give it, and two sources that give it a
        upatch give it the same payload; ``union_perm``, ``union_comm``,
@@ -1963,7 +1965,11 @@ Package tree
        it, and one that holds an add without the delete that takes it
        from some nodes has none; ``refusal_needed``: two trees the
        union refuses load another payload on a node when their order
-       changes
+       changes; ``union_replaced``,
+       ``union_replaced_needs_dropIdle``: a tree that replaced a build
+       on some nodes and kept another for others has a union with a
+       tree that holds the new build, which the delete of the old one
+       would refuse
      - A node as ``Shirudo.TreeOverlap`` takes one; an operation as its
        ``op``, upatch name, ``payload_sha256`` and selector, and two
        operations whose digest of those four ``union_key()`` finds
@@ -1974,6 +1980,7 @@ Package tree
        add CBMC compares in ``bpm-tree-overlap-live``; the
        ``tree_snapshot`` unit case that goes through every run of up to
        four operations checks the same property of the C. Review of
+       ``dropIdle`` against ``union_drop_idle()``, of
        ``partsFrom`` against ``union_parts()``, of ``held`` and
        ``unionBlocks`` against ``union_of_name()`` and of
        ``unionNames`` against ``union_of_sources()``, which the

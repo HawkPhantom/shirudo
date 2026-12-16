@@ -996,7 +996,10 @@ signed config image.
        sources that hold one upatch for a node both select, whichever
        is named first, and takes both once no node is, two payloads
        of one name included; takes a merged tree of two such payloads
-       and the source of one of them, that payload once; deletes and
+       and the source of one of them, that payload once; takes a
+       source that replaced a build on some nodes beside one that holds
+       the new build, though its snapshot keeps the delete of the old
+       one; deletes and
        takes again what it holds of a name that changed; refuses a tree
        that merges none, a source replaced by a shorter tree and one
        whose history was rewritten, each with nothing written
@@ -1516,6 +1519,7 @@ block two sources share taken once from the lower tree ID, blocks that
 share no node both taken, blocks that share one refused with the same
 pair either way round, a part of a block another source holds taken
 once, a merged tree's block taken by the parts of its sources,
+a delete no add before it meets on a node left out of its block,
 operations that share a node kept as one part, no step for a tree that
 holds the union, the
 rest of a block the union extends, a delete of each held add before

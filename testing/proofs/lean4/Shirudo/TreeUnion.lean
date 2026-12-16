@@ -9,9 +9,11 @@ A merged tree as the union of what its sources hold. `minFrom` follows
 keeps operations by, and `Tree.min` is the tree of what it keeps.
 `Tree.union` follows the union `tree_union_plan()` of
 tools/shirudo-build/tree-merge.c takes of any number of sources. For
-one upatch name the operations a source keeps are its block, and
-`partsFrom` follows `union_parts()`, which cuts a block into parts
-wherever no node meets an operation before the cut and one after it.
+one upatch name the operations a source keeps are its block.
+`dropIdle` follows `union_drop_idle()`, which leaves out of a block a
+delete that no add before it meets on a node, and `partsFrom` follows
+`union_parts()`, which cuts a block into parts wherever no node meets
+an operation before the cut and one after it.
 `held` and `unionBlocks` follow the two loops of `union_of_name()`:
 `held` compares a part with each part taken so far, as `union_apart()`
 does for two that differ, and `unionBlocks` goes through the parts in
@@ -24,8 +26,10 @@ the sources hold.
 operations of `t`, and `s ≈ t` says that two trees load the same on
 every node. The theorems show that a snapshot's tree loads what the
 whole log does (`min_equiv`), which sources have a union
-(`union_defined_iff`), that a node holds of a union what its sources
-give it (`union_on`), and from the two that neither the order of the
+(`union_defined_iff`), that a delete no add before it meets on a node
+is none of a source's units (`units_snoc_idle`) and changes nothing a
+node holds (`holds_dropIdle`), that a node holds of a union what its
+sources give it (`union_on`), and from the two that neither the order of the
 sources nor a source named twice changes a union, and that a source may
 be replaced by one that loads the same and by its snapshot. The parts
 of a union are the parts of its sources (`parts_union`), so a union
@@ -666,6 +670,220 @@ theorem parts_flatten (ks : List (List Op))
     rw [List.flatten_cons, this, List.nil_append,
       ih (fun q hq => hk q (List.mem_cons_of_mem _ hq)) ha.2]
 
+/-! ### A delete that unloads nothing -/
+
+/-- `union_drop_idle()`: the block without a delete that no add before
+it meets on a node; `adds` are the adds before. -/
+def dropIdle (adds : List Op) : List Op → List Op
+  | [] => []
+  | op :: rest =>
+    if op.delete && apart adds [op] then dropIdle adds rest
+    else op :: dropIdle (if op.delete then adds else adds ++ [op]) rest
+
+theorem dropIdle_subset (adds ops : List Op) (o : Op)
+    (h : o ∈ dropIdle adds ops) : o ∈ ops := by
+  induction ops generalizing adds with
+  | nil => simp [dropIdle] at h
+  | cons op rest ih =>
+    simp only [dropIdle] at h
+    split at h
+    · exact List.mem_cons_of_mem _ (ih adds h)
+    · rcases List.mem_cons.1 h with rfl | h
+      · exact List.mem_cons_self
+      · exact List.mem_cons_of_mem _ (ih _ h)
+
+/-- A node that holds a upatch got it from one of `adds`, so a delete
+`dropIdle` leaves out finds nothing to unload on it. -/
+theorem foldl_dropIdle (n : Node) (id : Str) (adds ops : List Op)
+    (held : Option Str)
+    (h : held ≠ none → ∃ a, a ∈ adds ∧ selectorMatches n a.selector = true) :
+    (dropIdle adds ops).foldl (step n id) held = ops.foldl (step n id) held := by
+  induction ops generalizing adds held with
+  | nil => rfl
+  | cons op rest ih =>
+    simp only [dropIdle]
+    split
+    · rename_i hidle
+      simp only [Bool.and_eq_true] at hidle
+      have hs : step n id held op = held := by
+        unfold step
+        cases hr : reaches n id op with
+        | false => rfl
+        | true =>
+          cases hh : held with
+          | none => simp [says, hidle.1]
+          | some p =>
+            obtain ⟨a, ha, hm⟩ := h (by simp [hh])
+            simp only [reaches, Bool.and_eq_true] at hr
+            have hd : disjoint a.selector op.selector = true := by
+              simp only [apart, List.all_eq_true, List.mem_singleton] at hidle
+              exact hidle.2 a ha op rfl
+            exact (disjoint_sound n _ _ hd ⟨hm, hr.2⟩).elim
+      rw [List.foldl_cons, hs]
+      exact ih adds held h
+    · rw [List.foldl_cons, List.foldl_cons]
+      refine ih _ _ fun hne => ?_
+      unfold step at hne
+      cases hr : reaches n id op with
+      | false =>
+        rw [hr] at hne
+        obtain ⟨a, ha, hm⟩ := h (by simpa using hne)
+        cases hd : op.delete
+        · exact ⟨a, by simp [ha], hm⟩
+        · exact ⟨a, by simpa using ha, hm⟩
+      | true =>
+        simp only [hr, ite_true, says] at hne
+        cases hd : op.delete with
+        | true => simp [hd] at hne
+        | false =>
+          simp only [reaches, Bool.and_eq_true] at hr
+          exact ⟨op, by simp, hr.2⟩
+
+/-- A node holds after a block without its idle deletes what it holds
+after the block. -/
+theorem holds_dropIdle (n : Node) (id : Str) (ops : List Op) :
+    holds n id (dropIdle [] ops) = holds n id ops := by
+  rw [holds_eq_foldl, holds_eq_foldl]
+  exact foldl_dropIdle n id [] ops none fun h => absurd rfl h
+
+/-- Whether `dropIdle adds` leaves the operations as they are. -/
+def noIdle (adds : List Op) : List Op → Bool
+  | [] => true
+  | op :: rest =>
+    if op.delete then !apart adds [op] && noIdle adds rest
+    else noIdle (adds ++ [op]) rest
+
+theorem noIdle_dropIdle (adds ops : List Op) : noIdle adds (dropIdle adds ops) = true := by
+  induction ops generalizing adds with
+  | nil => rfl
+  | cons op rest ih =>
+    simp only [dropIdle]
+    split
+    · exact ih adds
+    · rename_i hk
+      cases hd : op.delete with
+      | true =>
+        simp only [hd, Bool.true_and, Bool.not_eq_true] at hk
+        simp [noIdle, hd, hk, ih]
+      | false => simp [noIdle, hd, ih]
+
+theorem dropIdle_of_noIdle (adds ops : List Op) (h : noIdle adds ops = true) :
+    dropIdle adds ops = ops := by
+  induction ops generalizing adds with
+  | nil => rfl
+  | cons op rest ih =>
+    cases hd : op.delete with
+    | true =>
+      simp only [noIdle, hd, ite_true, Bool.and_eq_true, Bool.not_eq_true'] at h
+      simp [dropIdle, hd, h.1, ih adds h.2]
+    | false =>
+      simp only [noIdle, hd, Bool.false_eq_true, ite_false] at h
+      simp [dropIdle, hd, ih _ h]
+
+/-- More adds before make no delete idle. -/
+theorem noIdle_mono (adds adds' ops : List Op) (h : noIdle adds ops = true)
+    (hs : ∀ a, a ∈ adds → a ∈ adds') : noIdle adds' ops = true := by
+  induction ops generalizing adds adds' with
+  | nil => rfl
+  | cons op rest ih =>
+    cases hd : op.delete with
+    | true =>
+      simp only [noIdle, hd, ite_true, Bool.and_eq_true, Bool.not_eq_true'] at h ⊢
+      refine ⟨?_, ih adds adds' h.2 hs⟩
+      rw [Bool.eq_false_iff]
+      intro ha
+      exact absurd (apart_subset _ _ _ _ ha hs fun _ h => h) (by rw [h.1]; simp)
+    | false =>
+      simp only [noIdle, hd, Bool.false_eq_true, ite_false] at h ⊢
+      exact ih _ _ h fun a ha => by
+        rcases List.mem_append.1 ha with ha | ha
+        · exact List.mem_append_left _ (hs a ha)
+        · exact List.mem_append_right _ ha
+
+theorem noIdle_append (adds a b : List Op) :
+    noIdle adds (a ++ b) = true ↔
+      noIdle adds a = true ∧ noIdle (adds ++ a.filter (!·.delete)) b = true := by
+  induction a generalizing adds with
+  | nil => simp [noIdle]
+  | cons op rest ih =>
+    cases hd : op.delete with
+    | true =>
+      simp only [List.cons_append, noIdle, hd, ite_true, Bool.and_eq_true,
+        List.filter_cons, Bool.not_true, Bool.false_eq_true, ite_false, ih]
+      exact and_assoc.symm
+    | false =>
+      simp only [List.cons_append, noIdle, hd, Bool.false_eq_true, ite_false,
+        List.filter_cons, Bool.not_false, ite_true, ih, List.append_assoc,
+        List.nil_append]
+
+/-- Adds no operation of a list meets add nothing it needs. -/
+theorem noIdle_apart (adds more ops : List Op)
+    (h : noIdle (adds ++ more) ops = true) (ha : apart more ops = true) :
+    noIdle adds ops = true := by
+  induction ops generalizing adds with
+  | nil => rfl
+  | cons op rest ih =>
+    have hr : apart more rest = true :=
+      apart_subset _ _ _ _ ha (fun _ h => h) fun _ h => List.mem_cons_of_mem _ h
+    cases hd : op.delete with
+    | true =>
+      simp only [noIdle, hd, ite_true, Bool.and_eq_true, Bool.not_eq_true'] at h ⊢
+      refine ⟨?_, ih adds h.2 hr⟩
+      rw [Bool.eq_false_iff]
+      intro hap
+      have hm : apart more [op] = true :=
+        apart_subset _ _ _ _ ha (fun _ h => h) fun y hy => by
+          rw [List.mem_singleton.1 hy]; exact List.mem_cons_self
+      have : apart (adds ++ more) [op] = true := by
+        rw [apart_comm, apart_append]
+        exact ⟨by rw [apart_comm]; exact hap, by rw [apart_comm]; exact hm⟩
+      rw [h.1] at this
+      cases this
+    | false =>
+      simp only [noIdle, hd, Bool.false_eq_true, ite_false] at h ⊢
+      exact ih (adds ++ [op]) (noIdle_mono _ _ _ h fun a ha => by
+        simp only [List.mem_append, List.mem_singleton] at ha ⊢
+        rcases ha with (ha | ha) | ha
+        · exact Or.inl (Or.inl ha)
+        · exact Or.inr ha
+        · exact Or.inl (Or.inr ha)) hr
+
+theorem noIdle_flatten (ks : List (List Op)) (h : ∀ k, k ∈ ks → noIdle [] k = true) :
+    noIdle [] ks.flatten = true := by
+  induction ks with
+  | nil => rfl
+  | cons k rest ih =>
+    rw [List.flatten_cons, noIdle_append]
+    exact ⟨h k List.mem_cons_self, noIdle_mono _ _ _
+      (ih fun q hq => h q (List.mem_cons_of_mem _ hq)) fun _ h => by cases h⟩
+
+/-- The parts of a block without idle deletes have none: a delete is in
+the part of an add before it that meets it on a node. -/
+theorem partsFrom_noIdle (cur xs : List Op) (h : noIdle [] (cur ++ xs) = true) :
+    ∀ p, p ∈ partsFrom cur xs → noIdle [] p = true := by
+  induction xs generalizing cur with
+  | nil =>
+    intro p hp
+    simp only [partsFrom] at hp
+    split at hp
+    · cases hp
+    · rw [List.mem_singleton.1 hp]
+      simpa using h
+  | cons op rest ih =>
+    have e : cur ++ op :: rest = (cur ++ [op]) ++ rest := by simp
+    rw [e, noIdle_append] at h
+    intro p hp
+    simp only [partsFrom] at hp
+    split at hp
+    · rename_i hcut
+      rcases List.mem_cons.1 hp with rfl | hp
+      · exact h.1
+      · refine ih [] (noIdle_apart [] ((cur ++ [op]).filter (!·.delete)) rest
+          (by simpa using h.2) ?_) p hp
+        exact apart_subset _ _ _ _ hcut (fun x hx => (List.mem_filter.1 hx).1)
+          fun _ h => h
+    · exact ih (cur ++ [op]) (by rw [noIdle_append]; exact h) p hp
+
 /-! ### The union of the sources for one upatch name -/
 
 /-- The inner loop of `union_of_name()`: part `b` against the parts
@@ -886,10 +1104,11 @@ theorem unionBlocks_apart (kept bs out : List (List Op))
 /-- The parts the sources hold of one name, in the order of the
 sources. -/
 def units (id : Str) (ss : List Tree) : List (List Op) :=
-  ss.flatMap (fun s => parts (block id s.ops))
+  ss.flatMap (fun s => parts (dropIdle [] (block id s.ops)))
 
 theorem mem_units (id : Str) (ss : List Tree) (p : List Op) :
-    p ∈ units id ss ↔ ∃ s, s ∈ ss ∧ p ∈ parts (block id s.ops) := by
+    p ∈ units id ss ↔
+      ∃ s, s ∈ ss ∧ p ∈ parts (dropIdle [] (block id s.ops)) := by
   simp [units]
 
 /-- `union_of_name()`: what a merged tree holds of one upatch name, the
@@ -913,8 +1132,9 @@ theorem unionOfName_some (id : Str) (ss : List Tree) (u : List Op)
 theorem compatible_units (id : Str) (ss : List Tree) :
     Compatible (units id ss) ↔
       ∀ a, a ∈ ss → ∀ b, b ∈ ss →
-        ∀ p, p ∈ parts (block id a.ops) → ∀ q, q ∈ parts (block id b.ops) →
-          p = q ∨ apart p q = true := by
+        ∀ p, p ∈ parts (dropIdle [] (block id a.ops)) →
+          ∀ q, q ∈ parts (dropIdle [] (block id b.ops)) →
+            p = q ∨ apart p q = true := by
   constructor
   · exact fun hc a ha b hb p hp q hq =>
       hc p ((mem_units id ss p).2 ⟨a, ha, hp⟩) q
@@ -943,13 +1163,15 @@ theorem unionOfName_id (id : Str) (ss : List Tree) (u : List Op) (o : Op)
   obtain ⟨b, hb, hob⟩ := List.mem_flatten.1 ho
   obtain ⟨s, _, hp⟩ := (mem_units id ss b).1 ((hm b).1 hb)
   simpa [block] using
-    (List.mem_filter.1 (mem_of_mem_parts _ b o hp hob)).2
+    (List.mem_filter.1 (dropIdle_subset _ _ o (mem_of_mem_parts _ b o hp hob))).2
 
 /-- The operation of a name that reaches a node last in the union is
-the one that reaches it last in a source. -/
+the one that reaches it last in a source's block, without its idle
+deletes. -/
 theorem last_unionOfName (n : Node) (id : Str) (ss : List Tree)
     (u : List Op) (o : Op) (h : unionOfName id ss = some u) :
-    last n id u = some o ↔ ∃ s, s ∈ ss ∧ last n id s.ops = some o := by
+    last n id u = some o ↔
+      ∃ s, s ∈ ss ∧ last n id (dropIdle [] (block id s.ops)) = some o := by
   obtain ⟨out, rfl, hc, _, hm⟩ := unionOfName_some id ss u h
   constructor
   · intro hl
@@ -957,10 +1179,11 @@ theorem last_unionOfName (n : Node) (id : Str) (ss : List Tree)
     obtain ⟨s, hs, hp⟩ := (mem_units id ss b).1 ((hm b).1 hb)
     refine ⟨s, hs, ?_⟩
     have := last_flatten_of n id _ b o (compatible_parts _) hp hlb
-    rwa [flatten_parts, last_block] at this
+    rwa [flatten_parts] at this
   · rintro ⟨s, hs, hl⟩
-    have hlb : last n id (parts (block id s.ops)).flatten = some o := by
-      rw [flatten_parts, last_block]; exact hl
+    have hlb : last n id (parts (dropIdle [] (block id s.ops))).flatten =
+        some o := by
+      rw [flatten_parts]; exact hl
     obtain ⟨b, hb, hlb⟩ := last_flatten n id _ o hlb
     exact last_flatten_of n id out b o hc
       ((hm b).2 ((mem_units id ss b).2 ⟨s, hs, hb⟩)) hlb
@@ -1104,17 +1327,21 @@ theorem union_ops (ss : List Tree) (u : Tree) (h : Tree.union ss = some u) :
     rw [← h]
 
 /-- The operation of a upatch that reaches a node last in a union is the
-one that reaches it last in a source. -/
+one that reaches it last in a source's block, without its idle
+deletes. -/
 theorem last_union (n : Node) (id : Str) (ss : List Tree) (u : Tree)
     (o : Op) (h : Tree.union ss = some u) :
-    last n id u.ops = some o ↔ ∃ s, s ∈ ss ∧ last n id s.ops = some o := by
+    last n id u.ops = some o ↔
+      ∃ s, s ∈ ss ∧ last n id (dropIdle [] (block id s.ops)) = some o := by
   have hw := union_ops ss u h
   constructor
   · intro hl
     obtain ⟨w, hu, hlw⟩ := unionNames_last n id ss _ _ o hw hl
     exact (last_unionOfName n id ss w o hu).1 hlw
   · rintro ⟨s, hs, hl⟩
-    have ⟨ho, hreach⟩ := last_some n id s.ops o hl
+    have ⟨ho', hreach⟩ := last_some n id _ o hl
+    have ho : o ∈ s.ops :=
+      (List.mem_filter.1 (dropIdle_subset _ _ o ho')).1
     have hid : o.id = id := by
       simp only [reaches, Bool.and_eq_true, beq_iff_eq] at hreach
       exact hreach.1
@@ -1140,7 +1367,7 @@ theorem union_defined_units (ss : List Tree) :
         simp only [block, List.filter_eq_nil_iff, beq_iff_eq]
         exact fun op hop he => hn ((mem_names ss id).2 ⟨s, hs, op, hop, he⟩)
       rw [hb] at hp
-      cases hp
+      simp [dropIdle, parts, partsFrom] at hp
   · exact fun h id _ => (unionOfName_defined id ss).2 (h id)
 
 /-- Defined exactly when: the sources have a union when, of each upatch
@@ -1149,28 +1376,37 @@ together. -/
 theorem union_defined_iff (ss : List Tree) :
     (∃ u, Tree.union ss = some u) ↔
       ∀ a, a ∈ ss → ∀ b, b ∈ ss → ∀ id,
-        ∀ p, p ∈ parts (block id a.ops) → ∀ q, q ∈ parts (block id b.ops) →
-          p = q ∨ apart p q = true := by
+        ∀ p, p ∈ parts (dropIdle [] (block id a.ops)) →
+          ∀ q, q ∈ parts (dropIdle [] (block id b.ops)) →
+            p = q ∨ apart p q = true := by
   rw [union_defined_units]
   exact ⟨fun h a ha b hb id => (compatible_units id ss).1 (h id) a ha b hb,
     fun h id => (compatible_units id ss).2 fun a ha b hb => h a ha b hb id⟩
+
+theorem on_dropIdle (s : Tree) (n : Node) (id : Str) :
+    s.on n id = holds n id (dropIdle [] (block id s.ops)) := by
+  rw [holds_dropIdle, Tree.on, holds, holds, last_block]
 
 /-- A union holds on a node what its sources hold there. -/
 theorem union_on (ss : List Tree) (u : Tree) (n : Node) (id p : Str)
     (h : Tree.union ss = some u) :
     u.on n id = some p ↔ ∃ s, s ∈ ss ∧ s.on n id = some p := by
-  unfold Tree.on holds
   constructor
   · intro hp
+    unfold Tree.on holds at hp
     cases hl : last n id u.ops with
     | none => rw [hl] at hp; cases hp
     | some o =>
       obtain ⟨s, hs, hls⟩ := (last_union n id ss u o h).1 hl
-      exact ⟨s, hs, by rw [hls, ← hl]; exact hp⟩
+      refine ⟨s, hs, ?_⟩
+      rw [on_dropIdle, holds, hls, ← hl]
+      exact hp
   · rintro ⟨s, hs, hp⟩
-    cases hl : last n id s.ops with
+    rw [on_dropIdle, holds] at hp
+    cases hl : last n id (dropIdle [] (block id s.ops)) with
     | none => rw [hl] at hp; cases hp
     | some o =>
+      unfold Tree.on holds
       rw [(last_union n id ss u o h).2 ⟨s, hs, hl⟩, ← hl]
       exact hp
 
@@ -1364,26 +1600,30 @@ theorem block_unionNames (id : Str) (ss : List Tree) (ids : List Str)
 /-- The parts of a union are the parts of its sources. -/
 theorem parts_union (id : Str) (ss : List Tree) (m : Tree)
     (h : Tree.union ss = some m) (p : List Op) :
-    p ∈ parts (block id m.ops) ↔ p ∈ units id ss := by
+    p ∈ parts (dropIdle [] (block id m.ops)) ↔ p ∈ units id ss := by
   have hw := union_ops ss m h
   by_cases hn : id ∈ names ss
   · obtain ⟨u, hu⟩ := (unionNames_defined ss _).1 ⟨_, hw⟩ id hn
     obtain ⟨out, rfl, _, ha, hm⟩ := unionOfName_some id ss u hu
+    have hk : ∀ k, k ∈ out → noIdle [] k = true := fun k hk => by
+      obtain ⟨s, _, hp⟩ := (mem_units id ss k).1 ((hm k).1 hk)
+      exact partsFrom_noIdle [] _ (noIdle_dropIdle [] _) k hp
     rw [block_unionNames id ss _ _ _ hw (nodup_uniq _) hn hu,
+      dropIdle_of_noIdle [] _ (noIdle_flatten out hk),
       parts_flatten out (fun k hk => by
         obtain ⟨s, _, hp⟩ := (mem_units id ss k).1 ((hm k).1 hk)
         exact parts_uncut _ k hp) ha]
     exact hm p
   · rw [block_unionNames_other id ss _ _ hw hn]
     constructor
-    · intro hp; cases hp
+    · intro hp; simp [dropIdle, parts, partsFrom] at hp
     · intro hp
       obtain ⟨s, hs, hp⟩ := (mem_units id ss p).1 hp
       have hb : block id s.ops = [] := by
         simp only [block, List.filter_eq_nil_iff, beq_iff_eq]
         exact fun op hop he => hn ((mem_names ss id).2 ⟨s, hs, op, hop, he⟩)
       rw [hb] at hp
-      cases hp
+      simp [dropIdle, parts, partsFrom] at hp
 
 theorem units_union (id : Str) (ss rest : List Tree) (m : Tree)
     (h : Tree.union ss = some m) (p : List Op) :
@@ -1466,5 +1706,64 @@ theorem refusal_needed :
   ⟨⟨[⟨false, [0], [1], ⟨[], [], [], [], []⟩⟩]⟩,
     ⟨[⟨false, [0], [2], ⟨[], [], [], [], []⟩⟩]⟩,
     ⟨none, none, fun _ => none, []⟩, by decide, by decide⟩
+
+theorem dropIdle_append (adds a b : List Op) :
+    dropIdle adds (a ++ b) =
+      dropIdle adds a ++ dropIdle (adds ++ a.filter (!·.delete)) b := by
+  induction a generalizing adds with
+  | nil => simp [dropIdle]
+  | cons op rest ih =>
+    cases hd : op.delete with
+    | true =>
+      simp only [List.cons_append, dropIdle, hd, Bool.true_and, ih,
+        List.filter_cons, Bool.not_true, Bool.false_eq_true, ite_false, ite_true]
+      split <;> rfl
+    | false =>
+      simp [dropIdle, hd, ih, List.append_assoc]
+
+/-- A delete that no add of its upatch before it meets on a node changes
+neither what a source loads nor the union it has with others: it is not
+one of the source's units. -/
+theorem units_snoc_idle (id : Str) (t : Tree) (d : Op) (hd : d.delete = true)
+    (ha : apart ((block id t.ops).filter (!·.delete)) [d] = true) :
+    units id [⟨t.ops ++ [d]⟩] = units id [t] := by
+  simp only [units, List.flatMap_cons, List.flatMap_nil, List.append_nil]
+  have hb : block id (t.ops ++ [d]) = block id t.ops ++ block id [d] := by
+    simp [block]
+  rw [hb, dropIdle_append]
+  by_cases hid : d.id = id
+  · have : block id [d] = [d] := by simp [block, hid]
+    rw [this]
+    simp [dropIdle, hd, ha]
+  · have : block id [d] = [] := by simp [block, hid]
+    rw [this]
+    simp [dropIdle]
+
+/-- A delete of upatch 0 for the machines of one architecture. -/
+def deleteFor (payload arch : Nat) : Op :=
+  ⟨true, [0], [payload], ⟨[], [], [[arch]], [], []⟩⟩
+
+/-- A source that holds build 1 on architecture 1 and went from build 2
+to build 3 on architecture 2. Its snapshot keeps the delete of build 2,
+as it keeps the add of build 1 before it. -/
+def replaced : Tree :=
+  ⟨[addFor 1 1, addFor 2 2, deleteFor 2 2, addFor 3 2]⟩
+
+example : replaced.min.ops = [addFor 1 1, deleteFor 2 2, addFor 3 2] := by
+  decide
+
+/-- With a source that holds build 3 on architecture 2, the union of the
+snapshots holds what both hold. -/
+theorem union_replaced :
+    Tree.union [replaced.min, (Tree.mk [addFor 3 2]).min] =
+      some ⟨[addFor 1 1, addFor 3 2]⟩ := by
+  decide
+
+/-- With the idle delete, the parts of the two snapshots differ on the
+nodes of architecture 2, and the two would be refused. -/
+theorem union_replaced_needs_dropIdle :
+    unionBlocks [] ([replaced.min, (Tree.mk [addFor 3 2]).min].flatMap
+      fun s => parts (block [0] s.ops)) = none := by
+  decide
 
 end Shirudo.TreeUnion

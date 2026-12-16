@@ -123,9 +123,11 @@ struct tree_union_clash {
  * states[k] holds the operations in effect in merge->sources[k], and
  * held those in effect in the merged tree, each in rising seq.
  *
- * Of one name, the operations a source holds are its block, and a
- * block is cut into parts after each operation where no operation up to
- * it selects a node that an operation after it selects. The union takes
+ * Of one name, the operations a source holds are its block, without a
+ * delete that no add before it selects a node with, which unloads
+ * nothing on any node. A block is cut into parts after each operation
+ * where no operation up to it selects a node that an operation after it
+ * selects. The union takes
  * equal parts once, from the source with the lowest tree ID, and unequal
  * ones whole when no operation of one selects a node an operation of the
  * other selects; any other pair is refused, whichever of the two is

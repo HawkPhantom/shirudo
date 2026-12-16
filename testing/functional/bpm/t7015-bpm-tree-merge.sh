@@ -18,7 +18,9 @@
 # written, sources that differ on a upatch for a node both select, a tree
 # that merges none, a source replaced by a shorter tree and one whose
 # history was rewritten. It takes two payloads of one upatch name when
-# no node is selected by both.
+# no node is selected by both, and a source whose snapshot keeps the
+# delete of a build it replaced on some nodes beside one that holds the
+# new build.
 # Needs clang, shirudo-build, python3 and an OpenSSL >= 3.5 (ML-DSA).
 
 cd "$(dirname "$0")/../.."
@@ -545,6 +547,29 @@ test_expect_success 'a merged tree named as a source is taken by the parts of it
 	show "$Z" z &&
 	copies z >"$WORK/copies" &&
 	printf "%s\n" "1 add t7015y p:1" "2 add t7015y r:2" |
+		cmp - "$WORK/copies"
+'
+
+# The snapshot of i keeps the delete of z-old, as it holds z-a before it,
+# though no node of site b has anything of i to unload then.
+test_expect_success 'a source that replaced a build has a union with one that holds the new build' '
+	package t7015z "$(printf "$SITE[\"a\"]\n")
+" z-a one &&
+	package t7015z "$(printf "$SITE[\"b\"]\n")
+" z-old two &&
+	package t7015z "$(printf "$SITE[\"b\"]\n")
+" z-new three &&
+	I="oci://$REGISTRY/ns/i" && J="oci://$REGISTRY/ns/j" &&
+	K="oci://$REGISTRY/ns/k" &&
+	append z-a "$I" i && append z-old "$I" i &&
+	append z-old "$I" i --op delete && append z-new "$I" i &&
+	append z-new "$J" j &&
+	create "$K" --tree-id k --merge-from "$I#i" --merge-from "$J#j" \
+		--keys-dir "$WORK/keys" &&
+	merge "$K" --tree-id k &&
+	show "$K" k &&
+	copies k >"$WORK/copies" &&
+	printf "%s\n" "1 add t7015z i:1" "2 add t7015z i:4" |
 		cmp - "$WORK/copies"
 '
 
