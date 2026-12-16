@@ -75,7 +75,7 @@ for t in "$dir"/t[0-9]1[0-9][0-9]-*.sh; do
 	[ -e "$t" ] || continue
 	found=1
 	test_matches "$t" || continue
-	# end2end/host.sh runs t9109 to t9115, t9121 and t9122 itself, on the
+	# end2end/host.sh runs t9109 to t9115 and t9121 to t9123 itself, on the
 	# host after node A's suite, against fresh edge nodes and nodes B.
 	case "$t" in
 	end2end/t9109-pipeline.sh | end2end/t9110-keepalive-history.sh) continue ;;
@@ -84,6 +84,7 @@ for t in "$dir"/t[0-9]1[0-9][0-9]-*.sh; do
 	end2end/t9115-tls-pqc-kex.sh) continue ;;
 	end2end/t9121-tree-service-retry.sh) continue ;;
 	end2end/t9122-tree-snapshots.sh) continue ;;
+	end2end/t9123-tree-merge.sh) continue ;;
 	end2end/t9107-keepalive-backend.sh)
 		# host.sh records the example tree when it publishes it to
 		# its backend and removes the record when it stops, so a run

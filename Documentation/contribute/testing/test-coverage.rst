@@ -994,7 +994,8 @@ signed config image.
        under the ``add``'s unload tag; takes an operation two sources
        hold alike once and keeps it while one holds it; refuses two
        sources that hold one upatch for a node both select, whichever
-       is named first, and takes both once no node is; deletes and
+       is named first, and takes both once no node is, two payloads
+       of one name included; deletes and
        takes again what it holds of a name that changed; refuses a tree
        that merges none, a source replaced by a shorter tree and one
        whose history was rewritten, each with nothing written
@@ -1389,6 +1390,18 @@ signed config image.
        unlabeled program denied nothing, then ``--op delete`` and the
        program unrestricted at seq 2, with ``5 head`` and ``6 set`` of
        the node's status at each step
+   * - ``t9123-tree-merge``
+     - A merged tree whose sources hold one upatch name with two
+       payloads, run by ``host.sh`` after ``t9122`` on a third fresh
+       edge node and node B: with ``xfs-fix`` 1.0.0 for ``role=edge``
+       in one source and 1.1.0 for ``role=core`` in the other, ``bpm
+       tree merge`` takes both and each node loads the one that selects
+       it; with a build for every node in the first source the merge is
+       refused and tree and nodes stay; with a newer build for
+       ``role=edge`` there the merge deletes both adds it held and
+       takes both again, so that the edge node changes build and node B
+       unloads its own and loads it again; and a merge with nothing new
+       publishes nothing
    * - ``t9115-tls-pqc-kex``
      - The ``tls-pqc-kex`` upatch from its sources to a node and back,
        run by ``host.sh`` last, on x86-64, on a sixth fresh edge node
@@ -1752,7 +1765,7 @@ Coverage by area
        ``t7015``, ``t7101``, ``t7102``, ``t7103``, ``t7104``, ``t7105``, ``t7106``,
        ``t7107``, ``t7108``, ``t7109``, ``t7110``, ``t7113``,
        ``t9105``, ``t9109``, ``t9110``, ``t9111``, ``t9121``,
-       ``t9122``.
+       ``t9122``, ``t9123``.
        Fuzz: ``tree``, ``tree-merge``, ``tree-service``,
        ``tree-state``, ``kconfig``. Unit: ``bpm_tree``,
        ``bpm_tree_overlap``, ``bpm_tree_state``, ``tree_merge``,

@@ -15,8 +15,8 @@
 # selects, a third fresh edge node takes theirs, the registry empty again,
 # and t9113 runs against it. A fourth fresh edge node and an empty
 # registry are for t9114, a fifth for t9122 and the tree service it
-# starts, and on x86-64, which tls-pqc-kex is written for, a sixth for
-# t9115.
+# starts, a third pair of an edge node and node B for t9123, and on
+# x86-64, which tls-pqc-kex is written for, a sixth edge node for t9115.
 
 set -eu
 
@@ -168,16 +168,17 @@ host_test() {
 	! grep -q '^1\.\.0 # SKIP' "$log" || die "${1%%-*} was skipped"
 }
 
-# Boot the second pair of nodes for t9111, a fresh edge node and a fresh
-# node B with TPMs of their own, once the first pair has stopped, so that
-# two guests run at most. Their config images name the tree t9109 and
-# t9110 grew, so the registry starts again without it, and holds no tree.
-second_pair() {
-	NODE_ROUND=-2
+# Boot another pair of nodes in round $1, called the $2 one, a fresh edge
+# node and a fresh node B with TPMs of their own, once the nodes before
+# them have stopped, so that two guests run at most. Their config images
+# name the tree the tests before grew, so the registry starts again
+# without it, and holds no tree.
+fresh_pair() {
+	NODE_ROUND=$1
 	rm -rf -- "$NODES_DIR/node-edge" "$NODES_DIR/node-b"
 	docker rm -fv "$STACK_NAME-registry" >/dev/null 2>&1 || :
 	stack_oci || die "the registry did not come up again"
-	say "a second fresh edge node and node B, in $E2E_VM$NODE_ROUND-end2end-edge and -b"
+	say "a $2 fresh edge node and node B, in $E2E_VM$NODE_ROUND-end2end-edge and -b"
 	node_boot edge &
 	NODE_EDGE_PID=$!
 	node_boot b &
@@ -189,12 +190,12 @@ second_pair() {
 	for n in edge b; do
 		node_wait "$n" 0 || {
 			tail -n 40 "$W/node-$n$NODE_ROUND.log" >&2
-			die "node $n of the second pair did not boot; see $W/node-$n$NODE_ROUND.log"
+			die "node $n of the $2 pair did not boot; see $W/node-$n$NODE_ROUND.log"
 		}
 	done
 	[ "$(node_sh edge cat /run/shirudo/config/etc/shirudo/node.labels)" = role=edge ] &&
 	[ "$(node_sh b cat /run/shirudo/config/etc/shirudo/node.labels)" = role=core ] ||
-		die "the second pair is not labelled role=edge and role=core"
+		die "the $2 pair is not labelled role=edge and role=core"
 }
 
 # Boot a fresh edge node alone, in round $1 and called the $2 one, once
@@ -407,7 +408,7 @@ node_down edge ""
 node_clean edge
 node_down b ""
 node_clean b
-second_pair
+fresh_pair -2 second
 host_test t9111-pipeline-segments
 host_test t9121-tree-service-retry
 node_down edge ""
@@ -431,6 +432,13 @@ lone_node -5 fifth
 host_test t9122-tree-snapshots
 node_down edge ""
 node_clean edge
+
+fresh_pair -7 third
+host_test t9123-tree-merge
+node_down edge ""
+node_clean edge
+node_down b ""
+node_clean b
 
 if [ "$(uname -m)" = x86_64 ]; then
 	lone_node -6 sixth

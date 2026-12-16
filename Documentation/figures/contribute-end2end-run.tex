@@ -17,7 +17,7 @@
 
   % Phase boundaries; lanes start at y = 34 and are 42 high.
   \foreach \x in {218, 314, 398, 476, 572, 666, 754, 842,
-      930, 1018}
+      922, 1002}
     \draw[phase] (\x,8) -- (\x,370);
   \draw[axis] (118,30) -- (1102,30);
 
@@ -27,16 +27,16 @@
   \draw[bar] (479,37) rectangle (569,73);
   \draw[run] (575,37) rectangle (663,73);
   \draw[run] (757,37) rectangle (839,73);
-  \draw[run] (845,37) rectangle (927,73);
-  \draw[run] (933,37) rectangle (1011,73);
-  \draw[run] (1021,37) rectangle (1099,73);
+  \draw[run] (845,37) rectangle (919,73);
+  \draw[run] (925,37) rectangle (999,73);
+  \draw[run] (1005,37) rectangle (1099,73);
   % containers
   \draw[bar] (172,79) rectangle (663,115);
   \draw[bar] (669,79) rectangle (751,115);
   \draw[bar] (757,79) rectangle (839,115);
-  \draw[bar] (845,79) rectangle (927,115);
-  \draw[bar] (933,79) rectangle (1011,115);
-  \draw[bar] (1021,79) rectangle (1099,115);
+  \draw[bar] (845,79) rectangle (919,115);
+  \draw[bar] (925,79) rectangle (999,115);
+  \draw[bar] (1005,79) rectangle (1099,115);
   % operator VM
   \draw[bar] (221,121) rectangle (473,157);
   % node A
@@ -45,20 +45,21 @@
   \draw[bar] (317,205) rectangle (663,241);
   % fresh edge node
   \draw[bar] (479,247) rectangle (663,283);
-  % second pair
+  % second and third pair
   \draw[bar] (669,289) rectangle (839,325);
+  \draw[bar] (1005,289) rectangle (1099,325);
   % third to sixth edge nodes
-  \draw[bar] (845,331) rectangle (927,367);
-  \draw[bar] (933,331) rectangle (1011,367);
-  \draw[bar] (1021,331) rectangle (1099,367);
+  \draw[bar] (845,331) rectangle (919,367);
+  \draw[bar] (925,331) rectangle (999,367);
+  \draw[bar] (1005,331) rectangle (1099,367);
 
   \begin{scope}[every node/.append style={anchor=base}]
     \foreach \x/\n in {168/1, 266/2, 356/3, 437/4, 524/5, 619/6,
-        710/7, 798/8, 886/9, 972/10, 1060/11}
+        710/7, 798/8, 882/9, 962/10, 1052/11}
       \node[font=\figbody\bfseries, color=fig-muted] at (\x,22) {\n};
 
     \foreach \y/\t in {61/host, 103/containers, 145/operator VM,
-        187/node A, 229/node B, 271/edge node, 313/second pair,
+        187/node A, 229/node B, 271/edge node, 313/later pairs,
         355/lone nodes}
       \node[anchor=base west] at (0,\y) {\t};
 
@@ -72,21 +73,21 @@
       \node at (619,66.5) {t9112};
       \node at (798,52) {t9111,};
       \node at (798,66.5) {t9121};
-      \node at (886,59.5) {t9113};
-      \node at (972,59.5) {t9114};
-      \node at (1060,52) {t9122,};
-      \node at (1060,66.5) {t9115};
+      \node at (882,59.5) {t9113};
+      \node at (962,59.5) {t9114};
+      \node at (1052,52) {t9122, t9123,};
+      \node at (1052,66.5) {t9115};
 
       \node at (417.5,101.5) {registry, two collectors, two ClickHouse
         servers};
       \node at (710,94) {registry};
       \node at (710,108.5) {empty again};
-      \node at (886,94) {registry};
-      \node at (886,108.5) {empty again};
-      \node at (972,94) {registry};
-      \node at (972,108.5) {empty again};
-      \node at (1060,94) {registry};
-      \node at (1060,108.5) {empty again};
+      \node at (882,94) {registry};
+      \node at (882,108.5) {empty again};
+      \node at (962,94) {registry};
+      \node at (962,108.5) {empty again};
+      \node at (1052,94) {registry};
+      \node at (1052,108.5) {empty again};
 
       \node at (266,136) {operator.sh};
       \node at (266,150.5) {publishes};
@@ -105,12 +106,13 @@
 
       \node at (752,304) {fresh edge node and};
       \node at (752,318.5) {node B boot};
+      \node at (1052,311.5) {third pair};
 
-      \node at (886,346) {third,};
-      \node at (886,360.5) {on x86-64};
-      \node at (972,353.5) {fourth};
-      \node at (1060,346) {fifth,};
-      \node at (1060,360.5) {sixth};
+      \node at (882,346) {third,};
+      \node at (882,360.5) {on x86-64};
+      \node at (962,353.5) {fourth};
+      \node at (1052,346) {fifth,};
+      \node at (1052,360.5) {sixth};
     \end{scope}
   \end{scope}
 \end{tikzpicture}
