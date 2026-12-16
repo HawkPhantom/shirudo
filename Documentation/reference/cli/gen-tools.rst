@@ -124,8 +124,8 @@ settings pin. It holds:
 It refuses a ``--cert`` or a ``--config-cert`` whose key is not
 ML-DSA-87, as ``shirudo-gen-image`` does, before it stages a file.
 
-It prints the runtime invocation on standard error, for example
-``/run/shirudo/runtime/usr/bin/shirudo init`` for a static binary. With
+It prints the runtime invocation on standard error,
+``/run/shirudo/runtime/usr/bin/shirudo init``. With
 ``--unit-output`` it writes a systemd drop-in for ``shirudo.service``
 that clears ``EnvironmentFile=`` and ``ExecStart=`` and runs the runtime
 binary with ``init``. No drop-in is written for the other units.

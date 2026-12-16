@@ -310,7 +310,7 @@ the initrd, from the binary the UKI authenticates.
       target# install -D -m 0644 runtime-service.conf \
           /etc/systemd/system/shirudo.service.d/runtime.conf
 
-   For the static binary its directives are:
+   Its directives are:
 
    .. code-block:: ini
 
