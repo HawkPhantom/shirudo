@@ -17,7 +17,8 @@
 # delete; takes once what two sources hold alike; refuses, with nothing
 # written, sources that differ on a upatch for a node both select, a tree
 # that merges none, a source replaced by a shorter tree and one whose
-# history was rewritten.
+# history was rewritten. It takes two payloads of one upatch name when
+# no node is selected by both.
 # Needs clang, shirudo-build, python3 and an OpenSSL >= 3.5 (ML-DSA).
 
 cd "$(dirname "$0")/../.."
@@ -215,14 +216,15 @@ test_expect_success 'and still extends its sources' '
 '
 
 # A package of one upatch named $1 with $2 as the rest of its tree entry,
-# named $3 when another package holds that upatch too.
+# named $3 when another package holds that upatch too. With $4 its
+# program takes that word in its name, which gives another payload.
 package() {
 	pkg=${3:-$1}
 	mkdir -p "$WORK/$pkg" &&
 	ln -s "$REPO/vendor" "$WORK/$pkg/vendor" &&
 	ln -s "$REPO/bpf" "$WORK/$pkg/bpf" &&
 	printf '// SPDX-License-Identifier: GPL-2.0 OR BSD-2-Clause\n#include "vmlinux.h"\n#include <bpf/bpf_helpers.h>\n#include <bpf/bpf_tracing.h>\n\nchar _license[] SEC("license") = "Dual BSD/GPL";\n\nSEC("fentry/do_nanosleep")\nint BPF_PROG(%s_fn)\n{\n\treturn 0;\n}\n' \
-		"$1" >"$WORK/$pkg/$1.bpf.c" &&
+		"$1${4:+_$4}" >"$WORK/$pkg/$1.bpf.c" &&
 	printf '[package]\nname = "%s"\n\n[[upatches]]\nsource = "%s.bpf.c"\n\n[upatches.tree]\nid = "%s"\n%s' \
 		"$pkg" "$1" "$1" "$2" >"$WORK/$pkg/Beefile" &&
 	( cd "$WORK" && "$S" bpm build "$pkg" --version 1.0.0 \
@@ -506,6 +508,31 @@ test_expect_success 'a source replaced by a shorter tree, or rewritten, is refus
 	done &&
 	merge_refused 1 "tree b has another history at seq $at than the one tree c read: the source was rewritten" \
 		"$C" --tree-id c
+'
+
+# The two builds differ in their program's name, so in their payload.
+test_expect_success 'two payloads of one upatch are both taken when no node is selected by both' '
+	package t7015y "$(printf "$SITE[\"a\"]\n")
+" y-site-a &&
+	package t7015y "$(printf "$SITE[\"b\"]\n")
+" y-site-b other &&
+	P="oci://$REGISTRY/ns/p" && Q="oci://$REGISTRY/ns/q" &&
+	R="oci://$REGISTRY/ns/r" &&
+	append y-site-a "$P" p &&
+	append y-site-b "$Q" q &&
+	create "$R" --tree-id r --merge-from "$Q#q" --merge-from "$P#p" \
+		--keys-dir "$WORK/keys" &&
+	merge "$R" --tree-id r &&
+	show "$R" r &&
+	python3 - "$WORK/r.json" <<'"'"'PY'"'"'
+import json, sys
+ops = json.load(open(sys.argv[1]))["document"]["operations"]
+assert [(o["seq"], o["op"], o["id"], o["selector"]["labels"]["site"],
+         o["from"]["tree_id"]) for o in ops] == [
+    (1, "add", "t7015y", ["a"], "p"), (2, "add", "t7015y", ["b"], "q")], ops
+assert ops[0]["artifact"]["payload_sha256"] != \
+    ops[1]["artifact"]["payload_sha256"], ops
+PY
 '
 
 test_done
