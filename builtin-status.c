@@ -1406,7 +1406,7 @@ struct status_view {
 	int			tree_state_rc;
 	struct tree_pending	tree_op;
 	int			tree_op_rc;
-	/* On the heap: the view is near the frame limit. NULL unless rc 0. */
+	/* NULL unless rc 0. */
 	struct tree_leaving	*tree_leaving;
 	int			tree_leaving_rc;
 	struct sysinfo		sysi;
@@ -1464,11 +1464,14 @@ static int status_parse_args(struct status_args *a, int argc,
 }
 
 /* 0, or the exit status for a configuration that cannot be used. */
-static int status_otel_load(struct config *cfg, struct otel_opts *opts,
+/* opts points into *out, which the caller frees with xfree(). */
+static int status_otel_load(struct config **out, struct otel_opts *opts,
 			    char token[TENANT_TOKEN_SIZE])
 {
-	int err = config_load(cfg);
+	struct config *cfg = xmalloc(sizeof(*cfg));
+	int err = cfg ? config_load(cfg) : -ENOMEM;
 
+	*out = cfg;
 	if (err) {
 		pr_err("status: load OTEL configuration: %s", strerror(-err));
 		return 1;
@@ -1874,6 +1877,12 @@ static void status_view_free(struct status_view *v)
 	libc_free(v->ups);
 	xfree(v->java.rows, v->java.n * sizeof(*v->java.rows));
 	xfree(v->tree_leaving, sizeof(*v->tree_leaving));
+	xfree(v, sizeof(*v));
+}
+
+static void status_config_free(struct config **cfg)
+{
+	xfree(*cfg, sizeof(**cfg));
 }
 
 static void emit_verdict_json(struct json_emit *e,
@@ -2544,13 +2553,13 @@ static void status_print_text(const struct status_view *v,
 
 int cmd_status(int argc, const char **argv)
 {
-	struct config otel_cfg __cleanup(config_clear) = {};
+	struct config *otel_cfg __cleanup(status_config_free) = NULL;
 	bool otel_endpoint_configured = false;
 	char tenant_token[TENANT_TOKEN_SIZE] __sensitive
 		__cleanup(otel_tenant_token_wipe) = {};
 	struct otel_opts otel_opts = {};
 	struct status_args a = {};
-	struct status_view v = {};
+	struct status_view *v;
 	int ret;
 
 	ret = status_parse_args(&a, argc, argv);
@@ -2561,28 +2570,33 @@ int cmd_status(int argc, const char **argv)
 		if (ret)
 			return ret;
 		otel_endpoint_configured =
-			status_otel_endpoint_configured(&otel_cfg);
+			status_otel_endpoint_configured(otel_cfg);
 	}
 
-	status_gather(&v, a.include_system);
+	v = xmalloc(sizeof(*v));
+	if (!v) {
+		pr_err("status: %s", strerror(ENOMEM));
+		return 1;
+	}
+	status_gather(v, a.include_system);
 	if (a.keepalive || (a.otel && otel_endpoint_configured))
-		ret = status_keepalive(&v.cin, &v.tpm.cst, &v.counts,
-				       v.config_state ? NULL :
-				       v.config_root_hex,
+		ret = status_keepalive(&v->cin, &v->tpm.cst, &v->counts,
+				       v->config_state ? NULL :
+				       v->config_root_hex,
 				       a.otel ? &otel_opts : NULL);
-	if (a.otel && !otel_endpoint_configured && v.config_state &&
-	    v.config_state != -ENODEV)
+	if (a.otel && !otel_endpoint_configured && v->config_state &&
+	    v->config_state != -ENODEV)
 		pr_warn("status: no keepalive is sent: with the config activation %s, no export endpoint is known, since a config image is used only when its activation record vouches for it; OTEL_EXPORTER_OTLP_ENDPOINT in /etc/shirudo/map-export.env still names one",
-			v.config_state == -EINPROGRESS ? "pending" :
+			v->config_state == -EINPROGRESS ? "pending" :
 			"unverifiable");
 	if (a.json_stdout) {
-		if (status_print_json(&v, &a))
+		if (status_print_json(v, &a))
 			ret = 1;
 	} else if (!a.keepalive && !a.otel) {
-		status_print_text(&v, &a);
+		status_print_text(v, &a);
 	}
-	if (a.check && !ret && !strcmp(status_verdict(&v.cin), "tampered"))
+	if (a.check && !ret && !strcmp(status_verdict(&v->cin), "tampered"))
 		ret = 1;
-	status_view_free(&v);
+	status_view_free(v);
 	return ret;
 }
