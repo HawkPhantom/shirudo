@@ -294,85 +294,34 @@ writes the activation record there before it extends the config PCR.
 
 .. _unit-drop-ins:
 
-Install the unit drop-ins
--------------------------
+Unit drop-ins
+-------------
 
-The shipped units start the installed binary, ``/usr/bin/shirudo`` from
-the package. On an enforcing target that binary has no runtime authority, and shirudo refuses it before it does
-anything. Every target service needs a drop-in that runs the runtime
-image's binary instead. ``shirudo-initrd.service`` needs none: it runs in
-the initrd, from the binary the UKI authenticates.
+The shipped target units start ``/run/shirudo/runtime/usr/bin/shirudo``
+directly and gate on ``ConditionPathIsMountPoint=/run/shirudo/runtime``,
+so no service needs a drop-in. ``shirudo-initrd.service`` runs in the
+initrd, from the binary the UKI authenticates.
 
-1. Install the drop-in that ``shirudo-gen-runtime`` wrote:
-
-   .. code-block:: console
-
-      target# install -D -m 0644 runtime-service.conf \
-          /etc/systemd/system/shirudo.service.d/runtime.conf
-
-   Its directives are:
-
-   .. code-block:: ini
-
-      [Service]
-      EnvironmentFile=
-      ExecStart=
-      ExecStart=/run/shirudo/runtime/usr/bin/shirudo init
-
-2. Write ``/etc/systemd/system/shirudo-keepalive.service.d/runtime.conf``:
-
-   .. code-block:: ini
-
-      [Service]
-      ExecStart=
-      ExecStart=/run/shirudo/runtime/usr/bin/shirudo status --otel
-
-3. Write ``/etc/systemd/system/shirudo-map-export.service.d/runtime.conf``:
-
-   .. code-block:: ini
-
-      [Service]
-      ExecStart=
-      ExecStart=/run/shirudo/runtime/usr/bin/shirudo upatch map --all
-
-4. Write ``/etc/systemd/system/shirudo-bpm-repo-update.service.d/runtime.conf``:
-
-   .. code-block:: ini
-
-      [Service]
-      ExecStart=
-      ExecStart=-/run/shirudo/runtime/usr/bin/shirudo bpm repo update
-      ExecStart=/run/shirudo/runtime/usr/bin/shirudo bpm upgrade
-
-   The leading ``-`` keeps the upgrade running when one registry cannot
-   be reached, as in the shipped unit.
-
-5. Write ``/etc/systemd/system/shirudo-bpm-tree-sync.service.d/runtime.conf``:
-
-   .. code-block:: ini
-
-      [Service]
-      ExecStart=
-      ExecStart=/run/shirudo/runtime/usr/bin/shirudo bpm tree sync
-
-6. Write ``/etc/systemd/system/shirudo-xdp-reconcile.service.d/runtime.conf``:
-
-   .. code-block:: ini
-
-      [Service]
-      ExecStart=
-      ExecStart=/run/shirudo/runtime/usr/bin/shirudo upatch reconcile
-
-7. Reload systemd:
-
-   .. code-block:: console
-
-      target# systemctl daemon-reload
-
-``make runtime`` builds ``<runtime-binary>``, the entry the service starts
+``make runtime`` builds ``<runtime-binary>``, the entry the services start
 directly (``shirudo-runtime``, installed by the target package as
 ``/usr/libexec/shirudo/shirudo-runtime``). It never runs through a loader:
 only exec of that entry gets shirudo's full role.
+
+The drop-in that ``shirudo-gen-runtime`` wrote for ``shirudo.service``
+starts the same command and also clears an ``EnvironmentFile=`` that an
+earlier drop-in names. To install it:
+
+.. code-block:: console
+
+   target# install -D -m 0644 runtime-service.conf \
+       /etc/systemd/system/shirudo.service.d/runtime.conf
+   target# systemctl daemon-reload
+
+A drop-in or override of your own keeps every ``ExecStart=`` on the
+runtime image's binary. A shirudo binary outside the image has no
+runtime authority on an enforcing target, and shirudo refuses it before
+it does anything.
+
 :doc:`/reference/systemd-units` lists the units and their schedules.
 
 The deb and rpm packages enable ``shirudo.service`` and the five timers

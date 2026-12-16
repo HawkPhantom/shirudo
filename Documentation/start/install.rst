@@ -245,11 +245,8 @@ enforces once it boots through the shirudo initrd with everything that
   configuration that names them.
 - An initrd built with ``shirudo-gen-initrd``, booted from an
   authenticated unified kernel image.
-- A drop-in that makes ``shirudo.service`` run the binary on the runtime
-  image instead of ``/usr/bin/shirudo``, which ``shirudo-gen-runtime``
-  writes. On a protected target shirudo runs only from the runtime image,
-  so the timer services need the same change to work. The generator does
-  not write drop-ins for them.
+- The shipped root-filesystem units, which start
+  ``/run/shirudo/runtime/usr/bin/shirudo`` and need no drop-in.
 
 :doc:`/operate/deploy/boot-integration` sets these up. After the reboot,
 ``shirudo status`` on the target shows ``Status: ok`` with every

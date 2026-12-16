@@ -177,9 +177,9 @@ command runs:
    target# /usr/local/bin/shirudo status
    status: image state: Permission denied
 
-The drop-in that ``shirudo-gen-runtime --unit-output`` writes changes
-``shirudo.service`` only. The other shipped services run the
-``shirudo`` installed in ``bindir`` (see :doc:`/reference/systemd-units`).
+The shipped root-filesystem services invoke
+``/run/shirudo/runtime/usr/bin/shirudo`` directly (see
+:doc:`/reference/systemd-units`).
 
 Image gate
 ~~~~~~~~~~

@@ -5,6 +5,7 @@
 Description=shirudo: enroll the attestation key with the enrollment service
 Wants=network-online.target
 After=network-online.target shirudo.service
+ConditionPathIsMountPoint=/run/shirudo/runtime
 ConditionPathExists=/run/shirudo/bpffs/lsm_link
 RequiresMountsFor=/var/lib/shirudo
 StartLimitIntervalSec=0
@@ -25,7 +26,7 @@ RestartPreventExitStatus=3
 RestartSec=10s
 RestartSteps=3
 RestartMaxDelaySec=1min
-ExecStart=@bindir@/shirudo attest enroll
+ExecStart=/run/shirudo/runtime/usr/bin/shirudo attest enroll
 
 [Install]
 WantedBy=multi-user.target

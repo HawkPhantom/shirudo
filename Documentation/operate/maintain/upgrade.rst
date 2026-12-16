@@ -154,9 +154,9 @@ it.
    ``/usr/bin/shirudo``, which must be the same build as the binary in
    ``runtime-2``.
 
-3. Leave the drop-ins as they are: they start
-   ``/run/shirudo/runtime/usr/bin/shirudo``, which ``runtime-2`` provides
-   at the same path.
+3. Leave the units and the ``shirudo.service`` drop-in as they are: they
+   start ``/run/shirudo/runtime/usr/bin/shirudo``, which ``runtime-2``
+   provides at the same path.
 
 4. Generate the initrd with the new bootstrap file:
 
