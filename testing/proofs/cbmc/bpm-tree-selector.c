@@ -4,8 +4,9 @@
  *
  * The selector pairs of util/bpm_tree.c, which a tree publication fills
  * from a registry, LEN of them: a pair is added only below its limit, as a
- * new zeroed one after those it keeps, a copy owns its pairs and a freed
- * selector holds none, and a tree string has no control byte.
+ * new zeroed one after those it keeps, a copy owns its pairs and leaves
+ * its source's as they were, a freed selector holds none, and a tree
+ * string has no control byte.
  */
 
 /* util/malloc.c and util/string.c behind a file that includes their headers. */
@@ -118,13 +119,25 @@ static void add(void)
 
 static void copy(void)
 {
+	struct sample kconfig, labels;
+	struct probe p = any_probe();
 	struct tree_selector src, dst;
+	int ret, e;
 
+	__CPROVER_assume(e >= 0 && e < LEN + !LEN);
 	src.n_kconfig = LEN;
 	src.n_labels = LEN;
 	src.kconfig = pairs(LEN);
 	src.labels = pairs(LEN);
-	if (tree_selector_copy(&dst, &src)) {
+	if (LEN) {
+		kconfig = sample(&src.kconfig[e], p);
+		labels = sample(&src.labels[e], p);
+	}
+	ret = tree_selector_copy(&dst, &src);
+	__CPROVER_assert(!LEN || (same(&src.kconfig[e], kconfig, p) &&
+				  same(&src.labels[e], labels, p)),
+			 "the source keeps its pairs");
+	if (ret) {
 		__CPROVER_assert(!dst.kconfig && !dst.labels && !dst.n_kconfig &&
 				 !dst.n_labels, "a failed copy holds nothing");
 		return;

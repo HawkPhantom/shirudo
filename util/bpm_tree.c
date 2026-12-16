@@ -51,6 +51,12 @@ int tree_selector_copy(struct tree_selector *dst,
 		       const struct tree_selector *src)
 {
 	*dst = *src;
+	/*
+	 * The struct copy leaves dst with the arrays of src, which the free
+	 * of a failed copy must not reach.
+	 */
+	dst->kconfig = NULL;
+	dst->labels = NULL;
 	if (tree_kvs_copy(&dst->kconfig, src->kconfig, src->n_kconfig) ||
 	    tree_kvs_copy(&dst->labels, src->labels, src->n_labels)) {
 		tree_selector_free(dst);

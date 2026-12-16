@@ -578,7 +578,8 @@ Package tree
        ``tree_selector_free()``, ``tree_text()``
      - 0 or 1 pairs, every limit, allocations allowed to fail
      - ``-E2BIG`` exactly at the limit with nothing changed; a copy owns
-       its arrays, a failed one holds nothing; text without controls
+       its arrays and leaves its source's as they were, a failed one
+       holds nothing; text without controls
    * - ``bpm-tree-reader``
      - ``tree_map_pair()``, ``tree_take_operation()``,
        ``tree_publication_check()``
