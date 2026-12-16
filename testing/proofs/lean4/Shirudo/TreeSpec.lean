@@ -17,10 +17,13 @@ union named as a source counts as its own sources (`defined_flat`,
 `specOn_flat`). `Realizes ss u` says that a tree `u` loads that union.
 
 The selectors of the sources cut the nodes into finitely many classes:
-for each field a node has one of the values the selectors name there or
-another, and for the kernel release the longest prefix they name that it
-continues. `proj` maps a node to the node of its class in `reps`, and
-each of those selectors matches the two alike (`proj_matches`). What
+for each field, each kconfig option and each label key a field of its
+own, a node has one of the values the selectors name there or another,
+and for the kernel release the longest prefix they name that it
+continues. `tree_classes_init()` of tools/shirudo-build/tree-classes.c
+makes the same classes, and `Shirudo.TreeClass` decides a union on them.
+`proj` maps a node to the node of its class in `reps`, and each of those
+selectors matches the two alike (`proj_matches`). What
 holds on each node of `reps` so holds on every node, and `definedB`,
 `realizesB` and `coveredB` decide `Defined`, `Realizes` and a cover by
 several selectors exactly (`definedB_iff`, `realizesB_iff`,
@@ -300,9 +303,10 @@ def named (f : Selector → List Str) (σ : List Selector) : List Str :=
 def keysOf (f : Selector → List Pair) (σ : List Selector) : List Str :=
   uniq (σ.flatMap (fun s => (f s).map (·.key)))
 
-/-- The values the selectors name for any key of a field of pairs. -/
-def valuesOf (f : Selector → List Pair) (σ : List Selector) : List Str :=
-  uniq (σ.flatMap (fun s => (f s).flatMap (·.values)))
+/-- The values the selectors name for one key of a field of pairs. -/
+def valuesFor (f : Selector → List Pair) (σ : List Selector) (k : Str) :
+    List Str :=
+  uniq (σ.flatMap (fun s => ((f s).filter (·.key == k)).flatMap (·.values)))
 
 theorem mem_named (f : Selector → List Str) (σ : List Selector) (s : Selector)
     (hs : s ∈ σ) (x : Str) (hx : x ∈ f s) : x ∈ named f σ :=
@@ -313,10 +317,11 @@ theorem mem_keysOf (f : Selector → List Pair) (σ : List Selector)
     p.key ∈ keysOf f σ :=
   (mem_uniq _ _).2 (List.mem_flatMap.2 ⟨s, hs, List.mem_map.2 ⟨p, hp, rfl⟩⟩)
 
-theorem mem_valuesOf (f : Selector → List Pair) (σ : List Selector)
+theorem mem_valuesFor (f : Selector → List Pair) (σ : List Selector)
     (s : Selector) (hs : s ∈ σ) (p : Pair) (hp : p ∈ f s) (v : Str)
-    (hv : v ∈ p.values) : v ∈ valuesOf f σ :=
-  (mem_uniq _ _).2 (List.mem_flatMap.2 ⟨s, hs, List.mem_flatMap.2 ⟨p, hp, hv⟩⟩)
+    (hv : v ∈ p.values) : v ∈ valuesFor f σ p.key :=
+  (mem_uniq _ _).2 (List.mem_flatMap.2 ⟨s, hs, List.mem_flatMap.2
+    ⟨p, List.mem_filter.2 ⟨hp, by simp⟩, hv⟩⟩)
 
 /-- The length of the longest string of the list. -/
 def longest (l : List Str) : Nat := l.foldr (fun s m => max s.length m) 0
@@ -506,25 +511,18 @@ theorem kvValue_zipPairs (keys : List Str) (g : Str → Option Str) (k : Str) :
           exact fun h => hk h.symm
         simp [this, hk]
 
-/-- Every list of `m` choices from `c`. -/
-def seqs {α : Type} (c : List α) : Nat → List (List α)
-  | 0 => [[]]
-  | m + 1 => c.flatMap (fun x => (seqs c m).map (x :: ·))
+/-- Every list that takes one value of each list, in order. -/
+def choices {α : Type} : List (List α) → List (List α)
+  | [] => [[]]
+  | c :: cs => c.flatMap (fun x => (choices cs).map (x :: ·))
 
-theorem mem_seqs {α : Type} (c xs : List α) (h : ∀ x, x ∈ xs → x ∈ c) :
-    xs ∈ seqs c xs.length := by
-  induction xs with
-  | nil => simp [seqs]
-  | cons x rest ih =>
-    simp only [List.length_cons, seqs, List.mem_flatMap, List.mem_map]
-    exact ⟨x, h x (by simp), rest, ih (fun y hy => h y (by simp [hy])), rfl⟩
-
-theorem map_mem_seqs {α β : Type} (c : List β) (keys : List α) (g : α → β)
-    (h : ∀ k, g k ∈ c) : keys.map g ∈ seqs c keys.length := by
-  have := mem_seqs c (keys.map g) (fun x hx => by
-    obtain ⟨k, _, rfl⟩ := List.mem_map.1 hx
-    exact h k)
-  rwa [List.length_map] at this
+theorem map_mem_choices {α β : Type} (keys : List α) (c : α → List β)
+    (g : α → β) (h : ∀ k, g k ∈ c k) : keys.map g ∈ choices (keys.map c) := by
+  induction keys with
+  | nil => simp [choices]
+  | cons k rest ih =>
+    simp only [List.map_cons, choices, List.mem_flatMap, List.mem_map]
+    exact ⟨g k, h k, rest.map g, ih, rfl⟩
 
 /-- The node of a class: a release and a machine, a build ID or none,
 and a value or none for each kconfig option and each label key the
@@ -545,10 +543,10 @@ def reps (σ : List Selector) : List Node :=
       (fresh (named Selector.architecture σ) ::
           named Selector.architecture σ).flatMap fun machine =>
         (opts (named Selector.buildId σ)).flatMap fun build =>
-          (seqs (opts (valuesOf Selector.kconfig σ))
-              (keysOf Selector.kconfig σ).length).flatMap fun kc =>
-            (seqs (opts (valuesOf Selector.labels σ))
-                (keysOf Selector.labels σ).length).map fun lc =>
+          (choices ((keysOf Selector.kconfig σ).map fun k =>
+              opts (valuesFor Selector.kconfig σ k))).flatMap fun kc =>
+            (choices ((keysOf Selector.labels σ).map fun k =>
+                opts (valuesFor Selector.labels σ k))).map fun lc =>
               classNode σ release machine build kc lc
 
 /-- The node of the class of `n`. -/
@@ -561,9 +559,9 @@ def proj (σ : List Selector) (n : Node) : Node :=
         (fresh (named Selector.architecture σ)) machine)
       (keepOpt (named Selector.buildId σ) n.buildId)
       ((keysOf Selector.kconfig σ).map fun k =>
-        keepOpt (valuesOf Selector.kconfig σ) (n.kconfig k))
+        keepOpt (valuesFor Selector.kconfig σ k) (n.kconfig k))
       ((keysOf Selector.labels σ).map fun k =>
-        keepOpt (valuesOf Selector.labels σ) (kvValue n.labels k))
+        keepOpt (valuesFor Selector.labels σ k) (kvValue n.labels k))
 
 theorem proj_mem (σ : List Selector) (n : Node) : proj σ n ∈ reps σ := by
   unfold proj
@@ -574,8 +572,8 @@ theorem proj_mem (σ : List Selector) (n : Node) : proj σ n ∈ reps σ := by
     refine List.mem_cons_of_mem _ (List.mem_flatMap.2 ⟨_, deepest_mem _ _,
       List.mem_flatMap.2 ⟨_, keep_mem _ machine,
         List.mem_flatMap.2 ⟨_, keepOpt_mem _ _,
-          List.mem_flatMap.2 ⟨_, map_mem_seqs _ _ _ (fun k => keepOpt_mem _ _),
-            List.mem_map.2 ⟨_, map_mem_seqs _ _ _ (fun k => keepOpt_mem _ _),
+          List.mem_flatMap.2 ⟨_, map_mem_choices _ _ _ (fun k => keepOpt_mem _ _),
+            List.mem_map.2 ⟨_, map_mem_choices _ _ _ (fun k => keepOpt_mem _ _),
               rfl⟩⟩⟩⟩⟩)
 
 theorem classNode_matchesOn (σ : List Selector) (n : Node) (release machine : Str)
@@ -588,9 +586,9 @@ theorem classNode_matchesOn (σ : List Selector) (n : Node) (release machine : S
             (fresh (named Selector.architecture σ)) machine)
           (keepOpt (named Selector.buildId σ) n.buildId)
           ((keysOf Selector.kconfig σ).map fun k =>
-            keepOpt (valuesOf Selector.kconfig σ) (n.kconfig k))
+            keepOpt (valuesFor Selector.kconfig σ k) (n.kconfig k))
           ((keysOf Selector.labels σ).map fun k =>
-            keepOpt (valuesOf Selector.labels σ) (kvValue n.labels k))) s =
+            keepOpt (valuesFor Selector.labels σ k) (kvValue n.labels k))) s =
       matchesOn release machine n s := by
   have e1 : s.releasePrefix.any
         (fun p => prefixMatches (deepest release (named Selector.releasePrefix σ)) p) =
@@ -607,20 +605,20 @@ theorem classNode_matchesOn (σ : List Selector) (n : Node) (release machine : S
       (fun h => fresh_not_mem _ (mem_named _ σ s hs _ h))
   have e4 : s.kconfig.all (pairHeld (kvValue (zipPairs (keysOf Selector.kconfig σ)
         ((keysOf Selector.kconfig σ).map fun k =>
-          keepOpt (valuesOf Selector.kconfig σ) (n.kconfig k))))) =
+          keepOpt (valuesFor Selector.kconfig σ k) (n.kconfig k))))) =
       s.kconfig.all (pairHeld n.kconfig) :=
     all_congr' _ _ _ fun p hp =>
       pairHeld_keep _ _ _ p
         (by rw [kvValue_zipPairs, ite_eq_left (mem_keysOf _ σ s hs p hp)])
-        (fun v hv => mem_valuesOf _ σ s hs p hp v hv)
+        (fun v hv => mem_valuesFor _ σ s hs p hp v hv)
   have e5 : s.labels.all (pairHeld (kvValue (zipPairs (keysOf Selector.labels σ)
         ((keysOf Selector.labels σ).map fun k =>
-          keepOpt (valuesOf Selector.labels σ) (kvValue n.labels k))))) =
+          keepOpt (valuesFor Selector.labels σ k) (kvValue n.labels k))))) =
       s.labels.all (pairHeld (kvValue n.labels)) :=
     all_congr' _ _ _ fun p hp =>
       pairHeld_keep _ _ _ p
         (by rw [kvValue_zipPairs, ite_eq_left (mem_keysOf _ σ s hs p hp)])
-        (fun v hv => mem_valuesOf _ σ s hs p hp v hv)
+        (fun v hv => mem_valuesFor _ σ s hs p hp v hv)
   unfold matchesOn classNode
   rw [e1, e2, e3, e4, e5]
 

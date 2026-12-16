@@ -491,6 +491,95 @@ static void a_delete_no_add_before_it_meets_is_left_out(void)
 	sources_free(s);
 }
 
+/*
+ * An add on east and its delete leave no node of east anything, so the
+ * delete at 2 unloads nothing on any node and leaves the add on west a
+ * part of its own.
+ */
+static void a_delete_that_unloads_nothing_after_its_add_is_left_out(void)
+{
+	struct sources *s = sources();
+
+	holds(&s->states[SOURCE_A], "add", "x", "east", P1);
+	holds(&s->states[SOURCE_A], "delete", "x", "east", P1);
+	holds(&s->states[SOURCE_A], "delete", "x", NULL, P1);
+	holds(&s->states[SOURCE_A], "add", "x", "west", P2);
+	holds(&s->states[SOURCE_B], "add", "x", "west", P2);
+	EXPECT_STREQ(planned(s, 0), "a:0 a:1 a:3");
+	sources_free(s);
+}
+
+/*
+ * b ran build 2 on east as a canary and took it back, a never did: no
+ * node loads x from one and not the other, so the part of a, the lower
+ * tree ID, is taken for both.
+ */
+static void parts_that_load_the_same_on_every_node_are_taken_once(void)
+{
+	struct sources *s = sources();
+
+	holds(&s->states[SOURCE_B], "add", "x", NULL, P1);
+	holds(&s->states[SOURCE_B], "delete", "x", "east", P1);
+	holds(&s->states[SOURCE_B], "add", "x", "east", P2);
+	holds(&s->states[SOURCE_B], "delete", "x", "east", P2);
+	holds(&s->states[SOURCE_A], "add", "x", NULL, P1);
+	holds(&s->states[SOURCE_A], "delete", "x", "east", P1);
+	EXPECT_STREQ(planned(s, 0), "a:0 a:1");
+	/* An add again after a delete is the add alone. */
+	tree_publication_free(&s->states[SOURCE_A]);
+	tree_publication_free(&s->states[SOURCE_B]);
+	s->states[SOURCE_A] = (struct tree_publication){};
+	s->states[SOURCE_B] = (struct tree_publication){};
+	holds(&s->states[SOURCE_A], "add", "x", NULL, P1);
+	holds(&s->states[SOURCE_A], "delete", "x", "east", P1);
+	holds(&s->states[SOURCE_A], "add", "x", NULL, P1);
+	holds(&s->states[SOURCE_B], "add", "x", NULL, P1);
+	EXPECT_STREQ(planned(s, 0), "a:0 a:1 a:2");
+	sources_free(s);
+}
+
+/* An add of x on west at labels k0 to k(n - 1) as well. */
+static void holds_keys(struct tree_publication *state, int n)
+{
+	struct tree_operation *op = next_operation(state, "add", "x", P2);
+	struct tree_selector_kv *label;
+	char key[8];
+
+	label = label_of(op, "site");
+	label->n_values = 1;
+	set(label->values[0], sizeof(label->values[0]), "west");
+	for (int k = 0; k < n; k++) {
+		ASSERT_TRUE(strsprintf(key, sizeof(key), "k%d", k) >= 0);
+		label = label_of(op, key);
+		label->n_values = 1;
+		set(label->values[0], sizeof(label->values[0]), "1");
+	}
+	take_operation(state, op);
+}
+
+/*
+ * Site and ten more keys make 3 * 2^10 classes, eleven 3 * 2^11, more
+ * than 4,096: then the union compares operations, which b's add again
+ * after a delete is not, and refuses it.
+ */
+static void a_name_of_too_many_classes_is_taken_by_its_selectors(void)
+{
+	struct sources *s = sources();
+
+	holds(&s->states[SOURCE_A], "add", "x", "east", P1);
+	holds_keys(&s->states[SOURCE_A], 10);
+	holds(&s->states[SOURCE_B], "add", "x", "east", P1);
+	holds(&s->states[SOURCE_B], "delete", "x", "east", P1);
+	holds(&s->states[SOURCE_B], "add", "x", "east", P1);
+	EXPECT_STREQ(planned(s, 0), "a:0 a:1");
+	tree_publication_free(&s->states[SOURCE_A]);
+	s->states[SOURCE_A] = (struct tree_publication){};
+	holds(&s->states[SOURCE_A], "add", "x", "east", P1);
+	holds_keys(&s->states[SOURCE_A], 11);
+	EXPECT_STREQ(planned(s, -EEXIST), "1:0 0:0");
+	sources_free(s);
+}
+
 /* What a merged tree of two sources holds of x, as source b. */
 static void a_merged_source_is_taken_by_the_parts_of_its_sources(void)
 {
@@ -722,6 +811,9 @@ static const struct unit_case cases[] = {
 	UNIT_CASE(blocks_that_share_a_node_are_refused_either_way_round),
 	UNIT_CASE(a_part_another_source_holds_is_taken_once),
 	UNIT_CASE(a_delete_no_add_before_it_meets_is_left_out),
+	UNIT_CASE(a_delete_that_unloads_nothing_after_its_add_is_left_out),
+	UNIT_CASE(parts_that_load_the_same_on_every_node_are_taken_once),
+	UNIT_CASE(a_name_of_too_many_classes_is_taken_by_its_selectors),
 	UNIT_CASE(a_merged_source_is_taken_by_the_parts_of_its_sources),
 	UNIT_CASE(operations_that_share_a_node_are_one_part),
 	UNIT_CASE(a_tree_that_holds_the_union_gets_no_step),

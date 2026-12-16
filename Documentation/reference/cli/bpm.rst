@@ -621,36 +621,67 @@ order the tree names its sources in changes nothing.
 
 The union is taken one upatch name at a time. The operations a source
 holds of a name are its block, and two operations are the same when
-their ``op``, ``id``, ``selector`` and payload digest are. A block
-leaves out a ``delete`` that selects no node an ``add`` before it
-selects. A snapshot keeps the ``delete`` of a build the source
-replaced on some nodes while it holds the upatch for others, and that
-``delete`` unloads nothing on any node. A block is cut into parts after each operation where no operation up to it selects
-a node that an operation after it selects, by the rule of the XDP class
-check of ``tree append``. Two builds of a upatch for nodes no selector
-shares are two parts, and an ``add`` with a ``delete`` that takes it
-from some of its nodes is one:
+their ``op``, ``id``, ``selector`` and payload digest are. The selectors
+of the name's operations in every source cut the nodes into classes,
+each of nodes they all select alike. A node's class is set by the
+longest release prefix they name that its kernel release continues, by
+its architecture, its build ID and its value of each ``kconfig`` option
+and label key where they name that value, and a node ``uname()`` fails
+on is a class of its own. A name whose selectors tell at most 4,096
+classes apart is taken by its classes, any other by its selectors.
 
-- A part several sources hold alike is taken once, as a copy from the
-  source with the lowest tree ID among them.
-- Parts that differ are all taken when no operation of one selects a
-  node an operation of another selects.
+By its classes, a block leaves out a ``delete`` that finds nothing to
+unload on any class it selects after the operations before it that the
+block keeps. A snapshot keeps the ``delete`` of a build the source
+replaced on some nodes while it holds the upatch for others, and that
+``delete`` unloads nothing on any node. A block is cut into parts after
+each operation where no class is selected by an operation up to it and
+an operation after it. Two builds of a upatch for nodes no selector
+shares are two parts, and an ``add`` with a ``delete`` that takes it
+from some of its nodes is one. The parts are taken in the order of the
+sources' tree IDs:
+
+- A part is taken when no class it selects is selected by a part taken
+  before it.
+- A part that selects the classes of a part taken before it, and leaves
+  each of them with the same payload or with none, is not taken. A
+  canary one source ran and took back, or a build it added again after
+  a ``delete``, loads on every node what another source's single
+  ``add`` loads, and the source with the lower tree ID gives the
+  operations.
 - Any other pair is refused with ``bpm tree merge: tree <id> at seq <n>
   and tree <id> at seq <n> both hold <name> for a node both select, and
   not the same operations of it; nothing is published``, the lower tree
   ID first whichever source is named first. One of the two trees has to
   delete the upatch or narrow its selector.
 
+An ``add`` for two architectures in one source and an ``add`` for each
+of them in another are refused: neither part of the second selects the
+classes of the first.
+
+By its selectors, a block leaves out a ``delete`` that selects no node
+an ``add`` before it selects, and is cut into parts after each operation
+where no operation up to it selects a node that an operation after it
+selects, by the rule of the XDP class check of ``tree append``. A part
+several sources hold alike is taken once, as a copy from the source
+with the lowest tree ID among them, parts that differ are all taken
+when no operation of one selects a node an operation of another
+selects, and any other pair is refused with the same message. A canary
+taken back and a build added again are refused there.
+
 A merged tree named as a source holds the parts of its own sources, so
 the run refuses or takes it as it would those sources in its place.
 
-The comparisons of selectors have a limit, so that a run ends in bounded
-time whatever its sources hold. A comparison of two selectors counts the
-product of their sizes toward 4,294,967,296, a selector's size being 1,
-plus 1 for each architecture, build ID, ``kconfig`` or label key and
-value it names, and 2 for each release prefix. A union that would count
-more is refused with ``bpm tree merge: the union reaches its limit of
-4294967296 selector strings compared at <name>; nothing is published``.
+The union counts what it compares, so that a run ends in bounded time
+whatever its sources hold. By its classes, a name counts each value its
+selectors compare with the values that set the classes, and each class
+each of its operations is tested on. By its selectors, a comparison of
+two selectors counts the product of their sizes, a selector's size
+being 1, plus 1 for each architecture, build ID, ``kconfig`` or label
+key and value it names, and 2 for each release prefix. A union that
+counts more than 4,294,967,296 is refused with ``bpm tree merge: the
+union reaches its limit of 4294967296 comparisons at <name>; nothing is
+published``.
 
 The run then compares the union with what the merged tree holds, by
 name in byte order, and appends the difference:

@@ -3350,7 +3350,7 @@ static void tree_merge_report_clash(const struct tree_append *ta,
 
 	a = &rd->states[clash->source_a].operations[clash->index_a];
 	if (clash->source_b < 0) {
-		publish_err("bpm tree merge: the union reaches its limit of %llu selector strings compared at %s; nothing is published",
+		publish_err("bpm tree merge: the union reaches its limit of %llu comparisons at %s; nothing is published",
 			    TREE_UNION_MAX_WORK, a->id);
 		return;
 	}

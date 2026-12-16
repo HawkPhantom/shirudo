@@ -1935,8 +1935,8 @@ Package tree
        option against the config by review
    * - ``Shirudo.TreeUnion``, ``run_mark()`` of
        :src:`tools/shirudo-build/tree-snapshot.c`, and
-       ``union_drop_idle()``, ``union_parts()``, ``union_of_name()`` and
-       ``union_of_sources()`` of
+       ``union_drop_idle()``, ``union_parts()``,
+       ``union_by_selectors()`` and ``union_of_sources()`` of
        :src:`tools/shirudo-build/tree-merge.c`
      - ``min_equiv``: a node loads from the operations a snapshot keeps
        the payload of each upatch that it loads from all of them;
@@ -1975,16 +1975,19 @@ Package tree
        operations whose digest of those four ``union_key()`` finds
        equal are equal; any number of trees, where the C takes up to
        16; the names in the order the trees first hold them, where the
-       C sorts them, and no theorem reads that order; no limit on the
-       comparisons of selectors, past which the C refuses a union that
-       the model makes
+       C sorts them, and no theorem reads that order; every name taken
+       by its selectors, where the C takes by its classes a name whose
+       selectors tell at most ``TREE_CLASSES_MAX`` classes apart, as
+       ``Shirudo.TreeClass`` does; no limit on the comparisons of
+       selectors, past which the C refuses a union that the model
+       makes
      - Review of ``minFrom`` against ``run_mark()``, whose test of an
        add CBMC compares in ``bpm-tree-overlap-live``; the
        ``tree_snapshot`` unit case that goes through every run of up to
        four operations checks the same property of the C. Review of
        ``dropIdle`` against ``union_drop_idle()``, of
        ``partsFrom`` against ``union_parts()``, of ``held`` and
-       ``unionBlocks`` against ``union_of_name()`` and of
+       ``unionBlocks`` against ``union_by_selectors()`` and of
        ``unionNames`` against ``union_of_sources()``, which the
        ``tree_merge`` unit cases run on two sources
    * - ``Shirudo.TreeMerge``, ``union_steps_of_name()`` of
@@ -2021,7 +2024,9 @@ Package tree
        refuses a directive of another payload on a target
    * - ``Shirudo.TreeSpec``, the union ``tree_union_plan()`` of
        :src:`tools/shirudo-build/tree-merge.c` takes, against a union
-       stated from what each source loads on a node
+       stated from what each source loads on a node, and the classes
+       ``tree_classes_init()`` of
+       :src:`tools/shirudo-build/tree-classes.c` makes
      - ``definedB_iff``, ``realizesB_iff``: whether no node gets two
        payloads of one upatch from the sources, and whether a tree loads
        on every node the payload a source gives it, are decided on one
@@ -2051,8 +2056,51 @@ Package tree
        proved: that every defined union has a tree that loads it and
        that a node replays without stopping
      - The union is the model of ``Shirudo.TreeUnion``, which follows
-       the C by review; the classes and the union stated from what the
-       sources load follow no C
+       the C by review. Review of ``reps`` against
+       ``tree_classes_init()``, which gives the release, the machine,
+       the build ID and each kconfig option and label key a field and
+       counts their choices in a mixed radix, and of ``proj`` against
+       ``tree_classes_reach()``; the ``tree_classes`` unit cases run
+       both on each field. The union stated from what the sources load
+       follows no C
+   * - ``Shirudo.TreeClass``, ``union_by_classes()``,
+       ``union_classes_drop_idle()``, ``union_classes_parts()``,
+       ``union_classes_take()`` and ``union_of_name()`` of
+       :src:`tools/shirudo-build/tree-merge.c`
+     - ``apartB_iff``, ``sameB_iff``: whether no node is reached by an
+       operation of one part and one of another, and whether two parts
+       reach the same nodes and leave each the same, are decided on one
+       node of each class the selectors of a name tell apart;
+       ``holds_dropB``: a delete that finds nothing to unload on any
+       class it reaches changes nothing a node holds;
+       ``holds_unionOfNameB``: a node holds of the union of a name
+       decided on its classes what a source gives it;
+       ``unionOfNameB_defined``: that union is refused exactly when two
+       parts share a node and differ on one; ``unionBy_on``,
+       ``unionBy_realizes``: with each name taken by its classes or by
+       its selectors, a node holds of a union what its sources give it,
+       and the union realizes the union stated from what they load;
+       ``unionBy_selectors``: with every name taken by its selectors it
+       is ``Tree.union``; ``unionBy_canary``, ``unionBy_readd``: the
+       canary taken back and the build added again that ``Tree.union``
+       refuses are taken; ``unionBy_incomplete``, ``unionBy_split``: a
+       build on every node with the same build on one architecture, and
+       an add for two architectures with an add for each, are still
+       refused, though one tree of each pair is their union
+     - A node as ``Shirudo.TreeOverlap`` takes one, trees as
+       ``Shirudo.TreeUnion`` reads them, and the classes of
+       ``Shirudo.TreeSpec``. Whether a name is taken by its classes is
+       any choice, where the C takes by its classes a name whose
+       selectors tell at most ``TREE_CLASSES_MAX`` classes apart; no
+       limit on the work, past which the C refuses a union that the
+       model makes
+     - Review of ``dropB`` against ``union_classes_drop_idle()``, of
+       ``partsFromB`` against ``union_classes_parts()``, of ``heldB``
+       against ``union_classes_take()``, which tests a part against the
+       first part taken that shares a class with it, and of
+       ``unionBlocksB``, ``unionOfNameB`` and ``unionOfNameBy`` against
+       ``union_by_classes()`` and ``union_of_name()``, which the
+       ``tree_merge`` unit cases run on two sources
 
 .. _lean-coverage-attestation:
 
@@ -2360,6 +2408,11 @@ a proof covers.
        argument parser on each operand form of each architecture and
        its note walk on a binary they write; no harness is written for
        it yet
+   * - :src:`tools/shirudo-build/tree-classes.c`
+     - The classes of nodes a union of trees is decided on, which
+       ``Shirudo.TreeSpec`` and ``Shirudo.TreeClass`` model. The
+       ``tree_classes`` unit cases run it on each field, the release
+       prefixes and the limits; no proof harness is written for it yet
    * - :src:`tools/shirudo-build/tree-snapshot.c`
      - The publisher's choice of the operations a tree's snapshot
        keeps, with the rule of ``tree_add_live()`` and

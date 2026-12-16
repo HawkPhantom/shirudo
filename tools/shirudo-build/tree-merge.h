@@ -111,8 +111,9 @@ struct tree_union_plan {
 };
 
 /*
- * The strings a union may compare in the selectors of the sources, so
- * that the merge of any sources ends in bounded time.
+ * The comparisons a union may make, of strings in the selectors of the
+ * sources and of classes of nodes, so that the merge of any sources ends
+ * in bounded time.
  */
 #define TREE_UNION_MAX_WORK	(1ULL << 32)
 
@@ -133,30 +134,38 @@ struct tree_union_clash {
  * states[k] holds the operations in effect in merge->sources[k], and
  * held those in effect in the merged tree, each in rising seq.
  *
- * Of one name, the operations a source holds are its block, without a
- * delete that no add before it selects a node with, which unloads
- * nothing on any node. A block is cut into parts after each operation
- * where no operation up to it selects a node that an operation after it
- * selects. The union takes
- * equal parts once, from the source with the lowest tree ID, and unequal
- * ones whole when no operation of one selects a node an operation of the
- * other selects; any other pair is refused, whichever of the two is
- * named first, with -EEXIST and the pair in clash, the lower tree ID as
- * a. Two operations are equal when their op, id, selector and payload
- * are. A merged tree named as a source has the parts of its own sources,
- * so it is refused or taken as they would be in its place.
+ * Of one name, the operations a source holds are its block, and the
+ * selectors of every block cut the nodes into the classes of
+ * tree_classes_init(). By those classes, a block leaves out a delete
+ * that finds nothing to unload on any class it reaches, and is cut into
+ * parts after each operation where no class is reached by an operation
+ * up to it and one after it. The union takes a part whole when no part
+ * taken before reaches a class it reaches, and once, from the source
+ * with the lowest tree ID, a part that reaches the classes of one taken
+ * before and leaves each the same; any other pair is refused, whichever
+ * of the two is named first, with -EEXIST and the first operation of
+ * each that reaches the first class they share in clash, the lower tree
+ * ID as a. A name of more than TREE_CLASSES_MAX classes is taken the
+ * same way with each test on the selectors, which tells fewer parts
+ * alike: a delete is left out when no add before it selects a node with
+ * it, and two parts are alike when their operations are equal, which
+ * they are when their op, id, selector and payload are. A merged tree
+ * named as a source has the parts of its own sources, so it is refused
+ * or taken as they would be in its place.
  *
  * The steps run by name. A name whose wanted block starts with the held
  * one gets the rest of it; any other gets a delete of each add held,
  * the newest first, then the whole wanted block. A tree that holds the union gets no
- * step. Shirudo.TreeUnion proves which sources have a union and what a
- * node holds of it.
+ * step. Shirudo.TreeClass and Shirudo.TreeUnion prove which sources
+ * have a union and what a node holds of it.
  *
- * A comparison of two selectors with tree_selectors_disjoint() counts
- * a * b strings toward TREE_UNION_MAX_WORK, a selector counting 1, and
- * 1 for each architecture, build ID, kconfig or label key and value,
- * 2 for each release prefix. A union that would pass the limit is
- * refused with -E2BIG.
+ * A name taken by its classes counts toward TREE_UNION_MAX_WORK each
+ * value its selectors compare with the values of the classes and each
+ * class each of its operations is tested on. A comparison of two
+ * selectors with tree_selectors_disjoint() counts a * b, a selector
+ * counting 1, and 1 for each architecture, build ID, kconfig or label
+ * key and value, 2 for each release prefix. A union that would pass the
+ * limit is refused with -E2BIG.
  *
  * 0 with a plan to free with tree_union_plan_free(), -EEXIST, -E2BIG or
  * -ENOMEM.

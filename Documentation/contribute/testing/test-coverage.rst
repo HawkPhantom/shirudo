@@ -1522,13 +1522,19 @@ share no node both taken, blocks that share one refused with the same
 pair either way round, a part of a block another source holds taken
 once, a merged tree's block taken by the parts of its sources,
 a delete no add before it meets on a node left out of its block,
-operations that share a node kept as one part, no step for a tree that
-holds the union, the
+a delete that unloads nothing after its add left out, parts that load
+the same on every node taken once, a name of more than 4,096 classes
+taken by its selectors, operations that share a node kept as one part,
+no step for a tree that holds the union, the
 rest of a block the union extends, a delete of each held add, the
 newest first, before any other block is taken again, the steps a
 generation takes without parting a name, and a union of operations at
 every label a selector can name taken below its limit of comparisons
-and refused past it.
+and refused past it. ``tree_classes`` covers the classes of nodes in
+:src:`tools/shirudo-build/tree-classes.c`: the wildcard and a node
+``uname()`` fails on, a class of each machine named and one of the
+rest, of each release prefix, of each value of each label key and
+kconfig option, and the limits of 4,096 classes and of the work.
 ``quote_check`` covers the rows of
 ``shirudo-quote-check`` in :src:`tools/quote-check/row.c`, on quotes a
 software P-384 key signs: every reject reason, the signer's qualified
@@ -1777,8 +1783,8 @@ Coverage by area
        ``t9122``, ``t9123``.
        Fuzz: ``tree``, ``tree-merge``, ``tree-service``,
        ``tree-state``, ``kconfig``. Unit: ``bpm_tree``,
-       ``bpm_tree_overlap``, ``bpm_tree_state``, ``tree_merge``,
-       ``tree_service``, ``tree_snapshot``,
+       ``bpm_tree_overlap``, ``bpm_tree_state``, ``tree_classes``,
+       ``tree_merge``, ``tree_service``, ``tree_snapshot``,
        ``chain_history``,
        ``kernel_build_id``, ``kernel_release``
    * - Policy labels

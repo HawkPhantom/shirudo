@@ -14,10 +14,12 @@ one upatch name the operations a source keeps are its block.
 delete that no add before it meets on a node, and `partsFrom` follows
 `union_parts()`, which cuts a block into parts wherever no node meets
 an operation before the cut and one after it.
-`held` and `unionBlocks` follow the two loops of `union_of_name()`:
-`held` compares a part with each part taken so far, as `union_apart()`
-does for two that differ, and `unionBlocks` goes through the parts in
-the order of the sources. An equal part is taken once, a part no node
+`held` and `unionBlocks` follow the two loops of `union_by_selectors()`,
+which takes a name whose selectors tell more classes of nodes apart than
+`TREE_CLASSES_MAX` (`Shirudo.TreeClass` takes the others): `held`
+compares a part with each part taken so far, as `union_apart()` does for
+two that differ, and `unionBlocks` goes through the parts in the order
+of the sources. An equal part is taken once, a part no node
 meets with another is taken beside it, and any other pair is refused.
 `unionNames` follows `union_of_sources()`, which does so for every name
 the sources hold. The model counts no comparisons: the C also refuses a
@@ -887,7 +889,7 @@ theorem partsFrom_noIdle (cur xs : List Op) (h : noIdle [] (cur ++ xs) = true) :
 
 /-! ### The union of the sources for one upatch name -/
 
-/-- The inner loop of `union_of_name()`: part `b` against the parts
+/-- The inner loop of `union_by_selectors()`: part `b` against the parts
 taken so far, in order. `some true` when one of them equals it, `some
 false` when no node meets it with any of them, `none` for a part that
 differs from it and shares a node with it. -/
@@ -943,7 +945,7 @@ theorem held_none (b : List Op) (kept : List (List Op))
       · rename_i ha
         exact ⟨k, List.mem_cons_self, hne, ha⟩
 
-/-- The outer loop of `union_of_name()`: each part in the order of the
+/-- The outer loop of `union_by_selectors()`: each part in the order of the
 sources, taken unless a part taken before equals it. -/
 def unionBlocks (kept : List (List Op)) :
     List (List Op) → Option (List (List Op))
@@ -1112,7 +1114,7 @@ theorem mem_units (id : Str) (ss : List Tree) (p : List Op) :
       ∃ s, s ∈ ss ∧ p ∈ parts (dropIdle [] (block id s.ops)) := by
   simp [units]
 
-/-- `union_of_name()`: what a merged tree holds of one upatch name, the
+/-- `union_by_selectors()`: what a merged tree holds of one upatch name, the
 parts taken one after the other, or nothing, a refusal. -/
 def unionOfName (id : Str) (ss : List Tree) : Option (List Op) :=
   (unionBlocks [] (units id ss)).map List.flatten

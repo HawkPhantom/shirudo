@@ -17,6 +17,7 @@
 #include <shirudo/misc.h>
 #include <shirudo/string.h>
 
+#include "tree-classes.h"
 #include "tree-merge.h"
 #include "util/bpm_oci.h"
 #include "util/bpm_tree.h"
@@ -148,12 +149,6 @@ struct union_entry {
 	char				key[72];
 };
 
-/* What the comparisons of selectors a union makes have left of their limit. */
-struct union_work {
-	__u64	left;
-	bool	out;
-};
-
 /*
  * tree_selectors_disjoint() of two selectors costing a and b compares at
  * most a * b strings: the lists of a field with each other, release
@@ -177,17 +172,11 @@ static __u64 union_cost(const struct tree_selector *s)
  * out a delete or takes two parts apart, so that every loop ends at its
  * next comparison and the caller only has to look at w->out.
  */
-static bool union_disjoint(struct union_work *w, const struct union_entry *a,
+static bool union_disjoint(struct tree_work *w, const struct union_entry *a,
 			   const struct union_entry *b)
 {
-	__u64 cost = a->cost * b->cost;
-
-	if (w->out || cost > w->left) {
-		w->out = true;
-		return false;
-	}
-	w->left -= cost;
-	return tree_selectors_disjoint(&a->op->selector, &b->op->selector);
+	return tree_work_take(w, a->cost * b->cost) &&
+	       tree_selectors_disjoint(&a->op->selector, &b->op->selector);
 }
 
 static int union_key(const struct tree_operation *op, char key[72])
@@ -259,7 +248,7 @@ static size_t union_part_run(const struct union_entry *e, size_t n)
 }
 
 /* The last of the n entries at e that shares a node with e[i], from i on. */
-static size_t union_reach(struct union_work *w, const struct union_entry *e,
+static size_t union_reach(struct tree_work *w, const struct union_entry *e,
 			  size_t n, size_t i, size_t reach)
 {
 	for (size_t j = n - 1; j > i && j > reach; j--) {
@@ -273,7 +262,7 @@ static size_t union_reach(struct union_work *w, const struct union_entry *e,
  * Number the parts of a source's block, the n entries at e: a part ends
  * with an entry when no entry up to it shares a node with one after it.
  */
-static void union_parts(struct union_work *w, struct union_entry *e, size_t n)
+static void union_parts(struct tree_work *w, struct union_entry *e, size_t n)
 {
 	size_t reach = 0;
 	int part = 0;
@@ -299,7 +288,7 @@ static bool union_starts_with(const struct union_entry *a, size_t na,
 }
 
 /* Whether an add among the n entries at e selects a node op selects. */
-static bool union_adds_meet(struct union_work *w, const struct union_entry *e,
+static bool union_adds_meet(struct tree_work *w, const struct union_entry *e,
 			    size_t n, const struct union_entry *op)
 {
 	for (size_t i = 0; i < n; i++) {
@@ -315,7 +304,7 @@ static bool union_adds_meet(struct union_work *w, const struct union_entry *e,
  * build the source replaced or took back while it keeps an add of the
  * name for other nodes, though no node has anything of it to unload.
  */
-static size_t union_drop_idle(struct union_work *w, struct union_entry *e,
+static size_t union_drop_idle(struct tree_work *w, struct union_entry *e,
 			      size_t n)
 {
 	size_t out = 0;
@@ -330,7 +319,7 @@ static size_t union_drop_idle(struct union_work *w, struct union_entry *e,
 }
 
 /* No node is selected by an operation of a and by one of b. */
-static bool union_apart(struct union_work *w, const struct union_entry *a,
+static bool union_apart(struct tree_work *w, const struct union_entry *a,
 			size_t na, const struct union_entry *b, size_t nb,
 			struct tree_union_clash *clash)
 {
@@ -352,7 +341,7 @@ static bool union_apart(struct union_work *w, const struct union_entry *a,
  * Each source's block of the n entries at e of one name, without its idle
  * deletes and cut into parts, moved to the front of e: how many are left.
  */
-static size_t union_blocks(struct union_work *w, struct union_entry *e,
+static size_t union_blocks(struct tree_work *w, struct union_entry *e,
 			   size_t n)
 {
 	size_t len, block, out = 0;
@@ -372,9 +361,9 @@ static size_t union_blocks(struct union_work *w, struct union_entry *e,
  * entries at e, moved to the front of e: a part another source holds
  * too is taken once, from the source of the lowest tree ID.
  */
-static int union_of_name(struct union_work *w, struct union_entry *e,
-			 size_t n, size_t *kept,
-			 struct tree_union_clash *clash)
+static int union_by_selectors(struct tree_work *w, struct union_entry *e,
+			      size_t n, size_t *kept,
+			      struct tree_union_clash *clash)
 {
 	size_t len, out = 0;
 
@@ -402,6 +391,339 @@ static int union_of_name(struct union_work *w, struct union_entry *e,
 	return 0;
 }
 
+/* An operation of a part, which outlives the entry's place in the plan. */
+struct union_ref {
+	const struct tree_operation	*op;
+	int				source;
+	int				index;
+};
+
+/*
+ * The classes of a name, a set of them for each entry of the block at
+ * hand, and what the union holds of each class: the part taken that
+ * reaches it, -1 for none, and that part's first and last operation that
+ * reach it.
+ */
+struct union_classes {
+	struct tree_classes	tc;
+	struct tree_work	*w;
+	size_t			words;
+	__u64			*rows;
+	bool			*held;
+	size_t			*last;
+	int			*owner;
+	struct union_ref	*owner_first;
+	struct union_ref	*owner_last;
+	struct union_ref	*first;
+	struct union_ref	*end;
+	__u64			*reach;
+	/* How many classes each part taken reaches. */
+	int			*owner_reach;
+	int			n_taken;
+};
+
+static __u64 *union_row(const struct union_classes *u, size_t i)
+{
+	return &u->rows[i * u->words];
+}
+
+static bool union_has_class(const __u64 *set, int c)
+{
+	return set[c / 64] & 1ULL << (c % 64);
+}
+
+/*
+ * union_drop_idle() by classes: a delete is left out when no class it
+ * reaches holds the upatch after the operations kept before it.
+ */
+static size_t union_classes_drop_idle(struct union_classes *u,
+				      struct union_entry *e, size_t n)
+{
+	size_t out = 0;
+	bool add, idle;
+	__u64 *row;
+
+	tree_work_take(u->w, (__u64)n * (__u64)u->tc.n);
+	memset(u->held, 0, (size_t)u->tc.n * sizeof(*u->held));
+	for (size_t i = 0; i < n; i++) {
+		row = union_row(u, i);
+		add = !strcmp(e[i].op->op, "add");
+		idle = !add;
+		for (int c = 0; idle && c < u->tc.n; c++)
+			idle = !union_has_class(row, c) || !u->held[c];
+		if (idle)
+			continue;
+		for (int c = 0; c < u->tc.n; c++)
+			if (union_has_class(row, c))
+				u->held[c] = add;
+		if (out != i)
+			memcpy(union_row(u, out), union_row(u, i),
+			       u->words * sizeof(*u->rows));
+		e[out++] = e[i];
+	}
+	return out;
+}
+
+/* union_parts() by classes. */
+static void union_classes_parts(struct union_classes *u, struct union_entry *e,
+				size_t n)
+{
+	size_t reach = 0;
+	int part = 0;
+
+	tree_work_take(u->w, 2 * (__u64)n * (__u64)u->tc.n);
+	for (size_t i = 0; i < n; i++)
+		for (int c = 0; c < u->tc.n; c++)
+			if (union_has_class(union_row(u, i), c))
+				u->last[c] = i;
+	for (size_t i = 0; i < n; i++) {
+		for (int c = 0; c < u->tc.n; c++)
+			if (union_has_class(union_row(u, i), c))
+				reach = max(reach, u->last[c]);
+		e[i].part = part;
+		if (reach <= i)
+			part++;
+	}
+}
+
+static bool union_ends_alike(const struct tree_operation *a,
+			     const struct tree_operation *b)
+{
+	bool add = !strcmp(a->op, "add");
+
+	if (add != !strcmp(b->op, "add"))
+		return false;
+	return !add || !strcmp(a->artifact.payload_sha256,
+			       b->artifact.payload_sha256);
+}
+
+/*
+ * The first and the last operation of the part at e, rows from its first,
+ * that reach each class, and the classes it reaches: how many.
+ */
+static int union_classes_replay(struct union_classes *u,
+				const struct union_entry *e, size_t len,
+				size_t row)
+{
+	int count = 0;
+
+	tree_work_take(u->w, (__u64)(len + 1) * (__u64)u->tc.n);
+	memset(u->reach, 0, u->words * sizeof(*u->reach));
+	for (size_t i = 0; i < len; i++) {
+		struct union_ref ref = { e[i].op, e[i].source, e[i].index };
+
+		for (int c = 0; c < u->tc.n; c++) {
+			if (!union_has_class(union_row(u, row + i), c))
+				continue;
+			if (!union_has_class(u->reach, c)) {
+				u->reach[c / 64] |= 1ULL << (c % 64);
+				u->first[c] = ref;
+				count++;
+			}
+			u->end[c] = ref;
+		}
+	}
+	return count;
+}
+
+/*
+ * Whether the union takes the part at e, len entries whose sets start at
+ * row: yes when no part taken reaches a class it reaches, no when one
+ * reaches the same classes and holds after them what it holds, and
+ * -EEXIST with the first operation of each that reaches the first class
+ * they share of the first part taken otherwise.
+ */
+static int union_classes_take(struct union_classes *u,
+			      const struct union_entry *e, size_t len,
+			      size_t row, bool *take,
+			      struct tree_union_clash *clash)
+{
+	int count, k = -1, kc = -1;
+	bool alike = true;
+
+	count = union_classes_replay(u, e, len, row);
+	for (int c = 0; c < u->tc.n; c++) {
+		int o = u->owner[c];
+
+		if (!union_has_class(u->reach, c))
+			continue;
+		if (o < 0 || (k >= 0 && o != k))
+			alike = false;
+		if (o >= 0 && (k < 0 || o < k)) {
+			k = o;
+			kc = c;
+		}
+		if (o >= 0 && !union_ends_alike(u->owner_last[c].op,
+						u->end[c].op))
+			alike = false;
+	}
+	*take = k < 0;
+	if (*take) {
+		for (int c = 0; c < u->tc.n; c++) {
+			if (!union_has_class(u->reach, c))
+				continue;
+			u->owner[c] = u->n_taken;
+			u->owner_first[c] = u->first[c];
+			u->owner_last[c] = u->end[c];
+		}
+		u->owner_reach[u->n_taken++] = count;
+		return 0;
+	}
+	if (alike && count == u->owner_reach[k])
+		return 0;
+	*clash = (struct tree_union_clash){
+		u->owner_first[kc].source, u->owner_first[kc].index,
+		u->first[kc].source, u->first[kc].index,
+	};
+	return -EEXIST;
+}
+
+/* The longest block of the n entries at e. */
+static size_t union_longest_block(const struct union_entry *e, size_t n)
+{
+	size_t len, longest = 0;
+
+	for (size_t at = 0; at < n; at += len) {
+		len = union_run(&e[at], n - at, true);
+		longest = max(longest, len);
+	}
+	return longest;
+}
+
+static void union_classes_free(struct union_classes *u, size_t rows,
+			       size_t parts)
+{
+	size_t nc = (size_t)u->tc.n;
+
+	xfree(u->rows, rows * u->words * sizeof(*u->rows));
+	xfree(u->held, nc * sizeof(*u->held));
+	xfree(u->last, nc * sizeof(*u->last));
+	xfree(u->owner, nc * sizeof(*u->owner));
+	xfree(u->owner_first, nc * sizeof(*u->owner_first));
+	xfree(u->owner_last, nc * sizeof(*u->owner_last));
+	xfree(u->first, nc * sizeof(*u->first));
+	xfree(u->end, nc * sizeof(*u->end));
+	xfree(u->reach, u->words * sizeof(*u->reach));
+	xfree(u->owner_reach, parts * sizeof(*u->owner_reach));
+	tree_classes_free(&u->tc);
+}
+
+static int union_classes_alloc(struct union_classes *u, size_t rows,
+			       size_t parts)
+{
+	size_t nc = (size_t)u->tc.n;
+
+	u->words = tree_classes_words(&u->tc);
+	u->rows = xcalloc(rows * u->words, sizeof(*u->rows));
+	u->held = xcalloc(nc, sizeof(*u->held));
+	u->last = xcalloc(nc, sizeof(*u->last));
+	u->owner = xcalloc(nc, sizeof(*u->owner));
+	u->owner_first = xcalloc(nc, sizeof(*u->owner_first));
+	u->owner_last = xcalloc(nc, sizeof(*u->owner_last));
+	u->first = xcalloc(nc, sizeof(*u->first));
+	u->end = xcalloc(nc, sizeof(*u->end));
+	u->reach = xcalloc(u->words, sizeof(*u->reach));
+	u->owner_reach = xcalloc(parts, sizeof(*u->owner_reach));
+	if (!u->rows || !u->held || !u->last || !u->owner ||
+	    !u->owner_first || !u->owner_last || !u->first || !u->end ||
+	    !u->reach || !u->owner_reach)
+		return -ENOMEM;
+	for (size_t c = 0; c < nc; c++)
+		u->owner[c] = -1;
+	return 0;
+}
+
+static int union_classes_of(struct union_classes *u, struct union_entry *e,
+			    size_t n, struct tree_work *w)
+{
+	const struct tree_selector **sel;
+	int ret;
+
+	sel = xcalloc(n, sizeof(*sel));
+	if (!sel)
+		return -ENOMEM;
+	for (size_t i = 0; i < n; i++)
+		sel[i] = &e[i].op->selector;
+	ret = tree_classes_init(&u->tc, sel, n, w);
+	xfree(sel, n * sizeof(*sel));
+	u->w = w;
+	return ret;
+}
+
+/*
+ * The block of a name the n entries at e start with, its sets of classes
+ * made, its idle deletes left out and its parts numbered: how many
+ * entries are left of it, *len how many it had.
+ */
+static int union_classes_block(struct union_classes *u, struct union_entry *e,
+			       size_t n, size_t *len)
+{
+	int ret = 0;
+
+	*len = union_run(e, n, true);
+	for (size_t i = 0; !ret && !u->w->out && i < *len; i++)
+		ret = tree_classes_reach(&u->tc, &e[i].op->selector,
+					 union_row(u, i), u->w);
+	if (ret)
+		return ret;
+	n = union_classes_drop_idle(u, e, *len);
+	union_classes_parts(u, e, n);
+	return (int)n;
+}
+
+/*
+ * union_by_selectors() with each test decided on the classes of the
+ * name's selectors: -E2BIG when they are more than TREE_CLASSES_MAX or
+ * the work runs out, before any entry moves.
+ */
+static int union_by_classes(struct tree_work *w, struct union_entry *e,
+			    size_t n, size_t *kept,
+			    struct tree_union_clash *clash)
+{
+	size_t rows = union_longest_block(e, n), len, out = 0, plen;
+	struct union_classes u = {};
+	bool take;
+	int ret, block;
+
+	ret = union_classes_of(&u, e, n, w);
+	if (ret)
+		return ret;
+	ret = union_classes_alloc(&u, rows, n);
+	for (size_t at = 0; !ret && !w->out && at < n; at += len) {
+		block = union_classes_block(&u, &e[at], n - at, &len);
+		if (block < 0) {
+			ret = block;
+			break;
+		}
+		for (size_t p = 0; !ret && p < (size_t)block; p += plen) {
+			plen = union_part_run(&e[at + p], (size_t)block - p);
+			ret = union_classes_take(&u, &e[at + p], plen, p, &take,
+						 clash);
+			if (!ret && take) {
+				memmove(&e[out], &e[at + p], plen * sizeof(*e));
+				out += plen;
+			}
+		}
+	}
+	union_classes_free(&u, rows, n);
+	*kept = out;
+	return ret;
+}
+
+/*
+ * The union of one name by its classes, and by its selectors where it
+ * has more classes than TREE_CLASSES_MAX.
+ */
+static int union_of_name(struct tree_work *w, struct union_entry *e, size_t n,
+			 size_t *kept, struct tree_union_clash *clash)
+{
+	int ret = union_by_classes(w, e, n, kept, clash);
+
+	if (ret != -E2BIG || w->out)
+		return ret;
+	return union_by_selectors(w, e, n, kept, clash);
+}
+
 /*
  * The union of every name, in place: *n entries become those kept. A
  * name the limit stops at has its first entry in clash's a.
@@ -409,7 +731,7 @@ static int union_of_name(struct union_work *w, struct union_entry *e,
 static int union_of_sources(struct union_entry *e, size_t *n,
 			    struct tree_union_clash *clash)
 {
-	struct union_work w = { .left = TREE_UNION_MAX_WORK };
+	struct tree_work w = { .left = TREE_UNION_MAX_WORK };
 	size_t len, kept, out = 0;
 	int ret;
 
