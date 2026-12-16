@@ -20,7 +20,8 @@ does for two that differ, and `unionBlocks` goes through the parts in
 the order of the sources. An equal part is taken once, a part no node
 meets with another is taken beside it, and any other pair is refused.
 `unionNames` follows `union_of_sources()`, which does so for every name
-the sources hold.
+the sources hold. The model counts no comparisons: the C also refuses a
+union whose comparisons of selectors pass `TREE_UNION_MAX_WORK`.
 
 `t.on n` is the payload of each upatch a node holds after the
 operations of `t`, and `s ≈ t` says that two trees load the same on

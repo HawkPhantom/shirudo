@@ -3349,6 +3349,11 @@ static void tree_merge_report_clash(const struct tree_append *ta,
 	const struct tree_operation *a, *b;
 
 	a = &rd->states[clash->source_a].operations[clash->index_a];
+	if (clash->source_b < 0) {
+		publish_err("bpm tree merge: the union reaches its limit of %llu selector strings compared at %s; nothing is published",
+			    TREE_UNION_MAX_WORK, a->id);
+		return;
+	}
 	b = &rd->states[clash->source_b].operations[clash->index_b];
 	publish_err("bpm tree merge: tree %s at seq %lld and tree %s at seq %lld both hold %s for a node both select, and not the same operations of it; nothing is published",
 		    ta->merge->sources[clash->source_a].tree_id, (long long)a->seq,
@@ -3372,7 +3377,7 @@ static int tree_merge_read_all(const struct tree_append *ta,
 		return ret;
 	ret = tree_union_plan(ta->merge, rd->states, &rd->held, &rd->plan,
 			      &clash);
-	if (ret == -EEXIST)
+	if (ret == -EEXIST || ret == -E2BIG)
 		tree_merge_report_clash(ta, rd, &clash);
 	return ret;
 }

@@ -1975,7 +1975,9 @@ Package tree
        operations whose digest of those four ``union_key()`` finds
        equal are equal; any number of trees, where the C takes up to
        16; the names in the order the trees first hold them, where the
-       C sorts them, and no theorem reads that order
+       C sorts them, and no theorem reads that order; no limit on the
+       comparisons of selectors, past which the C refuses a union that
+       the model makes
      - Review of ``minFrom`` against ``run_mark()``, whose test of an
        add CBMC compares in ``bpm-tree-overlap-live``; the
        ``tree_snapshot`` unit case that goes through every run of up to

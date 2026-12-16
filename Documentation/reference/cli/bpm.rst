@@ -644,6 +644,14 @@ from some of its nodes is one:
 A merged tree named as a source holds the parts of its own sources, so
 the run refuses or takes it as it would those sources in its place.
 
+The comparisons of selectors have a limit, so that a run ends in bounded
+time whatever its sources hold. A comparison of two selectors counts the
+product of their sizes toward 4,294,967,296, a selector's size being 1,
+plus 1 for each architecture, build ID, ``kconfig`` or label key and
+value it names, and 2 for each release prefix. A union that would count
+more is refused with ``bpm tree merge: the union reaches its limit of
+4294967296 selector strings compared at <name>; nothing is published``.
+
 The run then compares the union with what the merged tree holds, by
 name in byte order, and appends the difference:
 

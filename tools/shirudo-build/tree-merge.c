@@ -142,9 +142,53 @@ struct union_entry {
 	int				index;
 	/* Which part of its source's block of the name, from 0. */
 	int				part;
+	/* What a comparison of its selector with another's costs. */
+	__u64				cost;
 	/* What tells two operations apart but their seq and their copy. */
 	char				key[72];
 };
+
+/* What the comparisons of selectors a union makes have left of their limit. */
+struct union_work {
+	__u64	left;
+	bool	out;
+};
+
+/*
+ * tree_selectors_disjoint() of two selectors costing a and b compares at
+ * most a * b strings: the lists of a field with each other, release
+ * prefixes both ways, and each pair of a key and its values with each.
+ */
+static __u64 union_cost(const struct tree_selector *s)
+{
+	__u64 cost = 1 + (__u64)s->n_architecture + s->n_kernel_build_id +
+		     2 * (__u64)s->n_kernel_release_prefix;
+
+	for (int i = 0; i < s->n_kconfig; i++)
+		cost += 1 + (__u64)s->kconfig[i].n_values;
+	for (int i = 0; i < s->n_labels; i++)
+		cost += 1 + (__u64)s->labels[i].n_values;
+	return cost;
+}
+
+/*
+ * tree_selectors_disjoint() while the limit allows it. Past it the
+ * answer is that the two share a node, which never cuts a part, leaves
+ * out a delete or takes two parts apart, so that every loop ends at its
+ * next comparison and the caller only has to look at w->out.
+ */
+static bool union_disjoint(struct union_work *w, const struct union_entry *a,
+			   const struct union_entry *b)
+{
+	__u64 cost = a->cost * b->cost;
+
+	if (w->out || cost > w->left) {
+		w->out = true;
+		return false;
+	}
+	w->left -= cost;
+	return tree_selectors_disjoint(&a->op->selector, &b->op->selector);
+}
 
 static int union_key(const struct tree_operation *op, char key[72])
 {
@@ -186,6 +230,7 @@ static int union_entries(const struct tree_publication *state, int source,
 		out[i] = (struct union_entry){
 			.op = &state->operations[i], .source = source,
 			.rank = rank, .index = i,
+			.cost = union_cost(&state->operations[i].selector),
 		};
 		ret = union_key(out[i].op, out[i].key);
 	}
@@ -214,12 +259,11 @@ static size_t union_part_run(const struct union_entry *e, size_t n)
 }
 
 /* The last of the n entries at e that shares a node with e[i], from i on. */
-static size_t union_reach(const struct union_entry *e, size_t n, size_t i,
-			  size_t reach)
+static size_t union_reach(struct union_work *w, const struct union_entry *e,
+			  size_t n, size_t i, size_t reach)
 {
 	for (size_t j = n - 1; j > i && j > reach; j--) {
-		if (!tree_selectors_disjoint(&e[i].op->selector,
-					     &e[j].op->selector))
+		if (!union_disjoint(w, &e[i], &e[j]))
 			return j;
 	}
 	return reach;
@@ -229,13 +273,13 @@ static size_t union_reach(const struct union_entry *e, size_t n, size_t i,
  * Number the parts of a source's block, the n entries at e: a part ends
  * with an entry when no entry up to it shares a node with one after it.
  */
-static void union_parts(struct union_entry *e, size_t n)
+static void union_parts(struct union_work *w, struct union_entry *e, size_t n)
 {
 	size_t reach = 0;
 	int part = 0;
 
 	for (size_t i = 0; i < n; i++) {
-		reach = union_reach(e, n, i, reach);
+		reach = union_reach(w, e, n, i, reach);
 		e[i].part = part;
 		if (reach <= i)
 			part++;
@@ -255,12 +299,11 @@ static bool union_starts_with(const struct union_entry *a, size_t na,
 }
 
 /* Whether an add among the n entries at e selects a node op selects. */
-static bool union_adds_meet(const struct union_entry *e, size_t n,
-			    const struct tree_operation *op)
+static bool union_adds_meet(struct union_work *w, const struct union_entry *e,
+			    size_t n, const struct union_entry *op)
 {
 	for (size_t i = 0; i < n; i++) {
-		if (!strcmp(e[i].op->op, "add") &&
-		    !tree_selectors_disjoint(&e[i].op->selector, &op->selector))
+		if (!strcmp(e[i].op->op, "add") && !union_disjoint(w, &e[i], op))
 			return true;
 	}
 	return false;
@@ -272,13 +315,14 @@ static bool union_adds_meet(const struct union_entry *e, size_t n,
  * build the source replaced or took back while it keeps an add of the
  * name for other nodes, though no node has anything of it to unload.
  */
-static size_t union_drop_idle(struct union_entry *e, size_t n)
+static size_t union_drop_idle(struct union_work *w, struct union_entry *e,
+			      size_t n)
 {
 	size_t out = 0;
 
 	for (size_t i = 0; i < n; i++) {
 		if (strcmp(e[i].op->op, "add") &&
-		    !union_adds_meet(e, out, e[i].op))
+		    !union_adds_meet(w, e, out, &e[i]))
 			continue;
 		e[out++] = e[i];
 	}
@@ -286,14 +330,13 @@ static size_t union_drop_idle(struct union_entry *e, size_t n)
 }
 
 /* No node is selected by an operation of a and by one of b. */
-static bool union_apart(const struct union_entry *a, size_t na,
-			const struct union_entry *b, size_t nb,
+static bool union_apart(struct union_work *w, const struct union_entry *a,
+			size_t na, const struct union_entry *b, size_t nb,
 			struct tree_union_clash *clash)
 {
 	for (size_t i = 0; i < na; i++) {
 		for (size_t j = 0; j < nb; j++) {
-			if (tree_selectors_disjoint(&a[i].op->selector,
-						    &b[j].op->selector))
+			if (union_disjoint(w, &a[i], &b[j]))
 				continue;
 			*clash = (struct tree_union_clash){
 				a[i].source, a[i].index, b[j].source,
@@ -309,14 +352,15 @@ static bool union_apart(const struct union_entry *a, size_t na,
  * Each source's block of the n entries at e of one name, without its idle
  * deletes and cut into parts, moved to the front of e: how many are left.
  */
-static size_t union_blocks(struct union_entry *e, size_t n)
+static size_t union_blocks(struct union_work *w, struct union_entry *e,
+			   size_t n)
 {
 	size_t len, block, out = 0;
 
 	for (size_t at = 0; at < n; at += len) {
 		len = union_run(&e[at], n - at, true);
-		block = union_drop_idle(&e[at], len);
-		union_parts(&e[at], block);
+		block = union_drop_idle(w, &e[at], len);
+		union_parts(w, &e[at], block);
 		memmove(&e[out], &e[at], block * sizeof(*e));
 		out += block;
 	}
@@ -328,12 +372,13 @@ static size_t union_blocks(struct union_entry *e, size_t n)
  * entries at e, moved to the front of e: a part another source holds
  * too is taken once, from the source of the lowest tree ID.
  */
-static int union_of_name(struct union_entry *e, size_t n, size_t *kept,
+static int union_of_name(struct union_work *w, struct union_entry *e,
+			 size_t n, size_t *kept,
 			 struct tree_union_clash *clash)
 {
 	size_t len, out = 0;
 
-	n = union_blocks(e, n);
+	n = union_blocks(w, e, n);
 	for (size_t at = 0; at < n; at += len) {
 		bool twice = false;
 		size_t had;
@@ -344,7 +389,8 @@ static int union_of_name(struct union_entry *e, size_t n, size_t *kept,
 			if (had == len && union_starts_with(&e[b], had, &e[at],
 							    len))
 				twice = true;
-			else if (!union_apart(&e[b], had, &e[at], len, clash))
+			else if (!union_apart(w, &e[b], had, &e[at], len,
+					      clash))
 				return -EEXIST;
 		}
 		if (twice)
@@ -356,16 +402,26 @@ static int union_of_name(struct union_entry *e, size_t n, size_t *kept,
 	return 0;
 }
 
-/* The union of every name, in place: *n entries become those kept. */
+/*
+ * The union of every name, in place: *n entries become those kept. A
+ * name the limit stops at has its first entry in clash's a.
+ */
 static int union_of_sources(struct union_entry *e, size_t *n,
 			    struct tree_union_clash *clash)
 {
+	struct union_work w = { .left = TREE_UNION_MAX_WORK };
 	size_t len, kept, out = 0;
 	int ret;
 
 	for (size_t at = 0; at < *n; at += len) {
 		len = union_run(&e[at], *n - at, false);
-		ret = union_of_name(&e[at], len, &kept, clash);
+		ret = union_of_name(&w, &e[at], len, &kept, clash);
+		if (w.out) {
+			*clash = (struct tree_union_clash){
+				e[at].source, e[at].index, -1, -1,
+			};
+			return -E2BIG;
+		}
 		if (ret)
 			return ret;
 		memmove(&e[out], &e[at], kept * sizeof(*e));

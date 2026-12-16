@@ -110,7 +110,17 @@ struct tree_union_plan {
 	int			n_names;
 };
 
-/* Two operations of one name whose selectors share a node. */
+/*
+ * The strings a union may compare in the selectors of the sources, so
+ * that the merge of any sources ends in bounded time.
+ */
+#define TREE_UNION_MAX_WORK	(1ULL << 32)
+
+/*
+ * Two operations of one name whose selectors share a node, or with
+ * source_b -1, an operation of the name the union reached
+ * TREE_UNION_MAX_WORK at.
+ */
 struct tree_union_clash {
 	int	source_a;
 	int	index_a;
@@ -142,7 +152,13 @@ struct tree_union_clash {
  * step. Shirudo.TreeUnion proves which sources have a union and what a
  * node holds of it.
  *
- * 0 with a plan to free with tree_union_plan_free(), -EEXIST or
+ * A comparison of two selectors with tree_selectors_disjoint() counts
+ * a * b strings toward TREE_UNION_MAX_WORK, a selector counting 1, and
+ * 1 for each architecture, build ID, kconfig or label key and value,
+ * 2 for each release prefix. A union that would pass the limit is
+ * refused with -E2BIG.
+ *
+ * 0 with a plan to free with tree_union_plan_free(), -EEXIST, -E2BIG or
  * -ENOMEM.
  *
  * tree_union_plan_fits() gives how many steps from the first a

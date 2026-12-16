@@ -294,12 +294,12 @@ static void a_copy_is_of_an_operation_up_to_its_source_s_cursor(void)
 #define P1 "sha256:1111111111111111111111111111111111111111111111111111111111111111"
 #define P2 "sha256:2222222222222222222222222222222222222222222222222222222222222222"
 
-/* The next operation of a state: kind of id, at site unless NULL. */
-static void holds(struct tree_publication *state, const char *kind,
-		  const char *id, const char *site, const char *payload)
+/* The next operation of a state, kind of id, to fill a selector into. */
+static struct tree_operation *next_operation(struct tree_publication *state,
+					     const char *kind, const char *id,
+					     const char *payload)
 {
 	struct tree_operation *op = xcalloc(1, sizeof(*op));
-	struct tree_selector_kv *label;
 
 	ASSERT_TRUE(op);
 	op->seq = ++state->head_seq;
@@ -307,17 +307,64 @@ static void holds(struct tree_publication *state, const char *kind,
 	set(op->id, sizeof(op->id), id);
 	set(op->artifact.payload_sha256, sizeof(op->artifact.payload_sha256),
 	    payload);
-	if (site) {
-		ASSERT_EQ(tree_selector_kv_add(&op->selector.labels,
-					       &op->selector.n_labels,
-					       TREE_MAX_LABELS, &label), 0);
-		set(label->key, sizeof(label->key), "site");
-		label->n_values = 1;
-		set(label->values[0], sizeof(label->values[0]), site);
-	}
+	return op;
+}
+
+static struct tree_selector_kv *label_of(struct tree_operation *op,
+					 const char *key)
+{
+	struct tree_selector_kv *label;
+
+	ASSERT_EQ(tree_selector_kv_add(&op->selector.labels,
+				       &op->selector.n_labels, TREE_MAX_LABELS,
+				       &label), 0);
+	set(label->key, sizeof(label->key), key);
+	return label;
+}
+
+static void take_operation(struct tree_publication *state,
+			   struct tree_operation *op)
+{
 	ASSERT_EQ(tree_publication_append(state, op), 0);
 	tree_selector_free(&op->selector);
 	xfree(op, sizeof(*op));
+}
+
+/* The next operation of a state: kind of id, at site unless NULL. */
+static void holds(struct tree_publication *state, const char *kind,
+		  const char *id, const char *site, const char *payload)
+{
+	struct tree_operation *op = next_operation(state, kind, id, payload);
+	struct tree_selector_kv *label;
+
+	if (site) {
+		label = label_of(op, "site");
+		label->n_values = 1;
+		set(label->values[0], sizeof(label->values[0]), site);
+	}
+	take_operation(state, op);
+}
+
+/*
+ * An add of x at every label a selector can name, with every value a
+ * label can take: only the values of k0 differ from one i to another.
+ */
+static void holds_wide(struct tree_publication *state, int i)
+{
+	struct tree_operation *op = next_operation(state, "add", "x", P1);
+	struct tree_selector_kv *label;
+	char key[8];
+
+	for (int k = 0; k < TREE_MAX_LABELS; k++) {
+		ASSERT_TRUE(strsprintf(key, sizeof(key), "k%d", k) >= 0);
+		label = label_of(op, key);
+		label->n_values = TREE_MAX_SELECTOR_VALUES;
+		for (int v = 0; v < TREE_MAX_SELECTOR_VALUES; v++)
+			ASSERT_TRUE(strsprintf(label->values[v],
+					       sizeof(label->values[v]), "%d",
+					       k ? v : i * 100 + v) >= 0);
+	}
+	take_operation(state, op);
 }
 
 /* Two sources, b named before a, what each holds and what the tree does. */
@@ -557,6 +604,30 @@ static void a_generation_takes_the_steps_of_whole_names(void)
 	sources_free(s);
 }
 
+/*
+ * Operations of x that only k0 sets apart, whose selectors count
+ * 1 + 64 * 17 each: n of them take n * (n - 1) comparisons of 1089 *
+ * 1089 strings, to cut the parts and to set the parts apart. 50 stay
+ * below the limit and 86 pass it, which reports the first add of x.
+ */
+static void a_union_past_its_limit_is_refused(void)
+{
+	struct tree_union_clash clash = {};
+	struct sources *s = sources();
+	struct tree_union_plan plan;
+
+	for (int i = 0; i < 50; i++)
+		holds_wide(&s->states[SOURCE_A], i);
+	ASSERT_EQ(tree_union_plan(&s->merge, s->states, &s->held, &plan,
+				  &clash), 0);
+	EXPECT_EQ(plan.n_steps, 50);
+	tree_union_plan_free(&plan);
+	for (int i = 50; i < 86; i++)
+		holds_wide(&s->states[SOURCE_A], i);
+	EXPECT_STREQ(planned(s, -E2BIG), "1:0 -1:-1");
+	sources_free(s);
+}
+
 static void sources_are_other_trees_named_once(void)
 {
 	struct merged *m = merged();
@@ -658,6 +729,7 @@ static const struct unit_case cases[] = {
 	UNIT_CASE(any_other_held_block_is_deleted_add_by_add_and_taken_again),
 	UNIT_CASE(the_deletes_of_a_block_start_from_its_newest_add),
 	UNIT_CASE(a_generation_takes_the_steps_of_whole_names),
+	UNIT_CASE(a_union_past_its_limit_is_refused),
 	UNIT_CASE(sources_are_other_trees_named_once),
 	UNIT_CASE(parse_refuses_a_key_that_is_not_whole),
 	UNIT_CASE(parse_wants_the_document_of_the_publication),

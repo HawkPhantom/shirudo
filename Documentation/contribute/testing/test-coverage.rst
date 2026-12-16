@@ -1525,8 +1525,10 @@ a delete no add before it meets on a node left out of its block,
 operations that share a node kept as one part, no step for a tree that
 holds the union, the
 rest of a block the union extends, a delete of each held add, the
-newest first, before any other block is taken again, and the steps a
-generation takes without parting a name.
+newest first, before any other block is taken again, the steps a
+generation takes without parting a name, and a union of operations at
+every label a selector can name taken below its limit of comparisons
+and refused past it.
 ``quote_check`` covers the rows of
 ``shirudo-quote-check`` in :src:`tools/quote-check/row.c`, on quotes a
 software P-384 key signs: every reject reason, the signer's qualified
