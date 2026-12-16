@@ -181,7 +181,7 @@ follows, and it follows one tree at a time. A config image that names
 another tree by its ID, or a tree service that does and whose tree
 accepts the target's, makes the target leave the tree it follows: it
 unloads what that tree loaded, measures the leave and joins the new
-tree from its first operation.
+tree as a target that has applied nothing of it.
 ``shirudo bpm
 tree sync`` verifies the publication against the active config's non-revoked BPF
 signer set, evaluates each new operation's selector on the target, and

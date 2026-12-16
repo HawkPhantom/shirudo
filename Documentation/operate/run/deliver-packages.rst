@@ -459,8 +459,8 @@ A target follows one tree at a time. To move it, activate a config whose
 #. Build, sign and activate the config as in `Change the signed config`_.
 #. Wait for the next ``shirudo-bpm-tree-sync.timer`` run, or run
    ``shirudo bpm tree sync`` on the target. The sync unloads what the
-   old tree loaded, measures the leave and applies the new tree from its
-   first operation.
+   old tree loaded, measures the leave and applies the new tree as a
+   target that joins it does.
 #. Check ``shirudo status --json``: ``upatch_tree.tree_id`` names the
    new tree and ``upatch_tree.leaving`` is ``null``.
 

@@ -31,10 +31,12 @@ those inside one sync included.
 A node leaves its tree for another one through `tree_leave_run()`, which
 `History` adds to the steps as a return to the node before its first sync
 (`history_reach`): what follows is stated of the history since the node's
-last leave. The state `tree_leave_run()` then writes of the tree joined,
-that tree's first segment with nothing applied, is the first write of a
-sync of that segment, which stopped there: a step of the history like any
-other.
+last leave. The state `tree_leave_run()` then writes of the tree joined is,
+for a tree the node joins by a walk, that tree's first segment with
+nothing applied: the first write of a sync of that segment, which stopped
+there, a step of the history like any other. For a tree the node joins
+through a snapshot it is the state that join writes first, which the model
+leaves out with the join, as the end of this comment says.
 
 For every such history the node never goes back: the generation and the
 cursor never decrease and the tree eventlog only grows (`generation_mono`,
@@ -3148,7 +3150,7 @@ crashes and reboots leaves from before its first sync, the ones since its
 last leave. Every theorem about such a node therefore holds of it: between
 two leaves it follows one tree and never goes back. Across a leave nothing
 is claimed, and nothing could be: the node starts the next tree from its
-first operation. -/
+first operation, or through its snapshot, a join the model leaves out. -/
 theorem history_reach {Signed : Pub T M I D → M → Prop} {n : Node T M I D}
     (h : History H init Signed n) : Reach H init Signed n := by
   induction h with

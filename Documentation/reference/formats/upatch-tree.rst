@@ -480,9 +480,10 @@ Target acceptance
 #. A node that left this tree before takes a publication whose
    ``generation`` is not below the one it left the tree at and whose
    ``head.seq`` is not below its cursor then, at every sync. A node
-   that joins the tree again walks it from the first segment, and its
-   state names an older generation than the one it left at until it is
-   back there.
+   that joins the tree again by a walk starts at the first segment, and
+   its state names an older generation than the one it left at until it
+   is back there. One that joins it again through a snapshot has a state
+   of the generation its leave checked.
 #. A publication other than the recorded one has a higher
    ``generation``. A direct successor that names a
    ``parent_manifest_digest`` names the recorded manifest.
@@ -577,7 +578,9 @@ A join that stops before step 4 goes on at the next sync with the
 snapshot ``state.json`` names, fetched by its digest and held to the
 values recorded there, even when ``<reference>`` has moved to a later
 segment with another snapshot. An operation left in progress is
-completed against the snapshot.
+completed against the snapshot. A node that left another tree for this
+one goes on the same way: its leave checked the snapshot and wrote the
+state of step 2, see `Leaving a tree`_.
 
 The operator's signature on the segment is what vouches for a snapshot.
 A node that joins through one never sees the operations the snapshot
@@ -814,18 +817,25 @@ leave: a publication of another tree is then refused, as before.
 Before it changes anything, ``bpm tree sync`` checks that it can join the
 tree it is told to follow: the publication verifies, is of that tree,
 accepts the node's tree when a service named it, is
-not older than the node left that tree at if it did, and the walk back
-to its first operation is within the limit and every segment of it is
-served. It then scans ``artifacts/`` for what the tree loaded, as the
-unload step does. A check or a scan that fails leaves the node on its
-tree, with what the tree loaded still loaded and no leave recorded, so
-the next sync reads ``upatch-tree.conf`` again. The sync then makes these steps, in this order:
+not older than the node left that tree at if it did, and the snapshot
+it names is served and is the one named or, for a tree without
+snapshots, the walk back to its first operation is within the limit and
+every segment of it is served. It then scans ``artifacts/`` for what the
+tree loaded, as the unload step does. A check or a scan that fails
+leaves the node on its tree, with what the tree loaded still loaded and
+no leave recorded, so the next sync reads ``upatch-tree.conf`` again.
+The sync then makes these steps, in this order:
 
 #. It writes ``/var/lib/shirudo/bpm/tree-leaving.json``: the tree it
    leaves, the generation, cursor and projection root it leaves it at,
    the tree it leaves it for, and the generation, manifest digest and
-   ``head.seq`` of that tree's first segment, as the check walked back
-   to it. An operation a stopped sync left in
+   ``head.seq`` of the segment its join of that tree starts at, as the
+   check read it. That is the tree's first segment, which the check
+   walked back to, or the segment that names a snapshot. The record's
+   ``join_seq``, ``join_history_root`` and ``join_snapshot_digest`` are
+   the snapshot's ``seq``, ``history_root`` and manifest digest, and 0
+   and two empty strings for a join from the first segment. An
+   operation a stopped sync left in
    ``pending.json`` counts when the tree eventlog or this boot's eventlog
    records it; the cursor and the root are then the ones after it. On
    a node whose own join through a snapshot is not finished the cursor
@@ -844,13 +854,16 @@ the next sync reads ``upatch-tree.conf`` again. The sync then makes these steps,
    that directory.
 #. It writes the ``state.json`` of the tree it joins: that tree's ID,
    the generation, manifest digest and ``head.seq`` the record of the
-   leave holds, and a cursor of 0. It then removes
+   leave holds, a cursor of 0 and, for a record that names a snapshot,
+   its ``join_seq`` as the segment's ``base.seq`` and the ``join_`` keys
+   of a join that has processed nothing. It then removes
    ``tree-leaving.json``.
 
 A node that left its tree is on the tree it joined from that step on,
 with nothing of it applied. The same run then syncs that tree from its
-first operation, and a sync stopped before it, or one that fails, leaves
-the node on the new tree. The rules of `Target acceptance`_ then hold for it
+first operation, or goes on with the join through the snapshot its state
+names, and a sync stopped before it, or one that fails, leaves the node
+on the new tree. The rules of `Target acceptance`_ then hold for it
 as for any node: it takes no older generation of the tree than the one
 the leave checked, and a tree service moves it on only to a tree whose
 publication accepts the one it joined. A upatch both trees carry is

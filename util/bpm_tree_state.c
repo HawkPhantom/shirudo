@@ -543,6 +543,21 @@ int tree_pending_write(const struct tree_operation *op)
 	return seal_write_file(BPM_TREE_PENDING_PATH, buf, e.len, 0600);
 }
 
+/*
+ * The snapshot a leave joins through is recorded whole, at a seq within
+ * the segment that names it, or as seq 0 and nothing else.
+ */
+static bool tree_leaving_snapshot_valid(const struct tree_leaving *l)
+{
+	__u8 digest[32];
+
+	if (!l->join_seq)
+		return !l->join_history_root[0] && !l->join_snapshot_digest[0];
+	return l->join_seq > 0 && l->join_seq <= l->join_head_seq &&
+	       hex32_valid(l->join_history_root) &&
+	       !sha256_digest_decode(l->join_snapshot_digest, digest);
+}
+
 int tree_leaving_parse(const char *body, size_t len,
 		       struct tree_leaving *out)
 {
@@ -563,6 +578,12 @@ int tree_leaving_parse(const char *body, size_t len,
 		  sizeof(out->join_manifest_digest), 0, NULL, 0 },
 		{ "join_head_seq", JSON_T_INT, &out->join_head_seq, 0, 0, NULL,
 		  0 },
+		{ "join_seq", JSON_T_INT, &out->join_seq, 0, 0, NULL, 0 },
+		{ "join_history_root", JSON_T_STRING, out->join_history_root,
+		  sizeof(out->join_history_root), 0, NULL, 0 },
+		{ "join_snapshot_digest", JSON_T_STRING,
+		  out->join_snapshot_digest,
+		  sizeof(out->join_snapshot_digest), 0, NULL, 0 },
 	};
 	__u8 digest[32];
 	size_t i;
@@ -581,7 +602,8 @@ int tree_leaving_parse(const char *body, size_t len,
 	    !bpm_package_name_ok(out->to) || !strcmp(out->tree_id, out->to) ||
 	    !hex32_valid(out->projection_root) || out->join_generation < 0 ||
 	    out->join_head_seq < 0 ||
-	    sha256_digest_decode(out->join_manifest_digest, digest))
+	    sha256_digest_decode(out->join_manifest_digest, digest) ||
+	    !tree_leaving_snapshot_valid(out))
 		return -EINVAL;
 	return 0;
 }
@@ -616,6 +638,9 @@ int tree_leaving_write(const struct tree_leaving *l)
 	json_kv_int(&e, "join_generation", l->join_generation);
 	json_kv_string(&e, "join_manifest_digest", l->join_manifest_digest);
 	json_kv_int(&e, "join_head_seq", l->join_head_seq);
+	json_kv_int(&e, "join_seq", l->join_seq);
+	json_kv_string(&e, "join_history_root", l->join_history_root);
+	json_kv_string(&e, "join_snapshot_digest", l->join_snapshot_digest);
 	json_obj_close(&e);
 	if (e.err)
 		return e.err;

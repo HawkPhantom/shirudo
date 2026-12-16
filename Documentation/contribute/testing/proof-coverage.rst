@@ -720,6 +720,7 @@ Package tree
      - Every state a recorded leave can stop in, with the tree's
        directory there or gone, a leftover of the rename or none and
        the state of the tree joined written or not, readable or not; a
+       record that names the snapshot of its join or none; a
        cache of two artifacts in either order, each loaded as the tree
        loaded it, loaded with another payload, not loaded, not loaded
        and still archived as the tree loaded it, an unload directive, a
@@ -743,7 +744,8 @@ Package tree
        again when it is this boot's last tree record; marks the tree as
        left only once the leave is measured, renames the directory away
        only once it is marked, writes the state of the tree joined, at
-       the segment the record names and a cursor of 0, only once that
+       the segment the record names, a cursor of 0 and the join through
+       the snapshot the record names, not begun, or none, only once that
        directory is gone, and removes the record of the leave last,
        with that state there; does nothing after a call that failed and
        returns the failure; a run that finds the state of the tree
@@ -827,17 +829,20 @@ Package tree
      - Any record ``json_parse()`` hands over and every leave of a tree
        for another one with a generation and a cursor that are not
        negative, a root of 64 hex digits and the generation, head and
-       manifest digest of the first segment of the tree joined, tree
-       IDs up to 8 bytes; the
+       manifest digest of the segment the join starts at, with the
+       snapshot of that join or none, tree IDs up to 8 bytes; the
        emitter, the directory or the write failing. ``util/json.c`` is a
        stub that passes keys and values, and ``bpm_package_name_ok()``
        one that takes plain words
      - Takes exactly a whole record of schema 1 that names two different
        trees, with a generation and a cursor that are not negative, a
        root of 64 hex digits and, of the tree joined, a generation and
-       a head that are not negative and a ``sha256:`` digest of 64 hex
-       digits; writes schema 1, the leave's trees, generation, cursor
-       and root and those three once, which read back as the leave's
+       a head that are not negative, a ``sha256:`` digest of 64 hex
+       digits and the snapshot of its join, a seq above 0 and at most
+       that head with a root of 64 hex digits and a ``sha256:`` digest,
+       or a seq of 0 with neither; writes schema 1, the leave's trees,
+       generation, cursor and root and those six once, which read back
+       as the leave's
    * - ``bpm-tree-state-replay``
      - ``tree_event_replay()``
      - Tree eventlogs of 0 to 3 lines of any records; the read or the
@@ -1874,7 +1879,7 @@ Package tree
        of one from before a leave are left out, as they only refuse
        more. A join through a snapshot is left out, with the syncs of a
        node after one, whose outcomes record starts at the snapshot's
-       seq
+       seq, and with the state a leave writes for such a join
      - CBMC, all run in CI: ``bpm-tree-follows`` for
        ``tree_publication_follows()``; ``bpm-tree-sync-model`` and its
        two-operation variants and ``bpm-tree-sync-walk`` check

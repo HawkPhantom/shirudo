@@ -734,11 +734,13 @@ for name, doc in docs.items():
         json.dumps(doc, separators=(",", ":")).encode())
 PY
 	# legacy-g<k>: the tree as a publisher that wrote no snapshot left
-	# it, each segment naming the one before, for a join by a walk.
-	# miscount-g5: generation 5 saying of its snapshot that it holds
-	# one operation more than it does.
+	# it, each segment naming the one before, for a join by a walk, and
+	# generation 5 naming generation 4 as its parent, for a node whose
+	# state names that one. miscount-g5: generation 5 saying of its
+	# snapshot that it holds one operation more than it does.
 	for name in fork-pred fork-prefix head-gap fork-base \
-		legacy-g4 legacy-g6 legacy-g8 legacy-g9 miscount-g5; do
+		legacy-g4 legacy-g5 legacy-g6 legacy-g8 legacy-g9 \
+		miscount-g5; do
 		case $name in
 		miscount-g5)
 			python3 - "$repo" "$work" <<'PY'
@@ -782,8 +784,11 @@ blob = [layer for layer in layers if layer["mediaType"] == DOC][0]
 doc = json.loads((repo / "blobs" / blob["digest"]).read_bytes())
 del doc["base"]["snapshot"]
 # g2 starts at seq 0 and names no snapshot as it is.
-before = {4: "g2", 6: "legacy-g4", 8: "legacy-g6", 9: "legacy-g8"}[k]
+before = {4: "g2", 5: "legacy-g4", 6: "legacy-g4", 8: "legacy-g6",
+          9: "legacy-g8"}[k]
 doc["base"]["segment_manifest_digest"] = digest(manifest(before))
+if k == 5:
+    doc["parent_manifest_digest"] = digest(manifest("legacy-g4"))
 (work / ("legacy-g%d.json" % k)).write_bytes(
     json.dumps(doc, separators=(",", ":")).encode())
 PY

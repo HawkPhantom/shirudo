@@ -8,7 +8,8 @@
 # artifact_fetch_or_verify with the cursor where it was and nothing
 # loaded, the operation after it never reached. A signed config that
 # names another tree takes the node off the stuck one, measured at the
-# cursor it stopped at, and the node applies the other tree to its head.
+# cursor it stopped at, and the node applies the other tree to its head,
+# through the snapshot its newest segment names.
 # After t7121, on the tree it left the node on.
 
 cd "$(dirname "$0")/../.."
@@ -129,15 +130,13 @@ test_expect_success 'a config that names another tree takes the node off the stu
 	[ "$(tree_state_field tree_id)" = shirudo-test-segments ] &&
 	[ "$(tree_state_field last_seq)" = 6 ] &&
 	[ "$(report_field last_seq <"$WORK/moved.json")" = 6 ] &&
-	[ "$(report_field applied <"$WORK/moved.json")" = 4 ] &&
+	[ "$(report_field applied <"$WORK/moved.json")" = 2 ] &&
 	[ "$(tree_state_field endpoint)" = "oci://127.0.0.1:$PORT/shirudo/segments" ] &&
 	[ -n "$(tree_state_field reference)" ] &&
 	[ ! -e /var/lib/shirudo/bpm/tree-leaving.json ] &&
 	events_from "$before" >"$WORK/events" &&
 	cat >"$WORK/expected" <<-EOF &&
 	tree_leave shirudo-test-empty 0
-	tree_op 1
-	tree_op 3
 	tree_op 4
 	tree_op 6
 	EOF

@@ -2819,10 +2819,17 @@ static int tree_rejoin_check(const struct tree_publication *pub)
 	return ret;
 }
 
+/* A node that has applied nothing of pub's tree joins at pub's snapshot. */
+static bool tree_names_snapshot(const struct tree_publication *pub)
+{
+	return pub->base_seq && pub->snapshot_manifest_digest[0];
+}
+
 /*
  * A node without a state joins through the snapshot the publication
  * names, and one whose state records a join it did not finish goes on
- * with that snapshot, whatever the tree has published since.
+ * with that snapshot, whatever the tree has published since. A leave
+ * records such a join as the state of the tree it joins.
  */
 static bool tree_join_due(const struct tree_sync *sync,
 			  const struct tree_publication *pub)
@@ -2831,7 +2838,7 @@ static bool tree_join_due(const struct tree_sync *sync,
 
 	if (sync->have_state)
 		return tree_state_joining(st);
-	return pub->base_seq && pub->snapshot_manifest_digest[0];
+	return tree_names_snapshot(pub);
 }
 
 /*
@@ -4364,7 +4371,12 @@ static int tree_bpm_dir_open(void)
 	return bpm;
 }
 
-/* The state of a node on the tree l joins, before its first operation. */
+/*
+ * The state of a node on the tree l joins, before its first operation:
+ * the one a sync of that tree leaves when it stops there, which for a
+ * join through a snapshot names the snapshot, so that the next sync goes
+ * on with it as with any join that stopped.
+ */
 static int tree_leave_join(const struct tree_leaving *l)
 {
 	struct tree_state st;
@@ -4372,16 +4384,24 @@ static int tree_leave_join(const struct tree_leaving *l)
 	tree_state_start(&st, l->to);
 	st.generation = l->join_generation;
 	st.head_seq = l->join_head_seq;
+	st.segment_base_seq = l->join_seq;
 	bpm_copy_string(st.manifest_digest, sizeof(st.manifest_digest),
 			l->join_manifest_digest);
+	st.join_seq = l->join_seq;
+	bpm_copy_string(st.join_history_root, sizeof(st.join_history_root),
+			l->join_history_root);
+	bpm_copy_string(st.join_manifest_digest,
+			sizeof(st.join_manifest_digest),
+			l->join_snapshot_digest);
 	return tree_state_write(&st);
 }
 
 /*
  * The rename takes the whole of the tree's state away at once, and the
- * state written after it names the tree the node joins, at the first
- * segment the leave checked: a sync finds the node on one tree or the
- * other, never on none, and a reboot starts from a zero tree root.
+ * state written after it names the tree the node joins, at the segment
+ * the leave checked its join to start at: a sync finds the node on one
+ * tree or the other, never on none, and a reboot starts from a zero tree
+ * root.
  */
 static int tree_leave_commit(const struct tree_leaving *l)
 {
@@ -4546,20 +4566,71 @@ static int tree_leave_point(const struct tree_state *state,
 }
 
 /*
+ * Where a join of a tree starts: the segment the node's state names
+ * first and, for a join through a snapshot, the history root at that
+ * segment's base and the digest of the snapshot's manifest.
+ */
+struct tree_join_point {
+	struct tree_segment segment;
+	char history_root[65];
+	char snapshot_digest[SHA256_DIGEST_STR_SIZE];
+};
+
+/*
+ * What a node that has applied nothing of a tree fetches before it joins
+ * at pub: the snapshot pub names, or without one every sealed segment
+ * back to seq 1. *at is where that join starts, the segment of pub with
+ * its snapshot or the tree's first segment.
+ */
+static int tree_join_check(struct tree_source *src,
+			   const struct tree_publication *pub,
+			   const char *manifest_digest,
+			   struct tree_join_point *at)
+{
+	struct tree_publication snap = {};
+	struct tree_walk walk = {};
+	int ret;
+
+	*at = (struct tree_join_point){};
+	if (tree_names_snapshot(pub)) {
+		ret = bpm_tree_fetch_snapshot(&src->c, src->repository, pub,
+					      &snap);
+		tree_publication_free(&snap);
+		if (ret) {
+			bpm_err("bpm tree sync: the snapshot %s of tree %s at seq %lld cannot be fetched or is not the one its segment names",
+				pub->snapshot_manifest_digest, pub->tree_id,
+				pub->base_seq);
+			return ret;
+		}
+		bpm_copy_string(at->history_root, sizeof(at->history_root),
+				pub->history_root);
+		bpm_copy_string(at->snapshot_digest,
+				sizeof(at->snapshot_digest),
+				pub->snapshot_manifest_digest);
+		ret = tree_walk_add(&walk, pub, manifest_digest);
+	} else {
+		ret = tree_walk_back(src, pub, manifest_digest, 0, &walk);
+	}
+	if (!ret)
+		at->segment = walk.segments[walk.n - 1];
+	tree_walk_free(&walk);
+	return ret;
+}
+
+/*
  * The node can join the tree it is told to follow, checked before it
  * leaves anything: a leave that could not be followed by a join would
- * end with the node's upatches gone and none in their place. *first is
- * the segment that tree starts with, which the walk back ends at.
+ * end with the node's upatches gone and none in their place. *at is
+ * where that join starts, as tree_join_check() gives it.
  */
 static int tree_leave_check(const struct bpm_tree_config *cfg,
 			    const struct tree_state *state,
-			    struct tree_segment *first)
+			    struct tree_join_point *at)
 {
 	struct tree_publication pub = {};
 	char digest[BPM_MAX_DIGEST];
 	struct tree_source src = {};
 	struct tree_left *left = NULL;
-	struct tree_walk walk = {};
 	int ret;
 
 	ret = tree_source_open(cfg->endpoint, &src);
@@ -4580,11 +4651,8 @@ static int tree_leave_check(const struct bpm_tree_config *cfg,
 	if (!ret)
 		ret = tree_left_allows(left, &pub);
 	if (!ret)
-		ret = tree_walk_back(&src, &pub, digest, 0, &walk);
-	if (!ret)
-		*first = walk.segments[walk.n - 1];
+		ret = tree_join_check(&src, &pub, digest, at);
 	xfree(left, sizeof(*left));
-	tree_walk_free(&walk);
 	tree_publication_free(&pub);
 	tree_source_clear(&src);
 	return ret;
@@ -4627,10 +4695,10 @@ static int tree_leave(const struct bpm_tree_config *cfg,
 		      struct tree_leave_due *due)
 {
 	struct tree_leaving l = {};
-	struct tree_segment first;
+	struct tree_join_point at;
 	int ret;
 
-	ret = tree_leave_check(cfg, state, &first);
+	ret = tree_leave_check(cfg, state, &at);
 	if (ret) {
 		bpm_err("bpm tree sync: the node follows tree %s and cannot join tree %s; it stays",
 			state->tree_id, cfg->tree_id);
@@ -4650,9 +4718,16 @@ static int tree_leave(const struct bpm_tree_config *cfg,
 		return ret;
 	}
 	bpm_copy_string(l.to, sizeof(l.to), cfg->tree_id);
-	l.join_generation = first.generation;
-	l.join_head_seq = first.head_seq;
-	sha256_digest_encode(first.manifest_digest, l.join_manifest_digest);
+	l.join_generation = at.segment.generation;
+	l.join_head_seq = at.segment.head_seq;
+	sha256_digest_encode(at.segment.manifest_digest,
+			     l.join_manifest_digest);
+	/* 0 after a walk, which ends at the segment that starts the tree. */
+	l.join_seq = at.segment.base_seq;
+	bpm_copy_string(l.join_history_root, sizeof(l.join_history_root),
+			at.history_root);
+	bpm_copy_string(l.join_snapshot_digest, sizeof(l.join_snapshot_digest),
+			at.snapshot_digest);
 	if (dry_run) {
 		pr_info("bpm tree sync: would leave tree %s at seq %lld for tree %s",
 			l.tree_id, (__s64)l.last_seq, l.to);

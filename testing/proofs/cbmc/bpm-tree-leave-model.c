@@ -24,8 +24,9 @@
  * leave once, and not again when the leave is this boot's last tree
  * record; it marks the tree as left only once the leave is measured,
  * renames the tree's directory away only once it is marked, writes the
- * state of the tree joined, at the segment the record names and with
- * nothing applied, only once the left tree's directory is gone, and
+ * state of the tree joined, at the segment the record names, with
+ * nothing applied and with the join through a snapshot the record names
+ * or none, only once the left tree's directory is gone, and
  * removes the record of the leave last, with that state there; it does
  * nothing after a call that failed, and returns that failure. A run that
  * finds the state of the tree joined takes nothing away and removes the
@@ -57,6 +58,8 @@
 #define ITEMS	2
 #define JOIN_GENERATION	7
 #define JOIN_HEAD	3
+/* The seq of the snapshot a leave joins through, or 0 for none. */
+#define JOIN_SEQ	2
 
 static __u32 fail_at, fail_call;
 static bool failed;
@@ -67,6 +70,7 @@ static bool failed;
  * again, the record, the cache and the register.
  */
 static bool dir_present, left_present, intent_present, joined;
+static bool by_snapshot;
 static bool state_unreadable;
 static bool loaded[ITEMS], other_payload[ITEMS], directive[ITEMS];
 static bool garbage[ITEMS], changed[ITEMS], archived[ITEMS];
@@ -661,6 +665,20 @@ int tree_state_write(const struct tree_state *s)
 			 s->projection_root[63] == '0' &&
 			 !s->projection_root[64],
 			 "at the segment the record names, with nothing applied");
+	if (by_snapshot)
+		__CPROVER_assert(s->segment_base_seq == JOIN_SEQ &&
+				 s->join_seq == JOIN_SEQ && !s->join_cursor &&
+				 s->join_history_root[0] == 'h' &&
+				 !s->join_history_root[1] &&
+				 s->join_manifest_digest[0] == 's' &&
+				 !s->join_manifest_digest[1],
+				 "as a join through the snapshot the record names, not begun");
+	else
+		__CPROVER_assert(!s->segment_base_seq && !s->join_seq &&
+				 !s->join_cursor &&
+				 !s->join_history_root[0] &&
+				 !s->join_manifest_digest[0],
+				 "or as a join from the first segment");
 	if (fail_here())
 		return -EIO;
 	joined = true;
@@ -782,9 +800,16 @@ void harness(void)
 				  .join_head_seq = JOIN_HEAD };
 	bool order, due, no_state, no_state_again;
 	bool place, tree_served, served[ITEMS];
+	bool snapshot;
 	__u32 first_failure;
 	int ret, k;
 
+	by_snapshot = snapshot;
+	if (by_snapshot) {
+		l.join_seq = JOIN_SEQ;
+		l.join_history_root[0] = 'h';
+		l.join_snapshot_digest[0] = 's';
+	}
 	any_leave();
 	state_unreadable = no_state;
 	swapped = order;

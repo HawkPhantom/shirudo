@@ -4,13 +4,16 @@
 #
 # t7124 -- a node that joins a tree again takes no publication from before
 # it left. The node leaves the segment tree at generation 6 and comes
-# back to it, and the registry stops its first sync in the first segment
+# back to it as its segments name no snapshot, so by a walk from its
+# first segment, and the registry stops its first sync in that segment
 # by no longer serving an artifact: the state then names that sealed
 # segment, of a lower generation than the one the node left at. The
 # registry then serves generation 5 at the reference, which is newer
 # than the state and older than the leave. The sync refuses it under
 # tree_rejoin and changes nothing, and the node applies the tree to its
-# head once the registry serves generation 6 again.
+# head once the registry serves generation 6 again. A node that joins
+# through a snapshot has a state of the generation its leave checked
+# from the start, which refuses an older one as any state does.
 # After t7122, on the tree it left the node on.
 
 cd "$(dirname "$0")/../.."
@@ -28,8 +31,9 @@ TREE="$SERVED/shirudo/segments"
 SERVER_PID=
 
 for fixture in "$SOURCE/port" "$SOURCE/shirudo/empty/manifests/g3" \
-	"$SOURCE/shirudo/segments/manifests/g5" \
 	"$SOURCE/shirudo/segments/manifests/g6" \
+	"$SOURCE/shirudo/segments/manifests/legacy-g5" \
+	"$SOURCE/shirudo/segments/manifests/legacy-g6" \
 	"$SHIRUDO_TEST_KEY_FIXTURES/config-tree-empty.img" \
 	"$SHIRUDO_TEST_KEY_FIXTURES/config-tree-segments-named.img" \
 	./helper/test-oci-registry.py
@@ -89,7 +93,7 @@ sync_err()
 
 cp -R "$SOURCE" "$SERVED"
 cp "$OTHER/manifests/g3" "$OTHER/manifests/empty"
-cp "$TREE/manifests/g6" "$TREE/manifests/segments"
+cp "$TREE/manifests/legacy-g6" "$TREE/manifests/segments"
 # The delete of seq 6 takes the unload directive the delete of seq 3 does.
 DELETE=$(artifact_manifest 6) && [ -s "$TREE/manifests/$DELETE" ] ||
 	test_skip_all "cannot find the artifact of the tree's deletes"
@@ -128,7 +132,7 @@ test_expect_success 'a sync that joins it again stops in the first segment' '
 
 test_expect_success 'a publication from before the leave is refused and changes nothing' '
 	mv "$WORK/delete" "$TREE/manifests/$DELETE" &&
-	cp "$TREE/manifests/g5" "$TREE/manifests/segments" &&
+	cp "$TREE/manifests/legacy-g5" "$TREE/manifests/segments" &&
 	cp "$TREE_STATE_FILE" "$WORK/state" &&
 	before=$(wc -l <"$EVENTLOG") &&
 	! sync_err old &&
@@ -140,7 +144,7 @@ test_expect_success 'a publication from before the leave is refused and changes 
 '
 
 test_expect_success 'the node applies the tree to its head at the generation it left at' '
-	cp "$TREE/manifests/g6" "$TREE/manifests/segments" &&
+	cp "$TREE/manifests/legacy-g6" "$TREE/manifests/segments" &&
 	before=$(wc -l <"$EVENTLOG") &&
 	tree_sync "$WORK/head.json" &&
 	[ "$(tree_state_field last_seq)" = 6 ] &&

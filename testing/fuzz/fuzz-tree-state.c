@@ -65,7 +65,11 @@ static void eventlog_matches_a_state_read(const struct tree_state *state,
 		abort();
 }
 
-/* A record of a leave names two trees and where the first was left. */
+/*
+ * A record of a leave names two trees, where the first was left and the
+ * snapshot the join of the second goes through, whole and within the
+ * segment that names it, or none.
+ */
 static void leaving_names_two_trees(const __u8 *data, size_t size)
 {
 	struct tree_leaving l;
@@ -76,6 +80,15 @@ static void leaving_names_two_trees(const __u8 *data, size_t size)
 	if (!bpm_package_name_ok(l.tree_id) || !bpm_package_name_ok(l.to) ||
 	    !strcmp(l.tree_id, l.to) || l.generation < 0 || l.last_seq < 0 ||
 	    hex_decode(l.projection_root, root, sizeof(root)))
+		abort();
+	if (!l.join_seq) {
+		if (l.join_history_root[0] || l.join_snapshot_digest[0])
+			abort();
+		return;
+	}
+	if (l.join_seq < 0 || l.join_seq > l.join_head_seq ||
+	    hex_decode(l.join_history_root, root, sizeof(root)) ||
+	    sha256_digest_decode(l.join_snapshot_digest, root))
 		abort();
 }
 

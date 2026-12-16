@@ -1136,13 +1136,19 @@ signed config image.
        verifies, and a delete takes the upatch out again
    * - ``t7121-bpm-tree-leave-segments``
      - In ``functional/bpm-migrate/``, after ``t7120``. A node told to
-       follow a tree of three segments leaves its tree, and a sync
-       killed after the leave has it on the new tree at the first
-       segment's generation, manifest and head, with nothing applied,
-       no record of a leave in progress and one ``tree_leave`` event;
-       the next sync fetches that segment again and applies the six
-       operations of the three segments in order, with ``status``
-       ``ok``
+       follow a tree of three segments that name no snapshot leaves its
+       tree, and a sync killed after the leave has it on the new tree at
+       the first segment's generation, manifest and head, with nothing
+       applied, no record of a leave in progress and one ``tree_leave``
+       event; the next sync fetches that segment again and applies the
+       six operations of the three segments in order, with ``status``
+       ``ok``. Back on the tree it came from, the node leaves for the
+       same tree with its snapshots: the killed sync has it at the
+       newest segment's generation, manifest and head, with the join
+       through the snapshot that segment names recorded and not begun;
+       the next sync fetches the snapshot once and no sealed segment,
+       and applies the operations of the snapshot and of the segment
+       that select the node, with ``status`` ``ok``
    * - ``t7122-bpm-tree-stuck``
      - In ``functional/bpm-migrate/``, after ``t7121``. A node joins a
        tree whose first operation names an artifact the registry no
@@ -1151,11 +1157,12 @@ signed config image.
        and no record added. A signed config that names another tree
        takes the node off the stuck one, with a ``tree_leave`` event at
        the cursor it stopped at, and the node applies the other tree to
-       its head, with ``status`` ``ok`` and a ``state.json`` that names
-       the repository it synced that tree from
+       its head through its snapshot, with ``status`` ``ok`` and a
+       ``state.json`` that names the repository it synced that tree from
    * - ``t7124-bpm-tree-rejoin``
      - In ``functional/bpm-migrate/``, after ``t7122``. A node leaves a
-       tree at generation 6 and joins it again. Its first sync stops in
+       tree at generation 6 and joins it again, as its segments name no
+       snapshot. Its first sync stops in
        the first segment on an artifact the registry no longer serves,
        with a state that names that sealed segment. The registry then
        serves generation 5 at the reference: the sync fails under

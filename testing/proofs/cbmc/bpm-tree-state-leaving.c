@@ -6,9 +6,12 @@
  * exactly a whole record of schema 1 that names two different trees, a
  * generation and a cursor that are not negative, a root of 64 hex
  * digits and, of the tree joined, a generation and a head that are not
- * negative and a manifest digest, and what tree_leaving_write() writes of
- * a leave reads back as that leave. util/json.c is a stub that hands keys and values over;
- * json-roundtrip and json-field prove its bytes.
+ * negative, a manifest digest and the snapshot of its join, which is a
+ * seq above 0 and at most that head with a history root of 64 hex digits
+ * and a manifest digest, or a seq of 0 with neither, and what
+ * tree_leaving_write() writes of a leave reads back as that leave.
+ * util/json.c is a stub that hands keys and values over; json-roundtrip
+ * and json-field prove its bytes.
  */
 
 /* util/string.c behind a file that includes its header. */
@@ -37,6 +40,9 @@ enum {
 	JOIN_GENERATION,
 	JOIN_MANIFEST,
 	JOIN_HEAD,
+	JOIN_SEQ,
+	JOIN_HISTORY,
+	JOIN_SNAPSHOT,
 	MEMBERS,
 };
 
@@ -69,6 +75,9 @@ struct found {
 	__s64	join_generation;
 	char	join_manifest[SHA256_DIGEST_STR_SIZE];
 	__s64	join_head;
+	__s64	join_seq;
+	char	join_history[ROOT_LEN + 1];
+	char	join_snapshot[SHA256_DIGEST_STR_SIZE];
 };
 
 static struct found found;
@@ -178,8 +187,13 @@ int json_parse(const char *data, size_t len, struct json_field *f, size_t n)
 			 number_field(&f[JOIN_GENERATION], "join_generation") &&
 			 string_field(&f[JOIN_MANIFEST], "join_manifest_digest",
 				      SHA256_DIGEST_STR_SIZE) &&
-			 number_field(&f[JOIN_HEAD], "join_head_seq"),
-			 "the record's nine fields, each with its room");
+			 number_field(&f[JOIN_HEAD], "join_head_seq") &&
+			 number_field(&f[JOIN_SEQ], "join_seq") &&
+			 string_field(&f[JOIN_HISTORY], "join_history_root",
+				      ROOT_LEN + 1) &&
+			 string_field(&f[JOIN_SNAPSHOT], "join_snapshot_digest",
+				      SHA256_DIGEST_STR_SIZE),
+			 "the record's twelve fields, each with its room");
 	if (reading_back)
 		return members_read(f, n);
 	if (found.seen[SCHEMA])
@@ -201,6 +215,14 @@ int json_parse(const char *data, size_t len, struct json_field *f, size_t n)
 		       sizeof(found.join_manifest));
 	if (found.seen[JOIN_HEAD])
 		*(__s64 *)f[JOIN_HEAD].dst = found.join_head;
+	if (found.seen[JOIN_SEQ])
+		*(__s64 *)f[JOIN_SEQ].dst = found.join_seq;
+	if (found.seen[JOIN_HISTORY])
+		memcpy(f[JOIN_HISTORY].dst, found.join_history,
+		       sizeof(found.join_history));
+	if (found.seen[JOIN_SNAPSHOT])
+		memcpy(f[JOIN_SNAPSHOT].dst, found.join_snapshot,
+		       sizeof(found.join_snapshot));
 	for (int i = 0; i < MEMBERS; i++)
 		f[i].seen = found.seen[i];
 	return found.ret;
@@ -241,6 +263,19 @@ static bool same_text(const char *a, const char *b)
 	return same;
 }
 
+/*
+ * The snapshot of a join, whole and at a seq of the segment that names
+ * it, or seq 0 and nothing of one.
+ */
+static bool snapshot_text(__s64 seq, __s64 head, const char *history,
+			  const char *snapshot)
+{
+	if (!seq)
+		return !history[0] && !snapshot[0];
+	return seq > 0 && seq <= head && root_text(history) &&
+	       digest_text(snapshot);
+}
+
 static void parsed(void)
 {
 	struct tree_leaving out;
@@ -260,6 +295,8 @@ static void parsed(void)
 	found.to[ID_MAX] = '\0';
 	found.root[ROOT_LEN] = '\0';
 	found.join_manifest[DIGEST_LEN] = '\0';
+	found.join_history[ROOT_LEN] = '\0';
+	found.join_snapshot[DIGEST_LEN] = '\0';
 	__CPROVER_assume(found.ret <= 0 && i <= ID_MAX && r <= ROOT_LEN &&
 			 d <= DIGEST_LEN);
 	ret = tree_leaving_parse(&body, len, &out);
@@ -273,7 +310,9 @@ static void parsed(void)
 		bpm_package_name_ok(found.to) &&
 		!same_text(found.tree_id, found.to) && root_text(found.root) &&
 		found.join_generation >= 0 && found.join_head >= 0 &&
-		digest_text(found.join_manifest);
+		digest_text(found.join_manifest) &&
+		snapshot_text(found.join_seq, found.join_head,
+			      found.join_history, found.join_snapshot);
 	__CPROVER_assert(!ret == whole,
 			 "exactly a whole record of schema 1 is taken");
 	if (ret) {
@@ -288,7 +327,10 @@ static void parsed(void)
 			 out.projection_root[r] == found.root[r] &&
 			 out.join_generation == found.join_generation &&
 			 out.join_head_seq == found.join_head &&
-			 out.join_manifest_digest[d] == found.join_manifest[d],
+			 out.join_manifest_digest[d] == found.join_manifest[d] &&
+			 out.join_seq == found.join_seq &&
+			 out.join_history_root[r] == found.join_history[r] &&
+			 out.join_snapshot_digest[d] == found.join_snapshot[d],
 			 "the record as read");
 }
 
@@ -297,9 +339,10 @@ static void parsed(void)
  * tree ID, generation, cursor and root the state's parser checked, and
  * from the tree ID that the subscription or the tree service names, which
  * is another tree's or there is no leave, with the generation, head and
- * manifest digest of that tree's first segment as the walk back of
- * tree_leave_check() kept them. The tree IDs have up to ID_MAX bytes
- * here; each NUL is a constant, where CBMC stops.
+ * manifest digest of the segment the join of that tree starts at and the
+ * snapshot that segment names, or none, as tree_join_check() gave them.
+ * The tree IDs have up to ID_MAX bytes here; each NUL is a constant,
+ * where CBMC stops.
  */
 static void written(void)
 {
@@ -315,6 +358,8 @@ static void written(void)
 	l.to[ID_MAX] = '\0';
 	l.projection_root[ROOT_LEN] = '\0';
 	l.join_manifest_digest[DIGEST_LEN] = '\0';
+	l.join_history_root[ROOT_LEN] = '\0';
+	l.join_snapshot_digest[DIGEST_LEN] = '\0';
 	__CPROVER_assume(emit_error <= 0 && mkdir_error <= 0 &&
 			 write_error <= 0 && i <= ID_MAX && r <= ROOT_LEN &&
 			 d <= DIGEST_LEN);
@@ -325,6 +370,9 @@ static void written(void)
 			 root_text(l.projection_root) &&
 			 l.join_generation >= 0 && l.join_head_seq >= 0 &&
 			 digest_text(l.join_manifest_digest) &&
+			 snapshot_text(l.join_seq, l.join_head_seq,
+				       l.join_history_root,
+				       l.join_snapshot_digest) &&
 			 i <= strnlen(l.tree_id, ID_MAX) &&
 			 i <= strnlen(l.to, ID_MAX));
 	ret = tree_leaving_write(&l);
@@ -353,8 +401,18 @@ static void written(void)
 			 l.join_manifest_digest &&
 			 !strcmp(members[JOIN_HEAD].key, "join_head_seq") &&
 			 members[JOIN_HEAD].number &&
-			 members[JOIN_HEAD].value == l.join_head_seq,
-			 "schema 1, the leave's trees, generation, cursor and root, and the first segment of the tree joined");
+			 members[JOIN_HEAD].value == l.join_head_seq &&
+			 !strcmp(members[JOIN_SEQ].key, "join_seq") &&
+			 members[JOIN_SEQ].number &&
+			 members[JOIN_SEQ].value == l.join_seq &&
+			 !strcmp(members[JOIN_HISTORY].key,
+				 "join_history_root") &&
+			 members[JOIN_HISTORY].text == l.join_history_root &&
+			 !strcmp(members[JOIN_SNAPSHOT].key,
+				 "join_snapshot_digest") &&
+			 members[JOIN_SNAPSHOT].text ==
+			 l.join_snapshot_digest,
+			 "schema 1, the leave's trees, generation, cursor and root, and the segment and the snapshot the join starts at");
 	if (emit_error || mkdir_error) {
 		int error = emit_error ? emit_error : mkdir_error;
 
@@ -373,8 +431,20 @@ static void written(void)
 			 read_back.join_generation == l.join_generation &&
 			 read_back.join_head_seq == l.join_head_seq &&
 			 read_back.join_manifest_digest[d] ==
-			 l.join_manifest_digest[d],
+			 l.join_manifest_digest[d] &&
+			 read_back.join_seq == l.join_seq,
 			 "what is written reads back as the leave");
+	/* Past the NUL of an empty string, l holds anything. */
+	if (l.join_seq)
+		__CPROVER_assert(read_back.join_history_root[r] ==
+				 l.join_history_root[r] &&
+				 read_back.join_snapshot_digest[d] ==
+				 l.join_snapshot_digest[d],
+				 "with the snapshot of its join");
+	else
+		__CPROVER_assert(!read_back.join_history_root[0] &&
+				 !read_back.join_snapshot_digest[0],
+				 "or with none");
 }
 
 void harness(void)

@@ -208,8 +208,11 @@ the label as foreign. In the initrd, ``init`` binds
      - A leave of the upatch tree in progress: the tree being left, the
        generation, cursor and projection root it is left at, the
        tree it is left for, and the generation, manifest digest and
-       head of that tree's first segment, which the state of the tree
-       joined starts from. Removed when the leave is over.
+       head of the segment the join of that tree starts at, its first
+       or the one whose snapshot the node joins through, with that
+       snapshot's ``seq``, history root and manifest digest. The state
+       of the tree joined starts from them. Removed when the leave is
+       over.
    * - ``bpm/tree-left.json``
      - ``bpm tree sync``
      - ``0600``

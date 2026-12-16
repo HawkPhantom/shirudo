@@ -201,9 +201,14 @@ static void pending_is_an_operation_in_flight(void)
 	"{\"schema\":" schema ",\"tree_id\":\"" from "\",\"generation\":" \
 	generation ",\"last_seq\":" seq ",\"projection_root\":\"" root \
 	"\",\"to\":\"" to "\"," join "}"
-#define JOIN(generation, manifest, head) \
+#define JOIN_AT(generation, manifest, head, seq, root, snapshot) \
 	"\"join_generation\":" generation ",\"join_manifest_digest\":\"" \
-	manifest "\",\"join_head_seq\":" head
+	manifest "\",\"join_head_seq\":" head ",\"join_seq\":" seq \
+	",\"join_history_root\":\"" root "\",\"join_snapshot_digest\":\"" \
+	snapshot "\""
+/* A join that starts at the tree's first segment, through no snapshot. */
+#define JOIN(generation, manifest, head) \
+	JOIN_AT(generation, manifest, head, "0", "", "")
 #define LEAVING_MANIFEST "sha256:" LEAVING_ROOT
 #define LEAVING(schema, from, generation, seq, root, to) \
 	LEAVING_JOIN(schema, from, generation, seq, root, to, \
@@ -229,6 +234,9 @@ static void leaving_is_a_leave_in_progress(void)
 	EXPECT_EQ(l.join_generation, 7);
 	EXPECT_STREQ(l.join_manifest_digest, LEAVING_MANIFEST);
 	EXPECT_EQ(l.join_head_seq, 3);
+	EXPECT_EQ(l.join_seq, 0);
+	EXPECT_STREQ(l.join_history_root, "");
+	EXPECT_STREQ(l.join_snapshot_digest, "");
 	/* A tree left before it applied anything is left at 0. */
 	EXPECT_EQ(leaving(LEAVING("1", "a", "0", "0", LEAVING_ROOT, "b"), &l),
 		  0);
@@ -308,6 +316,66 @@ static void leaving_reads_back_as_written(void)
 	EXPECT_EQ(back.join_generation, 7);
 	EXPECT_STREQ(back.join_manifest_digest, LEAVING_MANIFEST);
 	EXPECT_EQ(back.join_head_seq, 3);
+	EXPECT_EQ(back.join_seq, 0);
+	EXPECT_STREQ(back.join_history_root, "");
+	EXPECT_STREQ(back.join_snapshot_digest, "");
+	drop_tree();
+}
+
+#define LEAVING_AT(head, seq, root, snapshot) \
+	LEAVING_JOIN("1", "a", "5", "12", LEAVING_ROOT, "b", \
+		     JOIN_AT("7", LEAVING_MANIFEST, head, seq, root, snapshot))
+
+/*
+ * A leave for a tree the node joins through a snapshot names the
+ * snapshot, whole and within the segment that names it, and one that
+ * joins by a walk names none.
+ */
+static void leaving_names_the_snapshot_of_its_join(void)
+{
+	struct tree_leaving l, back;
+
+	ASSERT_EQ(leaving(LEAVING_AT("9", "4", LEAVING_ROOT, LEAVING_MANIFEST),
+			  &l), 0);
+	EXPECT_EQ(l.join_head_seq, 9);
+	EXPECT_EQ(l.join_seq, 4);
+	EXPECT_STREQ(l.join_history_root, LEAVING_ROOT);
+	EXPECT_STREQ(l.join_snapshot_digest, LEAVING_MANIFEST);
+	/* A segment that holds no operation of its own yet. */
+	EXPECT_EQ(leaving(LEAVING_AT("4", "4", LEAVING_ROOT, LEAVING_MANIFEST),
+			  &back), 0);
+	EXPECT_EQ(leaving(LEAVING_AT("3", "4", LEAVING_ROOT, LEAVING_MANIFEST),
+			  &back), -EINVAL);
+	EXPECT_EQ(leaving(LEAVING_AT("9", "-4", LEAVING_ROOT, LEAVING_MANIFEST),
+			  &back), -EINVAL);
+	EXPECT_EQ(leaving(LEAVING_AT("9", "4", "0011", LEAVING_MANIFEST),
+			  &back), -EINVAL);
+	EXPECT_EQ(leaving(LEAVING_AT("9", "4", LEAVING_ROOT, LEAVING_ROOT),
+			  &back), -EINVAL);
+	EXPECT_EQ(leaving(LEAVING_AT("9", "4", LEAVING_ROOT, ""), &back),
+		  -EINVAL);
+	EXPECT_EQ(leaving(LEAVING_AT("9", "4", "", LEAVING_MANIFEST), &back),
+		  -EINVAL);
+	/* Without a snapshot, nothing of one. */
+	EXPECT_EQ(leaving(LEAVING_AT("9", "0", LEAVING_ROOT, ""), &back),
+		  -EINVAL);
+	EXPECT_EQ(leaving(LEAVING_AT("9", "0", "", LEAVING_MANIFEST), &back),
+		  -EINVAL);
+	/* The record of a leave always says which of the two it is. */
+	EXPECT_EQ(leaving(LEAVING_JOIN("1", "a", "5", "12", LEAVING_ROOT, "b",
+				       "\"join_generation\":7,"
+				       "\"join_manifest_digest\":\""
+				       LEAVING_MANIFEST "\","
+				       "\"join_head_seq\":9"), &back),
+		  -EINVAL);
+
+	use_tree();
+	ASSERT_EQ(tree_leaving_write(&l), 0);
+	ASSERT_EQ(tree_leaving_read(&back), 0);
+	EXPECT_EQ(back.join_head_seq, 9);
+	EXPECT_EQ(back.join_seq, 4);
+	EXPECT_STREQ(back.join_history_root, LEAVING_ROOT);
+	EXPECT_STREQ(back.join_snapshot_digest, LEAVING_MANIFEST);
 	drop_tree();
 }
 
@@ -972,6 +1040,7 @@ static const struct unit_case cases[] = {
 	UNIT_CASE(leaving_is_a_leave_in_progress),
 	UNIT_CASE(leaving_is_emitted_with_its_trees_and_its_cursor),
 	UNIT_CASE(leaving_reads_back_as_written),
+	UNIT_CASE(leaving_names_the_snapshot_of_its_join),
 	UNIT_CASE(left_tree_refuses_an_older_rejoin),
 	UNIT_CASE(left_trees_drop_the_oldest),
 	UNIT_CASE(left_record_names_each_tree_once),

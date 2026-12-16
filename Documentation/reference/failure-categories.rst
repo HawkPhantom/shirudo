@@ -766,8 +766,9 @@ upatch command exited with status <status>``:
        publication cannot be fetched or does not verify, is of another
        tree than the one named (``EINVAL``), does not list the node's
        tree in ``accepts`` when a tree service named it (``EPERM``), is
-       older than the node left that tree at (``ERANGE``), cannot be
-       walked back to its first operation. A
+       older than the node left that tree at (``ERANGE``), names a
+       snapshot that cannot be fetched or is not the one named, or
+       cannot without one be walked back to its first operation. A
        line before it names both trees. The node stays on its tree and
        nothing is unloaded.
    * - ``leave_pending``

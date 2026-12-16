@@ -324,10 +324,14 @@ int tree_pending_write(const struct tree_operation *op);
  * A leave in progress, the record of BPM_TREE_LEAVING_PATH: the tree the
  * node is leaving, with the generation, cursor and projection root it
  * left it at, and the tree it leaves it for, with the generation, the
- * manifest and the head of that tree's first segment as the leave
- * checked it, which the node records as its state once the left tree's
- * is gone. tree_leaving_read() gives -ENOENT for a node that is leaving
- * no tree.
+ * manifest and the head of the segment its join of that tree starts at
+ * as the leave checked it, which the node records as its state once the
+ * left tree's is gone. That segment is the tree's first, with a
+ * join_seq of 0 and the two members after it empty, or the one whose
+ * snapshot the node joins through: join_seq is then the seq of the
+ * snapshot, past 0, with the history root there and the digest of the
+ * snapshot's manifest. tree_leaving_read() gives -ENOENT for a node that
+ * is leaving no tree.
  */
 struct tree_leaving {
 	char tree_id[TREE_STRING_MAX];
@@ -338,6 +342,9 @@ struct tree_leaving {
 	__s64 join_generation;
 	char join_manifest_digest[SHA256_DIGEST_STR_SIZE];
 	__s64 join_head_seq;
+	__s64 join_seq;
+	char join_history_root[65];
+	char join_snapshot_digest[SHA256_DIGEST_STR_SIZE];
 };
 
 int tree_leaving_parse(const char *body, size_t len,
