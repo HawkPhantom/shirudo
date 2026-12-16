@@ -22,7 +22,11 @@
 # delete of a build it replaced on some nodes beside one that holds the
 # new build. A node of any site follows a run that deletes what the tree
 # holds of a name and takes it again, as the deletes start from the
-# newest add.
+# newest add. Deciding on classes of nodes, it takes once a canary one
+# source took back beside a source that never ran it, and an add again
+# after a delete beside the add alone, and refuses an add for both sites
+# beside an add for each; past 4,096 classes it compares operations and
+# refuses the add again.
 # Needs clang, shirudo-build, python3 and an OpenSSL >= 3.5 (ML-DSA).
 
 cd "$(dirname "$0")/../.."
@@ -575,15 +579,19 @@ test_expect_success 'a source that replaced a build has a union with one that ho
 		cmp - "$WORK/copies"
 '
 
-# Package the sources of the package $1 for the nodes of site $2 alone, as
-# $1-$2. Built in the same directory, its upatch has the same payload.
-narrow() {
+# Package the sources of the package $1 again as $1-$2, for the nodes the
+# lines $3 of a labels table select. Built in the same directory, its
+# upatch has the same payload.
+relabel() {
+	cp "$WORK/$1/Beefile" "$WORK/$1.beefile" &&
 	mv "$WORK/$1-1.0.0.bee" "$WORK/$1.bee" &&
-	printf "$SITE[\"%s\"]\n" "$2" >>"$WORK/$1/Beefile" &&
+	printf '\n[upatches.tree.selector.labels]\n%s\n' "$3" \
+		>>"$WORK/$1/Beefile" &&
 	( cd "$WORK" && "$S" bpm build "$1" --version 1.0.0 \
 		--keys-dir "$WORK/keys" ) >&2 &&
 	mv "$WORK/$1-1.0.0.bee" "$WORK/$1-$2-1.0.0.bee" &&
-	mv "$WORK/$1.bee" "$WORK/$1-1.0.0.bee"
+	mv "$WORK/$1.bee" "$WORK/$1-1.0.0.bee" &&
+	mv "$WORK/$1.beefile" "$WORK/$1/Beefile"
 }
 
 # The payload a node of site $2 holds of the one upatch in the document of
@@ -620,7 +628,7 @@ follow() {
 # delete of v that the merge makes reaches site a as well, where the node
 # holds v-two until the delete of that one.
 test_expect_success 'a node of any site follows a merge that takes a name again' '
-	package t7015v "" v one && narrow v a &&
+	package t7015v "" v one && relabel v a "site = [\"a\"]" &&
 	package t7015v "$(printf "$SITE[\"a\"]\n")
 " v-two two &&
 	package t7015v "$(printf "$SITE[\"a\"]\n")
@@ -642,6 +650,91 @@ test_expect_success 'a node of any site follows a merge that takes a name again'
 		cmp "$WORK/source" "$WORK/merged" || return 1
 	done &&
 	[ "$(follow o a)" != "$(follow o b)" ]
+'
+
+# f and g hold w on every node but those of site a, and g ran w-two there
+# as a canary and took it back: no node loads w from one and not the other.
+test_expect_success 'a canary one source took back is taken once, from the lower tree ID' '
+	package t7015w "" w one && relabel w a "site = [\"a\"]" &&
+	package t7015w "$(printf "$SITE[\"a\"]\n")
+" w-two two &&
+	F="oci://$REGISTRY/ns/f" && G="oci://$REGISTRY/ns/g" &&
+	H="oci://$REGISTRY/ns/h" &&
+	append w "$F" f && append w-a "$F" f --op delete &&
+	append w "$G" g && append w-a "$G" g --op delete &&
+	append w-two "$G" g && append w-two "$G" g --op delete &&
+	create "$H" --tree-id h --merge-from "$G#g" --merge-from "$F#f" \
+		--keys-dir "$WORK/keys" &&
+	merge "$H" --tree-id h &&
+	show "$F" f && show "$G" g && show "$H" h &&
+	copies h >"$WORK/copies" &&
+	printf "%s\n" "1 add t7015w f:1" "2 delete t7015w f:2" |
+		cmp - "$WORK/copies" &&
+	for site in a b c; do
+		follow f "$site" >"$WORK/source" &&
+		follow g "$site" | cmp - "$WORK/source" &&
+		follow h "$site" | cmp - "$WORK/source" || return 1
+	done
+'
+
+# l takes w again on the nodes of site a, which m never left.
+test_expect_success 'an add again after a delete is taken as the add alone' '
+	L="oci://$REGISTRY/ns/l" && M="oci://$REGISTRY/ns/m" &&
+	Y="oci://$REGISTRY/ns/y" &&
+	append w "$L" l && append w-a "$L" l --op delete &&
+	append w "$L" l && append w "$M" m &&
+	create "$Y" --tree-id y --merge-from "$M#m" --merge-from "$L#l" \
+		--keys-dir "$WORK/keys" &&
+	merge "$Y" --tree-id y &&
+	show "$L" l && show "$M" m && show "$Y" y &&
+	copies y >"$WORK/copies" &&
+	printf "%s\n" "1 add t7015w l:1" "2 delete t7015w l:2" \
+		"3 add t7015w l:3" | cmp - "$WORK/copies" &&
+	for site in a b c; do
+		follow m "$site" >"$WORK/source" &&
+		follow l "$site" | cmp - "$WORK/source" &&
+		follow y "$site" | cmp - "$WORK/source" || return 1
+	done
+'
+
+# t adds u for the nodes of both sites in one operation, u in one for each
+# site: no part of u loads u on the nodes t loads it on.
+test_expect_success 'an add for both sites beside an add for each site is refused' '
+	package t7015u "" u &&
+	relabel u ab "site = [\"a\", \"b\"]" &&
+	relabel u a "site = [\"a\"]" && relabel u b "site = [\"b\"]" &&
+	T="oci://$REGISTRY/ns/t" && U="oci://$REGISTRY/ns/u" &&
+	X="oci://$REGISTRY/ns/x" &&
+	append u-ab "$T" t && append u-a "$U" u && append u-b "$U" u &&
+	create "$X" --tree-id x --merge-from "$U#u" --merge-from "$T#t" \
+		--keys-dir "$WORK/keys" &&
+	merge_refused 1 "tree t at seq 1 and tree u at seq 1 both hold t7015u for a node both select" \
+		"$X" --tree-id x
+'
+
+# v holds w on every node and again on those of site a, which l holds
+# alike. Twelve labels more make 2 * 2^12 classes of nodes, past the 4,096
+# the union decides on: it then compares operations, and those of l and v
+# differ.
+test_expect_success 'past 4,096 classes of nodes the union compares the operations' '
+	keys="site = [\"a\"]" && i=0 &&
+	while [ "$i" -lt 12 ]; do
+		keys="$keys
+k$i = [\"1\"]" && i=$((i + 1)) || return 1
+	done &&
+	relabel w k "$keys" &&
+	L="oci://$REGISTRY/ns/l" && V="oci://$REGISTRY/ns/v" &&
+	W="oci://$REGISTRY/ns/w" &&
+	append w "$V" v && append w-a "$V" v &&
+	create "$W" --tree-id w --merge-from "$V#v" --merge-from "$L#l" \
+		--keys-dir "$WORK/keys" &&
+	merge "$W" --tree-id w &&
+	show "$W" w && copies w >"$WORK/copies" &&
+	printf "%s\n" "1 add t7015w l:1" "2 delete t7015w l:2" \
+		"3 add t7015w l:3" | cmp - "$WORK/copies" &&
+	append w-k "$V" v &&
+	merge_refused 1 "tree l at seq 1 and tree v at seq 1 both hold t7015w for a node both select" \
+		"$W" --tree-id w
 '
 
 test_done

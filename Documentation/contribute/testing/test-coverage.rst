@@ -1002,7 +1002,13 @@ signed config image.
        one; deletes and
        takes again what it holds of a name that changed, the newest
        add first, so that a node of any site follows the run and ends
-       with what a node of the source holds; refuses a tree
+       with what a node of the source holds; takes once, from the lower
+       tree ID, a canary one source took back beside a source that never
+       ran it, and an add again after a delete beside the add alone, a
+       node of each site and of neither holding what the sources give
+       it; refuses an add for both sites beside an add for each, and
+       past 4,096 classes of nodes refuses the add again, as it compares
+       operations; refuses a tree
        that merges none, a source replaced by a shorter tree and one
        whose history was rewritten, each with nothing written
    * - ``t7101-bpm-tree``
