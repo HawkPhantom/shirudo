@@ -12,7 +12,6 @@ target_guard
 command -v python3 >/dev/null 2>&1 || test_skip_all "no python3"
 "$SHIRUDO_BIN" image update "$SHIRUDO_TEST_KEY_FIXTURES/config-otel" \
 	>/dev/null 2>&1 || test_skip_all "cannot activate the config-otel image"
-export SHIRUDO_TEST_OTEL_PORT=5444
 W=$(mktemp -d) || exit 1
 TIMER_WAS_ACTIVE=0
 systemctl is-active --quiet shirudo-keepalive.timer 2>/dev/null &&
@@ -31,24 +30,8 @@ trap cleanup EXIT
 systemctl stop shirudo-keepalive.timer >/dev/null 2>&1 || true
 systemctl stop shirudo-keepalive.service >/dev/null 2>&1 || true
 
-# status --otel against a sink, which keeps the request in $W/$1.json.
-send_keepalive() {
-	rm -f "$W/port"
-	python3 helper/otel-mock.py success "$W/port" "$W/$1.json" \
-		"$W/$1.meta" &
-	echo "$!" >"$W/sink.pid"
-	i=0
-	while test ! -s "$W/port" && test "$i" -lt 100; do
-		sleep .05
-		i=$((i + 1))
-	done
-	"$SHIRUDO_BIN" status --otel >"$W/$1.stdout" || return 1
-	wait "$(cat "$W/sink.pid")" || return 1
-	rm -f "$W/sink.pid"
-}
-
 test_expect_success 'status --otel sends one record with a string body and its quote' '
-	send_keepalive one &&
+	keepalive_to_sink "$W" one &&
 	test ! -s "$W/one.stdout" &&
 	python3 - "$W/one.json" "$W/one.meta" <<"PY"
 import base64, json, re, sys

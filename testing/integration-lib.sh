@@ -104,6 +104,25 @@ tree_configure() {
 		"$SHIRUDO_TEST_KEY_FIXTURES/config-tree-$1"
 }
 
+# status --otel against a sink at the port the OTLP config images name,
+# which keeps the one request in $1/$2.json and how it came in
+# $1/$2.meta. The sink's pid is in $1/sink.pid while it runs, for the
+# caller's cleanup, and what status printed in $1/$2.stdout.
+keepalive_to_sink() {
+	rm -f "$1/port"
+	SHIRUDO_TEST_OTEL_PORT=5444 python3 helper/otel-mock.py success \
+		"$1/port" "$1/$2.json" "$1/$2.meta" &
+	echo "$!" >"$1/sink.pid"
+	i=0
+	while test ! -s "$1/port" && test "$i" -lt 100; do
+		sleep .05
+		i=$((i + 1))
+	done
+	"$SHIRUDO_BIN" status --otel >"$1/$2.stdout" || return 1
+	wait "$(cat "$1/sink.pid")" || return 1
+	rm -f "$1/sink.pid"
+}
+
 # Config fixtures are immutable; later tests activate their own signed image.
 tree_cleanup_config() { :; }
 

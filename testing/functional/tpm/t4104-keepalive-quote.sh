@@ -15,7 +15,6 @@ QUOTE_CHECK=helper/shirudo-quote-check
 [ -x "$QUOTE_CHECK" ] || test_skip_all "shirudo-quote-check is not built"
 "$SHIRUDO_BIN" image update "$SHIRUDO_TEST_KEY_FIXTURES/config-otel" \
 	>/dev/null 2>&1 || test_skip_all "cannot activate the config-otel image"
-export SHIRUDO_TEST_OTEL_PORT=5444
 NONCE=0102030405060708090a0b0c0d0e0f10
 W=$(mktemp -d) || exit 1
 TIMER_WAS_ACTIVE=0
@@ -79,18 +78,7 @@ PY
 
 # status --otel against a sink, which keeps the request in $W/$1.json.
 send_keepalive() {
-	rm -f "$W/port"
-	python3 helper/otel-mock.py success "$W/port" "$W/$1.json" \
-		"$W/$1.meta" &
-	echo "$!" >"$W/sink.pid"
-	i=0
-	while test ! -s "$W/port" && test "$i" -lt 100; do
-		sleep .05
-		i=$((i + 1))
-	done
-	"$SHIRUDO_BIN" status --otel >/dev/null || return 1
-	wait "$(cat "$W/sink.pid")" || return 1
-	rm -f "$W/sink.pid" &&
+	keepalive_to_sink "$W" "$1" &&
 	python3 "$W/row.py" "$W/$1.json" "$W/$1.body" "$W/$1.row"
 }
 

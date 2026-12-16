@@ -89,8 +89,10 @@ without root, `$SHIRUDO_BIN` or an attached LSM. The guest's
 `integration-lib.sh` gives `require_loaded <fixture>` (loads a signed
 fixture unless its pins exist), `report_field <key>` (a field of a JSON
 document on stdin, `a.b` for one in an object), `runtime_binary`,
-`fifo_release <fifo>`, and the `tree_*` helpers that `t7101` to `t7103`
-share.
+`fifo_release <fifo>`, `keepalive_to_sink <dir> <name>` (runs
+`status --otel` against `otel-mock.py` at the port the OTLP config
+images name and keeps the request in `<dir>/<name>.json`), and the
+`tree_*` helpers that `t7101` to `t7103` share.
 
 - Each family boots its own VM, so a test finds loaded only what its
   family loaded. Call `require_loaded` rather than counting on an
