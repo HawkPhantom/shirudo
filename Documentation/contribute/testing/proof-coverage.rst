@@ -606,10 +606,12 @@ Package tree
        swapped, or two payloads in the publisher's own form, refused
    * - ``bpm-tree-reserve``
      - ``tree_operations_reserve()``, the allocator a stub that may fail
-     - Every count and capacity up to ``TREE_MAX_OPS``
+     - Every count and capacity under every limit from 1 to
+       ``TREE_MAX_LIVE_OPS``, the ``TREE_MAX_OPS`` of a publication
+       among them
      - Room kept as it is; a full array grown to 16 operations or twice
-       its size, never past ``TREE_MAX_OPS``, with one more slot free;
-       ``-E2BIG`` at ``TREE_MAX_OPS`` and ``-ENOMEM`` without memory,
+       its size, never past the limit, with one more slot free;
+       ``-E2BIG`` at the limit and ``-ENOMEM`` without memory,
        nothing changed then
    * - ``bpm-tree-follows``
      - ``tree_publication_follows()``, ``tree_publication_expected()``,
@@ -2225,7 +2227,10 @@ replay and the walk of a boot read it, has the ``eventlog`` fuzz target
 alone.
 The ``.upatch`` reader, the TPM structures and the package, index and
 tree readers are covered part by part, as the table shows; what joins
-those parts has no proof. So it is with the package state:
+those parts has no proof. Of a tree's snapshot, ``bpm-tree-reserve``
+covers the limit on its operations; what ``tree_snapshot_verify()``
+checks of them has the ``bpm_tree`` unit cases and the ``tree`` fuzz
+target. So it is with the package state:
 ``bpm_state_parse()`` hands ``on_state_entry()`` to ``json_parse()``,
 and neither that nor reading back what ``bpm_state_emit()`` writes has a
 proof, as a string of any contents moves all that follows it in the

@@ -9,6 +9,12 @@
  * when the first did. A segment the check passes names its predecessor
  * when it starts past 0, and never precedes itself. tree_publication_verify()
  * passes only what the check passes and names the operation that failed.
+ *
+ * And tree_snapshot_parse() on the same bytes as a snapshot of a tree,
+ * which emitted again must read back with the same tree, seq, history
+ * root, operations and digests. tree_snapshot_verify() passes only
+ * operations in rising order up to the snapshot's seq, and names the one
+ * that failed.
  */
 
 #include <stdlib.h>
@@ -81,11 +87,60 @@ static void verify_names_its_failure(const struct tree_publication *pub)
 		abort();
 }
 
+static void snapshot_reads_back(const struct tree_publication *snap)
+{
+	struct tree_publication again;
+	size_t len;
+	char *out;
+
+	if (tree_snapshot_emit(snap, &out, &len))
+		return;
+	if (tree_snapshot_parse(out, len, &again) ||
+	    again.n_operations != snap->n_operations ||
+	    strcmp(again.tree_id, snap->tree_id) ||
+	    again.base_seq != snap->base_seq ||
+	    again.head_seq != snap->base_seq ||
+	    strcmp(again.history_root, snap->history_root))
+		abort();
+	for (int i = 0; i < snap->n_operations; i++) {
+		if (again.operations[i].seq != snap->operations[i].seq ||
+		    strcmp(again.operations[i].operation_digest,
+			   snap->operations[i].operation_digest))
+			abort();
+	}
+	tree_publication_free(&again);
+	xfree(out, len);
+}
+
+static void snapshot(const __u8 *data, size_t size)
+{
+	struct tree_publication snap;
+	__s64 before = 0;
+	int bad_op, ret;
+
+	if (tree_snapshot_parse((const char *)data, size, &snap))
+		return;
+	if (snap.base_seq <= 0 || snap.head_seq != snap.base_seq)
+		abort();
+	ret = tree_snapshot_verify(&snap, &bad_op);
+	if (bad_op < -1 || bad_op >= snap.n_operations || (!ret && bad_op != -1))
+		abort();
+	for (int i = 0; !ret && i < snap.n_operations; i++) {
+		if (snap.operations[i].seq <= before ||
+		    snap.operations[i].seq > snap.base_seq)
+			abort();
+		before = snap.operations[i].seq;
+	}
+	snapshot_reads_back(&snap);
+	tree_publication_free(&snap);
+}
+
 int LLVMFuzzerTestOneInput(const __u8 *data, size_t size)
 {
 	struct tree_publication pub;
 	struct tree_emit_extra extra = { emit_fixes, &pub };
 
+	snapshot(data, size);
 	if (tree_parse((const char *)data, size, &pub))
 		return 0;
 	if (!tree_publication_check(&pub) &&

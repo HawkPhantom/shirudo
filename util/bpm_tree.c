@@ -89,18 +89,19 @@ void tree_publication_free(struct tree_publication *pub)
 	*pub = (struct tree_publication){};
 }
 
-static int tree_operations_reserve(struct tree_publication *pub)
+/* Room for one more operation, of max at most. */
+static int tree_operations_reserve(struct tree_publication *pub, int max)
 {
 	struct tree_operation *operations;
 	int old_capacity = pub->operations_capacity;
 	int new_capacity = old_capacity ? old_capacity * 2 : 16;
 
-	if (pub->n_operations >= TREE_MAX_OPS)
+	if (pub->n_operations >= max)
 		return -E2BIG;
 	if (pub->n_operations < old_capacity)
 		return 0;
-	if (new_capacity > TREE_MAX_OPS)
-		new_capacity = TREE_MAX_OPS;
+	if (new_capacity > max)
+		new_capacity = max;
 	operations = xreallocarray(pub->operations, (size_t)old_capacity,
 				   (size_t)new_capacity, sizeof(*operations));
 	if (!operations)
@@ -110,14 +111,14 @@ static int tree_operations_reserve(struct tree_publication *pub)
 	return 0;
 }
 
-int tree_publication_append(struct tree_publication *pub,
-			    const struct tree_operation *op)
+static int tree_operations_append(struct tree_publication *pub,
+				  const struct tree_operation *op, int max)
 {
 	int ret;
 
 	if (!pub || !op)
 		return -EINVAL;
-	ret = tree_operations_reserve(pub);
+	ret = tree_operations_reserve(pub, max);
 	if (ret)
 		return ret;
 	pub->operations[pub->n_operations] = *op;
@@ -132,9 +133,22 @@ int tree_publication_append(struct tree_publication *pub,
 	return 0;
 }
 
-/* The operation the parse fills before tree_parse() keeps it. */
+int tree_publication_append(struct tree_publication *pub,
+			    const struct tree_operation *op)
+{
+	return tree_operations_append(pub, op, TREE_MAX_OPS);
+}
+
+int tree_snapshot_append(struct tree_publication *snap,
+			 const struct tree_operation *op)
+{
+	return tree_operations_append(snap, op, TREE_MAX_LIVE_OPS);
+}
+
+/* The operation the parse fills before tree_read() keeps it. */
 struct tree_reader {
 	struct tree_publication	*pub;
+	int			max_operations;
 	struct tree_operation	op;
 	struct json_field	*lists;		/* the selector's three lists */
 	char			value[TREE_STRING_MAX];
@@ -215,7 +229,7 @@ static int tree_take_operation(void *ctx)
 	for (size_t i = 0; i < ARRAY_SIZE(counts); i++)
 		if (r->lists[i].seen && !counts[i])
 			return -EINVAL;
-	ret = tree_operations_reserve(r->pub);
+	ret = tree_operations_reserve(r->pub, r->max_operations);
 	if (ret)
 		return ret;
 	/* The publication takes over the operation's pairs. */
@@ -224,21 +238,30 @@ static int tree_take_operation(void *ctx)
 	return 0;
 }
 
-int tree_parse(const char *body, size_t len,
-	       struct tree_publication *out)
+/*
+ * Reads a publication, or a snapshot as the publication that holds it,
+ * with the keys either needs and schema 1: 0, -EINVAL, -E2BIG or -ENOMEM.
+ * What it read of a document it refuses stays in out for the caller to
+ * free.
+ */
+static int tree_read(const char *body, size_t len,
+		     struct tree_publication *out, bool snapshot)
 {
 	struct tree_reader *r;
 	struct tree_operation *o;
 	__s64 schema = 0;
 	int ret;
 
-	if (!body || !out || len > JSON_MAX_BYTES)
+	if (!out)
 		return -EINVAL;
 	*out = (struct tree_publication){};
+	if (!body || len > JSON_MAX_BYTES)
+		return -EINVAL;
 	r = xcalloc(1, sizeof(*r));
 	if (!r)
 		return -ENOMEM;
 	r->pub = out;
+	r->max_operations = snapshot ? TREE_MAX_LIVE_OPS : TREE_MAX_OPS;
 	o = &r->op;
 	{
 		struct tree_list release = {
@@ -344,31 +367,75 @@ int tree_parse(const char *body, size_t len,
 			{ "accepts", JSON_T_ARRAY, &accepts_sink, 0, 0, value,
 			  ARRAY_SIZE(value) },
 		};
+		struct json_field snapshot_root[] = {
+			{ "schema", JSON_T_INT, &schema, 0, 0, NULL, 0 },
+			{ "tree_id", JSON_T_STRING, out->tree_id,
+			  sizeof(out->tree_id), 0, NULL, 0 },
+			{ "seq", JSON_T_INT, &out->base_seq, 0, 0, NULL, 0 },
+			{ "history_root", JSON_T_STRING, out->history_root,
+			  sizeof(out->history_root), 0, NULL, 0 },
+			{ "operations", JSON_T_ARRAY, &operations, 0, 0,
+			  operation, ARRAY_SIZE(operation) },
+		};
 
 		r->lists = selector;
-		ret = json_parse(body, len, root, ARRAY_SIZE(root));
-		if (!ret && (!root[0].seen || !root[2].seen || !root[4].seen ||
-			     !base[0].seen || !root[5].seen || !root[6].seen ||
-			     !head[0].seen))
-			ret = -EINVAL;
+		if (snapshot) {
+			ret = json_parse(body, len, snapshot_root,
+					 ARRAY_SIZE(snapshot_root));
+			for (size_t i = 0; i < ARRAY_SIZE(snapshot_root); i++)
+				if (!ret && !snapshot_root[i].seen)
+					ret = -EINVAL;
+		} else {
+			ret = json_parse(body, len, root, ARRAY_SIZE(root));
+			if (!ret && (!root[0].seen || !root[2].seen ||
+				     !root[4].seen || !base[0].seen ||
+				     !root[5].seen || !root[6].seen ||
+				     !head[0].seen))
+				ret = -EINVAL;
+		}
 	}
 	if (ret && ret != -E2BIG && ret != -ENOMEM)
 		ret = -EINVAL;
-	if (!ret && (schema != 1 || !out->tree_id[0] ||
-		     out->generation < 0 || out->generation == INT64_MAX ||
+	if (!ret && (schema != 1 || !out->tree_id[0]))
+		ret = -EINVAL;
+	out->schema = (int)schema;
+	tree_selector_free(&r->op.selector);
+	xfree(r, sizeof(*r));
+	return ret;
+}
+
+int tree_parse(const char *body, size_t len,
+	       struct tree_publication *out)
+{
+	int ret;
+
+	ret = tree_read(body, len, out, false);
+	if (!ret && (out->generation < 0 || out->generation == INT64_MAX ||
 		     out->base_seq < 0 || out->head_seq < out->base_seq ||
 		     out->head_seq == INT64_MAX))
 		ret = -EINVAL;
-	out->schema = (int)schema;
 	/* Every operation's seq is positive, so seq - 1 cannot overflow. */
 	for (int i = 0; !ret && i < out->n_operations; i++) {
 		if (i && out->operations[i].seq - 1 != out->operations[i - 1].seq)
 			ret = -EINVAL;
 	}
-	tree_selector_free(&r->op.selector);
-	xfree(r, sizeof(*r));
 	if (ret)
 		tree_publication_free(out);
+	return ret;
+}
+
+int tree_snapshot_parse(const char *body, size_t len,
+			struct tree_publication *out)
+{
+	int ret;
+
+	ret = tree_read(body, len, out, true);
+	if (!ret && (out->base_seq <= 0 || out->base_seq == INT64_MAX))
+		ret = -EINVAL;
+	if (ret)
+		tree_publication_free(out);
+	if (!ret)
+		out->head_seq = out->base_seq;
 	return ret;
 }
 
@@ -677,6 +744,46 @@ int tree_emit_publication(const struct tree_publication *pub,
 	return 0;
 }
 
+int tree_snapshot_emit(const struct tree_publication *snap,
+		       char **out, size_t *out_len)
+{
+	struct json_emit e;
+	size_t cap = 4096;
+	char *body;
+	int ret = 0;
+
+	for (int i = 0; i < snap->n_operations; i++)
+		cap += tree_operation_bound(&snap->operations[i]);
+	body = xmalloc(cap);
+	if (!body)
+		return -ENOMEM;
+	e = (struct json_emit){
+		.buf = body, .cap = cap, .max = JSON_MAX_BYTES + 1,
+	};
+	json_obj_open(&e);
+	json_kv_int(&e, "schema", 1);
+	json_kv_string(&e, "tree_id", snap->tree_id);
+	json_kv_int(&e, "seq", snap->base_seq);
+	json_kv_string(&e, "history_root", snap->history_root);
+	json_arr_open(&e, "operations");
+	for (int i = 0; !ret && i < snap->n_operations; i++)
+		ret = tree_emit_operation(&e, snap, i, NULL);
+	json_arr_close(&e);
+	json_obj_close(&e);
+	if (!ret)
+		ret = e.err;
+	/* tree_snapshot_parse() takes JSON_MAX_BYTES at most. */
+	if (!ret && e.len > JSON_MAX_BYTES)
+		ret = -E2BIG;
+	if (ret) {
+		xfree(e.buf, e.cap);
+		return ret;
+	}
+	*out = e.buf;
+	*out_len = e.len;
+	return 0;
+}
+
 int tree_operation_validate(const struct tree_operation *op)
 {
 	char expected[72];
@@ -802,6 +909,34 @@ int tree_publication_verify(const struct tree_publication *pub, int *bad_op)
 				*bad_op = i;
 			return ret;
 		}
+	}
+	return 0;
+}
+
+int tree_snapshot_verify(const struct tree_publication *snap, int *bad_op)
+{
+	__u8 root[32];
+	__s64 before = 0;
+	int ret;
+
+	if (bad_op)
+		*bad_op = -1;
+	if (!bpm_package_name_ok(snap->tree_id) || snap->base_seq <= 0 ||
+	    snap->n_operations < 0 || snap->n_operations > TREE_MAX_LIVE_OPS ||
+	    hex_decode(snap->history_root, root, sizeof(root)))
+		return -EINVAL;
+	for (int i = 0; i < snap->n_operations; i++) {
+		const struct tree_operation *op = &snap->operations[i];
+
+		ret = tree_operation_validate(op);
+		if (!ret && (op->seq <= before || op->seq > snap->base_seq))
+			ret = -EINVAL;
+		if (ret) {
+			if (bad_op)
+				*bad_op = i;
+			return ret;
+		}
+		before = op->seq;
 	}
 	return 0;
 }

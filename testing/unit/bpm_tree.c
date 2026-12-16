@@ -305,6 +305,158 @@ static void segment_refuses_malformed_keys(void)
 		EXPECT_NE(tree_parse(docs[i], strlen(docs[i]), &pub), 0);
 }
 
+/* An add at seq in a snapshot of tree t at 9. */
+static void snapshot_add(struct tree_publication *snap, __s64 seq)
+{
+	struct tree_operation *op = operation();
+
+	op->seq = seq;
+	ASSERT_EQ(tree_operation_digest(op, op->operation_digest), 0);
+	ASSERT_EQ(tree_snapshot_append(snap, op), 0);
+	tree_selector_free(&op->selector);
+	xfree(op, sizeof(*op));
+}
+
+static void snapshot_start(struct tree_publication *snap)
+{
+	*snap = (struct tree_publication){ .schema = 1, .base_seq = 9,
+					   .head_seq = 9 };
+	set(snap->tree_id, sizeof(snap->tree_id), "t");
+	set(snap->history_root, sizeof(snap->history_root), ROOT);
+}
+
+static void snapshot_reads_back(void)
+{
+	struct tree_publication snap, back = {};
+	char *doc = NULL;
+	size_t len = 0;
+
+	snapshot_start(&snap);
+	snapshot_add(&snap, 2);
+	snapshot_add(&snap, 9);
+	ASSERT_EQ(tree_snapshot_emit(&snap, &doc, &len), 0);
+	EXPECT_TRUE(str_has_prefix(doc, "{\"schema\":1,\"tree_id\":\"t\","
+				   "\"seq\":9,\"history_root\":\"" ROOT "\","
+				   "\"operations\":[{\"seq\":2,"));
+	ASSERT_EQ(tree_snapshot_parse(doc, len, &back), 0);
+	EXPECT_STREQ(back.tree_id, "t");
+	EXPECT_EQ(back.base_seq, 9);
+	EXPECT_EQ(back.head_seq, 9);
+	EXPECT_STREQ(back.history_root, ROOT);
+	ASSERT_EQ(back.n_operations, 2);
+	EXPECT_EQ(back.operations[1].seq, 9);
+	EXPECT_STREQ(back.operations[0].operation_digest,
+		     snap.operations[0].operation_digest);
+	EXPECT_EQ(tree_snapshot_verify(&back, NULL), 0);
+	/* A snapshot is no publication, and a publication no snapshot. */
+	EXPECT_EQ(tree_parse(doc, len, &back), -EINVAL);
+	xfree(doc, len);
+	ASSERT_EQ(tree_emit_publication(&snap, NULL, &doc, &len), 0);
+	EXPECT_EQ(tree_snapshot_parse(doc, len, &back), -EINVAL);
+	xfree(doc, len);
+	tree_publication_free(&snap);
+}
+
+/* A tree may have more operations in effect than a publication holds. */
+static void snapshot_holds_more_than_a_publication(void)
+{
+	struct tree_publication snap, back = {};
+	struct tree_operation *op = operation();
+	char *doc = NULL;
+	size_t len = 0;
+
+	snapshot_start(&snap);
+	snap.base_seq = TREE_MAX_OPS + 1;
+	/* Parsing wants a digest, and checks none. */
+	ASSERT_EQ(tree_operation_digest(op, op->operation_digest), 0);
+	for (__s64 seq = 1; seq <= TREE_MAX_OPS; seq++) {
+		op->seq = seq;
+		ASSERT_EQ(tree_snapshot_append(&snap, op), 0);
+	}
+	op->seq = TREE_MAX_OPS + 1;
+	EXPECT_EQ(tree_publication_append(&snap, op), -E2BIG);
+	ASSERT_EQ(tree_snapshot_append(&snap, op), 0);
+	ASSERT_EQ(tree_snapshot_emit(&snap, &doc, &len), 0);
+	ASSERT_EQ(tree_snapshot_parse(doc, len, &back), 0);
+	EXPECT_EQ(back.n_operations, TREE_MAX_OPS + 1);
+	xfree(doc, len);
+	tree_publication_free(&back);
+	tree_publication_free(&snap);
+	tree_selector_free(&op->selector);
+	xfree(op, sizeof(*op));
+}
+
+static void snapshot_needs_its_keys(void)
+{
+	static const char *const docs[] = {
+		"{\"schema\":1,\"tree_id\":\"t\",\"seq\":9,"
+		"\"history_root\":\"" ROOT "\"}",
+		"{\"schema\":1,\"tree_id\":\"t\",\"seq\":9,\"operations\":[]}",
+		"{\"schema\":1,\"tree_id\":\"t\","
+		"\"history_root\":\"" ROOT "\",\"operations\":[]}",
+		"{\"schema\":1,\"seq\":9,"
+		"\"history_root\":\"" ROOT "\",\"operations\":[]}",
+		"{\"schema\":2,\"tree_id\":\"t\",\"seq\":9,"
+		"\"history_root\":\"" ROOT "\",\"operations\":[]}",
+		"{\"schema\":1,\"tree_id\":\"t\",\"seq\":0,"
+		"\"history_root\":\"" ROOT "\",\"operations\":[]}",
+		"{\"schema\":1,\"tree_id\":\"t\",\"seq\":9,"
+		"\"history_root\":\"" ROOT "0\",\"operations\":[]}",
+	};
+	static const char whole[] =
+		"{\"schema\":1,\"tree_id\":\"t\",\"seq\":9,"
+		"\"history_root\":\"" ROOT "\",\"operations\":[]}";
+	struct tree_publication snap;
+
+	for (size_t i = 0; i < ARRAY_SIZE(docs); i++)
+		EXPECT_EQ(tree_snapshot_parse(docs[i], strlen(docs[i]), &snap),
+			  -EINVAL);
+	ASSERT_EQ(tree_snapshot_parse(whole, strlen(whole), &snap), 0);
+	EXPECT_EQ(tree_snapshot_verify(&snap, NULL), 0);
+	tree_publication_free(&snap);
+}
+
+/* What a node checks of a snapshot before it loads anything from it. */
+static void snapshot_verifies_as_a_join_does(void)
+{
+	struct tree_publication snap;
+	int bad = 7;
+
+	snapshot_start(&snap);
+	snapshot_add(&snap, 2);
+	snapshot_add(&snap, 5);
+	snapshot_add(&snap, 9);
+	EXPECT_EQ(tree_snapshot_verify(&snap, &bad), 0);
+	EXPECT_EQ(bad, -1);
+	/* Past the snapshot's own seq. */
+	snap.base_seq = 8;
+	EXPECT_EQ(tree_snapshot_verify(&snap, &bad), -EINVAL);
+	EXPECT_EQ(bad, 2);
+	snap.base_seq = 9;
+	/* Twice, which is also out of order. */
+	snap.operations[1].seq = 2;
+	ASSERT_EQ(tree_operation_digest(&snap.operations[1],
+					snap.operations[1].operation_digest), 0);
+	EXPECT_EQ(tree_snapshot_verify(&snap, &bad), -EINVAL);
+	EXPECT_EQ(bad, 1);
+	/* A digest that is not the operation's. */
+	snap.operations[1].seq = 5;
+	EXPECT_EQ(tree_snapshot_verify(&snap, &bad), -EKEYREJECTED);
+	EXPECT_EQ(bad, 1);
+	/* A delete that takes an add back from some of its nodes stays. */
+	set(snap.operations[1].op, sizeof(snap.operations[1].op), "delete");
+	ASSERT_EQ(tree_operation_digest(&snap.operations[1],
+					snap.operations[1].operation_digest), 0);
+	ASSERT_EQ(tree_snapshot_verify(&snap, &bad), 0);
+	set(snap.history_root, sizeof(snap.history_root), "00");
+	EXPECT_EQ(tree_snapshot_verify(&snap, &bad), -EINVAL);
+	EXPECT_EQ(bad, -1);
+	set(snap.history_root, sizeof(snap.history_root), ROOT);
+	set(snap.tree_id, sizeof(snap.tree_id), "../t");
+	EXPECT_EQ(tree_snapshot_verify(&snap, &bad), -EINVAL);
+	tree_publication_free(&snap);
+}
+
 /* What sync checks of an operation before it applies one. */
 static void operation_validates_against_its_digest(void)
 {
@@ -669,6 +821,10 @@ static const struct unit_case cases[] = {
 	UNIT_CASE(segment_precedes_its_successor),
 	UNIT_CASE(walk_stays_within_its_limit),
 	UNIT_CASE(history_folds_from_the_base),
+	UNIT_CASE(snapshot_reads_back),
+	UNIT_CASE(snapshot_holds_more_than_a_publication),
+	UNIT_CASE(snapshot_needs_its_keys),
+	UNIT_CASE(snapshot_verifies_as_a_join_does),
 	{}
 };
 

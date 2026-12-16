@@ -33,6 +33,14 @@
 #define TREE_MAX_WALK_OPS 65536
 #endif
 
+/*
+ * The most operations a tree may have in effect, which is the most a
+ * snapshot of it holds. A test build sets it low.
+ */
+#ifndef TREE_MAX_LIVE_OPS
+#define TREE_MAX_LIVE_OPS 4096
+#endif
+
 struct json_emit;
 
 struct tree_kv {
@@ -159,6 +167,34 @@ int tree_operation_digest(const struct tree_operation *op,
 int tree_emit_publication(const struct tree_publication *pub,
 			  const struct tree_emit_extra *extra,
 			  char **out, size_t *out_len);
+
+/*
+ * A snapshot of a tree is the operations still in effect at one sequence
+ * number, which a node that joins the tree applies in place of every
+ * operation up to it: the adds no later delete took back from every
+ * node they reach, and the deletes that take such an add back from some.
+ * It is held as a publication whose base_seq and head_seq are that
+ * number, whose history_root is the tree's there and whose operations
+ * are those, as the tree published them, oldest first,
+ * TREE_MAX_LIVE_OPS at most; tree_publication_free() releases it.
+ *
+ * tree_snapshot_parse() reads the document and tree_snapshot_emit()
+ * writes it, xmalloc'd, as tree_emit_publication() does a publication.
+ * tree_snapshot_append() adds a copy of op, -E2BIG past the limit.
+ * tree_snapshot_verify() makes the checks of a snapshot by itself: a
+ * tree ID the node can record, a positive seq, a well-formed history
+ * root, and operations that each pass tree_operation_validate() and run
+ * in rising order up to seq. 0 or the first failure, with *bad_op as
+ * tree_publication_verify() sets it.
+ */
+int tree_snapshot_parse(const char *body, size_t len,
+			struct tree_publication *out);
+int tree_snapshot_emit(const struct tree_publication *snap,
+		       char **out, size_t *out_len);
+int tree_snapshot_append(struct tree_publication *snap,
+			 const struct tree_operation *op);
+int tree_snapshot_verify(const struct tree_publication *snap,
+			 int *bad_op) __must_check;
 
 /*
  * What tree sync checks before it applies anything. An operation has a

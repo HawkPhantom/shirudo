@@ -51,7 +51,7 @@ void *xcalloc(size_t nmemb, size_t size)
 	static struct tree_reader reader;
 
 	__CPROVER_assert(nmemb == 1 && size == sizeof(reader),
-			 "only tree_parse() allocates so");
+			 "only tree_read() allocates so");
 	return &reader;
 }
 

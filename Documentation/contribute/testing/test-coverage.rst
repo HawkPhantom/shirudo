@@ -1485,7 +1485,7 @@ output.
    * - ``tpm-wire``
      - TPM structures in evidence
    * - ``tree``
-     - A upatch tree publication
+     - A upatch tree publication, and a snapshot of a tree
    * - ``tree-service``
      - The assignment of a tree service as a target reads it, and the
        ``shirudo://`` endpoint that names one

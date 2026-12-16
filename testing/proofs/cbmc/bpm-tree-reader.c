@@ -78,6 +78,7 @@ static void take_operation(void)
 	int ret;
 
 	r->pub = &pub;
+	r->max_operations = TREE_MAX_OPS;
 	r->lists = lists;
 	o->selector.kconfig = NULL;
 	o->selector.n_kconfig = 0;
