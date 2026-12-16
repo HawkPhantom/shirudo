@@ -14,6 +14,12 @@
 # head once the registry serves generation 6 again. A node that joins
 # through a snapshot has a state of the generation its leave checked
 # from the start, which refuses an older one as any state does.
+# The node was on the tree through its snapshot at seq 4, which its state
+# and its keepalive name in join_seq. While it is on the other tree, the
+# leave for a publication from before it left is refused and the node
+# stays. The walk it comes back by starts below that snapshot: its state
+# names no join from the first segment on, and its keepalive at the
+# tree's head has no join_seq.
 # After t7122, on the tree it left the node on.
 
 cd "$(dirname "$0")/../.."
@@ -106,6 +112,26 @@ for _ in 1 2 3 4 5; do
 done
 [ -e "$WORK/ready" ] || test_skip_all "the registry did not start"
 
+# Whether the keepalive body in the file $1 names the join $2, or no
+# join for an empty $2.
+keepalive_join_is()
+{
+	python3 - "$1" "$2" <<-'PY'
+	import json, pathlib, sys
+	body = json.loads(pathlib.Path(sys.argv[1]).read_bytes())
+	want = int(sys.argv[2]) if sys.argv[2] else None
+	assert body.get("join_seq") == want, body
+	assert body["tree_id"] == "shirudo-test-segments", body
+	assert body["last_seq"] == 6, body
+	PY
+}
+
+test_expect_success 'the node is on the tree through its snapshot at seq 4' '
+	[ "$(tree_state_field join_seq)" = 4 ] &&
+	"$SHIRUDO_BIN" status --keepalive >"$WORK/before-body.json" &&
+	keepalive_join_is "$WORK/before-body.json" 4
+'
+
 test_expect_success 'the node leaves the tree at generation 6' '
 	before=$(wc -l <"$EVENTLOG") &&
 	tree_configure empty >/dev/null &&
@@ -120,14 +146,27 @@ test_expect_success 'the node leaves the tree at generation 6' '
 	diff -u "$WORK/expected" "$WORK/events" >&2
 '
 
+test_expect_success 'the node does not leave for a publication of the tree from before it left' '
+	cp "$TREE/manifests/legacy-g5" "$TREE/manifests/segments" &&
+	cp "$TREE_STATE_FILE" "$WORK/state-other" &&
+	before=$(wc -l <"$EVENTLOG") &&
+	tree_configure segments-named >/dev/null &&
+	! sync_err stays &&
+	grep -q "leave_check failed: Numerical result out of range" "$WORK/stays.err" &&
+	cmp -s "$TREE_STATE_FILE" "$WORK/state-other" &&
+	[ ! -e /var/lib/shirudo/bpm/tree-leaving.json ] &&
+	[ "$(wc -l <"$EVENTLOG")" = "$before" ] &&
+	cp "$TREE/manifests/legacy-g6" "$TREE/manifests/segments"
+'
+
 test_expect_success 'a sync that joins it again stops in the first segment' '
 	mv "$TREE/manifests/$DELETE" "$WORK/delete" &&
-	tree_configure segments-named >/dev/null &&
 	! sync_err first &&
 	grep -q "artifact_fetch_or_verify failed at seq " "$WORK/first.err" &&
 	[ "$(tree_state_field tree_id)" = shirudo-test-segments ] &&
 	[ "$(tree_state_field last_seq)" = 2 ] &&
-	[ "$(tree_state_field generation)" -lt 5 ]
+	[ "$(tree_state_field generation)" -lt 5 ] &&
+	[ -z "$(tree_state_field join_seq)" ]
 '
 
 test_expect_success 'a publication from before the leave is refused and changes nothing' '
@@ -158,6 +197,12 @@ test_expect_success 'the node applies the tree to its head at the generation it 
 	diff -u "$WORK/expected" "$WORK/events" >&2 &&
 	"$SHIRUDO_BIN" status --json >"$WORK/status.json" &&
 	[ "$(report_field status <"$WORK/status.json")" = ok ]
+'
+
+test_expect_success 'the node is on the tree by a walk, below the join it left with' '
+	[ -z "$(tree_state_field join_seq)" ] &&
+	"$SHIRUDO_BIN" status --keepalive >"$WORK/after-body.json" &&
+	keepalive_join_is "$WORK/after-body.json" ""
 '
 
 test_done
