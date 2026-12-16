@@ -17,6 +17,7 @@
 #include "util/bpm_tree.h"
 #include "util/bpm_tree_overlap.h"
 #include "util/hex.h"
+#include "util/json.h"
 #include "util/malloc.h"
 
 /* The operations of snap, then those of segment, as one run. */
@@ -117,8 +118,12 @@ int tree_snapshot_count(const struct tree_publication *snap,
 	return ret;
 }
 
-/* Drops the operations of snap the run does not keep, in place. */
-static void snapshot_compact(struct tree_publication *snap, const bool *kept)
+/*
+ * Drops the operations of snap the run does not keep, in place, and
+ * their fixes with them.
+ */
+static void snapshot_compact(struct tree_publication *snap,
+			     struct bpm_fixes *fixes, const bool *kept)
 {
 	int n = 0;
 
@@ -130,6 +135,8 @@ static void snapshot_compact(struct tree_publication *snap, const bool *kept)
 		if (n != i) {
 			snap->operations[n] = snap->operations[i];
 			snap->operations[i].selector = (struct tree_selector){};
+			if (fixes)
+				fixes[n] = fixes[i];
 		}
 		n++;
 	}
@@ -137,7 +144,9 @@ static void snapshot_compact(struct tree_publication *snap, const bool *kept)
 }
 
 int tree_snapshot_advance(struct tree_publication *snap,
-			  const struct tree_publication *segment)
+			  struct bpm_fixes *fixes,
+			  const struct tree_publication *segment,
+			  const struct bpm_fixes *segment_fixes)
 {
 	int old = snap->n_operations, ret;
 	struct snapshot_run run;
@@ -152,10 +161,14 @@ int tree_snapshot_advance(struct tree_publication *snap,
 		ret = tree_history_at(segment, segment->head_seq, root);
 	if (ret)
 		goto out;
-	snapshot_compact(snap, run.kept);
+	snapshot_compact(snap, fixes, run.kept);
 	for (int i = 0; !ret && i < segment->n_operations; i++) {
-		if (run.kept[old + i])
-			ret = tree_snapshot_append(snap, &segment->operations[i]);
+		if (!run.kept[old + i])
+			continue;
+		ret = tree_snapshot_append(snap, &segment->operations[i]);
+		if (!ret && fixes)
+			fixes[snap->n_operations - 1] = segment_fixes ?
+				segment_fixes[i] : (struct bpm_fixes){};
 	}
 	snap->schema = 1;
 	snap->base_seq = segment->head_seq;
@@ -181,21 +194,65 @@ static int snapshot_copy(struct tree_publication *copy,
 	return ret;
 }
 
-int tree_snapshot_fits(const struct tree_publication *snap,
-		       const struct tree_publication *segment)
+struct snapshot_fixes {
+	const struct bpm_fixes	*of;
+};
+
+static int snapshot_emit_fixes(struct json_emit *e, int index, void *ctx)
 {
+	const struct snapshot_fixes *fixes = ctx;
+	const struct bpm_fixes *f = &fixes->of[index];
+
+	if (!f->n)
+		return 0;
+	json_arr_open(e, "fixes");
+	for (int i = 0; i < f->n; i++)
+		json_str(e, f->ids[i]);
+	json_arr_close(e);
+	return 0;
+}
+
+int tree_snapshot_emit_fixes(const struct tree_publication *snap,
+			     const struct bpm_fixes *fixes,
+			     char **out, size_t *out_len)
+{
+	struct snapshot_fixes ctx = { fixes };
+	struct tree_emit_extra extra = {
+		.operation = snapshot_emit_fixes, .ctx = &ctx,
+	};
+
+	return tree_snapshot_emit(snap, fixes ? &extra : NULL, out, out_len);
+}
+
+int tree_snapshot_fits(const struct tree_publication *snap,
+		       const struct bpm_fixes *fixes,
+		       const struct tree_publication *segment,
+		       const struct bpm_fixes *segment_fixes)
+{
+	size_t n = (size_t)snap->n_operations + (size_t)segment->n_operations;
+	struct bpm_fixes *next_fixes = NULL;
 	struct tree_publication next;
 	size_t len;
 	char *doc;
 	int ret;
 
 	ret = snapshot_copy(&next, snap);
+	if (!ret && fixes) {
+		next_fixes = xcalloc(n + 1, sizeof(*next_fixes));
+		if (next_fixes)
+			memcpy(next_fixes, fixes,
+			       (size_t)snap->n_operations * sizeof(*fixes));
+		else
+			ret = -ENOMEM;
+	}
 	if (!ret)
-		ret = tree_snapshot_advance(&next, segment);
+		ret = tree_snapshot_advance(&next, next_fixes, segment,
+					    segment_fixes);
 	if (!ret)
-		ret = tree_snapshot_emit(&next, &doc, &len);
+		ret = tree_snapshot_emit_fixes(&next, next_fixes, &doc, &len);
 	if (!ret)
 		xfree(doc, len);
+	xfree(next_fixes, (n + 1) * sizeof(*next_fixes));
 	tree_publication_free(&next);
 	return ret;
 }

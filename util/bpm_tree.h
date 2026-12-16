@@ -198,7 +198,8 @@ int tree_emit_publication(const struct tree_publication *pub,
  * TREE_MAX_LIVE_OPS at most; tree_publication_free() releases it.
  *
  * tree_snapshot_parse() reads the document and tree_snapshot_emit()
- * writes it, xmalloc'd, as tree_emit_publication() does a publication.
+ * writes it, xmalloc'd, as tree_emit_publication() does a publication,
+ * with the keys extra->operation adds to each operation, NULL for none.
  * tree_snapshot_append() adds a copy of op, -E2BIG past the limit.
  * tree_snapshot_verify() makes the checks of a snapshot by itself: a
  * tree ID the node can record, a positive seq, a well-formed history
@@ -215,6 +216,7 @@ int tree_emit_publication(const struct tree_publication *pub,
 int tree_snapshot_parse(const char *body, size_t len,
 			struct tree_publication *out);
 int tree_snapshot_emit(const struct tree_publication *snap,
+		       const struct tree_emit_extra *extra,
 		       char **out, size_t *out_len);
 int tree_snapshot_append(struct tree_publication *snap,
 			 const struct tree_operation *op);

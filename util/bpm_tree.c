@@ -769,6 +769,7 @@ int tree_emit_publication(const struct tree_publication *pub,
 }
 
 int tree_snapshot_emit(const struct tree_publication *snap,
+		       const struct tree_emit_extra *extra,
 		       char **out, size_t *out_len)
 {
 	struct json_emit e;
@@ -791,7 +792,7 @@ int tree_snapshot_emit(const struct tree_publication *snap,
 	json_kv_string(&e, "history_root", snap->history_root);
 	json_arr_open(&e, "operations");
 	for (int i = 0; !ret && i < snap->n_operations; i++)
-		ret = tree_emit_operation(&e, snap, i, NULL);
+		ret = tree_emit_operation(&e, snap, i, extra);
 	json_arr_close(&e);
 	json_obj_close(&e);
 	if (!ret)

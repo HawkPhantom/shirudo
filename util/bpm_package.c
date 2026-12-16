@@ -1196,9 +1196,11 @@ static int tree_snapshot_document(struct bpm_oci_client *c,
 	return 0;
 }
 
-int bpm_tree_fetch_snapshot_named(struct bpm_oci_client *c,
-				  const char *repository, const char *named,
-				  struct tree_publication *snap)
+/* As bpm_tree_fetch_snapshot_named(), with the document it parsed. */
+static int tree_snapshot_fetch(struct bpm_oci_client *c,
+			       const char *repository, const char *named,
+			       struct tree_publication *snap,
+			       struct bpm_buffer *out)
 {
 	struct bpm_buffer manifest = {}, document = {};
 	struct bpm_descriptor layer;
@@ -1224,7 +1226,38 @@ int bpm_tree_fetch_snapshot_named(struct bpm_oci_client *c,
 			tree_publication_free(snap);
 	}
 	bpm_buffer_free(&manifest);
-	bpm_buffer_free(&document);
+	if (ret || !out) {
+		bpm_buffer_free(&document);
+		return ret;
+	}
+	*out = document;
+	return 0;
+}
+
+int bpm_tree_fetch_snapshot_named(struct bpm_oci_client *c,
+				  const char *repository, const char *named,
+				  struct tree_publication *snap)
+{
+	return tree_snapshot_fetch(c, repository, named, snap, NULL);
+}
+
+int bpm_tree_fetch_snapshot_document(struct bpm_oci_client *c,
+				     const char *repository,
+				     const struct tree_publication *pub,
+				     struct tree_publication *snap,
+				     struct bpm_buffer *document)
+{
+	const char *named = pub->snapshot_manifest_digest;
+	int ret;
+
+	ret = tree_snapshot_fetch(c, repository, named, snap, document);
+	if (ret)
+		return ret;
+	ret = tree_snapshot_of(snap, named, pub);
+	if (ret) {
+		tree_publication_free(snap);
+		bpm_buffer_free(document);
+	}
 	return ret;
 }
 

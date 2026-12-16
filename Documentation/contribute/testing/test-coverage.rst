@@ -1468,7 +1468,9 @@ the snapshot holds the operations the format's rule keeps however the
 run was sealed into segments, every way for runs of up to three
 operations and as one segment or one per operation for runs of four, and
 a node at either site or at neither loads from the operations kept what
-it loads from all of them. ``tree_merge`` covers the
+it loads from all of them. Another holds the snapshot to the ``fixes``
+of the operations it keeps, through an operation before them that
+goes, in a document a node's parser still takes. ``tree_merge`` covers the
 ``merge`` and ``from`` keys of a merged tree in
 :src:`tools/shirudo-build/tree-merge.c`: a publication that reads back
 with both, which a node's parser reads past, a tree that merges none,

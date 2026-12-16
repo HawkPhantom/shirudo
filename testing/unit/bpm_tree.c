@@ -334,7 +334,7 @@ static void snapshot_reads_back(void)
 	snapshot_start(&snap);
 	snapshot_add(&snap, 2);
 	snapshot_add(&snap, 9);
-	ASSERT_EQ(tree_snapshot_emit(&snap, &doc, &len), 0);
+	ASSERT_EQ(tree_snapshot_emit(&snap, NULL, &doc, &len), 0);
 	EXPECT_TRUE(str_has_prefix(doc, "{\"schema\":1,\"tree_id\":\"t\","
 				   "\"seq\":9,\"history_root\":\"" ROOT "\","
 				   "\"operations\":[{\"seq\":2,"));
@@ -376,7 +376,7 @@ static void snapshot_holds_more_than_a_publication(void)
 	op->seq = TREE_MAX_OPS + 1;
 	EXPECT_EQ(tree_publication_append(&snap, op), -E2BIG);
 	ASSERT_EQ(tree_snapshot_append(&snap, op), 0);
-	ASSERT_EQ(tree_snapshot_emit(&snap, &doc, &len), 0);
+	ASSERT_EQ(tree_snapshot_emit(&snap, NULL, &doc, &len), 0);
 	ASSERT_EQ(tree_snapshot_parse(doc, len, &back), 0);
 	EXPECT_EQ(back.n_operations, TREE_MAX_OPS + 1);
 	xfree(doc, len);

@@ -6,6 +6,7 @@
 
 #include <shirudo/misc.h>
 
+#include "bpm.h"
 #include "util/bpm_tree.h"
 
 /*
@@ -21,6 +22,11 @@
  * number of operations, none included: the snapshot at its head is then
  * the one at the tree's head.
  *
+ * A snapshot keeps the fixes of an operation with it. fixes holds those
+ * of snap's operations, one entry each in TREE_MAX_LIVE_OPS, and
+ * segment_fixes those of segment's; both NULL where the caller keeps
+ * none.
+ *
  * tree_snapshot_count() gives how many operations that snapshot holds,
  * or -EINVAL when snap is not the snapshot at the base of segment.
  * tree_snapshot_advance() makes snap that snapshot: 0, -EINVAL, -E2BIG
@@ -28,12 +34,21 @@
  * free. tree_snapshot_fits() is 0 when that snapshot has a document a
  * reader takes and -E2BIG when it has none, past TREE_MAX_LIVE_OPS or
  * with a document longer than JSON_MAX_BYTES; snap stays as it was.
+ * tree_snapshot_emit_fixes() writes the document of snap as
+ * tree_snapshot_emit() does, each operation with its fixes.
  */
 int tree_snapshot_count(const struct tree_publication *snap,
 			const struct tree_publication *segment) __must_check;
 int tree_snapshot_advance(struct tree_publication *snap,
-			  const struct tree_publication *segment) __must_check;
+			  struct bpm_fixes *fixes,
+			  const struct tree_publication *segment,
+			  const struct bpm_fixes *segment_fixes) __must_check;
 int tree_snapshot_fits(const struct tree_publication *snap,
-		       const struct tree_publication *segment) __must_check;
+		       const struct bpm_fixes *fixes,
+		       const struct tree_publication *segment,
+		       const struct bpm_fixes *segment_fixes) __must_check;
+int tree_snapshot_emit_fixes(const struct tree_publication *snap,
+			     const struct bpm_fixes *fixes,
+			     char **out, size_t *out_len) __must_check;
 
 #endif /* SHIRUDO_BUILD_TREE_SNAPSHOT_H */

@@ -304,9 +304,10 @@ operations.
      - Required: that segment's ``base.history_root``.
    * - ``operations``
      - Required. At most 4,096 operations as their segments hold them,
-       without ``fixes``, each with its own ``seq`` and
+       ``fixes`` included, each with its own ``seq`` and
        ``operation_digest``, in rising ``seq``, none above the
-       snapshot's. The document is at most 8 MiB, see `Limits`_.
+       snapshot's. A node reads past ``fixes`` here as it does in a
+       publication. The document is at most 8 MiB, see `Limits`_.
 
 An ``add`` is in effect until a later ``delete`` of the same ``id``
 reaches every node the ``add`` reaches, by the rule of the XDP class

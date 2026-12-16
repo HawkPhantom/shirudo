@@ -1345,6 +1345,8 @@ struct tree_append {
 	 * document and manifest, to upload.
 	 */
 	struct tree_publication	snapshot;
+	/* The fixes of its operations, TREE_MAX_LIVE_OPS entries. */
+	struct bpm_fixes	*snapshot_fixes;
 	bool			have_snapshot;
 	char			*snapshot_doc;
 	size_t			snapshot_doc_len;
@@ -1651,8 +1653,13 @@ static int tree_append_read_package(struct tree_append *ta)
 static int tree_append_base_snapshot(struct tree_append *ta,
 				     const struct tree_publication *segment)
 {
+	struct bpm_buffer document = {};
 	int ret;
 
+	ta->snapshot_fixes = xcalloc(TREE_MAX_LIVE_OPS,
+				     sizeof(*ta->snapshot_fixes));
+	if (!ta->snapshot_fixes)
+		return -ENOMEM;
 	if (!segment->base_seq) {
 		ta->snapshot = (struct tree_publication){ .schema = 1 };
 		bpm_copy_string(ta->snapshot.tree_id,
@@ -1662,8 +1669,15 @@ static int tree_append_base_snapshot(struct tree_append *ta,
 	}
 	if (!segment->snapshot_manifest_digest[0])
 		return 0;
-	ret = bpm_tree_fetch_snapshot(&ta->c, ta->repository, segment,
-				      &ta->snapshot);
+	ret = bpm_tree_fetch_snapshot_document(&ta->c, ta->repository, segment,
+					       &ta->snapshot, &document);
+	if (!ret) {
+		ret = tree_read_fixes(&document, &ta->snapshot,
+				      ta->snapshot_fixes);
+		bpm_buffer_free(&document);
+		if (ret)
+			tree_publication_free(&ta->snapshot);
+	}
 	if (ret) {
 		publish_err("%s: the snapshot %s of tree %s at seq %lld cannot be read or is not the one its segment names",
 			    ta->cmd, segment->snapshot_manifest_digest,
@@ -1681,8 +1695,9 @@ static int tree_append_describe_snapshot(struct tree_append *ta)
 	size_t len;
 	int ret;
 
-	ret = tree_snapshot_emit(&ta->snapshot, &ta->snapshot_doc,
-				 &ta->snapshot_doc_len);
+	ret = tree_snapshot_emit_fixes(&ta->snapshot, ta->snapshot_fixes,
+				       &ta->snapshot_doc,
+				       &ta->snapshot_doc_len);
 	if (ret == -E2BIG)
 		publish_err("%s: the snapshot of tree %s at seq %lld is longer than %u bytes, so the segment after it cannot name one",
 			    ta->cmd, ta->snapshot.tree_id,
@@ -1710,6 +1725,26 @@ static int tree_append_describe_snapshot(struct tree_append *ta)
 				 sizeof(ta->pub.snapshot_manifest_digest));
 }
 
+/* The snapshot at the head of the segment the run seals. */
+static int tree_append_advance_snapshot(struct tree_append *ta)
+{
+	struct bpm_fixes *fixes;
+	int ret;
+
+	fixes = xcalloc(TREE_MAX_OPS, sizeof(*fixes));
+	if (!fixes)
+		return -ENOMEM;
+	ret = tree_read_fixes(&ta->previous, ta->sealed, fixes);
+	if (ret)
+		pr_err("%s: the publication at %s:%s has a fixes list bpm tree append would not write, so the snapshot cannot keep it",
+		       ta->cmd, ta->repo_ref, ta->reference);
+	else
+		ret = tree_snapshot_advance(&ta->snapshot, ta->snapshot_fixes,
+					    ta->sealed, fixes);
+	xfree(fixes, TREE_MAX_OPS * sizeof(*fixes));
+	return ret;
+}
+
 /* The segment after the full one, with the tree's snapshot at its base. */
 static int tree_append_seal(struct tree_append *ta)
 {
@@ -1725,7 +1760,7 @@ static int tree_append_seal(struct tree_append *ta)
 		ret = tree_start_segment(ta->sealed, ta->parent, &ta->pub);
 	if (ret || !ta->have_snapshot)
 		return ret;
-	ret = tree_snapshot_advance(&ta->snapshot, ta->sealed);
+	ret = tree_append_advance_snapshot(ta);
 	if (ret == -E2BIG)
 		publish_err("%s: tree %s has more than %d operations in effect at seq %lld, so the segment after it cannot name a snapshot",
 			    ta->cmd, ta->sealed->tree_id, TREE_MAX_LIVE_OPS,
@@ -1815,7 +1850,8 @@ static int tree_append_within_live(const struct tree_append *ta)
 			    ta->cmd, ta->pub.tree_id, n, TREE_MAX_LIVE_OPS);
 		return -E2BIG;
 	}
-	ret = tree_snapshot_fits(&ta->snapshot, &ta->pub);
+	ret = tree_snapshot_fits(&ta->snapshot, ta->snapshot_fixes, &ta->pub,
+				 ta->fixes);
 	if (ret == -E2BIG)
 		publish_err("%s: tree %s would have a snapshot longer than %u bytes; delete upatches it no longer needs from every node they reach first",
 			    ta->cmd, ta->pub.tree_id, JSON_MAX_BYTES);
@@ -2328,6 +2364,8 @@ static void tree_append_free(struct tree_append *ta)
 	bpm_buffer_free(&ta->previous);
 	tree_publication_free(&ta->pub);
 	tree_publication_free(&ta->snapshot);
+	xfree(ta->snapshot_fixes,
+	      TREE_MAX_LIVE_OPS * sizeof(*ta->snapshot_fixes));
 	xfree(ta->snapshot_doc, ta->snapshot_doc_len);
 	xfree(ta->snapshot_manifest, BPM_TREE_MANIFEST_CAP);
 	tree_publication_free(ta->sealed);

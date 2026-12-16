@@ -180,8 +180,7 @@ def snapshot(repo, doc, ops):
     snap = json.loads(body)
     assert snap == {"schema": 1, "tree_id": doc["tree_id"],
                     "seq": base["seq"], "history_root": base["history_root"],
-                    "operations": [{k: v for k, v in op.items() if k != "fixes"}
-                                   for op in in_effect(ops)]}, snap
+                    "operations": in_effect(ops)}, snap
     assert named["operations"] == len(snap["operations"]), named
     return snap
 
@@ -266,7 +265,7 @@ test_expect_success 'appending to a full segment seals and tags it' '
 	snap = chain[1]["snapshot"]["operations"]
 	assert [(op["seq"], op["op"], op["id"]) for op in snap] == [
 	    (1, "add", "t7009a"), (2, "add", "t7009a")], snap
-	assert all("fixes" not in op for op in snap), snap
+	assert [op["fixes"] for op in snap] == [op["fixes"] for op in old["doc"]["operations"]], snap
 	PY
 '
 

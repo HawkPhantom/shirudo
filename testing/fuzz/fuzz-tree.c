@@ -96,7 +96,7 @@ static void snapshot_reads_back(const struct tree_publication *snap)
 	size_t len;
 	char *out;
 
-	if (tree_snapshot_emit(snap, &out, &len))
+	if (tree_snapshot_emit(snap, NULL, &out, &len))
 		return;
 	if (tree_snapshot_parse(out, len, &again) ||
 	    again.n_operations != snap->n_operations ||
