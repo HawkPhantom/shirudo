@@ -2017,6 +2017,40 @@ Package tree
        ``upatch_load()`` and ``cmd_upatch_unload()``. ``t7015`` follows
        a run's operations on the nodes of two sites, and ``t3104``
        refuses a directive of another payload on a target
+   * - ``Shirudo.TreeSpec``, the union ``tree_union_plan()`` of
+       :src:`tools/shirudo-build/tree-merge.c` takes, against a union
+       stated from what each source loads on a node
+     - ``definedB_iff``, ``realizesB_iff``: whether no node gets two
+       payloads of one upatch from the sources, and whether a tree loads
+       on every node the payload a source gives it, are decided on one
+       node of each class the selectors of the trees cut the nodes into;
+       ``proj_matches``: each of those selectors matches a node and the
+       node of its class alike; ``coveredB_iff``: whether several
+       selectors together match every node one selector matches is
+       decided the same way, and ``covers_coveredBy`` gives it for one
+       that ``covers`` accepts; ``defined_perm``, ``defined_dup``,
+       ``defined_congr``, ``defined_flat``, ``specOn_flat``: the order
+       of the sources, a source named twice, a source replaced by a tree
+       that loads the same and a union named in place of its own sources
+       change neither whether the union is defined nor what it loads;
+       ``union_realizes``: a tree ``Tree.union`` makes loads that union;
+       ``union_incomplete``, ``union_canary``, ``union_readd``:
+       ``Tree.union`` refuses a build on every node with the same build
+       on one architecture, a canary taken back with a tree that never
+       ran it, and a build added again after a delete with the build
+       added once, though one tree of each pair is their union;
+       ``cover_by_two``, ``cover_by_two_labels``, ``label_not_every``:
+       the selectors of two architectures, or of two values of a label,
+       cover the selector of both, which neither covers alone, and no
+       label selector covers every node; ``fresh_needed``: the classes
+       need a machine no selector names
+     - A node as ``Shirudo.TreeOverlap`` takes one, whose values are any
+       strings, and trees as ``Shirudo.TreeUnion`` reads them. Not
+       proved: that every defined union has a tree that loads it and
+       that a node replays without stopping
+     - The union is the model of ``Shirudo.TreeUnion``, which follows
+       the C by review; the classes and the union stated from what the
+       sources load follow no C
 
 .. _lean-coverage-attestation:
 

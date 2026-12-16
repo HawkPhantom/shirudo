@@ -18,3 +18,4 @@ import Shirudo.EventlogRecord
 import Shirudo.AttestReplay
 import Shirudo.TreeUnion
 import Shirudo.TreeMerge
+import Shirudo.TreeSpec
