@@ -1434,7 +1434,13 @@ signed config image.
        refusing the join with nothing recorded or loaded and the leave
        with the node's tree records unchanged and its upatch loaded;
        and a second tree that does not accept the first refusing the
-       leave the same way
+       leave the same way; then the service naming the first tree
+       again, the node staying on the second under ``leave_check``
+       (``ERANGE``) while the first tree's tag serves a generation from
+       before the node left it, leaving the second and joining the first
+       through its snapshot once the tag serves the generation it left
+       at, and applying the operation appended after that with
+       ``join_seq`` 4 in its keepalive body
 
 Quickstart and quick guides
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~

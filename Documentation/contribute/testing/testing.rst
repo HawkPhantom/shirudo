@@ -1587,7 +1587,9 @@ A join and a leave through the newest snapshot
 ``t9122`` shows a node taking a tree through its newest snapshot, when
 it joins one and when it leaves one for another, and refusing both
 while the registry does not serve that snapshot as the publication
-names it. ``host.sh`` runs it after ``t9114``, against a fifth fresh
+names it. The node then goes back to the tree it left, not for a
+publication from before it left and then for the one it left at, and
+follows that tree on. ``host.sh`` runs it after ``t9114``, against a fifth fresh
 edge node, a registry that holds no tree and a tree service the test
 starts on the host as ``t9121`` does, without the backend, and its
 output is ``build/test-vm/end2end/t9122.log``. It:
@@ -1595,8 +1597,9 @@ output is ``build/test-vm/end2end/t9122.log``. It:
 #. builds ``xfs-fix`` 1.0.0 and 1.1.0 and ``net-guard`` on the host and
    appends five operations to ``shirudo/pipeline-tree`` as the tree
    ``first-tree``, with ``--segment-ops 2``: add ``xfs-fix`` 1.0.0, add
-   ``net-guard``, delete ``xfs-fix`` 1.0.0, add ``xfs-fix`` 1.1.0 and
-   delete ``net-guard``. That seals two segments and publishes two
+   ``net-guard``, delete ``xfs-fix`` 1.0.0, add ``xfs-fix`` 1.1.0 with
+   ``--accept-from second-tree`` and delete ``net-guard``. That seals
+   two segments and publishes two
    snapshots. The one at seq 2 holds the first two adds; the one at seq
    4, which the newest segment names, holds ``net-guard`` and
    ``xfs-fix`` 1.1.0;
@@ -1640,10 +1643,29 @@ output is ``build/test-vm/end2end/t9122.log``. It:
    the reason ``tree_leave``, the ``tree_leave`` event with the cursor
    and projection root the node left ``first-tree`` at, and the
    ``tree_op`` events 1, 4 and 5; that ``tree-left.json`` marks
-   ``first-tree`` at generation 5 and seq 5; that the service was asked
-   at each of the four syncs after the activation; and that ``attest
-   verify`` accepts the evidence for the key names the node's builder
-   recorded.
+   ``first-tree`` at generation 5 and seq 5; and that the service was
+   asked at each of the four syncs after the activation;
+#. puts the manifest of the fourth generation of ``first-tree`` at the
+   tag ``stable`` of its repository, as a mirror that fell behind
+   would serve it, and starts the tree service again, which now names
+   ``first-tree``. That generation accepts ``second-tree`` and is older
+   than the one the node left the tree at, so the sync fails under
+   ``leave_check`` with ``ERANGE``: the node's tree records and
+   ``tree-left.json`` are the bytes they were, ``xfs-fix`` 1.0.0 is
+   loaded and nothing more is measured;
+#. puts the fifth generation back at the tag and syncs the node, which
+   leaves ``second-tree`` and joins ``first-tree`` through its snapshot
+   at seq 4 again, with ``xfs-fix`` 1.1.0 loaded. Its attested eventlog
+   goes on with the unload of ``xfs-fix`` 1.0.0, the ``tree_leave``
+   event of ``second-tree`` and the ``tree_op`` events 2, 4 and 5, and
+   ``tree-left.json`` marks both trees at generation 5 and seq 5;
+#. appends the delete of ``xfs-fix`` 1.1.0 to ``first-tree`` and syncs
+   the node, which applies it from the segment it is in: it is at seq
+   6 with ``join_seq`` 4 in its state and its keepalive body, has
+   nothing loaded and has measured the ``tree_op`` event 6;
+#. checks that the service was asked at each of these three syncs, and
+   that ``attest verify`` accepts the evidence for the key names the
+   node's builder recorded.
 
 .. _testing-shield:
 

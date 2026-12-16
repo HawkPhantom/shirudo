@@ -15,6 +15,14 @@
 # way, with what the first tree loaded unloaded and the leave measured
 # in between.
 #
+# The service then names the first tree again, which accepts the nodes
+# of the second from its fourth generation on. While the registry
+# serves that generation at the tree's tag, from before the node left
+# the tree at its fifth, the node stays on the second tree. With the
+# tag back at the fifth it leaves the second tree and joins the first
+# through the same snapshot, and applies the operation the operator
+# appends after that.
+#
 # A registry that no longer serves the newest snapshot, or that serves
 # the snapshot at seq 2 for its digest, stops the join with nothing
 # recorded and nothing loaded, and stops the leave with the node on the
@@ -175,13 +183,47 @@ no_tree() {
 	test -z "$(python3 "$CHECKS" tree-records "$W/evidence")"
 }
 
-# Copy the tree records of the edge node to $W/kept, to hold what a
-# refused leave leaves against.
+# Copy the tree records of the edge node to $W/$1, $W/kept without one,
+# to hold what a refused leave leaves against.
 keep_records() {
-	mkdir -p "$W/kept" &&
+	mkdir -p "$W/${1:-kept}" &&
 	for file in state.json outcomes tree-eventlog; do
-		on edge cat "$STATE/$file" >"$W/kept/$file" || return 1
+		on edge cat "$STATE/$file" >"$W/${1:-kept}/$file" || return 1
 	done
+}
+
+# The registry serves the manifest of digest $2 at the tag stable of the
+# repository $1, as a mirror that fell behind would.
+tag_serves() {
+	curl -fsS --cacert "$E2E/ca.pem" -o "$W/manifest" \
+		-H "Accept: application/vnd.oci.image.manifest.v1+json" \
+		"https://$REGISTRY/v2/$1/manifests/sha256:$2" &&
+	curl -fsS --cacert "$E2E/ca.pem" -X PUT -o /dev/null \
+		-H "Content-Type: application/vnd.oci.image.manifest.v1+json" \
+		--data-binary "@$W/manifest" \
+		"https://$REGISTRY/v2/$1/manifests/stable"
+}
+
+# The manifest digest of the newest segment of the walk $1.
+head_of() {
+	python3 "$CHECKS" segments "$1" | cut -f 4 | sed -n "\$p"
+}
+
+# The edge node is on the second tree as keep_records found it, with
+# what that tree left it with loaded, the leave of the first tree its
+# one recorded leave, and nothing measured since.
+stays_on_second() {
+	for file in state.json outcomes tree-eventlog; do
+		on edge cat "$STATE/$file" | cmp -s - "$W/kept-second/$file" || {
+			echo "$file of the second tree changed" >&2
+			return 1
+		}
+	done &&
+	on edge "[ ! -e $BPM/tree-leaving.json ]" &&
+	on edge cat "$BPM/tree-left.json" | cmp -s - "$W/tree-left.json" &&
+	loaded | diff -u "$W/loaded-second" - >&2 &&
+	attest &&
+	python3 "$CHECKS" tree-records "$W/evidence" | diff -u "$W/records" - >&2
 }
 
 # The edge node is on the first tree as keep_records found it: its tree
@@ -265,7 +307,8 @@ test_expect_success 'five appends leave the first tree with two sealed segments 
 	append "$FIRST" "$FIRST_ID" 1.0.0/xfs-fix-1.0.0 &&
 	append "$FIRST" "$FIRST_ID" 1.0.0/net-guard-1.0.0 &&
 	append "$FIRST" "$FIRST_ID" 1.0.0/xfs-fix-1.0.0 --op delete &&
-	append "$FIRST" "$FIRST_ID" 1.1.0/xfs-fix-1.1.0 &&
+	append "$FIRST" "$FIRST_ID" 1.1.0/xfs-fix-1.1.0 \
+		--accept-from "$SECOND_ID" &&
 	walk "$FIRST" "$W/walk-first-4" &&
 	python3 "$CHECKS" snapshot "$W/walk-first-4" >"$W/first-2" &&
 	append "$FIRST" "$FIRST_ID" 1.0.0/net-guard-1.0.0 --op delete &&
@@ -426,8 +469,75 @@ print(json.load(open(sys.argv[1]))[\"projection_root\"])" "$W/kept/state.json")"
 	PY
 '
 
-test_expect_success 'the service was asked at each sync, and the evidence verifies against the names of the vTPM builder' '
+# The fourth generation of the first tree accepts the nodes of the
+# second, so the one thing against it is the generation the node left
+# the first tree at.
+test_expect_success 'the service names the first tree at a publication from before the node left it, and the node stays' '
 	test "$(cat "$W/mock/log")" = "$(printf "POST /v1/tree: 200\n%.0s" 1 2 3 4)" &&
+	keep_records kept-second &&
+	tag_serves "$FIRST" "$(head_of "$W/walk-first-4")" &&
+	mock_start assign "$FIRST_ID" "oci://$REGISTRY/$FIRST" &&
+	sync_refused &&
+	grep -q "leave_check failed: Numerical result out of range" "$W/refused" &&
+	grep -q "bpm tree sync: the node follows tree $SECOND_ID and cannot join tree $FIRST_ID; it stays\$" \
+		"$W/refused" &&
+	stays_on_second
+'
+
+test_expect_success 'at the publication it left the first tree at, the node leaves the second and joins the first through its snapshot' '
+	tag_serves "$FIRST" "$(head_of "$W/walk-first")" &&
+	unit_ok edge "$UNIT.service" &&
+	node_check "$W/walk-first" 5 4 QA== "$W/loaded-first" &&
+	test "$(python3 -c "import json, sys
+print(json.load(open(sys.argv[1]))[\"tree_id\"])" "$W/state.json-edge")" = "$FIRST_ID" &&
+	attest &&
+	{
+		cat "$W/records" &&
+		printf "unload xfs-fix %s\n" "$(cat "$W/payload-xfs-fix-1.0.0")" &&
+		printf "leave %s 5 %s\n" "$SECOND_ID" "$(python3 -c "import json, sys
+print(json.load(open(sys.argv[1]))[\"projection_root\"])" "$W/kept-second/state.json")" &&
+		printf "op %s\n" 2 4 5
+	} >"$W/records-back" &&
+	python3 "$CHECKS" tree-records "$W/evidence" |
+		diff -u "$W/records-back" - >&2 &&
+	on edge "[ ! -e $BPM/tree-leaving.json ]" &&
+	on edge cat "$BPM/tree-left.json" >"$W/tree-left-back.json" &&
+	python3 - "$W/tree-left-back.json" "$FIRST_ID" "$SECOND_ID" <<-\PY
+	import json, sys
+	left = json.load(open(sys.argv[1]))["trees"]
+	assert sorted((t["tree_id"], t["generation"], t["last_seq"])
+	              for t in left) == [(sys.argv[2], 5, 5),
+	                                 (sys.argv[3], 5, 5)], left
+	PY
+'
+
+# The delete of xfs-fix 1.1.0 stays in the segment the node is in, so
+# the node goes on from where it joined.
+test_expect_success 'the node applies the operation the operator appends to the first tree after that' '
+	append "$FIRST" "$FIRST_ID" 1.1.0/xfs-fix-1.1.0 --op delete &&
+	walk "$FIRST" "$W/walk-first-6" &&
+	unit_ok edge "$UNIT.service" &&
+	node_view edge &&
+	test "$(view edge last_seq) $(view edge head_seq)" = "6 6" &&
+	test "$(view edge join_seq) $(view edge segment_base_seq)" = "4 4" &&
+	test "$(view edge mask)" = \
+		"$(python3 "$CHECKS" expect "$W/view-edge" "$W/walk-first-6" role=edge)" &&
+	test -z "$(loaded)" &&
+	attest &&
+	{ cat "$W/records-back" && echo "op 6"; } >"$W/records-head" &&
+	python3 "$CHECKS" tree-records "$W/evidence" |
+		diff -u "$W/records-head" - >&2 &&
+	on edge "$RUNTIME status --keepalive" >"$W/keepalive" &&
+	python3 - "$W/keepalive" "$FIRST_ID" <<-\PY
+	import json, sys
+	body = json.load(open(sys.argv[1]))
+	assert body["tree_id"] == sys.argv[2], body
+	assert (body["join_seq"], body["last_seq"]) == (4, 6), body
+	PY
+'
+
+test_expect_success 'the service was asked at each sync, and the evidence verifies against the names of the vTPM builder' '
+	test "$(cat "$W/mock/log")" = "$(printf "POST /v1/tree: 200\n%.0s" 1 2 3)" &&
 	nonce=$(openssl rand -hex 16) &&
 	on edge "$RUNTIME attest --nonce=$nonce" >"$W/evidence" &&
 	"$S" attest verify --evidence="$W/evidence" --nonce="$nonce" \
