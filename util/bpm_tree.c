@@ -621,36 +621,6 @@ static int tree_emit_operation(struct json_emit *e,
 	return e->err;
 }
 
-/*
- * The operation digest covers the canonical operation without the digest
- * field itself: seq, op, id, selector and artifact.
- */
-int tree_operation_digest(const struct tree_operation *op,
-			  char out[72])
-{
-	size_t body_cap = 1024u * 1024u;
-	struct json_emit e;
-	__u8 digest[32];
-	char *body;
-	int ret;
-
-	body = xmalloc(body_cap);
-	if (!body)
-		return -ENOMEM;
-	e = (struct json_emit){ .buf = body, .cap = body_cap };
-	json_obj_open(&e);
-	ret = tree_emit_operation_keys(&e, op);
-	json_obj_close(&e);
-	if (!ret)
-		ret = e.err;
-	if (!ret && sha256_buffer(body, e.len, digest))
-		ret = -EIO;
-	if (!ret)
-		sha256_digest_encode(digest, out);
-	xfree(body, body_cap);
-	return ret;
-}
-
 static size_t tree_json_bound(const char *s)
 {
 	return 2 * strlen(s) + 4;
@@ -687,6 +657,36 @@ static size_t tree_operation_bound(const struct tree_operation *op)
 	for (int i = 0; i < s->n_labels; i++)
 		n += tree_selector_kv_bound(&s->labels[i]);
 	return n;
+}
+
+/*
+ * The operation digest covers the canonical operation without the digest
+ * field itself: seq, op, id, selector and artifact.
+ */
+int tree_operation_digest(const struct tree_operation *op,
+			  char out[72])
+{
+	size_t body_cap = tree_operation_bound(op);
+	struct json_emit e;
+	__u8 digest[32];
+	char *body;
+	int ret;
+
+	body = xmalloc(body_cap);
+	if (!body)
+		return -ENOMEM;
+	e = (struct json_emit){ .buf = body, .cap = body_cap };
+	json_obj_open(&e);
+	ret = tree_emit_operation_keys(&e, op);
+	json_obj_close(&e);
+	if (!ret)
+		ret = e.err;
+	if (!ret && sha256_buffer(body, e.len, digest))
+		ret = -EIO;
+	if (!ret)
+		sha256_digest_encode(digest, out);
+	xfree(body, body_cap);
+	return ret;
 }
 
 /*
