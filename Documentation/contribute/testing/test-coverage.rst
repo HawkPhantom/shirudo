@@ -646,6 +646,14 @@ signed config image.
        and ``status`` lists both as not restored under
        ``BinariesCovered`` with the verdict ``degraded``; the unload
        directive of one and a load of the other take their entries away
+   * - ``t5110-restore-takes-back``
+     - In ``functional/image-reboot-failed/``, a VM of its own that
+       boots twice. Of two upatches, the next boot restores the first in
+       name order and fails on the second, whose uprobe target a
+       symbolic link loop stands in for: ``init`` takes the first back
+       out, keeps both archives and binds no register, ``status``
+       reports ``reboot-pending`` with the LSM attached, and the
+       ``init`` of the root file system refuses the pending activation
 
 ``tamperproof`` (6)
 ~~~~~~~~~~~~~~~~~~~
@@ -2005,9 +2013,10 @@ Most of these attacks are open threats in
   with ``CONFIG_LSM="bpf"`` alone.
 - ``bpm config update --base-package`` running commands from a package
   fetched from a registry.
-- A boot restore that fails part way, among them one that finds a
-  device another XDP program holds: only a reboot runs the restore.
-  ``t3111`` covers the load, which attaches through the same code.
+- A boot restore that fails part way on a device another XDP program
+  holds, and a binding of the register that fails after a restore.
+  ``t5110`` covers a restore that fails on a uprobe target, and
+  ``t3111`` the load, which attaches through the same code.
 - Loading an older artifact signed by the same key, and an unload
   directive signed by another trusted key than the load.
 - Stopping a running shirudo with ``SIGSTOP``, ``mount_setattr(2)``,

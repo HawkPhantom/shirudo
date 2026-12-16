@@ -388,7 +388,10 @@ second_boot()
 	cd "$WORKSPACE"
 	log "initrd shirudo journal"
 	journalctl -b -u shirudo-initrd.service --no-pager | tail -40 || true
-	/usr/local/bin/shirudo-runtime init
+	# The first boot of image-reboot-failed has the initrd's init fail,
+	# and its tests check that the init of the root file system refuses.
+	[[ "$TEST_VM_SUITE" == image-reboot-failed ]] ||
+		/usr/local/bin/shirudo-runtime init
 	log "running target tests: $TEST_VM_SUITE, second boot"
 	(
 		cd testing

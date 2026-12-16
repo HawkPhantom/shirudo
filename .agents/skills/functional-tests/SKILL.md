@@ -27,8 +27,8 @@ traps.
 1. Take the family that owns the mechanism from the table in
    `testing.rst`. `K` is `0` for an operator test, `1` for a target
    test. The directories of one family share its numbers: `upatch` and
-   `upatch-many`, `image` and `image-reboot`, `tamperproof` and `labels`,
-   `bpm` and its `bpm-*`.
+   `upatch-many`, `image`, `image-reboot` and `image-reboot-failed`,
+   `tamperproof` and `labels`, `bpm` and its `bpm-*`.
 2. Take the next number after the highest of the family and kind, and
    check that no test ever had it:
 
@@ -123,7 +123,10 @@ images name and keeps the request in `<dir>/<name>.json`), and the
 - What only the next boot shows goes in `image-reboot`, whose VM runs
   its tests, reboots and runs them again: a test reads
   `SHIRUDO_TEST_BOOT`, `1` or `2`, and keeps what it carries across
-  under `SHIRUDO_TEST_RESULTS` (`t5106`).
+  under `SHIRUDO_TEST_RESULTS` (`t5106`). A next boot whose `init`
+  fails, after which no command but `status` runs, goes in
+  `image-reboot-failed`, whose second boot skips the root file system's
+  `init` for its tests to run (`t5110`).
 
 ## Fixtures and helpers
 

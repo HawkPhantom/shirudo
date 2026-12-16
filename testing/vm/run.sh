@@ -1797,10 +1797,13 @@ ethernets:
     optional: false
 EOF
 
-# The image-reboot family runs its target tests over two boots of one VM:
-# the guest reboots between them, which keeps the disk and resets the TPM.
+# The image-reboot families run their target tests over two boots of one
+# VM: the guest reboots between them, which keeps the disk and resets the
+# TPM.
 VM_BOOTS=1
-[[ "$VM_MODE" != test || "$VM_SUITE" != image-reboot ]] || VM_BOOTS=2
+case "$VM_MODE:$VM_SUITE" in
+test:image-reboot | test:image-reboot-failed) VM_BOOTS=2 ;;
+esac
 
 cat >"$USER_DATA" <<'EOF'
 #cloud-config

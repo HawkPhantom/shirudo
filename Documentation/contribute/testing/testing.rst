@@ -300,11 +300,13 @@ A shell test is named ``t<F><K><NN>-<what>.sh``:
      - TPM structures, the measurement register, the eventlog,
        attestation, the initrd binding and the register guard
    * - 5
-     - ``functional/image/``, ``functional/image-reboot/``
+     - ``functional/image/``, ``functional/image-reboot/``,
+       ``functional/image-reboot-failed/``
      - Runtime and config images, settings, keys, activation,
        revocation and interruption; ``image-reboot`` boots a VM of its
        own twice, for what only the next boot does with a config and
-       with the archived upatches
+       with the archived upatches, and ``image-reboot-failed`` another,
+       for a next boot whose ``init`` fails
    * - 6
      - ``functional/tamperproof/``, ``functional/labels/``
      - Attacks on the admission and BPF command policy, bpffs, the
@@ -603,12 +605,16 @@ The prepared Ubuntu image masks ``multipathd.service`` and
 ``multipathd.socket``. The VMs use virtio disks, and the test kernel
 has no device-mapper multipath support.
 
-A family's VM runs its target tests itself and powers off. The VM of
-``image-reboot`` runs its tests, reboots and runs them again before it
-powers off: the reboot keeps the disk and resets the TPM, and a test
-reads which boot it is in from ``SHIRUDO_TEST_BOOT``, ``1`` or ``2``, and
-keeps what it carries across in ``SHIRUDO_TEST_RESULTS``. The second
-boot's output follows the first in ``result/guest.log``. The
+A family's VM runs its target tests itself and powers off. The VMs of
+``image-reboot`` and ``image-reboot-failed`` run their tests, reboot and
+run them again before they power off: the reboot keeps the disk and
+resets the TPM, and a test reads which boot it is in from
+``SHIRUDO_TEST_BOOT``, ``1`` or ``2``, and keeps what it carries across in
+``SHIRUDO_TEST_RESULTS``. The second boot's output follows the first in
+``result/guest.log``. On the second boot the harness runs the root file
+system's ``init``, as ``shirudo.service`` would, except in
+``image-reboot-failed``, whose initrd ``init`` fails and whose tests run
+that ``init`` themselves. The
 end-to-end VM prepares itself the same way and waits while the host runs
 its target tests over SSH, then powers off. The operator VM of the
 end-to-end test has no TPM and no shirudo kernel arguments; it builds
