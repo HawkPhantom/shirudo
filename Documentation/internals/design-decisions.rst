@@ -267,9 +267,13 @@ projection root, the ``tree_op`` event in the register and the status
 a backend derives from them are keyed by tree and ``seq``. A node on
 several trees would need all of them changed, in the target.
 
-A merged tree is instead an ordinary signed tree whose operations are
-copies of its sources' operations, with its own sequence numbers and
-digests. The publisher does the merge, on the operator's side: the
+A merged tree is instead an ordinary signed tree that holds the union
+of what its sources hold: copies of their operations in effect, and
+deletes of what they no longer hold, with its own sequence numbers and
+digests. The union reads each source's snapshot, not its history, so
+its result does not depend on the order the sources are named in or on
+when each published, and a merged tree named as a source counts as the
+sources it merges. The publisher does the merge, on the operator's side: the
 target, ``tree sync``, the register and ``attest verify`` do not know a
 merged tree from any other, and the target's code does not grow. The
 two keys that record the merge, ``merge`` and ``from``, are keys

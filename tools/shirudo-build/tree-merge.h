@@ -22,8 +22,8 @@
 #define TREE_MERGE_ENDPOINT_MAX	512
 
 /*
- * A source and how far the merged tree has copied it: the seq of the
- * last operation copied, 0 before the first, with the source's history
+ * A source and how far the merged tree has read it: the seq of its head
+ * at the last generation, 0 before the first, with the source's history
  * root there and the manifest of the publication it was read from, both
  * empty at 0.
  */
@@ -49,7 +49,7 @@ struct tree_merge_from {
 };
 
 /*
- * Add a source that nothing is copied from yet: 0, -EINVAL for what is
+ * Add a source that is not read yet: 0, -EINVAL for what is
  * no tree ID or no oci:// endpoint, -EEXIST for a tree named twice,
  * -E2BIG past TREE_MERGE_MAX_SOURCES.
  */
@@ -63,10 +63,10 @@ int tree_merge_source_index(const struct tree_merge *merge,
  * What holds of a publication that tree_publication_check() accepts,
  * with from[i] the key of pub->operations[i]. A tree that merges none
  * has no from. A merged tree names each source once, a tree ID other
- * than its own with an endpoint and a cursor, and every operation
- * copies one of a source: its seq is one past the copy before it of
- * that source in the publication, and the last is the source's cursor.
- * 0 or -EINVAL.
+ * than its own with an endpoint and a cursor. Every add of it copies
+ * an operation of a source at or below that source's cursor, and so
+ * does a delete, but one the merge made to unload an add it held, which
+ * has no from. 0 or -EINVAL.
  */
 int tree_merge_check(const struct tree_publication *pub,
 		     const struct tree_merge *merge,
@@ -90,5 +90,71 @@ int tree_merge_parse(const char *body, size_t len,
 void tree_merge_emit(struct json_emit *e, const struct tree_merge *merge);
 void tree_merge_emit_from(struct json_emit *e,
 			  const struct tree_merge_from *from);
+
+/*
+ * One operation a merge run appends: a copy of the operation at index
+ * of the state of source, or, with source -1, a delete of the add at
+ * index of what the tree holds. The steps of one upatch name follow
+ * each other and share name, which counts the names from 0.
+ */
+struct tree_union_step {
+	int	source;
+	int	index;
+	int	name;
+};
+
+struct tree_union_plan {
+	struct tree_union_step	*steps;
+	size_t			n_steps;
+	size_t			cap;
+	int			n_names;
+};
+
+/* Two operations of one name whose selectors share a node. */
+struct tree_union_clash {
+	int	source_a;
+	int	index_a;
+	int	source_b;
+	int	index_b;
+};
+
+/*
+ * The steps that take a merged tree to the union of its sources.
+ * states[k] holds the operations in effect in merge->sources[k], and
+ * held those in effect in the merged tree, each in rising seq.
+ *
+ * Of one name, the operations a source holds are its block, and a
+ * block is cut into parts after each operation where no operation up to
+ * it selects a node that an operation after it selects. The union takes
+ * equal parts once, from the source with the lowest tree ID, and unequal
+ * ones whole when no operation of one selects a node an operation of the
+ * other selects; any other pair is refused, whichever of the two is
+ * named first, with -EEXIST and the pair in clash, the lower tree ID as
+ * a. Two operations are equal when their op, id, selector and payload
+ * are. A merged tree named as a source has the parts of its own sources,
+ * so it is refused or taken as they would be in its place.
+ *
+ * The steps run by name. A name whose wanted block starts with the held
+ * one gets the rest of it; any other gets a delete of each add held,
+ * then the whole wanted block. A tree that holds the union gets no
+ * step. Shirudo.TreeUnion proves which sources have a union and what a
+ * node holds of it.
+ *
+ * 0 with a plan to free with tree_union_plan_free(), -EEXIST or
+ * -ENOMEM.
+ *
+ * tree_union_plan_fits() gives how many steps from the first a
+ * generation with room for room operations takes without parting the
+ * steps of a name: a node that syncs between two generations then
+ * never has a upatch unloaded and nothing in its place. 0 when the
+ * first name alone has more.
+ */
+int tree_union_plan(const struct tree_merge *merge,
+		    const struct tree_publication *states,
+		    const struct tree_publication *held,
+		    struct tree_union_plan *plan,
+		    struct tree_union_clash *clash) __must_check;
+size_t tree_union_plan_fits(const struct tree_union_plan *plan, size_t room);
+void tree_union_plan_free(struct tree_union_plan *plan);
 
 #endif /* SHIRUDO_BUILD_TREE_MERGE_H */

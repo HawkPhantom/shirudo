@@ -1404,8 +1404,6 @@ struct tree_append {
 	/* The trees pub merges, and the copy each of its operations is. */
 	struct tree_merge	*merge;
 	struct tree_merge_from	*from;
-	/* The copies of the segment a merge sealed. */
-	struct tree_merge_from	*sealed_from;
 	/* The manifest the run put at the reference. */
 	char			pushed[BPM_MAX_DIGEST];
 	struct tree_operation	*op;
@@ -1783,8 +1781,8 @@ static int tree_append_advance_snapshot(struct tree_append *ta)
 		return -ENOMEM;
 	ret = tree_read_fixes(&ta->previous, ta->sealed, fixes);
 	if (ret)
-		pr_err("%s: the publication at %s:%s has a fixes list bpm tree append would not write, so the snapshot cannot keep it",
-		       ta->cmd, ta->repo_ref, ta->reference);
+		publish_err("%s: the publication at %s:%s has a fixes list bpm tree append would not write, so the snapshot cannot keep it",
+			    ta->cmd, ta->repo_ref, ta->reference);
 	else
 		ret = tree_snapshot_advance(&ta->snapshot, ta->snapshot_fixes,
 					    ta->sealed, fixes);
@@ -2155,8 +2153,8 @@ static int tree_append_unload_of(struct tree_append *ta,
 				     ta->package_dir, NULL, 0, &body,
 				     &body_len, UPATCH_FILE_MAX);
 	if (ret) {
-		pr_err("bpm tree append: package entry %s not found",
-		       u->tree.unload_artifact);
+		publish_err("bpm tree append: package entry %s not found",
+			    u->tree.unload_artifact);
 		return ret;
 	}
 	up->body = body;
@@ -2165,8 +2163,8 @@ static int tree_append_unload_of(struct tree_append *ta,
 	ret = tree_unload_directive_of(body, body_len, add->id,
 				       add->artifact.payload_sha256);
 	if (ret) {
-		pr_err("bpm tree append: package entry %s is not the directive that unloads %s as the package loads it",
-		       u->tree.unload_artifact, add->id);
+		publish_err("bpm tree append: package entry %s is not the directive that unloads %s as the package loads it",
+			    u->tree.unload_artifact, add->id);
 		return ret;
 	}
 	ret = tree_describe_artifact(ta->repo_ref, body, body_len, add->id,
@@ -2452,7 +2450,6 @@ static void tree_append_free(struct tree_append *ta)
 	xfree(ta->fixes, ta->n_fixes * sizeof(*ta->fixes));
 	xfree(ta->merge, sizeof(*ta->merge));
 	xfree(ta->from, TREE_MAX_OPS * sizeof(*ta->from));
-	xfree(ta->sealed_from, TREE_MAX_OPS * sizeof(*ta->sealed_from));
 	bpm_buffer_free(&ta->previous);
 	tree_publication_free(&ta->pub);
 	tree_publication_free(&ta->snapshot);
@@ -2988,15 +2985,14 @@ static const struct help_section tree_merge_sections[] = {
 static const struct help tree_merge_help = {
 	.usage	    = "shirudo bpm tree merge <repository> --tree-id <id> "
 		      "[options]",
-	.summary    = "Copy the operations the sources of a merged tree "
-		      "published since the last\nmerge into the tree at "
-		      "<repository>:<ref>, in the order the tree names its\n"
-		      "sources, and sign the next generation. A upatch "
-		      "name two sources hold live\nrefuses the generation "
-		      "it would land in. With nothing new, nothing is\n"
-		      "published. The key defaults to --keys-dir, "
-		      KEYS_DIR_ENV " or\n" KEYS_DIR ". Runs on the operator "
-		      "host.",
+	.summary    = "Bring the merged tree at <repository>:<ref> to the "
+		      "union of what its\nsources hold, and sign the next "
+		      "generation. Two sources that hold a\nupatch for a "
+		      "node both select, and not the same operations of it, "
+		      "refuse\nthe run, and nothing is published. A tree "
+		      "that holds the union gets\nnothing published. The "
+		      "key defaults to --keys-dir, " KEYS_DIR_ENV " or\n"
+		      KEYS_DIR ". Runs on the operator host.",
 	.sections   = tree_merge_sections,
 	.n_sections = ARRAY_SIZE(tree_merge_sections),
 	.footer	    = "Examples:\n"
@@ -3073,263 +3069,100 @@ static int tree_merge_parse_opts(struct tree_append *ta, int argc,
 	return 0;
 }
 
-/*
- * The adds of the sealed segments of a merged tree that no delete of a
- * sealed segment withdraws, each with the source it is a copy of.
- */
-struct tree_merge_owner {
-	struct tree_operation	add;
-	int			source;
-};
-
-struct tree_merge_owners {
-	struct tree_merge_owner	*v;
-	int			n;
-	int			cap;
-	/* Whether a name two sources hold is reported or tried again. */
-	bool			report;
-};
-
-static void tree_merge_owners_free(struct tree_merge_owners *owners)
-{
-	for (int i = 0; i < owners->n; i++)
-		tree_selector_free(&owners->v[i].add.selector);
-	xfree(owners->v, (size_t)owners->cap * sizeof(*owners->v));
-	*owners = (struct tree_merge_owners){};
-}
-
-static int tree_merge_owners_add(struct tree_merge_owners *owners,
-				 const struct tree_operation *add, int source)
-{
-	struct tree_merge_owner *v, *o;
-	int cap;
-
-	if (owners->n == owners->cap) {
-		if (check_mul_overflow(owners->cap ? owners->cap : 8, 2, &cap))
-			return -E2BIG;
-		v = xreallocarray(owners->v, (size_t)owners->cap, (size_t)cap,
-				  sizeof(*v));
-		if (!v)
-			return -ENOMEM;
-		owners->v = v;
-		owners->cap = cap;
-	}
-	o = &owners->v[owners->n];
-	*o = (struct tree_merge_owner){ .source = source };
-	o->add.seq = add->seq;
-	bpm_copy_string(o->add.op, sizeof(o->add.op), add->op);
-	bpm_copy_string(o->add.id, sizeof(o->add.id), add->id);
-	if (tree_selector_copy(&o->add.selector, &add->selector))
-		return -ENOMEM;
-	owners->n++;
-	return 0;
-}
-
-/* The live adds of one sealed segment, whose later deletes later holds. */
-static int tree_merge_owners_take(struct tree_merge_owners *owners,
-				  struct tree_later *later,
-				  const struct tree_merge *merge,
-				  const struct tree_publication *segment,
-				  const struct tree_merge_from *from)
-{
-	int ret;
-
-	for (int i = 0; i < segment->n_operations; i++) {
-		const struct tree_operation *op = &segment->operations[i];
-
-		if (strcmp(op->op, "add") || !tree_add_live(segment, i) ||
-		    tree_add_withdrawn(op, later->deletes, later->n))
-			continue;
-		ret = tree_merge_owners_add(owners, op,
-					    tree_merge_source_index(merge,
-								    from[i].tree_id));
-		if (ret)
-			return ret;
-	}
-	return tree_later_take(later, segment);
-}
-
-/*
- * The sealed segment succ names of the merged tree, with the copies its
- * operations are, into pred and the TREE_MAX_OPS entries at from.
- */
-static int tree_merge_fetch_sealed(struct tree_append *ta,
-				   const struct tree_publication *succ,
-				   struct tree_publication *pred,
-				   struct tree_merge_from *from)
-{
-	struct bpm_buffer document = {};
-	char digest[BPM_MAX_DIGEST];
-	struct tree_merge *merge;
-	int ret;
-
-	merge = xcalloc(1, sizeof(*merge));
-	if (!merge)
-		return -ENOMEM;
-	ret = build_tree_fetch_checked(&ta->c, ta->repository,
-				       succ->segment_manifest_digest,
-				       ta->previous_cert, NULL, &document,
-				       pred, digest, sizeof(digest));
-	if (!ret)
-		ret = tree_segment_precedes(pred, digest, succ);
-	if (!ret)
-		ret = tree_merge_parse((const char *)document.data,
-				       document.len, pred, merge, from);
-	if (ret)
-		publish_err("bpm tree merge: the sealed segment %s of tree %s, which ends at seq %lld, does not verify",
-			    succ->segment_manifest_digest, ta->pub.tree_id,
-			    (long long)succ->base_seq);
-	bpm_buffer_free(&document);
-	xfree(merge, sizeof(*merge));
-	return ret;
-}
-
-/* The owners of the sealed segments before the one the run extends. */
-static int tree_merge_walk_owners(struct tree_append *ta,
-				  struct tree_merge_owners *owners)
-{
-	const struct tree_publication *succ = &ta->pub;
-	struct tree_publication fetched[2] = {};
-	struct tree_merge_from *from;
-	struct tree_later later = {};
-	int next = 0, ret;
-
-	ret = tree_walk_within(ta->pub.base_seq, 0);
-	if (ret) {
-		publish_err("bpm tree merge: tree %s holds more than %d operations in sealed segments, too many to tell which upatch names its sources hold",
-			    ta->pub.tree_id, TREE_MAX_JOIN_OPS);
-		return ret;
-	}
-	from = xcalloc(TREE_MAX_OPS, sizeof(*from));
-	if (!from)
-		return -ENOMEM;
-	if (ta->sealed) {
-		ret = tree_merge_owners_take(owners, &later, ta->merge,
-					     ta->sealed, ta->sealed_from);
-		succ = ta->sealed;
-	}
-	while (!ret && succ->base_seq) {
-		tree_publication_free(&fetched[next]);
-		ret = tree_merge_fetch_sealed(ta, succ, &fetched[next], from);
-		if (!ret)
-			ret = tree_merge_owners_take(owners, &later, ta->merge,
-						     &fetched[next], from);
-		succ = &fetched[next];
-		next ^= 1;
-	}
-	tree_later_free(&later);
-	tree_publication_free(&fetched[0]);
-	tree_publication_free(&fetched[1]);
-	xfree(from, TREE_MAX_OPS * sizeof(*from));
-	return ret;
-}
-
-/*
- * One source holds an upatch name while an add of it may still be
- * loaded: the add or the delete another source publishes of that name
- * would load a second upatch under it, or unload the first. -EEXIST,
- * which the run reports once no other source's operations lift it.
- */
-static int tree_merge_refuse_conflict(const struct tree_append *ta,
-				      const struct tree_merge_owners *owners,
-				      int source,
-				      const struct tree_operation *op)
-{
-	const struct tree_publication *pub = &ta->pub;
-	const struct tree_merge *merge = ta->merge;
-	const struct tree_operation *held = NULL;
-	int owner = -1;
-
-	for (int i = 0; !held && i < owners->n; i++) {
-		const struct tree_merge_owner *o = &owners->v[i];
-
-		if (o->source == source || strcmp(o->add.id, op->id) ||
-		    tree_add_withdrawn(&o->add, pub->operations,
-				       pub->n_operations))
-			continue;
-		held = &o->add;
-		owner = o->source;
-	}
-	for (int i = 0; !held && i < pub->n_operations; i++) {
-		owner = tree_merge_source_index(merge, ta->from[i].tree_id);
-		if (owner != source && !strcmp(pub->operations[i].op, "add") &&
-		    !strcmp(pub->operations[i].id, op->id) &&
-		    tree_add_live(pub, i))
-			held = &pub->operations[i];
-	}
-	if (!held)
-		return 0;
-	if (owners->report)
-		publish_err("bpm tree merge: tree %s publishes a%s of %s at seq %lld, and tree %s holds %s live, at seq %lld of tree %s; one source holds an upatch name at a time: nothing more of tree %s is copied until tree %s deletes %s",
-			    merge->sources[source].tree_id,
-			    strcmp(op->op, "add") ? " delete" : "n add", op->id,
-			    (long long)op->seq, merge->sources[owner].tree_id,
-			    op->id, (long long)held->seq, pub->tree_id,
-			    merge->sources[source].tree_id,
-			    merge->sources[owner].tree_id, op->id);
-	return -EEXIST;
-}
-
-/* A source as a merge run reads it. */
-struct tree_source_reader {
+/* A source as a merge run reads it: its head and what is in effect there. */
+struct tree_source {
 	struct bpm_oci_client	c;
 	char			repository[BPM_MAX_ENDPOINT];
 	/* The manifest of the publication the reference holds. */
 	char			head[BPM_MAX_DIGEST];
-	/* The segment that holds the operation after the cursor. */
+	__s64			head_seq;
+	char			history_root[65];
+	/* The segment being read, with the fixes of its operations. */
 	struct tree_publication	segment;
+	struct bpm_fixes	*segment_fixes;
+	/* The fixes of the operations in effect, as states[] holds them. */
 	struct bpm_fixes	*fixes;
 };
 
-static void tree_source_reader_free(struct tree_source_reader *r)
+/* What one run reads before it appends anything. */
+struct tree_merge_read {
+	struct tree_source	sources[TREE_MERGE_MAX_SOURCES];
+	struct tree_publication	states[TREE_MERGE_MAX_SOURCES];
+	struct tree_publication	held;
+	struct tree_union_plan	plan;
+};
+
+static void tree_source_free(struct tree_source *r)
 {
 	tree_publication_free(&r->segment);
-	xfree(r->fixes, TREE_MAX_OPS * sizeof(*r->fixes));
+	xfree(r->segment_fixes, TREE_MAX_OPS * sizeof(struct bpm_fixes));
+	xfree(r->fixes, TREE_MAX_LIVE_OPS * sizeof(struct bpm_fixes));
 	bpm_oci_client_clear(&r->c);
+}
+
+static void tree_merge_read_free(struct tree_merge_read *rd)
+{
+	for (int k = 0; k < TREE_MERGE_MAX_SOURCES; k++) {
+		tree_source_free(&rd->sources[k]);
+		tree_publication_free(&rd->states[k]);
+	}
+	tree_publication_free(&rd->held);
+	tree_union_plan_free(&rd->plan);
+	xfree(rd, sizeof(*rd));
 }
 
 /*
  * A segment of the source by reference, its head or a sealed one's
- * digest, checked with the merged tree's certificate, with its fixes.
+ * digest, checked with the merged tree's certificate, with its fixes,
+ * into r->segment.
  */
-static int tree_merge_read_segment(const struct tree_append *ta,
-				   struct tree_source_reader *r,
-				   const char *reference,
-				   struct tree_publication *pub, char *digest)
+static int tree_source_read_segment(const struct tree_append *ta,
+				    struct tree_source *r,
+				    const char *reference, char *digest)
 {
 	struct bpm_buffer document = {};
 	int ret;
 
+	tree_publication_free(&r->segment);
 	ret = build_tree_fetch_checked(&r->c, r->repository, reference,
-				       ta->previous_cert, NULL, &document, pub,
-				       digest, BPM_MAX_DIGEST);
+				       ta->previous_cert, NULL, &document,
+				       &r->segment, digest, BPM_MAX_DIGEST);
 	if (ret)
 		return ret;
 	for (int i = 0; i < TREE_MAX_OPS; i++)
-		r->fixes[i] = (struct bpm_fixes){};
-	ret = tree_read_fixes(&document, pub, r->fixes);
+		r->segment_fixes[i] = (struct bpm_fixes){};
+	ret = tree_read_fixes(&document, &r->segment, r->segment_fixes);
 	bpm_buffer_free(&document);
 	if (ret)
-		tree_publication_free(pub);
+		tree_publication_free(&r->segment);
 	return ret;
 }
 
-/*
- * The segment of the source that holds the operation after its cursor,
- * into r->segment: 0, 1 when the source has published none since, or
- * -errno, reported.
- */
-static int tree_merge_seek(const struct tree_append *ta,
-			   const struct tree_merge_source *s,
-			   struct tree_source_reader *r)
+/* The segment before r->segment, into r->segment. */
+static int tree_source_step_back(const struct tree_append *ta,
+				 struct tree_source *r, char *digest)
 {
-	struct tree_publication pred = {};
-	char digest[BPM_MAX_DIGEST];
+	struct tree_publication succ = r->segment;
 	int ret;
 
-	tree_publication_free(&r->segment);
-	ret = tree_merge_read_segment(ta, r, ta->reference, &r->segment,
-				      r->head);
+	r->segment = (struct tree_publication){};
+	ret = tree_source_read_segment(ta, r, succ.segment_manifest_digest,
+				       digest);
+	if (!ret)
+		ret = tree_segment_precedes(&r->segment, digest, &succ);
+	tree_publication_free(&succ);
+	return ret;
+}
+
+/* The head of the source, into r->segment, and what the tree holds of it. */
+static int tree_source_head(const struct tree_append *ta,
+			    const struct tree_merge_source *s,
+			    struct tree_source *r)
+{
+	__u8 root[32];
+	int ret;
+
+	ret = tree_source_read_segment(ta, r, ta->reference, r->head);
 	if (ret) {
 		publish_err("bpm tree merge: cannot read tree %s at %s:%s with the certificate of tree %s",
 			    s->tree_id, s->endpoint, ta->reference, ta->tree_id);
@@ -3341,60 +3174,229 @@ static int tree_merge_seek(const struct tree_append *ta,
 			    s->tree_id);
 		return -EINVAL;
 	}
-	if (r->segment.head_seq < s->seq) {
-		publish_err("bpm tree merge: tree %s ends at seq %lld, before seq %lld that tree %s holds a copy of: the source was replaced",
-			    s->tree_id, (long long)r->segment.head_seq,
-			    (long long)s->seq, ta->tree_id);
+	r->head_seq = r->segment.head_seq;
+	if (r->head_seq < s->seq) {
+		publish_err("bpm tree merge: tree %s ends at seq %lld, before seq %lld where tree %s read it: the source was replaced",
+			    s->tree_id, (long long)r->head_seq, (long long)s->seq,
+			    ta->tree_id);
 		return -EKEYREJECTED;
 	}
-	if (r->segment.head_seq == s->seq)
-		return 1;
-	ret = tree_walk_within(r->segment.base_seq, s->seq);
-	while (!ret && r->segment.base_seq > s->seq) {
-		ret = tree_merge_read_segment(ta, r,
-					      r->segment.segment_manifest_digest,
-					      &pred, digest);
-		if (!ret)
-			ret = tree_segment_precedes(&pred, digest, &r->segment);
-		if (ret) {
-			tree_publication_free(&pred);
-			break;
-		}
-		tree_publication_free(&r->segment);
-		r->segment = pred;
-		pred = (struct tree_publication){};
+	if (!r->head_seq)
+		return 0;
+	ret = tree_history_at(&r->segment, r->head_seq, root);
+	if (ret) {
+		publish_err("bpm tree merge: cannot compute the history of tree %s at seq %lld: %s",
+			    s->tree_id, (long long)r->head_seq, strerror(-ret));
+		return ret;
 	}
-	if (ret)
-		publish_err("bpm tree merge: cannot walk tree %s back to seq %lld, where tree %s left it",
-			    s->tree_id, (long long)s->seq, ta->tree_id);
-	return ret;
+	hex_encode(root, sizeof(root), r->history_root);
+	return 0;
 }
 
 /*
- * The source still holds the history the copies were made from: a
- * source rewritten below its cursor is one whose earlier operations the
- * merged tree no longer matches.
+ * The source still holds the history the tree read before: a source
+ * rewritten below its cursor is another tree under the same ID.
+ * r->segment is the head on entry and any segment on return.
  */
-static int tree_merge_same_history(const struct tree_append *ta,
-				   const struct tree_merge_source *s,
-				   const struct tree_publication *segment)
+static int tree_source_same_history(const struct tree_append *ta,
+				    const struct tree_merge_source *s,
+				    struct tree_source *r)
 {
-	__u8 root[32], copied[32];
+	__u8 root[32], read_before[32];
+	char digest[BPM_MAX_DIGEST];
+	int ret;
 
-	if (!s->seq)
+	if (!s->seq || !strcmp(s->manifest_digest, r->head))
 		return 0;
-	if (!tree_history_at(segment, s->seq, root) &&
-	    !hex_decode(s->history_root, copied, sizeof(copied)) &&
-	    !memcmp(root, copied, sizeof(root)))
+	ret = tree_walk_within(r->segment.base_seq, s->seq);
+	while (!ret && r->segment.base_seq > s->seq)
+		ret = tree_source_step_back(ta, r, digest);
+	if (ret) {
+		publish_err("bpm tree merge: cannot walk tree %s back to seq %lld, where tree %s read it",
+			    s->tree_id, (long long)s->seq, ta->tree_id);
+		return ret;
+	}
+	if (!tree_history_at(&r->segment, s->seq, root) &&
+	    !hex_decode(s->history_root, read_before, sizeof(read_before)) &&
+	    !memcmp(root, read_before, sizeof(root)))
 		return 0;
-	publish_err("bpm tree merge: tree %s has another history at seq %lld than the one tree %s copied: the source was rewritten",
+	publish_err("bpm tree merge: tree %s has another history at seq %lld than the one tree %s read: the source was rewritten",
 		    s->tree_id, (long long)s->seq, ta->tree_id);
 	return -EKEYREJECTED;
 }
 
+/* The snapshot r->segment starts at, which is empty at seq 0. */
+static int tree_source_snapshot(struct tree_source *r,
+				struct tree_publication *state)
+{
+	struct bpm_buffer document = {};
+	int ret;
+
+	if (!r->segment.base_seq) {
+		*state = (struct tree_publication){ .schema = 1 };
+		bpm_copy_string(state->tree_id, sizeof(state->tree_id),
+				r->segment.tree_id);
+		return 0;
+	}
+	ret = bpm_tree_fetch_snapshot_document(&r->c, r->repository,
+					       &r->segment, state, &document);
+	if (ret)
+		return ret;
+	ret = tree_read_fixes(&document, state, r->fixes);
+	bpm_buffer_free(&document);
+	if (ret)
+		tree_publication_free(state);
+	return ret;
+}
+
+/*
+ * What is in effect at the head of the source: the snapshot of the last
+ * segment that names one, or the empty one of seq 0, and every segment
+ * after it. A tree that names its snapshots is read from its head
+ * segment alone.
+ */
+static int tree_source_state(const struct tree_append *ta,
+			     struct tree_source *r,
+			     struct tree_publication *state)
+{
+	char (*back)[BPM_MAX_DIGEST], digest[BPM_MAX_DIGEST];
+	size_t n = 0, cap = 16;
+	int ret;
+
+	back = xcalloc(cap, sizeof(*back));
+	if (!back)
+		return -ENOMEM;
+	ret = tree_source_read_segment(ta, r, r->head, back[0]);
+	while (!ret && r->segment.base_seq &&
+	       !r->segment.snapshot_manifest_digest[0]) {
+		if (++n == cap) {
+			void *more = xreallocarray(back, cap, 2 * cap,
+						   sizeof(*back));
+
+			if (!more) {
+				ret = -ENOMEM;
+				break;
+			}
+			back = more;
+			cap *= 2;
+		}
+		ret = tree_source_step_back(ta, r, back[n]);
+	}
+	if (!ret)
+		ret = tree_source_snapshot(r, state);
+	while (!ret) {
+		ret = tree_snapshot_advance(state, r->fixes, &r->segment,
+					    r->segment_fixes);
+		if (ret || !n)
+			break;
+		n--;
+		ret = tree_source_read_segment(ta, r, back[n], digest);
+	}
+	xfree(back, cap * sizeof(*back));
+	return ret;
+}
+
+static int tree_merge_read_source(const struct tree_append *ta,
+				  const struct tree_merge_source *s,
+				  struct tree_source *r,
+				  struct tree_publication *state)
+{
+	int ret;
+
+	r->segment_fixes = xcalloc(TREE_MAX_OPS, sizeof(*r->segment_fixes));
+	r->fixes = xcalloc(TREE_MAX_LIVE_OPS, sizeof(*r->fixes));
+	if (!r->segment_fixes || !r->fixes)
+		return -ENOMEM;
+	ret = bpm_oci_parse_tree_repo(s->endpoint, &r->c, r->repository,
+				      sizeof(r->repository));
+	if (!ret)
+		ret = tree_source_head(ta, s, r);
+	if (!ret)
+		ret = tree_source_same_history(ta, s, r);
+	if (ret)
+		return ret;
+	ret = tree_source_state(ta, r, state);
+	if (ret == -E2BIG)
+		publish_err("bpm tree merge: tree %s has more than %d operations in effect, past what a merge reads",
+			    s->tree_id, TREE_MAX_LIVE_OPS);
+	else if (ret)
+		publish_err("bpm tree merge: cannot read what is in effect in tree %s at seq %lld from its snapshot and segments: %s",
+			    s->tree_id, (long long)r->head_seq, strerror(-ret));
+	return ret;
+}
+
+/* What is in effect in the merged tree itself, before the run appends. */
+static int tree_merge_read_held(const struct tree_append *ta,
+				struct tree_publication *held)
+{
+	int ret;
+
+	if (!ta->have_snapshot) {
+		publish_err("bpm tree merge: tree %s names no snapshot, so what it holds cannot be compared with its sources",
+			    ta->pub.tree_id);
+		return -EINVAL;
+	}
+	ret = tree_snapshot_copy(held, &ta->snapshot);
+	if (!ret)
+		ret = tree_snapshot_advance(held, NULL, &ta->pub, NULL);
+	return ret;
+}
+
+static void tree_merge_report_clash(const struct tree_append *ta,
+				    const struct tree_merge_read *rd,
+				    const struct tree_union_clash *clash)
+{
+	const struct tree_operation *a, *b;
+
+	a = &rd->states[clash->source_a].operations[clash->index_a];
+	b = &rd->states[clash->source_b].operations[clash->index_b];
+	publish_err("bpm tree merge: tree %s at seq %lld and tree %s at seq %lld both hold %s for a node both select, and not the same operations of it; nothing is published",
+		    ta->merge->sources[clash->source_a].tree_id, (long long)a->seq,
+		    ta->merge->sources[clash->source_b].tree_id, (long long)b->seq,
+		    a->id);
+}
+
+/* Every source, what the tree holds, and the steps from one to the other. */
+static int tree_merge_read_all(const struct tree_append *ta,
+			       struct tree_merge_read *rd)
+{
+	struct tree_union_clash clash;
+	int ret = 0;
+
+	for (int k = 0; !ret && k < ta->merge->n_sources; k++)
+		ret = tree_merge_read_source(ta, &ta->merge->sources[k],
+					     &rd->sources[k], &rd->states[k]);
+	if (!ret)
+		ret = tree_merge_read_held(ta, &rd->held);
+	if (ret)
+		return ret;
+	ret = tree_union_plan(ta->merge, rd->states, &rd->held, &rd->plan,
+			      &clash);
+	if (ret == -EEXIST)
+		tree_merge_report_clash(ta, rd, &clash);
+	return ret;
+}
+
+/* The tree's next operation, of the kind and name of src, under its selector. */
+static int tree_merge_start(struct tree_append *ta, const char *kind,
+			    const struct tree_operation *src)
+{
+	struct tree_operation *op = ta->op;
+	__s64 seq;
+	int ret;
+
+	ret = tree_append_next_seq(ta, &seq);
+	if (ret)
+		return ret;
+	tree_selector_free(&op->selector);
+	*op = (struct tree_operation){ .seq = seq };
+	bpm_copy_string(op->op, sizeof(op->op), kind);
+	bpm_copy_string(op->id, sizeof(op->id), src->id);
+	return tree_selector_copy(&op->selector, &src->selector);
+}
+
 /* The copy of the source's operation src, as the tree's next. */
-static int tree_merge_copy(struct tree_append *ta,
-			   const struct tree_merge_owners *owners, int source,
+static int tree_merge_copy(struct tree_append *ta, int source,
 			   const struct tree_operation *src,
 			   const struct bpm_fixes *fixes)
 {
@@ -3403,22 +3405,16 @@ static int tree_merge_copy(struct tree_append *ta,
 	bool add = !strcmp(src->op, "add");
 	struct tree_operation *op = ta->op;
 	__u32 classes = 0;
-	__s64 seq;
 	int ret;
 
-	ret = tree_append_next_seq(ta, &seq);
-	if (!ret)
-		ret = tree_merge_refuse_conflict(ta, owners, source, src);
-	if (ret)
-		return ret;
-	tree_selector_free(&op->selector);
-	*op = (struct tree_operation){ .seq = seq, .artifact = src->artifact };
-	bpm_copy_string(op->op, sizeof(op->op), src->op);
-	bpm_copy_string(op->id, sizeof(op->id), src->id);
-	ret = tree_selector_copy(&op->selector, &src->selector);
-	if (!ret && add)
-		ret = tree_fetch_xdp_classes(&ta->c, ta->repository,
-					     ta->repo_ref, op, &classes);
+	ret = tree_merge_start(ta, src->op, src);
+	if (!ret) {
+		op->artifact = src->artifact;
+		if (add)
+			ret = tree_fetch_xdp_classes(&ta->c, ta->repository,
+						     ta->repo_ref, op,
+						     &classes);
+	}
 	if (!ret && add)
 		ret = tree_refuse_xdp_classes(ta, classes);
 	if (!ret)
@@ -3437,106 +3433,173 @@ static int tree_merge_copy(struct tree_append *ta,
 	return 0;
 }
 
-/* The operations of r->segment past the cursor, while the tree has room. */
-static int tree_merge_copy_segment(struct tree_append *ta,
-				   const struct tree_merge_owners *owners,
-				   int source, struct tree_source_reader *r)
+/*
+ * The directive that unloads what add loads, which bpm tree append
+ * published with it under the tag tree_unload_tag() gives, as the
+ * artifact of a delete.
+ */
+static int tree_merge_unload_artifact(struct tree_append *ta,
+				      const struct tree_operation *add,
+				      struct tree_artifact *out)
 {
-	struct tree_merge_source *s = &ta->merge->sources[source];
-	const struct tree_publication *segment = &r->segment;
-	__u8 root[32];
-	int ret, err;
+	struct bpm_oci_client elsewhere __cleanup(bpm_oci_client_clear) = {};
+	char repository[BPM_MAX_ENDPOINT], url[PATH_MAX], tag[160], hex[65];
+	struct bpm_buffer manifest = {}, blob = {};
+	struct bpm_oci_client *c = &ta->c;
+	struct bpm_descriptor layers[2];
+	struct upatch u;
+	int nl = 0, ret;
 
-	ret = tree_merge_same_history(ta, s, segment);
-	for (int i = 0; !ret && i < segment->n_operations; i++) {
-		const struct tree_operation *src = &segment->operations[i];
-
-		if (src->seq <= s->seq)
-			continue;
-		if (ta->pub.n_operations == TREE_MAX_OPS)
-			break;
-		ret = tree_merge_copy(ta, owners, source, src, &r->fixes[i]);
-		if (!ret)
-			s->seq = src->seq;
+	bpm_copy_string(repository, sizeof(repository), ta->repository);
+	ret = tree_unload_tag(add, tag, sizeof(tag));
+	if (!ret && strcmp(add->artifact.repository, ta->repo_ref)) {
+		ret = bpm_oci_parse_tree_repo(add->artifact.repository,
+					      &elsewhere, repository,
+					      sizeof(repository));
+		c = &elsewhere;
 	}
-	/* The copies before a refused one stay, with the cursor at the last. */
-	if ((ret && ret != -EEXIST) || !s->seq)
-		return ret;
-	/*
-	 * A cursor signed beside the root of an earlier one reads as a
-	 * rewritten source to every later merge.
-	 */
-	err = tree_history_at(segment, s->seq, root);
-	if (err) {
-		pr_err("bpm tree merge: cannot compute the history of tree %s at seq %lld: %s",
-		       s->tree_id, (long long)s->seq, strerror(-err));
-		return err;
+	if (!ret)
+		ret = bpm_oci_url(c, repository, "manifests", tag, url,
+				  sizeof(url));
+	if (!ret)
+		ret = bpm_oci_get_memory(c, url, BPM_MANIFEST_MEDIA, &manifest);
+	if (!ret)
+		ret = bpm_oci_parse_manifest(manifest.data, manifest.len,
+					     layers, ARRAY_SIZE(layers), &nl,
+					     NULL, 0);
+	if (!ret && (nl != 1 || strcmp(layers[0].media, BPM_UPATCH_MEDIA)))
+		ret = -EBADMSG;
+	if (!ret)
+		ret = bpm_oci_url(c, repository, "blobs", layers[0].digest,
+				  url, sizeof(url));
+	if (!ret)
+		ret = bpm_oci_get_blob(c, url, BPM_UPATCH_MEDIA, &blob);
+	if (!ret && (bpm_sha256_hex(blob.data, blob.len, hex, sizeof(hex)) ||
+		     !bpm_digest_matches(layers[0].digest, hex)))
+		ret = -EKEYREJECTED;
+	if (!ret)
+		ret = tree_unload_directive_of(blob.data, blob.len, add->id,
+					       add->artifact.payload_sha256);
+	if (!ret)
+		ret = upatch_open_memory(blob.data, blob.len, &u);
+	if (!ret) {
+		*out = (struct tree_artifact){};
+		sha256_digest_encode(u.hdr.payload_sha256, out->payload_sha256);
+		upatch_close(&u);
+		bpm_copy_string(out->repository, sizeof(out->repository),
+				add->artifact.repository);
+		bpm_copy_string(out->layer_digest, sizeof(out->layer_digest),
+				layers[0].digest);
+		ret = bpm_sha256_digest(manifest.data, manifest.len,
+					out->manifest_digest,
+					sizeof(out->manifest_digest));
 	}
-	hex_encode(root, sizeof(root), s->history_root);
-	bpm_copy_string(s->manifest_digest, sizeof(s->manifest_digest),
-			r->head);
+	bpm_buffer_free(&manifest);
+	bpm_buffer_free(&blob);
+	if (ret)
+		publish_err("bpm tree merge: %s:%s is not the directive that unloads %s as tree %s holds it at seq %lld; bpm tree append publishes it with the add",
+			    add->artifact.repository, tag, add->id, ta->pub.tree_id,
+			    (long long)add->seq);
 	return ret;
 }
 
-/*
- * What one source published past its cursor, a segment at a time. *more
- * is set when the tree's segment filled before the source ended.
- */
-static int tree_merge_copy_source(struct tree_append *ta,
-				  const struct tree_merge_owners *owners,
-				  int source, bool *more)
+/* A delete of the add the tree holds, which no source holds any more. */
+static int tree_merge_delete(struct tree_append *ta,
+			     const struct tree_operation *add)
 {
-	const struct tree_merge_source *s = &ta->merge->sources[source];
-	struct tree_source_reader *r;
+	struct tree_merge_from *from = &ta->from[ta->pub.n_operations];
 	int ret;
 
-	r = xcalloc(1, sizeof(*r));
-	if (!r)
-		return -ENOMEM;
-	r->fixes = xcalloc(TREE_MAX_OPS, sizeof(*r->fixes));
-	ret = r->fixes ? bpm_oci_parse_tree_repo(s->endpoint, &r->c,
-						 r->repository,
-						 sizeof(r->repository)) :
-			 -ENOMEM;
-	while (!ret) {
-		if (ta->pub.n_operations == TREE_MAX_OPS) {
-			*more = true;
-			break;
-		}
-		ret = tree_merge_seek(ta, s, r);
-		if (!ret)
-			ret = tree_merge_copy_segment(ta, owners, source, r);
-	}
-	tree_source_reader_free(r);
-	xfree(r, sizeof(*r));
-	return min(ret, 0);
+	ret = tree_merge_start(ta, "delete", add);
+	if (!ret)
+		ret = tree_merge_unload_artifact(ta, add, &ta->op->artifact);
+	if (!ret)
+		ret = tree_append_commit(ta, "the delete", NULL, 0);
+	if (!ret)
+		*from = (struct tree_merge_from){};
+	return ret;
+}
+
+static int tree_merge_step(struct tree_append *ta,
+			   const struct tree_merge_read *rd,
+			   const struct tree_union_step *step)
+{
+	int k = step->source, i = step->index;
+
+	if (k < 0)
+		return tree_merge_delete(ta, &rd->held.operations[i]);
+	return tree_merge_copy(ta, k, &rd->states[k].operations[i],
+			       &rd->sources[k].fixes[i]);
 }
 
 /*
- * Every source in the order the tree names them. A source stopped by a
- * name another holds is tried again after the others, whose deletes may
- * have released it; a pass that copies nothing leaves the name held, and
- * the next one reports it and fails the run before anything is signed.
+ * The steps of the plan the tree's segment has room for, every delete
+ * the merge makes before any copy: a source may have given the XDP
+ * class of a upatch it deleted to one of another name, and the copy of
+ * that add is checked against what the tree still holds. *more is set
+ * when steps are left: the next run plans again from what the tree then
+ * holds. A run that appends nothing and sets it found the first name's
+ * steps too many for the room a started segment has left.
  */
-static int tree_merge_copy_sources(struct tree_append *ta,
-				   struct tree_merge_owners *owners,
-				   bool *more)
+static int tree_merge_apply(struct tree_append *ta,
+			    const struct tree_merge_read *rd, bool *more)
 {
-	bool held = true;
-	int before, ret = 0;
+	size_t room = (size_t)(TREE_MAX_OPS - ta->pub.n_operations);
+	const struct tree_union_plan *plan = &rd->plan;
+	size_t n = tree_union_plan_fits(plan, room);
+	int ret = 0;
 
-	while (!ret && held) {
-		before = ta->appended;
-		held = false;
-		for (int i = 0; !ret && i < ta->merge->n_sources; i++) {
-			ret = tree_merge_copy_source(ta, owners, i, more);
-			if (ret == -EEXIST && !owners->report) {
-				held = true;
-				ret = 0;
-			}
-		}
-		owners->report = ta->appended == before;
+	/* A name with more steps than a whole segment holds is parted. */
+	if (!n && !ta->pub.n_operations)
+		n = min(room, plan->n_steps);
+	*more = n < plan->n_steps;
+	for (size_t i = 0; !ret && i < n; i++) {
+		if (plan->steps[i].source < 0)
+			ret = tree_merge_step(ta, rd, &plan->steps[i]);
 	}
+	for (size_t i = 0; !ret && i < n; i++) {
+		if (plan->steps[i].source >= 0)
+			ret = tree_merge_step(ta, rd, &plan->steps[i]);
+	}
+	return ret;
+}
+
+/* Each source's cursor at the head the run read it at. */
+static void tree_merge_move_cursors(struct tree_append *ta,
+				    const struct tree_merge_read *rd)
+{
+	for (int k = 0; k < ta->merge->n_sources; k++) {
+		struct tree_merge_source *s = &ta->merge->sources[k];
+		const struct tree_source *r = &rd->sources[k];
+
+		if (!r->head_seq)
+			continue;
+		s->seq = r->head_seq;
+		bpm_copy_string(s->history_root, sizeof(s->history_root),
+				r->history_root);
+		bpm_copy_string(s->manifest_digest, sizeof(s->manifest_digest),
+				r->head);
+	}
+}
+
+/*
+ * The tree at the union of its sources: everything is read and every
+ * refusal of the union made before the first operation is appended.
+ */
+static int tree_merge_union(struct tree_append *ta, bool *more)
+{
+	struct tree_merge_read *rd;
+	int ret;
+
+	rd = xcalloc(1, sizeof(*rd));
+	if (!rd)
+		return -ENOMEM;
+	ret = tree_merge_read_all(ta, rd);
+	if (!ret)
+		ret = tree_merge_apply(ta, rd, more);
+	if (!ret)
+		tree_merge_move_cursors(ta, rd);
+	tree_merge_read_free(rd);
 	return ret;
 }
 
@@ -3578,12 +3641,9 @@ static int tree_merge_next_generation(struct tree_append *ta)
 	ret = tree_append_seal_if_full(ta);
 	if (ret)
 		return ret;
-	if (ta->sealed) {
-		ta->sealed_from = ta->from;
-		ta->from = xcalloc(TREE_MAX_OPS, sizeof(*ta->from));
-		if (!ta->from)
-			return -ENOMEM;
-	}
+	if (ta->sealed)
+		memset(ta->from, 0,
+		       (size_t)ta->sealed->n_operations * sizeof(*ta->from));
 	ret = tree_append_next_generation(ta);
 	if (ret)
 		return ret;
@@ -3593,10 +3653,9 @@ static int tree_merge_next_generation(struct tree_append *ta)
 	return 0;
 }
 
-/* One generation: every copy it holds is checked before it is signed. */
+/* One generation: every operation it holds is checked before it is signed. */
 static int tree_merge_run(struct tree_append *ta, bool *more)
 {
-	struct tree_merge_owners owners = {};
 	int ret;
 
 	ret = tree_append_signing_keys(ta);
@@ -3611,10 +3670,7 @@ static int tree_merge_run(struct tree_append *ta, bool *more)
 	if (!ret)
 		ret = tree_append_scratch(ta);
 	if (!ret)
-		ret = tree_merge_walk_owners(ta, &owners);
-	if (!ret)
-		ret = tree_merge_copy_sources(ta, &owners, more);
-	tree_merge_owners_free(&owners);
+		ret = tree_merge_union(ta, more);
 	if (!ret && ta->appended)
 		ret = tree_append_publish(ta);
 	return ret;
@@ -3627,10 +3683,10 @@ static int cmd_bpm_tree_merge(int argc, const char **argv)
 		.reference = "stable",
 		.segment_ops = TREE_SEGMENT_OPS,
 	};
+	bool more = true, seal = false;
 	char parent[BPM_MAX_DIGEST];
 	struct tree_append *ta;
-	bool more = true;
-	int ret;
+	int segment_ops, ret;
 
 	ret = tree_merge_parse_opts(&opts, argc, argv);
 	if (ret)
@@ -3638,14 +3694,24 @@ static int cmd_bpm_tree_merge(int argc, const char **argv)
 	ta = xmalloc(sizeof(*ta));
 	if (!ta)
 		return -ENOMEM;
+	segment_ops = opts.segment_ops;
 	/* A generation holds one segment: more of them take more runs. */
 	while (!ret && more) {
 		more = false;
 		*ta = opts;
 		ret = tree_merge_run(ta, &more);
-		bpm_copy_string(parent, sizeof(parent), ta->pushed);
-		opts.parent_digest = parent;
-		more = more && ta->appended;
+		if (ta->appended) {
+			bpm_copy_string(parent, sizeof(parent), ta->pushed);
+			opts.parent_digest = parent;
+		}
+		/*
+		 * Steps that did not fit beside what the segment holds get
+		 * a segment of their own: the next run seals this one. A
+		 * sealing run that appends nothing would do so for ever.
+		 */
+		more = more && (ta->appended || !seal);
+		seal = more && !ta->appended;
+		opts.segment_ops = seal ? 1 : segment_ops;
 		tree_append_free(ta);
 	}
 	xfree(ta, sizeof(*ta));

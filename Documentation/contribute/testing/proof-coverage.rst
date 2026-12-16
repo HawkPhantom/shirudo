@@ -1934,7 +1934,10 @@ Package tree
        node's match, each on short selectors; the match of a kernel
        option against the config by review
    * - ``Shirudo.TreeUnion``, ``run_mark()`` of
-       :src:`tools/shirudo-build/tree-snapshot.c`
+       :src:`tools/shirudo-build/tree-snapshot.c`, and
+       ``union_parts()``, ``union_of_name()`` and
+       ``union_of_sources()`` of
+       :src:`tools/shirudo-build/tree-merge.c`
      - ``min_equiv``: a node loads from the operations a snapshot keeps
        the payload of each upatch that it loads from all of them;
        ``min_idem``: a snapshot of those operations keeps each of them;
@@ -1962,12 +1965,19 @@ Package tree
        union refuses load another payload on a node when their order
        changes
      - A node as ``Shirudo.TreeOverlap`` takes one; an operation as its
-       ``op``, upatch name, ``payload_sha256`` and selector; any number
-       of trees. No C computes the union
+       ``op``, upatch name, ``payload_sha256`` and selector, and two
+       operations whose digest of those four ``union_key()`` finds
+       equal are equal; any number of trees, where the C takes up to
+       16; the names in the order the trees first hold them, where the
+       C sorts them, and no theorem reads that order
      - Review of ``minFrom`` against ``run_mark()``, whose test of an
        add CBMC compares in ``bpm-tree-overlap-live``; the
        ``tree_snapshot`` unit case that goes through every run of up to
-       four operations checks the same property of the C
+       four operations checks the same property of the C. Review of
+       ``partsFrom`` against ``union_parts()``, of ``held`` and
+       ``unionBlocks`` against ``union_of_name()`` and of
+       ``unionNames`` against ``union_of_sources()``, which the
+       ``tree_merge`` unit cases run on two sources
 
 .. _lean-coverage-attestation:
 

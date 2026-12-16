@@ -252,12 +252,19 @@ static void tree_that_merges_none_has_no_from(void)
 	merged_free(m);
 }
 
-static void every_operation_of_a_merged_tree_is_a_copy(void)
+static void every_add_of_a_merged_tree_is_a_copy(void)
 {
 	struct merged *m = merged();
 
 	m->from[1] = (struct tree_merge_from){};
 	EXPECT_EQ(refused(m), -EINVAL);
+	/* A delete the merge made to unload an add copies nothing. */
+	set(m->pub.operations[1].op, sizeof(m->pub.operations[1].op),
+	    "delete");
+	ASSERT_EQ(tree_operation_digest(&m->pub.operations[1],
+					m->pub.operations[1].operation_digest),
+		  0);
+	EXPECT_EQ(refused(m), 0);
 	copy_of(&m->from[1], "other", 1);
 	EXPECT_EQ(refused(m), -EINVAL);
 	copy_of(&m->from[1], "b", 1);
@@ -267,34 +274,258 @@ static void every_operation_of_a_merged_tree_is_a_copy(void)
 	merged_free(m);
 }
 
-static void copies_of_a_source_run_to_its_cursor(void)
+static void a_copy_is_of_an_operation_up_to_its_source_s_cursor(void)
 {
 	struct merged *m = merged();
 
-	/* A gap: a's 1, then a's 3. */
-	m->from[2].seq = 3;
-	m->merge.sources[0].seq = 3;
-	EXPECT_EQ(refused(m), -EINVAL);
-	/* Out of order. */
-	m->from[0].seq = 2;
-	m->from[2].seq = 1;
-	m->merge.sources[0].seq = 2;
-	EXPECT_EQ(refused(m), -EINVAL);
-	/* Past the cursor, and a cursor past the last copy. */
-	m->from[0].seq = 1;
-	m->from[2].seq = 2;
+	/* Past the cursor. */
 	m->merge.sources[0].seq = 1;
 	EXPECT_EQ(refused(m), -EINVAL);
-	m->merge.sources[0].seq = 3;
-	EXPECT_EQ(refused(m), -EINVAL);
-	m->merge.sources[0].seq = 2;
-	EXPECT_EQ(refused(m), 0);
-	/* A segment that starts past the source's first operation. */
+	/* The union takes what is in effect: any of them, in any order. */
+	m->merge.sources[0].seq = 9;
 	m->from[0].seq = 7;
-	m->from[2].seq = 8;
-	m->merge.sources[0].seq = 8;
+	m->from[2].seq = 3;
 	EXPECT_EQ(refused(m), 0);
+	m->from[2].seq = 0;
+	EXPECT_EQ(refused(m), -EINVAL);
 	merged_free(m);
+}
+
+#define P1 "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+#define P2 "sha256:2222222222222222222222222222222222222222222222222222222222222222"
+
+/* The next operation of a state: kind of id, at site unless NULL. */
+static void holds(struct tree_publication *state, const char *kind,
+		  const char *id, const char *site, const char *payload)
+{
+	struct tree_operation *op = xcalloc(1, sizeof(*op));
+	struct tree_selector_kv *label;
+
+	ASSERT_TRUE(op);
+	op->seq = ++state->head_seq;
+	set(op->op, sizeof(op->op), kind);
+	set(op->id, sizeof(op->id), id);
+	set(op->artifact.payload_sha256, sizeof(op->artifact.payload_sha256),
+	    payload);
+	if (site) {
+		ASSERT_EQ(tree_selector_kv_add(&op->selector.labels,
+					       &op->selector.n_labels,
+					       TREE_MAX_LABELS, &label), 0);
+		set(label->key, sizeof(label->key), "site");
+		label->n_values = 1;
+		set(label->values[0], sizeof(label->values[0]), site);
+	}
+	ASSERT_EQ(tree_publication_append(state, op), 0);
+	tree_selector_free(&op->selector);
+	xfree(op, sizeof(*op));
+}
+
+/* Two sources, b named before a, what each holds and what the tree does. */
+struct sources {
+	struct tree_merge	merge;
+	struct tree_publication	states[2];
+	struct tree_publication	held;
+};
+
+enum { SOURCE_B, SOURCE_A, MADE = -1 };
+
+static struct sources *sources(void)
+{
+	struct sources *s = xcalloc(1, sizeof(*s));
+
+	ASSERT_TRUE(s);
+	ASSERT_EQ(tree_merge_add_source(&s->merge, B, "b"), 0);
+	ASSERT_EQ(tree_merge_add_source(&s->merge, A, "a"), 0);
+	return s;
+}
+
+static void sources_free(struct sources *s)
+{
+	tree_publication_free(&s->states[0]);
+	tree_publication_free(&s->states[1]);
+	tree_publication_free(&s->held);
+	xfree(s, sizeof(*s));
+}
+
+/* The plan as "<source>:<index> ...", a made delete as "-:<index>". */
+static const char *planned(struct sources *s, int want)
+{
+	static char out[256];
+	struct tree_union_clash clash = {};
+	struct tree_union_plan plan;
+	size_t len = 0;
+
+	out[0] = '\0';
+	ASSERT_EQ(tree_union_plan(&s->merge, s->states, &s->held, &plan,
+				  &clash), want);
+	if (want) {
+		ASSERT_TRUE(strsprintf(out, sizeof(out), "%d:%d %d:%d",
+				       clash.source_a, clash.index_a,
+				       clash.source_b, clash.index_b) >= 0);
+		return out;
+	}
+	for (size_t i = 0; i < plan.n_steps; i++) {
+		const struct tree_union_step *step = &plan.steps[i];
+		int n;
+
+		n = strsprintf(out + len, sizeof(out) - len, "%s%c:%d",
+			       i ? " " : "",
+			       step->source == MADE ? '-' :
+			       step->source == SOURCE_A ? 'a' : 'b',
+			       step->index);
+		ASSERT_TRUE(n >= 0);
+		len += (size_t)n;
+	}
+	tree_union_plan_free(&plan);
+	return out;
+}
+
+static void the_union_takes_names_in_order_and_a_shared_block_once(void)
+{
+	struct sources *s = sources();
+
+	holds(&s->states[SOURCE_B], "add", "y", NULL, P1);
+	holds(&s->states[SOURCE_B], "add", "x", NULL, P1);
+	holds(&s->states[SOURCE_A], "add", "z", NULL, P1);
+	holds(&s->states[SOURCE_A], "add", "x", NULL, P1);
+	/* x from a, the lower tree ID, though b is named first. */
+	EXPECT_STREQ(planned(s, 0), "a:1 b:0 a:0");
+	sources_free(s);
+}
+
+static void blocks_that_share_no_node_are_both_taken(void)
+{
+	struct sources *s = sources();
+
+	holds(&s->states[SOURCE_B], "add", "x", "east", P2);
+	holds(&s->states[SOURCE_A], "add", "x", "west", P1);
+	holds(&s->states[SOURCE_A], "delete", "x", "west", P2);
+	EXPECT_STREQ(planned(s, 0), "a:0 a:1 b:0");
+	sources_free(s);
+}
+
+static void blocks_that_share_a_node_are_refused_either_way_round(void)
+{
+	struct sources *s = sources();
+
+	holds(&s->states[SOURCE_B], "add", "w", NULL, P1);
+	holds(&s->states[SOURCE_B], "add", "x", "east", P2);
+	holds(&s->states[SOURCE_A], "add", "x", NULL, P1);
+	EXPECT_STREQ(planned(s, -EEXIST), "1:0 0:1");
+	/* One payload under another selector is another block too. */
+	tree_publication_free(&s->states[SOURCE_B]);
+	s->states[SOURCE_B] = (struct tree_publication){};
+	holds(&s->states[SOURCE_B], "add", "x", "east", P1);
+	EXPECT_STREQ(planned(s, -EEXIST), "1:0 0:0");
+	sources_free(s);
+}
+
+static void a_part_another_source_holds_is_taken_once(void)
+{
+	struct sources *s = sources();
+
+	holds(&s->states[SOURCE_A], "add", "x", "west", P1);
+	holds(&s->states[SOURCE_A], "add", "x", "east", P2);
+	holds(&s->states[SOURCE_B], "add", "x", "west", P1);
+	EXPECT_STREQ(planned(s, 0), "a:0 a:1");
+	sources_free(s);
+}
+
+/* What a merged tree of two sources holds of x, as source b. */
+static void a_merged_source_is_taken_by_the_parts_of_its_sources(void)
+{
+	struct sources *s = sources();
+
+	holds(&s->states[SOURCE_B], "add", "x", "west", P1);
+	holds(&s->states[SOURCE_B], "add", "x", "east", P2);
+	holds(&s->states[SOURCE_A], "add", "x", "east", P2);
+	EXPECT_STREQ(planned(s, 0), "a:0 b:0");
+	sources_free(s);
+}
+
+static void operations_that_share_a_node_are_one_part(void)
+{
+	struct sources *s = sources();
+
+	holds(&s->states[SOURCE_A], "add", "x", NULL, P1);
+	holds(&s->states[SOURCE_A], "delete", "x", "west", P2);
+	holds(&s->states[SOURCE_B], "add", "x", NULL, P1);
+	EXPECT_STREQ(planned(s, -EEXIST), "1:0 0:0");
+	/* The delete ties the add before it to the add after it. */
+	tree_publication_free(&s->states[SOURCE_A]);
+	tree_publication_free(&s->states[SOURCE_B]);
+	s->states[SOURCE_A] = (struct tree_publication){};
+	s->states[SOURCE_B] = (struct tree_publication){};
+	holds(&s->states[SOURCE_A], "add", "x", "west", P1);
+	holds(&s->states[SOURCE_A], "add", "x", "east", P2);
+	holds(&s->states[SOURCE_A], "delete", "x", NULL, P2);
+	holds(&s->states[SOURCE_B], "add", "x", "east", P2);
+	EXPECT_STREQ(planned(s, -EEXIST), "1:1 0:0");
+	sources_free(s);
+}
+
+static void a_tree_that_holds_the_union_gets_no_step(void)
+{
+	struct sources *s = sources();
+
+	holds(&s->states[SOURCE_A], "add", "x", "west", P1);
+	holds(&s->states[SOURCE_B], "add", "x", "east", P1);
+	holds(&s->states[SOURCE_B], "add", "y", NULL, P1);
+	holds(&s->held, "add", "x", "west", P1);
+	holds(&s->held, "add", "y", NULL, P1);
+	holds(&s->held, "add", "x", "east", P1);
+	EXPECT_STREQ(planned(s, 0), "");
+	sources_free(s);
+}
+
+static void a_held_block_the_union_extends_gets_the_rest(void)
+{
+	struct sources *s = sources();
+
+	holds(&s->states[SOURCE_A], "add", "x", NULL, P1);
+	holds(&s->states[SOURCE_A], "delete", "x", "west", P2);
+	holds(&s->held, "add", "x", NULL, P1);
+	EXPECT_STREQ(planned(s, 0), "a:1");
+	sources_free(s);
+}
+
+static void any_other_held_block_is_deleted_add_by_add_and_taken_again(void)
+{
+	struct sources *s = sources();
+
+	holds(&s->states[SOURCE_A], "add", "x", NULL, P2);
+	holds(&s->held, "add", "x", "west", P1);
+	holds(&s->held, "delete", "x", "west", P2);
+	holds(&s->held, "add", "x", "east", P1);
+	holds(&s->held, "add", "gone", NULL, P1);
+	EXPECT_STREQ(planned(s, 0), "-:3 -:0 -:2 a:0");
+	sources_free(s);
+}
+
+static void a_generation_takes_the_steps_of_whole_names(void)
+{
+	struct tree_union_clash clash = {};
+	struct sources *s = sources();
+	struct tree_union_plan plan;
+
+	holds(&s->states[SOURCE_A], "add", "b", NULL, P2);
+	holds(&s->states[SOURCE_A], "add", "c", NULL, P1);
+	holds(&s->held, "add", "a", NULL, P1);
+	holds(&s->held, "add", "b", "west", P1);
+	holds(&s->held, "add", "b", "east", P1);
+	/* A delete of a, two of b and its add, the add of c. */
+	ASSERT_EQ(tree_union_plan(&s->merge, s->states, &s->held, &plan,
+				  &clash), 0);
+	ASSERT_EQ(plan.n_steps, 5);
+	EXPECT_EQ(plan.n_names, 3);
+	EXPECT_EQ(tree_union_plan_fits(&plan, 0), 0);
+	EXPECT_EQ(tree_union_plan_fits(&plan, 1), 1);
+	EXPECT_EQ(tree_union_plan_fits(&plan, 3), 1);
+	EXPECT_EQ(tree_union_plan_fits(&plan, 4), 4);
+	EXPECT_EQ(tree_union_plan_fits(&plan, 5), 5);
+	EXPECT_EQ(tree_union_plan_fits(&plan, 512), 5);
+	tree_union_plan_free(&plan);
+	sources_free(s);
 }
 
 static void sources_are_other_trees_named_once(void)
@@ -384,8 +615,18 @@ static const struct unit_case cases[] = {
 	UNIT_CASE(merged_publication_reads_back),
 	UNIT_CASE(new_merged_tree_reads_back),
 	UNIT_CASE(tree_that_merges_none_has_no_from),
-	UNIT_CASE(every_operation_of_a_merged_tree_is_a_copy),
-	UNIT_CASE(copies_of_a_source_run_to_its_cursor),
+	UNIT_CASE(every_add_of_a_merged_tree_is_a_copy),
+	UNIT_CASE(a_copy_is_of_an_operation_up_to_its_source_s_cursor),
+	UNIT_CASE(the_union_takes_names_in_order_and_a_shared_block_once),
+	UNIT_CASE(blocks_that_share_no_node_are_both_taken),
+	UNIT_CASE(blocks_that_share_a_node_are_refused_either_way_round),
+	UNIT_CASE(a_part_another_source_holds_is_taken_once),
+	UNIT_CASE(a_merged_source_is_taken_by_the_parts_of_its_sources),
+	UNIT_CASE(operations_that_share_a_node_are_one_part),
+	UNIT_CASE(a_tree_that_holds_the_union_gets_no_step),
+	UNIT_CASE(a_held_block_the_union_extends_gets_the_rest),
+	UNIT_CASE(any_other_held_block_is_deleted_add_by_add_and_taken_again),
+	UNIT_CASE(a_generation_takes_the_steps_of_whole_names),
 	UNIT_CASE(sources_are_other_trees_named_once),
 	UNIT_CASE(parse_refuses_a_key_that_is_not_whole),
 	UNIT_CASE(parse_wants_the_document_of_the_publication),

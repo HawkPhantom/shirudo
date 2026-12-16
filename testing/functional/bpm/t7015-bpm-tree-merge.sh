@@ -14,8 +14,8 @@
 # came from, its fixes and its artifact where the source put it, and
 # moves the cursors; publishes nothing when nothing is new; copies a
 # merged tree into another, through a sealed segment too; copies a
-# delete; refuses, with nothing written, an add and a delete of a upatch
-# name another source holds live, until that source deletes it, a tree
+# delete; takes once what two sources hold alike; refuses, with nothing
+# written, sources that differ on a upatch for a node both select, a tree
 # that merges none, a source replaced by a shorter tree and one whose
 # history was rewritten.
 # Needs clang, shirudo-build, python3 and an OpenSSL >= 3.5 (ML-DSA).
@@ -214,16 +214,18 @@ test_expect_success 'and still extends its sources' '
 	[ "$(shown "$A" merge)" = None ]
 '
 
-# A package of one upatch named $1 with $2 as the rest of its tree entry.
+# A package of one upatch named $1 with $2 as the rest of its tree entry,
+# named $3 when another package holds that upatch too.
 package() {
-	mkdir -p "$WORK/$1" &&
-	ln -s "$REPO/vendor" "$WORK/$1/vendor" &&
-	ln -s "$REPO/bpf" "$WORK/$1/bpf" &&
+	pkg=${3:-$1}
+	mkdir -p "$WORK/$pkg" &&
+	ln -s "$REPO/vendor" "$WORK/$pkg/vendor" &&
+	ln -s "$REPO/bpf" "$WORK/$pkg/bpf" &&
 	printf '// SPDX-License-Identifier: GPL-2.0 OR BSD-2-Clause\n#include "vmlinux.h"\n#include <bpf/bpf_helpers.h>\n#include <bpf/bpf_tracing.h>\n\nchar _license[] SEC("license") = "Dual BSD/GPL";\n\nSEC("fentry/do_nanosleep")\nint BPF_PROG(%s_fn)\n{\n\treturn 0;\n}\n' \
-		"$1" >"$WORK/$1/$1.bpf.c" &&
+		"$1" >"$WORK/$pkg/$1.bpf.c" &&
 	printf '[package]\nname = "%s"\n\n[[upatches]]\nsource = "%s.bpf.c"\n\n[upatches.tree]\nid = "%s"\n%s' \
-		"$1" "$1" "$1" "$2" >"$WORK/$1/Beefile" &&
-	( cd "$WORK" && "$S" bpm build "$1" --version 1.0.0 \
+		"$pkg" "$1" "$1" "$2" >"$WORK/$pkg/Beefile" &&
+	( cd "$WORK" && "$S" bpm build "$pkg" --version 1.0.0 \
 		--keys-dir "$WORK/keys" ) >&2
 }
 
@@ -261,20 +263,36 @@ show() {
 	"$S" bpm tree show "$1" --cert "$CERT" >"$WORK/$2.json"
 }
 
-# The copies of the document in $WORK/$1.json, one "<seq> <op> <id>
-# <tree>:<seq>" a line.
+# The operations of the document in $WORK/$1.json, one "<seq> <op> <id>
+# <tree>:<seq>" a line, "-" for the last of a delete the merge made.
 copies() {
 	python3 -c '
 import json, sys
 for o in json.load(open(sys.argv[1]))["document"]["operations"]:
     print(o["seq"], o["op"], o["id"],
-          "%s:%d" % (o["from"]["tree_id"], o["from"]["seq"]))' "$WORK/$1.json"
+          "%s:%d" % (o["from"]["tree_id"], o["from"]["seq"])
+          if "from" in o else "-")' "$WORK/$1.json"
 }
 
-test_expect_success 'two more packages, one with fixes' '
+# The cursor of the source $2 in the document of $WORK/$1.json.
+cursor() {
+	python3 -c '
+import json, sys
+for s in json.load(open(sys.argv[1]))["document"]["merge"]["sources"]:
+    if s["tree_id"] == sys.argv[2]:
+        print(s["seq"])' "$WORK/$1.json" "$2"
+}
+
+SITE='\n[upatches.tree.selector.labels]\nsite = '
+test_expect_success 'more packages, one with fixes, three of one upatch' '
 	package t7015a "fixes = [\"EXAMPLE-0101\"]
 " &&
-	package t7015b ""
+	package t7015b "" &&
+	package t7015x "" x-all &&
+	package t7015x "$(printf "$SITE[\"a\"]\n")
+" x-site-a &&
+	package t7015x "$(printf "$SITE[\"b\"]\n")
+" x-site-b
 '
 
 test_expect_success 'tree merge takes its usage errors before it reads a key' '
@@ -300,7 +318,7 @@ test_expect_success 'tree merge extends a merged tree alone' '
 		"oci://$REGISTRY/ns/absent" --tree-id absent
 '
 
-test_expect_success 'tree merge copies what each source published, in the order of the sources' '
+test_expect_success 'tree merge copies what its sources hold, by name' '
 	append t7015b "$B" b &&
 	append t7015a "$A" a &&
 	show "$A" a && show "$B" b &&
@@ -353,7 +371,7 @@ test_expect_success 'a merged tree copies a merged tree' '
 	grep -q "\"fixes\":\[\"EXAMPLE-0101\"\]" "$WORK/d.json"
 '
 
-test_expect_success 'a delete is copied, onto the generation --parent-digest names' '
+test_expect_success 'what a source deleted the merge deletes, onto the generation --parent-digest names' '
 	append t7015 "$A" a --op delete &&
 	merge_refused 1 "$C:stable holds publication $(shown "$C" merge >/dev/null; python3 -c "
 import json, sys
@@ -363,59 +381,130 @@ print(json.load(open(sys.argv[1]))[\"manifest_digest\"])" "$WORK/c.json"), not s
 import json, sys
 print(json.load(open(sys.argv[1]))[\"manifest_digest\"])" "$WORK/c.json") &&
 	merge "$C" --tree-id c --parent-digest "$parent" &&
-	show "$C" c &&
-	copies c | tail -n 1 | grep -qx "4 delete t7015 a:3" &&
+	show "$C" c && show "$A" a &&
+	copies c | tail -n 1 | grep -qx "4 delete t7015 -" &&
 	[ "$(shown "$C" parent_manifest_digest)" = "$parent" ] &&
-	[ "$(shown "$C" generation)" = 3 ]
+	[ "$(shown "$C" generation)" = 3 ] &&
+	[ "$(cursor c a)" = 3 ] &&
+	python3 - "$WORK" <<'"'"'PY'"'"'
+import json, sys
+a, c = (json.load(open("%s/%s.json" % (sys.argv[1], t))) for t in "ac")
+made, own = c["document"]["operations"][-1], a["document"]["operations"][-1]
+# The directive found under the tag of the add is the one a signed.
+assert made["artifact"] == own["artifact"], (made, own)
+assert made["selector"] == own["selector"], (made, own)
+PY
 '
 
-test_expect_success 'an upatch name another source holds live refuses the run' '
+test_expect_success 'an operation two sources hold alike is taken once' '
 	append t7015b "$A" a &&
-	append t7015 "$B" b &&
-	merge_refused 1 "tree a publishes an add of t7015b at seq 4, and tree b holds t7015b live, at seq 3 of tree c" \
-		"$C" --tree-id c
-'
-
-test_expect_success 'and is copied once that source deletes it' '
-	append t7015b "$B" b --op delete &&
+	registry_sum >"$WORK/before" &&
 	merge "$C" --tree-id c &&
-	show "$C" c &&
-	copies c | tail -n 3 >"$WORK/copies" &&
-	printf "%s\n" "5 add t7015 b:2" "6 delete t7015b b:3" \
-		"7 add t7015b a:4" | cmp - "$WORK/copies"
+	[ ! -s "$WORK/out" ] && [ ! -s "$WORK/err" ] &&
+	registry_sum | cmp -s - "$WORK/before"
 '
 
-test_expect_success 'a full segment is sealed, and a merge walks back through one' '
-	append t7015 "$B" b --op delete &&
+test_expect_success 'and stays while one of them holds it' '
+	append t7015b "$B" b --op delete &&
+	registry_sum >"$WORK/before" &&
+	merge "$C" --tree-id c &&
+	[ ! -s "$WORK/out" ] &&
+	registry_sum | cmp -s - "$WORK/before"
+'
+
+test_expect_success 'two sources that hold one upatch for a node both select are refused, whichever is named first' '
+	append x-all "$A" a &&
+	append x-site-a "$B" b &&
+	show "$A" a && show "$B" b &&
+	msg="tree a at seq $(shown "$A" head | tr -dc 0-9) and tree b at seq $(shown "$B" head | tr -dc 0-9) both hold t7015x for a node both select" &&
+	merge_refused 1 "$msg" "$C" --tree-id c &&
+	create "oci://$REGISTRY/ns/e" --tree-id e --merge-from "$B#b" \
+		--merge-from "$A#a" --keys-dir "$WORK/keys" &&
+	merge_refused 1 "$msg" "oci://$REGISTRY/ns/e" --tree-id e
+'
+
+test_expect_success 'and both taken once no node is selected by both' '
+	append x-all "$A" a --op delete &&
+	append x-site-b "$A" a &&
+	merge "$C" --tree-id c &&
+	show "$C" c && show "$A" a && show "$B" b &&
+	copies c | tail -n 2 >"$WORK/copies" &&
+	printf "%s\n" "5 add t7015x a:$(shown "$A" head | tr -dc 0-9)" \
+		"6 add t7015x b:$(shown "$B" head | tr -dc 0-9)" |
+		cmp - "$WORK/copies" &&
+	merge "oci://$REGISTRY/ns/e" --tree-id e &&
+	show "oci://$REGISTRY/ns/e" e &&
+	python3 - "$WORK" <<'"'"'PY'"'"'
+import json, sys
+c, e = (json.load(open("%s/%s.json" % (sys.argv[1], t))) for t in "ce")
+def held(doc):
+    return [(o["op"], o["id"], o["selector"],
+             o["artifact"]["payload_sha256"])
+            for o in doc["document"]["operations"]]
+# e names its sources the other way round and holds the same union.
+assert held(e) == held(c)[1:3] + held(c)[4:], (held(e), held(c))
+assert [o["from"]["tree_id"] for o in e["document"]["operations"]] == \
+    ["a", "a", "a", "b"], e
+PY
+'
+
+test_expect_success 'what the tree holds of a name that changed is deleted and taken again' '
+	append x-site-a "$B" b --op delete &&
+	append x-site-b "$B" b &&
+	merge "$C" --tree-id c &&
+	show "$C" c && show "$A" a &&
+	copies c | tail -n 3 >"$WORK/copies" &&
+	printf "%s\n" "7 delete t7015x -" "8 delete t7015x -" \
+		"9 add t7015x a:$(shown "$A" head | tr -dc 0-9)" |
+		cmp - "$WORK/copies" &&
+	python3 - "$WORK/c.json" <<'"'"'PY'"'"'
+import json, sys
+ops = json.load(open(sys.argv[1]))["document"]["operations"]
+# Each delete goes to the nodes of the add it unloads.
+assert [o["selector"] for o in ops[6:8]] == [o["selector"] for o in ops[4:6]], ops
+PY
+'
+
+test_expect_success 'a full segment is sealed, and a merge reads a source from its snapshot' '
+	append t7015a "$A" a --op delete &&
 	merge "$C" --tree-id c --segment-ops 2 &&
 	show "$C" c &&
-	[ "$(shown "$C" base | cut -c1-9)" = "{'"'"'seq'"'"': 7" ] &&
-	copies c >"$WORK/copies" &&
-	echo "8 delete t7015 b:4" | cmp - "$WORK/copies" &&
+	[ "$(shown "$C" base | cut -c1-9)" != "{'"'"'seq'"'"': 0" ] &&
 	"$S" bpm tree show "$C" --cert "$CERT" --walk >/dev/null &&
 	merge "oci://$REGISTRY/ns/d" --tree-id d &&
 	show "oci://$REGISTRY/ns/d" d &&
-	copies d | tail -n 5 >"$WORK/copies" &&
-	printf "%s\n" "4 delete t7015 c:4" "5 add t7015 c:5" \
-		"6 delete t7015b c:6" "7 add t7015b c:7" "8 delete t7015 c:8" |
-		cmp - "$WORK/copies"
-'
-
-test_expect_success 'a delete of a name another source holds live refuses the run too' '
-	append t7015a "$B" b --op delete &&
-	merge_refused 1 "tree b publishes a delete of t7015a at seq 5, and tree a holds t7015a live, at seq 2 of tree c" \
-		"$C" --tree-id c
+	"$S" bpm tree show "$C" --cert "$CERT" --walk >"$WORK/c.walk" &&
+	"$S" bpm tree show "oci://$REGISTRY/ns/d" --cert "$CERT" --walk \
+		>"$WORK/d.walk" &&
+	PYTHONPATH="$PWD/helper" PYTHONDONTWRITEBYTECODE=1 python3 - "$WORK" <<'"'"'PY'"'"'
+import json, sys
+from tree_snapshot_rule import in_effect
+def ops(name):
+    out = []
+    for line in open("%s/%s.walk" % (sys.argv[1], name)):
+        out += json.loads(line)["document"]["operations"]
+    return sorted(out, key=lambda o: o["seq"])
+def held(name):
+    return sorted((o["op"], o["id"], json.dumps(o["selector"], sort_keys=True),
+                   o["artifact"]["payload_sha256"]) for o in in_effect(ops(name)))
+assert held("d") == held("c"), (held("d"), held("c"))
+assert held("c"), "the merged tree holds nothing"
+PY
 '
 
 test_expect_success 'a source replaced by a shorter tree, or rewritten, is refused' '
+	at=$(cursor c b) &&
 	rm "$REG/ns/b/manifests/stable" &&
 	create "$B" --tree-id b --keys-dir "$WORK/keys" &&
 	append t7015b "$B" b &&
-	merge_refused 1 "tree b ends at seq 1, before seq 4 that tree c holds a copy of: the source was replaced" \
+	merge_refused 1 "tree b ends at seq 1, before seq $at where tree c read it: the source was replaced" \
 		"$C" --tree-id c &&
-	append t7015b "$B" b --op delete && append t7015b "$B" b &&
-	append t7015b "$B" b --op delete && append t7015b "$B" b &&
-	merge_refused 1 "tree b has another history at seq 4 than the one tree c copied: the source was rewritten" \
+	i=1 &&
+	while [ "$i" -lt "$at" ]; do
+		append t7015b "$B" b --op delete && append t7015b "$B" b &&
+			i=$((i + 2)) || return 1
+	done &&
+	merge_refused 1 "tree b has another history at seq $at than the one tree c read: the source was rewritten" \
 		"$C" --tree-id c
 '
 

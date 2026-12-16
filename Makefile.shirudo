@@ -1321,7 +1321,8 @@ $(FUZZ_OUT)/fuzz-tree: testing/fuzz/fuzz-tree.c $(FUZZ_BASE) \
                         util/upatch.c $(FUZZ_OCI)
 $(FUZZ_OUT)/fuzz-tree-merge: testing/fuzz/fuzz-tree-merge.c $(FUZZ_BASE) \
                               tools/shirudo-build/tree-merge.c \
-                              util/bpm_tree.c util/chain_history.c \
+                              util/bpm_tree.c util/bpm_tree_overlap.c \
+                              util/chain_history.c util/kernel_release.c \
                               util/upatch.c $(FUZZ_OCI)
 $(FUZZ_OUT)/fuzz-upatch: testing/fuzz/fuzz-upatch.c $(FUZZ_BASE) \
                           util/upatch.c

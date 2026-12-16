@@ -109,7 +109,7 @@ bpm-names		--unwind 131
 bpm-tree-selector	--unwind 10 --malloc-may-fail --malloc-fail-null LEN=0,1
 bpm-tree-reader		--unwind 6 --unwindset hex_digits.0:65,hex_decode.0:33,strlen.0:129,strncmp.0:8 --malloc-may-fail --malloc-fail-null LEN=0,1
 bpm-tree-reserve	--unwind 1
-bpm-tree-merge		--unwind 4 --unwindset strcmp.0:3,strlen.0:9,strncmp.0:8 --max-field-sensitivity-array-size 513 LEN=0-3
+bpm-tree-merge		--unwind 4 --unwindset strcmp.0:8,strlen.0:9,strncmp.0:8 --max-field-sensitivity-array-size 513 LEN=0-3
 bpm-tree-manifest	--object-bits 10 --max-field-sensitivity-array-size 768 --unwind 80 --unwindset memcmp.0:770 LEN=0-2
 bpm-source-config	--unwind 24
 bpm-oci-strings	--unwind 9

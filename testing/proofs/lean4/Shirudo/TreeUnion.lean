@@ -7,15 +7,18 @@ import Shirudo.TreeOverlap
 A merged tree as the union of what its sources hold. `minFrom` follows
 `run_mark()` of tools/shirudo-build/tree-snapshot.c, the rule a snapshot
 keeps operations by, and `Tree.min` is the tree of what it keeps.
-`Tree.union` is what `bpm tree merge` is held to for any number of
-sources. For one upatch name the operations a source keeps are its
-block, and `partsFrom` cuts a block into parts wherever no node meets
-an operation before the cut and one after it. `held` compares a part
-with each part taken so far, `unionBlocks` goes through the parts in
-the order of the sources and `unionOfName` joins the parts taken: an
-equal part is taken once, a part no node meets with another is taken
-beside it, and any other pair is refused. `unionNames` does so for
-every name the sources hold.
+`Tree.union` follows the union `tree_union_plan()` of
+tools/shirudo-build/tree-merge.c takes of any number of sources. For
+one upatch name the operations a source keeps are its block, and
+`partsFrom` follows `union_parts()`, which cuts a block into parts
+wherever no node meets an operation before the cut and one after it.
+`held` and `unionBlocks` follow the two loops of `union_of_name()`:
+`held` compares a part with each part taken so far, as `union_apart()`
+does for two that differ, and `unionBlocks` goes through the parts in
+the order of the sources. An equal part is taken once, a part no node
+meets with another is taken beside it, and any other pair is refused.
+`unionNames` follows `union_of_sources()`, which does so for every name
+the sources hold.
 
 `t.on n` is the payload of each upatch a node holds after the
 operations of `t`, and `s ≈ t` says that two trees load the same on
@@ -463,8 +466,9 @@ theorem apart_subset (a b a' b' : List Op) (h : apart a b = true)
   simp only [apart, List.all_eq_true] at h ⊢
   exact fun x hx y hy => h x (ha x hx) y (hb y hy)
 
-/-- The operations of a block from `cur` on, cut after each operation
-where no node meets one up to it and one after it. -/
+/-- `union_parts()`: the operations of a block from `cur` on, cut
+after each operation where no node meets one up to it and one after
+it. -/
 def partsFrom (cur : List Op) : List Op → List (List Op)
   | [] => if cur.isEmpty then [] else [cur]
   | op :: rest =>
@@ -664,10 +668,10 @@ theorem parts_flatten (ks : List (List Op))
 
 /-! ### The union of the sources for one upatch name -/
 
-/-- Part `b` against the parts taken so far, in order. `some true`
-when one of them equals it, `some false` when no node meets it with any
-of them, `none` for a part that differs from it and shares a node with
-it. -/
+/-- The inner loop of `union_of_name()`: part `b` against the parts
+taken so far, in order. `some true` when one of them equals it, `some
+false` when no node meets it with any of them, `none` for a part that
+differs from it and shares a node with it. -/
 def held (b : List Op) : List (List Op) → Option Bool
   | [] => some false
   | k :: rest =>
@@ -720,8 +724,8 @@ theorem held_none (b : List Op) (kept : List (List Op))
       · rename_i ha
         exact ⟨k, List.mem_cons_self, hne, ha⟩
 
-/-- Each part in the order of the sources, taken unless a part taken
-before equals it. -/
+/-- The outer loop of `union_of_name()`: each part in the order of the
+sources, taken unless a part taken before equals it. -/
 def unionBlocks (kept : List (List Op)) :
     List (List Op) → Option (List (List Op))
   | [] => some kept
@@ -888,8 +892,8 @@ theorem mem_units (id : Str) (ss : List Tree) (p : List Op) :
     p ∈ units id ss ↔ ∃ s, s ∈ ss ∧ p ∈ parts (block id s.ops) := by
   simp [units]
 
-/-- What a merged tree holds of one upatch name, the parts taken one
-after the other, or nothing, a refusal. -/
+/-- `union_of_name()`: what a merged tree holds of one upatch name, the
+parts taken one after the other, or nothing, a refusal. -/
 def unionOfName (id : Str) (ss : List Tree) : Option (List Op) :=
   (unionBlocks [] (units id ss)).map List.flatten
 
@@ -997,7 +1001,8 @@ theorem mem_names (ss : List Tree) (id : Str) :
     id ∈ names ss ↔ ∃ s, s ∈ ss ∧ ∃ op, op ∈ s.ops ∧ op.id = id := by
   simp [names, mem_uniq]
 
-/-- The union of each name, one name after the other. -/
+/-- `union_of_sources()`: the union of each name, one name after the
+other. -/
 def unionNames (ss : List Tree) : List Str → Option (List Op)
   | [] => some []
   | id :: rest =>

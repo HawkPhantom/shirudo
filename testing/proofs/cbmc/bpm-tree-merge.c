@@ -6,10 +6,10 @@
  * the keys of a merged tree, read from a registry or about to be signed:
  * up to two sources, each a tree ID, another tree's and named once, with
  * an oci:// endpoint and a cursor that is 0 without a root and a
- * manifest or past 0 with both, and LEN operations, none a copy in a
- * tree without sources and each in a merged tree the copy of an
- * operation that lies as far below its source's cursor as later
- * operations copy that source. And what tree_merge_take_operation()
+ * manifest or past 0 with both, and LEN operations, each an add or a
+ * delete: none a copy in a tree without sources, and in a merged tree
+ * each the copy of an operation up to its source's cursor, or a delete
+ * that copies none. And what tree_merge_take_operation()
  * keeps of the parser's operations: the one the publication holds at
  * that place, its "from" whole or absent. A tree ID is one byte here and
  * an endpoint one byte after oci://; bpm_package_name_ok(),
@@ -71,23 +71,19 @@ static int source_of(const struct tree_merge *merge,
 }
 
 static bool copies_ok(const struct tree_merge *merge,
-		      const struct tree_merge_from *from)
+		      const struct tree_merge_from *from, const bool *delete)
 {
 	for (int i = 0; i < LEN; i++) {
-		int k = source_of(merge, &from[i]), later = 0;
+		int k = source_of(merge, &from[i]);
 
-		if (!merge->n_sources) {
-			if (from[i].seq || from[i].tree_id[0] ||
-			    from[i].operation_digest[0])
+		if (!from[i].seq && !from[i].tree_id[0] &&
+		    !from[i].operation_digest[0]) {
+			if (merge->n_sources && !delete[i])
 				return false;
 			continue;
 		}
-		if (k < 0 || from[i].operation_digest[0] != 'd')
-			return false;
-		for (int j = i + 1; j < LEN; j++)
-			later += source_of(merge, &from[j]) == k;
-		if (from[i].seq <= 0 ||
-		    from[i].seq != merge->sources[k].seq - later)
+		if (k < 0 || from[i].operation_digest[0] != 'd' ||
+		    from[i].seq <= 0 || from[i].seq > merge->sources[k].seq)
 			return false;
 	}
 	return true;
@@ -95,9 +91,12 @@ static bool copies_ok(const struct tree_merge *merge,
 
 static void check(void)
 {
+	/* Only op is read: the rest is left out of the search. */
+	static struct tree_operation operations[LEN + 1];
 	struct tree_merge_from from[LEN + 1];
 	struct tree_publication pub;
 	struct tree_merge merge;
+	bool delete[LEN + 1];
 	bool sources;
 	int n, ret;
 
@@ -109,8 +108,14 @@ static void check(void)
 		merge.sources[k].tree_id[1] = '\0';
 		merge.sources[k].endpoint[7] = '\0';
 	}
-	for (int i = 0; i < LEN; i++)
+	pub.operations = operations;
+	for (int i = 0; i < LEN; i++) {
 		from[i].tree_id[1] = '\0';
+		if (delete[i])
+			memcpy(operations[i].op, "delete", sizeof("delete"));
+		else
+			memcpy(operations[i].op, "add", sizeof("add"));
+	}
 	ret = tree_merge_check(&pub, &merge, from);
 	__CPROVER_assert(ret == 0 || ret == -EINVAL, "0 or -EINVAL");
 	sources = n >= 0 && n <= TREE_MERGE_MAX_SOURCES &&
@@ -118,12 +123,12 @@ static void check(void)
 		  (n < 2 || (source_ok(&merge.sources[1], pub.tree_id[0]) &&
 			     merge.sources[1].tree_id[0] !=
 			     merge.sources[0].tree_id[0]));
-	__CPROVER_assert(!ret == (sources && copies_ok(&merge, from)),
+	__CPROVER_assert(!ret == (sources && copies_ok(&merge, from, delete)),
 			 "sources that are other trees, each once, with an "
 			 "endpoint and a cursor, and operations that are no "
 			 "copies in a tree without sources and in a merged "
-			 "tree copies that run to each source's cursor "
-			 "without a gap");
+			 "tree copies up to their source's cursor, or "
+			 "deletes that copy none");
 }
 
 static void take_operation(void)

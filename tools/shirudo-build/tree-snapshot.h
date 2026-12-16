@@ -36,7 +36,11 @@
  * with a document longer than JSON_MAX_BYTES; snap stays as it was.
  * tree_snapshot_emit_fixes() writes the document of snap as
  * tree_snapshot_emit() does, each operation with its fixes.
+ * tree_snapshot_copy() makes copy a snapshot of its own with the
+ * operations of snap: 0, or -ENOMEM with a copy to free.
  */
+int tree_snapshot_copy(struct tree_publication *copy,
+		       const struct tree_publication *snap) __must_check;
 int tree_snapshot_count(const struct tree_publication *snap,
 			const struct tree_publication *segment) __must_check;
 int tree_snapshot_advance(struct tree_publication *snap,

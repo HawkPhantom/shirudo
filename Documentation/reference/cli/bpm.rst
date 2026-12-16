@@ -569,11 +569,11 @@ generation``.
 tree merge
 ----------
 
-``tree merge`` copies into the merged tree at
-``<repository>:<reference>`` the operations its sources published since
-the last run, signs the next generation and prints
-``oci://<registry>/<repository>:<reference> <digest>``. With nothing
-new it publishes nothing, prints nothing and exits 0.
+``tree merge`` brings the merged tree at ``<repository>:<reference>``
+to the union of what its sources hold, signs the next generation and
+prints ``oci://<registry>/<repository>:<reference> <digest>``. A tree
+that already holds the union gets nothing published: the run prints
+nothing and exits 0.
 :doc:`/reference/formats/upatch-tree` has the keys it writes. Its
 options take the value as the next argument or after ``=``:
 
@@ -610,31 +610,76 @@ options take the value as the next argument or after ``=``:
        for ``tree append``.
 
 The run reads the sources from the ``merge`` key of the tree's own
-publication, and each source with the certificate of the merged tree. It
-takes them in the order the tree names them. For each it walks back from
-the source's publication to the operation after the cursor, checks that
-the source's history root at the cursor is the one the tree recorded,
-and copies every later operation: the same ``op``, ``id``, ``selector``,
-``artifact`` and ``fixes``, the merged tree's next ``seq``, a digest of
-its own and a ``from`` that names the source's operation. The artifact
-stays in the source's repository. An ``add`` passes the XDP device
-class check of ``tree append`` against the merged tree.
+publication, and each source with the certificate of the merged tree.
+Of each source it takes the operations in effect at its head, as a
+snapshot holds them: the snapshot the source's current segment names
+and the operations of that segment. For a segment that names no
+snapshot it walks back through the sealed segments to the last one
+that names one, or to ``seq`` 0, and applies every segment after it;
+a source with more than 4,096 operations in effect is refused. The
+order the tree names its sources in changes nothing.
 
-One source holds an upatch name at a time. An ``add`` or a ``delete``
-of a name whose ``add`` from another source may still be loaded stops
-that source, and the run goes on with the others, whose deletes may
-release the name. When no source can go on the run fails with ``bpm
-tree merge: tree <id> publishes an add of <name> at seq <n>, and tree
-<id> holds <name> live, at seq <n> of tree <id>; one source holds an
-upatch name at a time: nothing more of tree <id> is copied until tree
-<id> deletes <name>`` and publishes nothing, the copies it made before
-included. The tree that holds the name has to delete it; the merge
-then copies the delete and the other tree's operations after it.
+The union is taken one upatch name at a time. The operations a source
+holds of a name are its block, and two operations are the same when
+their ``op``, ``id``, ``selector`` and payload digest are. A block is
+cut into parts after each operation where no operation up to it selects
+a node that an operation after it selects, by the rule of the XDP class
+check of ``tree append``. Two builds of a upatch for nodes no selector
+shares are two parts, and an ``add`` with a ``delete`` that takes it
+from some of its nodes is one:
 
-A generation holds one segment, so a run that fills one, 512
-operations, publishes it and goes on with another generation: a name
-held by two sources then refuses the generation it would land in and
-leaves the ones before it published.
+- A part several sources hold alike is taken once, as a copy from the
+  source with the lowest tree ID among them.
+- Parts that differ are all taken when no operation of one selects a
+  node an operation of another selects.
+- Any other pair is refused with ``bpm tree merge: tree <id> at seq <n>
+  and tree <id> at seq <n> both hold <name> for a node both select, and
+  not the same operations of it; nothing is published``, the lower tree
+  ID first whichever source is named first. One of the two trees has to
+  delete the upatch or narrow its selector.
+
+A merged tree named as a source holds the parts of its own sources, so
+the run refuses or takes it as it would those sources in its place.
+
+The run then compares the union with what the merged tree holds, by
+name in byte order, and appends the difference:
+
+- Nothing for a name whose block the tree holds as the union has it.
+- The rest of the block when the union's block starts with the one the
+  tree holds.
+- Otherwise a ``delete`` of each ``add`` the tree holds of the name,
+  under that ``add``'s selector, then the union's block.
+
+A copy has the same ``op``, ``id``, ``selector``, ``artifact`` and
+``fixes`` as the source's operation, the merged tree's next ``seq``, a
+digest of its own and a ``from`` that names the source's operation; the
+artifact stays in the source's repository. A ``delete`` the run makes
+has no ``from``. Its artifact is the unload directive ``tree append``
+published with the ``add``, which the run fetches from the ``add``'s
+repository under the tag ``unload-<id>-<payload16>`` and holds to the
+``add``'s name and whole payload digest; a tag that is missing or names
+another directive fails the run with ``bpm tree merge:
+<repository>:<tag> is not the directive that unloads <name> as tree
+<id> holds it at seq <n>; bpm tree append publishes it with the add``.
+An ``add`` passes the XDP device class check of ``tree append`` against
+the merged tree.
+
+Every source is read and every pair of parts compared before the
+first operation is appended, so a refusal of the union publishes
+nothing. A generation appends every ``delete`` the run makes before any
+copy, so that an ``add`` a source gave the XDP device class of a upatch
+it deleted is checked after that upatch is gone from the merged tree.
+
+A generation holds one segment, 512 operations at most, and takes the
+operations of whole names only: a node that syncs between two
+generations never has a upatch unloaded with nothing in its place. A
+run with more than fit publishes the generation and plans again from
+what the tree then holds, and seals a started segment first when the
+next name does not fit beside what it holds. Only a name with more
+than 512 operations to append is parted. An operation that fails a
+check of ``tree append`` in a later generation leaves the ones before
+it published. Each generation moves every source's cursor to the head
+the run read.
 
 The run also fails, with nothing published, on a reference that holds
 no publication, another tree or a tree that merges none, on a source it

@@ -180,8 +180,8 @@ out:
 }
 
 /* A copy of snap that owns its operations, to free whatever it returns. */
-static int snapshot_copy(struct tree_publication *copy,
-			 const struct tree_publication *snap)
+int tree_snapshot_copy(struct tree_publication *copy,
+		       const struct tree_publication *snap)
 {
 	int ret = 0;
 
@@ -236,7 +236,7 @@ int tree_snapshot_fits(const struct tree_publication *snap,
 	char *doc;
 	int ret;
 
-	ret = snapshot_copy(&next, snap);
+	ret = tree_snapshot_copy(&next, snap);
 	if (!ret && fixes) {
 		next_fixes = xcalloc(n + 1, sizeof(*next_fixes));
 		if (next_fixes)

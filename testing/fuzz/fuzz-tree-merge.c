@@ -5,7 +5,8 @@
  * tree_merge_parse() on the document of a tree publication, as bpm tree
  * merge reads its own tree and its sources from a registry. What it
  * accepts passes tree_merge_check(), names no more sources than a
- * publication holds and a source for every copy, and reads back the same
+ * publication holds and a source for every copy, leaves only a delete
+ * of a merged tree without one, and reads back the same
  * from the publication emitted again with both keys.
  */
 
@@ -68,7 +69,11 @@ static void holds(const struct tree_publication *pub, const struct keys *k)
 	    k->merge.n_sources > TREE_MERGE_MAX_SOURCES)
 		abort();
 	for (int i = 0; i < pub->n_operations; i++) {
-		if (!k->merge.n_sources != !k->from[i].seq ||
+		bool delete = !strcmp(pub->operations[i].op, "delete");
+
+		/* Only a delete of a merged tree may copy nothing. */
+		if ((!k->merge.n_sources && k->from[i].seq) ||
+		    (k->merge.n_sources && !k->from[i].seq && !delete) ||
 		    (k->from[i].seq &&
 		     tree_merge_source_index(&k->merge,
 					     k->from[i].tree_id) < 0))

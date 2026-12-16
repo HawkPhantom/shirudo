@@ -517,8 +517,8 @@ publication.
      - ``oci://<registry>/<repository>`` the source is published at,
        under the reference of the merged tree.
    * - ``seq``
-     - The cursor: the ``seq`` of the last operation of the source the
-       merged tree holds a copy of, 0 before the first.
+     - The cursor: the ``head.seq`` of the source when the merged tree
+       last read it for a generation, 0 before the first.
    * - ``history_root``
      - 64 hex digits: the source's history root at ``seq``. Absent at 0.
    * - ``manifest_digest``
@@ -529,12 +529,13 @@ A source is signed by the key that signs the merged tree, and may be a
 merged tree itself, up to 8 deep. No tree merges itself through its
 sources. ``bpm tree append`` refuses a merged tree.
 
-``bpm tree merge`` appends the operations. Each is a copy of one
-operation of a source: the same ``op``, ``id``, ``selector``,
-``artifact`` and ``fixes``, with the merged tree's next ``seq`` and the
-``operation_digest`` that follows from it. ``artifact.repository`` still
-names the source's repository, where the target fetches the artifact.
-``from`` names the original:
+``bpm tree merge`` appends the operations that bring the tree to the
+union of what its sources hold; :doc:`/reference/cli/bpm` gives the
+rule. Most are copies of one operation of a source: the same ``op``,
+``id``, ``selector``, ``artifact`` and ``fixes``, with the merged tree's
+next ``seq`` and the ``operation_digest`` that follows from it.
+``artifact.repository`` still names the source's repository, where the
+target fetches the artifact. ``from`` names the original:
 
 .. list-table::
    :header-rows: 1
@@ -543,31 +544,32 @@ names the source's repository, where the target fetches the artifact.
    * - Key
      - Value
    * - ``tree_id``
-     - A tree of ``merge.sources``.
+     - A tree of ``merge.sources``. When several sources hold the
+       operation, the one with the lowest tree ID.
    * - ``seq``
      - The ``seq`` of the operation in that source.
    * - ``operation_digest``
      - Its ``operation_digest`` there.
 
+The others are deletes the merge makes to unload an ``add`` the tree
+holds and the union no longer has. Such a ``delete`` has no ``from``,
+the selector of that ``add`` and, as its artifact, the unload directive
+found under the ``add``'s ``unload-<id>-<payload16>`` tag.
+
 A publication of a merged tree keeps these rules, and ``bpm tree merge``
 refuses to extend one that does not:
 
-- Every operation has a ``from``, and no operation of another tree has
+- Every ``add`` has a ``from``, and no operation of another tree has
   one.
-- The copies of one source appear in the source's order without a gap:
-  each ``from.seq`` is one more than that of the copy before it of the
-  same source in the publication.
-- The last copy of a source in a publication is the source's cursor,
-  ``merge.sources[].seq``.
-- An upatch name is held by one source at a time: while an ``add`` of a
-  name may still be loaded, no other source's ``add`` or ``delete`` of
-  that name is copied.
+- A ``from`` names a source and a ``seq`` from 1 to that source's
+  cursor, ``merge.sources[].seq``.
+- Only a ``delete`` has no ``from``.
 
-A run finds the operation after a cursor by walking the source back
-from its publication through its sealed segments, under the limits of
-`Walk`_, and refuses a source whose history root at the cursor is not
-``history_root``: that source was rewritten below what the merged tree
-copied. A merged tree lags its sources until the next run.
+A run refuses a source that ends before its cursor, and one whose
+history root at the cursor is not ``history_root``, which it finds by
+walking the source back through its sealed segments under the limits of
+`Walk`_: that source was replaced or rewritten below what the merged
+tree read. A merged tree lags its sources until the next run.
 
 Target acceptance
 -----------------

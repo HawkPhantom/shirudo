@@ -986,14 +986,18 @@ signed config image.
        or that another key signed, and one that merges the new tree in
        turn, at any depth, each without writing to the registry; ``bpm
        tree append`` refuses a merged tree and still extends its sources.
-       ``bpm tree merge`` copies what the sources published since the
-       last run in the order of the sources, each copy with its
-       ``from``, ``fixes`` and artifact, and moves the cursors; publishes
-       nothing when nothing is new; copies a merged tree into another,
-       through a sealed segment too; refuses an ``add`` and a ``delete``
-       of a name another source holds live until that source deletes
-       it, a tree that merges none, a source replaced by a shorter tree
-       and one whose history was rewritten, each with nothing written
+       ``bpm tree merge`` copies what its sources hold by name, each
+       copy with its ``from``, ``fixes`` and artifact, and moves the
+       cursors; publishes nothing when the tree holds the union; copies
+       a merged tree into another, through a sealed segment and its
+       snapshot too; deletes what a source deleted, with the directive
+       under the ``add``'s unload tag; takes an operation two sources
+       hold alike once and keeps it while one holds it; refuses two
+       sources that hold one upatch for a node both select, whichever
+       is named first, and takes both once no node is; deletes and
+       takes again what it holds of a name that changed; refuses a tree
+       that merges none, a source replaced by a shorter tree and one
+       whose history was rewritten, each with nothing written
    * - ``t7101-bpm-tree``
      - Tree sync with a selector
    * - ``t7102-bpm-tree-sequential``
@@ -1476,8 +1480,18 @@ goes, in a document a node's parser still takes. ``tree_merge`` covers the
 ``merge`` and ``from`` keys of a merged tree in
 :src:`tools/shirudo-build/tree-merge.c`: a publication that reads back
 with both, which a node's parser reads past, a tree that merges none,
-sources that are other trees named once, copies that run to their
-source's cursor without a gap, and keys that are not whole.
+sources that are other trees named once, copies of operations up to
+their source's cursor, a delete that copies none, and keys that are not
+whole; and the union plan of ``tree_union_plan()``: names in order, a
+block two sources share taken once from the lower tree ID, blocks that
+share no node both taken, blocks that share one refused with the same
+pair either way round, a part of a block another source holds taken
+once, a merged tree's block taken by the parts of its sources,
+operations that share a node kept as one part, no step for a tree that
+holds the union, the
+rest of a block the union extends, a delete of each held add before
+any other block is taken again, and the steps a generation takes
+without parting a name.
 ``quote_check`` covers the rows of
 ``shirudo-quote-check`` in :src:`tools/quote-check/row.c`, on quotes a
 software P-384 key signs: every reject reason, the signer's qualified

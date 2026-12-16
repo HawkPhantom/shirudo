@@ -4,12 +4,14 @@
  *
  * The "merge" key of a merged tree's publication and the "from" key of
  * its operations, which bpm tree create and bpm tree merge write and
- * read back from a registry.
+ * read back from a registry, and the union of its sources a merge run
+ * brings the tree to.
  */
 
 #include <errno.h>
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include <shirudo/misc.h>
@@ -18,6 +20,7 @@
 #include "tree-merge.h"
 #include "util/bpm_oci.h"
 #include "util/bpm_tree.h"
+#include "util/bpm_tree_overlap.h"
 #include "util/hex.h"
 #include "util/json.h"
 #include "util/malloc.h"
@@ -108,15 +111,16 @@ int tree_merge_check(const struct tree_publication *pub,
 		     const struct tree_merge *merge,
 		     const struct tree_merge_from *from)
 {
-	__s64 last[TREE_MERGE_MAX_SOURCES] = {};
 	__u8 digest[32];
 	int i, k;
 
 	if (!tree_merge_sources_valid(pub, merge))
 		return -EINVAL;
 	for (i = 0; i < pub->n_operations; i++) {
-		if (!merge->n_sources) {
-			if (!tree_merge_from_empty(&from[i]))
+		if (tree_merge_from_empty(&from[i])) {
+			/* Only a delete the merge made copies nothing. */
+			if (merge->n_sources &&
+			    strcmp(pub->operations[i].op, "delete"))
 				return -EINVAL;
 			continue;
 		}
@@ -125,16 +129,323 @@ int tree_merge_check(const struct tree_publication *pub,
 		    from[i].seq > merge->sources[k].seq ||
 		    sha256_digest_decode(from[i].operation_digest, digest))
 			return -EINVAL;
-		/* A cursor is below INT64_MAX, and so is last[k]. */
-		if (last[k] && from[i].seq != last[k] + 1)
-			return -EINVAL;
-		last[k] = from[i].seq;
-	}
-	for (k = 0; k < merge->n_sources; k++) {
-		if (last[k] && last[k] != merge->sources[k].seq)
-			return -EINVAL;
 	}
 	return 0;
+}
+
+/* An operation of a source's state or of the merged tree's, in the plan. */
+struct union_entry {
+	const struct tree_operation	*op;
+	/* The source by index and by the order of its tree ID; -1 if held. */
+	int				source;
+	int				rank;
+	int				index;
+	/* Which part of its source's block of the name, from 0. */
+	int				part;
+	/* What tells two operations apart but their seq and their copy. */
+	char				key[72];
+};
+
+static int union_key(const struct tree_operation *op, char key[72])
+{
+	struct tree_operation *bare;
+	int ret;
+
+	bare = xcalloc(1, sizeof(*bare));
+	if (!bare)
+		return -ENOMEM;
+	/* The selector is read through the copy and stays the operation's. */
+	bare->selector = op->selector;
+	memcpy(bare->op, op->op, sizeof(bare->op));
+	memcpy(bare->id, op->id, sizeof(bare->id));
+	memcpy(bare->artifact.payload_sha256, op->artifact.payload_sha256,
+	       sizeof(bare->artifact.payload_sha256));
+	ret = tree_operation_digest(bare, key);
+	xfree(bare, sizeof(*bare));
+	return ret;
+}
+
+static int union_entry_compare(const void *a, const void *b)
+{
+	const struct union_entry *x = a, *y = b;
+	int order = strcmp(x->op->id, y->op->id);
+
+	if (order)
+		return order;
+	if (x->rank != y->rank)
+		return x->rank < y->rank ? -1 : 1;
+	return x->index < y->index ? -1 : x->index > y->index;
+}
+
+static int union_entries(const struct tree_publication *state, int source,
+			 int rank, struct union_entry *out)
+{
+	int ret = 0;
+
+	for (int i = 0; !ret && i < state->n_operations; i++) {
+		out[i] = (struct union_entry){
+			.op = &state->operations[i], .source = source,
+			.rank = rank, .index = i,
+		};
+		ret = union_key(out[i].op, out[i].key);
+	}
+	return ret;
+}
+
+/* How many entries from e on share its name, and with same_source its source. */
+static size_t union_run(const struct union_entry *e, size_t n, bool same_source)
+{
+	size_t len = 1;
+
+	while (len < n && !strcmp(e[len].op->id, e->op->id) &&
+	       (!same_source || e[len].source == e->source))
+		len++;
+	return len;
+}
+
+/* How many entries from e on are of its part of its source's block. */
+static size_t union_part_run(const struct union_entry *e, size_t n)
+{
+	size_t len = 1;
+
+	while (len < n && e[len].source == e->source && e[len].part == e->part)
+		len++;
+	return len;
+}
+
+/* The last of the n entries at e that shares a node with e[i], from i on. */
+static size_t union_reach(const struct union_entry *e, size_t n, size_t i,
+			  size_t reach)
+{
+	for (size_t j = n - 1; j > i && j > reach; j--) {
+		if (!tree_selectors_disjoint(&e[i].op->selector,
+					     &e[j].op->selector))
+			return j;
+	}
+	return reach;
+}
+
+/*
+ * Number the parts of a source's block, the n entries at e: a part ends
+ * with an entry when no entry up to it shares a node with one after it.
+ */
+static void union_parts(struct union_entry *e, size_t n)
+{
+	size_t reach = 0;
+	int part = 0;
+
+	for (size_t i = 0; i < n; i++) {
+		reach = union_reach(e, n, i, reach);
+		e[i].part = part;
+		if (reach <= i)
+			part++;
+	}
+}
+
+static bool union_starts_with(const struct union_entry *a, size_t na,
+			      const struct union_entry *b, size_t nb)
+{
+	if (nb > na)
+		return false;
+	for (size_t i = 0; i < nb; i++) {
+		if (strcmp(a[i].key, b[i].key))
+			return false;
+	}
+	return true;
+}
+
+/* No node is selected by an operation of a and by one of b. */
+static bool union_apart(const struct union_entry *a, size_t na,
+			const struct union_entry *b, size_t nb,
+			struct tree_union_clash *clash)
+{
+	for (size_t i = 0; i < na; i++) {
+		for (size_t j = 0; j < nb; j++) {
+			if (tree_selectors_disjoint(&a[i].op->selector,
+						    &b[j].op->selector))
+				continue;
+			*clash = (struct tree_union_clash){
+				a[i].source, a[i].index, b[j].source,
+				b[j].index,
+			};
+			return false;
+		}
+	}
+	return true;
+}
+
+/*
+ * The union of the parts the sources hold of one name, which name has n
+ * entries at e, moved to the front of e: a part another source holds
+ * too is taken once, from the source of the lowest tree ID.
+ */
+static int union_of_name(struct union_entry *e, size_t n, size_t *kept,
+			 struct tree_union_clash *clash)
+{
+	size_t len, out = 0;
+
+	for (size_t at = 0; at < n; at += len) {
+		len = union_run(&e[at], n - at, true);
+		union_parts(&e[at], len);
+	}
+	for (size_t at = 0; at < n; at += len) {
+		bool twice = false;
+		size_t had;
+
+		len = union_part_run(&e[at], n - at);
+		for (size_t b = 0; b < out && !twice; b += had) {
+			had = union_part_run(&e[b], out - b);
+			if (had == len && union_starts_with(&e[b], had, &e[at],
+							    len))
+				twice = true;
+			else if (!union_apart(&e[b], had, &e[at], len, clash))
+				return -EEXIST;
+		}
+		if (twice)
+			continue;
+		memmove(&e[out], &e[at], len * sizeof(*e));
+		out += len;
+	}
+	*kept = out;
+	return 0;
+}
+
+/* The union of every name, in place: *n entries become those kept. */
+static int union_of_sources(struct union_entry *e, size_t *n,
+			    struct tree_union_clash *clash)
+{
+	size_t len, kept, out = 0;
+	int ret;
+
+	for (size_t at = 0; at < *n; at += len) {
+		len = union_run(&e[at], *n - at, false);
+		ret = union_of_name(&e[at], len, &kept, clash);
+		if (ret)
+			return ret;
+		memmove(&e[out], &e[at], kept * sizeof(*e));
+		out += kept;
+	}
+	*n = out;
+	return 0;
+}
+
+static void union_step(struct tree_union_plan *plan, int source, int index)
+{
+	plan->steps[plan->n_steps++] = (struct tree_union_step){
+		source, index, plan->n_names,
+	};
+}
+
+/*
+ * What takes the tree from the block it holds of one name to the block
+ * wanted: the rest of the wanted block when it starts with the held
+ * one, and otherwise a delete of each add held, then the wanted block.
+ */
+static void union_steps_of_name(struct tree_union_plan *plan,
+				const struct union_entry *held, size_t nh,
+				const struct union_entry *want, size_t nw)
+{
+	size_t from = 0;
+
+	if (union_starts_with(want, nw, held, nh)) {
+		from = nh;
+	} else {
+		for (size_t i = 0; i < nh; i++) {
+			if (!strcmp(held[i].op->op, "add"))
+				union_step(plan, -1, held[i].index);
+		}
+	}
+	for (size_t i = from; i < nw; i++)
+		union_step(plan, want[i].source, want[i].index);
+	plan->n_names++;
+}
+
+static void union_steps(struct tree_union_plan *plan,
+			const struct union_entry *held, size_t nh,
+			const struct union_entry *want, size_t nw)
+{
+	size_t h = 0, w = 0, lh, lw;
+	int order;
+
+	while (h < nh || w < nw) {
+		lh = h < nh ? union_run(&held[h], nh - h, false) : 0;
+		lw = w < nw ? union_run(&want[w], nw - w, false) : 0;
+		order = !lh ? 1 : !lw ? -1 :
+			strcmp(held[h].op->id, want[w].op->id);
+		if (order < 0)
+			lw = 0;
+		else if (order > 0)
+			lh = 0;
+		union_steps_of_name(plan, &held[h], lh, &want[w], lw);
+		h += lh;
+		w += lw;
+	}
+}
+
+size_t tree_union_plan_fits(const struct tree_union_plan *plan, size_t room)
+{
+	size_t n = 0;
+
+	for (size_t i = 0; i < plan->n_steps; i++) {
+		bool last = i + 1 == plan->n_steps ||
+			    plan->steps[i + 1].name != plan->steps[i].name;
+
+		if (i >= room)
+			break;
+		if (last)
+			n = i + 1;
+	}
+	return n;
+}
+
+void tree_union_plan_free(struct tree_union_plan *plan)
+{
+	xfree(plan->steps, plan->cap * sizeof(*plan->steps));
+	*plan = (struct tree_union_plan){};
+}
+
+int tree_union_plan(const struct tree_merge *merge,
+		    const struct tree_publication *states,
+		    const struct tree_publication *held,
+		    struct tree_union_plan *plan,
+		    struct tree_union_clash *clash)
+{
+	size_t nw = 0, nh = (size_t)held->n_operations, total;
+	struct union_entry *e;
+	int ret = 0;
+
+	*plan = (struct tree_union_plan){};
+	for (int k = 0; k < merge->n_sources; k++)
+		nw += (size_t)states[k].n_operations;
+	total = nw + nh;
+	e = xcalloc(total + 1, sizeof(*e));
+	plan->cap = total + 1;
+	plan->steps = xcalloc(plan->cap, sizeof(*plan->steps));
+	if (!e || !plan->steps)
+		ret = -ENOMEM;
+	nw = 0;
+	for (int k = 0; !ret && k < merge->n_sources; k++) {
+		int rank = 0;
+
+		for (int j = 0; j < merge->n_sources; j++)
+			rank += strcmp(merge->sources[j].tree_id,
+				       merge->sources[k].tree_id) < 0;
+		ret = union_entries(&states[k], k, rank, &e[nw]);
+		nw += (size_t)states[k].n_operations;
+	}
+	if (!ret)
+		ret = union_entries(held, -1, 0, &e[nw]);
+	if (!ret) {
+		qsort(e, nw, sizeof(*e), union_entry_compare);
+		qsort(&e[nw], nh, sizeof(*e), union_entry_compare);
+		ret = union_of_sources(e, &nw, clash);
+	}
+	if (!ret)
+		union_steps(plan, &e[total - nh], nh, e, nw);
+	xfree(e, (total + 1) * sizeof(*e));
+	if (ret)
+		tree_union_plan_free(plan);
+	return ret;
 }
 
 /* What one parse fills; the scratch fields are cleared as they are taken. */
