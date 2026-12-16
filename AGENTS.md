@@ -250,8 +250,10 @@ one usually still compiles and passes tests.
   restored. A upatch whose uprobe target is missing or another build
   at boot is left out of the restore and of the init event, its archive
   removed, and `status` reports it until the next boot from a mark in
-  the private bpffs; any other restore failure fails `init`. The
-  register follows
+  the private bpffs; any other restore failure fails `init`, which then
+  takes back out what it restored, as does a failed binding of a
+  register the TPM says holds no event, so that nothing restored runs
+  unmeasured. The register follows
   systemd's NvPCR construction (`util/chain.c`): an NV extend index that
   clears at TPM reset, a first write only possible while PCRs 9 and 11
   hold the values the policy was computed from, which is why `init`

@@ -1110,20 +1110,43 @@ static int restore_or_leave_out(const char *name, const char *file,
 }
 
 /*
+ * Before the register is bound no event measures what the restore put
+ * in place, so a run that fails then takes all of it back out, a
+ * upatch it found already loaded as well. The archives stay for the
+ * next boot. The rest still go when one cannot be taken out.
+ */
+static void boot_restore_undo(const struct measured_upatch *set, size_t n)
+{
+	size_t i;
+	int ret;
+
+	for (i = n; i-- > 0;) {
+		ret = upatch_unapply(set[i].name, set[i].type);
+		if (ret)
+			pr_err("boot-restore: %s stays loaded, and no register measures it: %s",
+			       set[i].name, strerror(-ret));
+		else
+			pr_audit("boot-restore: %s is taken back out, as no register measures it",
+				 set[i].name);
+	}
+}
+
+/*
  * All or nothing: one failure leaves init incomplete and the register
- * unextended. The eventlog says which archives are shirudo's to
- * restore: those whose load it records without a later unload. One it
- * does not, an archive root brought back through a hard link after its
- * unload or one a stopped load left without a record, carries the
- * label and is ignored. On a re-run a upatch already pinned this boot
- * with the archived payload is counted and left alone; loading it again
- * would only attach a second link to fail at the pin. Once this boot's
- * init event is on record the restore has happened and the register
- * covers what it loaded, so an archived artifact that is not loaded
- * cannot be applied any more: nothing would measure it. It was renamed
- * into the archive since, or left behind by an unload cut short, and
- * either is for the operator to resolve. A upatch
- * restore_or_leave_out() leaves out is no failure.
+ * unextended, and a run that would bind it takes back what it restored.
+ * The eventlog says which archives are shirudo's to restore: those whose
+ * load it records without a later unload. One it does not, an archive
+ * root brought back through a hard link after its unload or one a
+ * stopped load left without a record, carries the label and is ignored.
+ * On a re-run a upatch already pinned this boot with the archived
+ * payload is counted and left alone; loading it again would only attach
+ * a second link to fail at the pin. Once this boot's init event is on
+ * record the restore has happened and the register covers what it
+ * loaded, so an archived artifact that is not loaded cannot be applied
+ * any more: nothing would measure it. It was renamed into the archive
+ * since, or left behind by an unload cut short, and either is for the
+ * operator to resolve. A upatch restore_or_leave_out() leaves out is no
+ * failure.
  */
 static int boot_restore_locked(bool recorded, int root_fd,
 			       struct measured_upatch **out_set, size_t *out_n)
@@ -1257,6 +1280,8 @@ next:
 	measured_set_free(measured);
 
 	if (ret) {
+		if (!recorded)
+			boot_restore_undo(set, cnt);
 		xfree(set, (size_t)n * sizeof(*set));
 		return ret;
 	}
@@ -1653,6 +1678,34 @@ static int initrd_enter(void)
 	return 0;
 }
 
+/*
+ * Whether the TPM answers that this reset's register holds no event. One
+ * that does not answer may have taken an extend whose reply was lost.
+ */
+static bool register_unwritten(void)
+{
+	struct chain_status st;
+
+	return !chain_status(&st) && !st.written;
+}
+
+/*
+ * A register that holds no event measures nothing the restore loaded,
+ * so the set goes back out. One that may hold the init event keeps the
+ * set: taken out, it would leave evidence of upatches that are not
+ * loaded.
+ */
+static void bind_failed(const struct measured_upatch *set, size_t n,
+			bool recorded)
+{
+	if (recorded || !n || !register_unwritten()) {
+		pr_err("init: incomplete: LSM active and upatches loaded, but the TPM register did not advance");
+		return;
+	}
+	pr_err("init: incomplete: LSM active, but the TPM register did not advance, so the restored upatches are taken back out");
+	boot_restore_undo(set, n);
+}
+
 static int init_phase_error(int ret, const char *phase)
 {
 	if (ret)
@@ -1743,11 +1796,11 @@ static int run_init(void)
 	}
 
 	ret = chain_extend_init(set, n);
+	if (ret)
+		bind_failed(set, n, recorded);
 	xfree(set, n * sizeof(*set));
-	if (ret) {
-		pr_err("init: incomplete: LSM active and upatches loaded, but the TPM register did not advance");
+	if (ret)
 		return init_phase_error(ret, "binding the TPM register");
-	}
 
 	ret = image_boot_complete();
 	if (ret)

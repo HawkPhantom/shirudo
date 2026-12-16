@@ -216,13 +216,16 @@ leaves the activation pending. The journal shows one of:
 .. code-block:: text
 
    init: boot-restore failed; further changes and attestation remain blocked
+   init: incomplete: LSM active, but the TPM register did not advance, so the restored upatches are taken back out
    init: incomplete: LSM active and upatches loaded, but the TPM register did not advance
 
-In this state the LSM is attached and enforcement is up. The upatches
-restored before the failure stay loaded, the register is not bound, and
-``shirudo status`` reports ``reboot-pending`` with the ``ChainIntact``
-detail ``no register bound this boot (init incomplete)``. Every command
-that reads target state is refused, except ``status`` and ``image``.
+In this state the LSM is attached and enforcement is up. No register
+measures the upatches restored before the failure, so ``init`` takes
+them back out, but for the last line, where the register may hold the
+``init`` event and they stay loaded. Their archives stay. ``shirudo
+status`` reports ``reboot-pending`` with the ``ChainIntact`` detail ``no
+register bound this boot (init incomplete)``. Every command that reads
+target state is refused, except ``status`` and ``image``.
 
 A second ``init`` in the same boot does not help. It stops with:
 
@@ -257,7 +260,7 @@ Symptoms:
   Operation now in progress``.
 
 Cause: ``init`` restores the archive in name order and stops at the
-first upatch that fails, without unloading what it already loaded. The
+first upatch that fails, then takes back out what it already loaded. The
 usual cause is a new kernel on which the upatch fails with
 ``verifier_rejected``, ``attach_target_missing`` or
 ``kernel_abi_unsupported``. For an XDP upatch, a line ``xdp: the driver

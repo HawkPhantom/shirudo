@@ -3662,7 +3662,7 @@ static int remove_pin_dir(const char *name)
 	return wipe_dir_flat(dir);
 }
 
-static int upatch_unapply(const char *name, __u32 type)
+int upatch_unapply(const char *name, __u32 type)
 {
 	return type == UPATCH_TYPE_JAVA ? java_agent_retire(name) :
 					  remove_pin_dir(name);

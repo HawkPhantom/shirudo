@@ -258,6 +258,12 @@ struct upatch_target_err {
  */
 int upatch_restore(const char *path, int root_fd,
 		   struct upatch_target_err *target);
+/*
+ * Takes out what a restore or a load of the upatch name of type put in
+ * place, its pins or, for a Java upatch, its jar, and leaves its archive.
+ * 0 or -errno.
+ */
+int upatch_unapply(const char *name, __u32 type) __must_check;
 int upatch_install(const char *path);
 int upatch_remove(const char *path);
 /*

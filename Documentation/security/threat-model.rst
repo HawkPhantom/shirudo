@@ -1267,7 +1267,7 @@ naming one. :doc:`integrity-counters` lists the counters.
    ``RtasErrorInjection``, ``XenUserActions``, ``Kcore``,
    ``HibernateLocation`` and ``Other``
 :Tests: ``t4003``, ``t4101``, ``t6126``, ``t6154``, ``t6157``
-:Residual: R6, R7, R12, U11, U16
+:Residual: R6, R7, R12, U11
 
 .. _tm-t7:
 
@@ -2511,19 +2511,6 @@ U15 Certificates are fetched without a pin
    :Consequence: The certificate installed is whatever the URL served.
    :Status: Confirmed in code.
    :Meanwhile: Pass a local file after checking its fingerprint.
-
-U16 Boot restore is not all or nothing
-   :Affects: ``init`` (T6).
-   :Consequence: ``init`` restores archived upatches in name order and
-      stops at the first failure, other than a uprobe target that is
-      missing or another build, for which it leaves the upatch out. The
-      upatches it already restored stay
-      attached and pinned while no register is bound, so they run
-      unmeasured.
-   :Status: Confirmed in code.
-   :Meanwhile: Treat a failed ``init`` as an incident; attestation fails
-      for want of an init record. See
-      :doc:`/operate/troubleshoot/incident-tampered`.
 
 U17 A stopped runtime command keeps its descriptors
    :Affects: The descriptor checks of T2.

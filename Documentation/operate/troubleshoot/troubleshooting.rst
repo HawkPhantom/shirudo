@@ -640,10 +640,14 @@ Action
 Meaning
    ``init`` could not load one of the archived upatches, preceded by
    ``boot-restore: failed to apply <file>``. It stops at the first
-   failure. The upatches it loaded before stay loaded, and the register
-   is not bound. The config activation stays pending, so every command
-   except ``status`` and ``image status`` refuses until the next boot,
-   and ``status`` reports ``reboot-pending``.
+   failure and takes back out the upatches it loaded before, which no
+   register measures, each with ``boot-restore: <name> is taken back
+   out, as no register measures it``; ``boot-restore: <name> stays
+   loaded, and no register measures it`` names one it could not take
+   out. The register is not bound. The config activation stays
+   pending, so every command except ``status`` and ``image status``
+   refuses until the next boot, and ``status`` reports
+   ``reboot-pending``.
 
 Causes
    The archived upatch does not load on this kernel, typically after a

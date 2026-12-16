@@ -120,7 +120,7 @@ classes below (`openssl_ret`, `errno_clobber`, `alloc_unchecked`,
 - **State windows.** A control that holds in the running state and not
   around it: before `init` attaches the gates (T6), between a load's
   pins and its extend, with a config selection pending (T12), after a
-  failed `init` (U11, U16), after a revocation.
+  failed `init` (U11), after a revocation.
 - **Sibling paths.** One effect by several routes: `upatch load`, boot
   restore, `upatch reconcile`, `bpm upgrade` and a revocation purge all
   change what is loaded or attached. Compare their checks for

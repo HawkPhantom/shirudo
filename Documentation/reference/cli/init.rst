@@ -80,7 +80,10 @@ measurement register receives one init event per boot. A second run in the
 same boot after a successful first one adds no event.
 
 A failure after the ``BOOT`` event began, in the restore or in binding the
-register, leaves the config activation pending. The help text of
+register, leaves the config activation pending. A failed restore takes
+back out the upatches it restored, as no register measures them, and so
+does a failed binding when the TPM answers that the register holds no
+event. Their archives stay. The help text of
 ``init`` calls it idempotent, but in that state a second run fails and the
 image gate refuses every command except ``status`` until the next reboot.
 The next boot restores the same archive. See

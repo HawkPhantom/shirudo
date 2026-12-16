@@ -285,9 +285,12 @@ Failures to restore upatches
 Init restores the archived upatches in name order and stops at the first
 one that fails, with ``boot-restore: failed to apply <file>`` and
 ``init: boot-restore failed; further changes and attestation remain
-blocked``. The upatches it loaded before that one stay loaded, and no
-register measures them. The archive is sealed, so the next boot tries
-the same upatch again. The usual cause is a kernel on which the upatch
+blocked``. No register measures the upatches it loaded before that one,
+so it takes them back out, each with ``boot-restore: <name> is taken
+back out, as no register measures it``. A line ``boot-restore: <name>
+stays loaded, and no register measures it`` names one it could not
+take out. The archive is sealed, so the next boot tries the same
+upatches again. The usual cause is a kernel on which the upatch
 no longer loads, or a device that an XDP upatch selects whose driver
 refuses it. :ref:`boot-restore-lockout` describes the way out.
 
@@ -307,9 +310,15 @@ restore that upatch.
 Register binding failures
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
-When init cannot bind the register, it logs
-``init: incomplete: LSM active and upatches loaded, but the TPM register
-did not advance`` after one of these lines:
+When init cannot bind the register, it asks the TPM whether the
+register holds an event. When the TPM answers that it holds none, init
+logs ``init: incomplete: LSM active, but the TPM register did not
+advance, so the restored upatches are taken back out`` and takes them
+out as after a failed restore. When the TPM does not answer, or the
+register may hold the ``init`` event, init leaves them loaded, since
+taking them out would leave evidence of upatches that are not loaded,
+and logs ``init: incomplete: LSM active and upatches loaded, but the TPM
+register did not advance``. Either follows one of these lines:
 
 .. list-table::
    :header-rows: 1

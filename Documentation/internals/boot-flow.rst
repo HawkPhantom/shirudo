@@ -102,9 +102,10 @@ the switch to the root file system. It needs
 #. Restore the archived upatches from ``/var/lib/shirudo/upatches`` in
    sorted order through the signed loader path. An entry without the
    seal label, one that is not a valid artifact, or one whose load the
-   eventlog does not record as still loaded, is ignored. The
-   first failure stops the restore; upatches restored before it stay
-   loaded. A upatch whose uprobe target is missing or another build
+   eventlog does not record as still loaded, is ignored. The first
+   failure stops the restore, which then takes back out every upatch it
+   restored, as no register measures them yet; their archives stay for
+   the next boot. A upatch whose uprobe target is missing or another build
    than it was made for is no failure: no later boot loads it either
    while that file stays, so the restore leaves it out of the set the
    register measures, removes its archive and leaves a mark for
@@ -118,7 +119,11 @@ the switch to the root file system. It needs
 #. Bind the measurement register, extend it with one ``init`` event that
    covers the trust set, the restored set and the tree root, extend
    PCR 9 with the anchor, and write the record to
-   ``/run/shirudo/eventlog.pending``.
+   ``/run/shirudo/eventlog.pending``. When the binding fails and the TPM
+   answers that the register holds no event, the restored upatches are
+   taken back out as after a failed restore. When the TPM does not
+   answer, or the register may hold the ``init`` event, they stay: taken
+   out, they would leave evidence of upatches that are not loaded.
 #. Mark the config selection complete and remove its next-boot record,
    if one was staged.
 #. Detach the ``/var/lib/shirudo`` bind.
