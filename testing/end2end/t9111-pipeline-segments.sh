@@ -2,14 +2,17 @@
 # SPDX-License-Identifier: BSD-2-Clause
 # Copyright (c) 2026 Authors of shirudo
 #
-# t9111 -- a backward walk on real data. The operator appends five
-# operations to a new tree in segments of 2: xfs-fix 1.0.0 for role=edge,
-# net-guard for every node, the delete of xfs-fix 1.0.0, xfs-fix 1.1.0 and
-# the delete of net-guard. Node B (role=core) syncs once inside the first
-# segment. After seq 4 the edge node, which has followed no tree, and
-# node B both walk back to the sealed segment by its digest and apply
-# forwards; after seq 5 neither walks. The registry's access log shows
-# each fetch, and the backend sees one tree of three segments.
+# t9111 -- a join through a snapshot and a backward walk on real data.
+# The operator appends five operations to a new tree in segments of 2:
+# xfs-fix 1.0.0 for role=edge, net-guard for every node, the delete of
+# xfs-fix 1.0.0, xfs-fix 1.1.0 and the delete of net-guard. Node B
+# (role=core) syncs once inside the first segment. After seq 4 the edge
+# node, which has followed no tree, joins through the snapshot at seq 2
+# and fetches no sealed segment, while node B walks back to the sealed
+# segment by its digest; both apply forwards, and after seq 5 neither
+# fetches more than the tag. The registry's access log shows each fetch,
+# and the backend sees one tree of three segments and takes the two
+# nodes for no peers of each other.
 #
 # end2end/host.sh runs it on the host after t9110, as root, against a
 # fresh edge node, a fresh node B and a registry that holds no tree.
@@ -32,7 +35,8 @@ STATE=/var/lib/shirudo/bpm/upatch-tree
 CLICKHOUSE_CLIENT="docker exec -i $STACK_NAME-backend-clickhouse clickhouse-client"
 export CLICKHOUSE_CLIENT
 # KEEPALIVE_WINDOW_OPS of the test VM bundle's target. The tree's five
-# operations fit in it, so every keepalive's window starts at seq 0.
+# operations fit in it, so a keepalive's window starts at seq 0, or at
+# the snapshot its node joined through.
 WINDOW=7
 
 [ -n "${END2END_BACKEND-}" ] && [ -n "${END2END_KEYS-}" ] ||
@@ -184,17 +188,19 @@ test_expect_success 'appends 2 to 4 seal segment 1 at generation 2 as segment-1'
 	sed -n 2p "$W/segments-4" | cut -f 5 | diff -u "$W/segment-1" - >&2
 '
 
-# The edge node has last_seq 0: a walk of 2 operations back from segment
-# 2's base, within the 6 a joining node of the test VM walks.
-test_expect_success 'the edge node walks back to segment 1 by digest and applies 1 to 4' '
+# The edge node has followed no tree: it loads the two adds in effect at
+# segment 2's base from the snapshot, then processes seq 3 and 4.
+test_expect_success 'the edge node joins through the snapshot at seq 2 and fetches no sealed segment' '
 	sync_node edge step-2 >"$W/fetched" &&
 	test "$(sed -n 1p "$W/fetched")" = stable &&
-	sed 1d "$W/fetched" | grep -qx "sha256:$(cat "$W/segment-1")" &&
+	sed 1d "$W/fetched" |
+		grep -qx "sha256:$(python3 "$CHECKS" snapshot "$W/walk")" &&
 	! grep -q "segment-" "$W/requests-edge" &&
+	! grep -qF "$(cat "$W/segment-1")" "$W/requests-edge" &&
 	printf "net-guard %s\nxfs-fix %s\n" "$(cat "$W/payload-net-guard-1.0.0")" \
 		"$(cat "$W/payload-xfs-fix-1.1.0")" >"$W/loaded" &&
-	node_check edge role=edge 4 VQ== "1 2 3 4" "$W/loaded" &&
-	test "$(view edge segment_base_seq)" = 2
+	node_check edge role=edge 4 UA== "1 2 3 4" "$W/loaded" &&
+	test "$(view edge segment_base_seq) $(view edge join_seq)" = "2 2"
 '
 
 # Node B is behind inside the sealed segment: a walk of 1 operation from
@@ -206,8 +212,8 @@ test_expect_success 'node B walks back into segment 1 from seq 1 and processes 2
 	! grep -q "segment-" "$W/requests-b" &&
 	printf "net-guard %s\n" "$(cat "$W/payload-net-guard-1.0.0")" >"$W/loaded" &&
 	node_check b role=core 4 mg== 2 "$W/loaded" &&
-	test "$(view b segment_base_seq)" = 2 &&
-	test "$(view edge history_roots)" = "$(view b history_roots)"
+	test "$(view b segment_base_seq) $(view b join_seq)" = "2 0" &&
+	test "$(view edge history_root)" = "$(view b history_root)"
 '
 
 test_expect_success 'both nodes report seq 4 of 4; the backend loads both segments' '
@@ -257,7 +263,7 @@ test_expect_success 'append 5 seals segment 2; neither node walks' '
 		}
 	} &&
 	printf "xfs-fix %s\n" "$(cat "$W/payload-xfs-fix-1.1.0")" >"$W/loaded" &&
-	node_check edge role=edge 5 VUA= "1 2 3 4 5" "$W/loaded" &&
+	node_check edge role=edge 5 VA== "1 2 3 4 5" "$W/loaded" &&
 	: >"$W/loaded" &&
 	node_check b role=core 5 mkA= "2 5" "$W/loaded" &&
 	for n in edge b; do
@@ -280,10 +286,10 @@ test_expect_success 'the publisher chains three segments by sealed digest and hi
 	done
 '
 
-test_expect_success 'each keepalive covers all five operations from base_seq 0' '
+test_expect_success 'a keepalive covers the operations from seq 0, or from the snapshot its node joined through' '
 	report 4 &&
+	test "$(view edge base_seq) $(view b base_seq)" = "2 0" &&
 	for n in edge b; do
-		test "$(view "$n" base_seq)" = 0 &&
 		latest_cmp "$n" &&
 		on "$n" "$RUNTIME status --keepalive" >"$W/keepalive-$n" &&
 		python3 - "$W/keepalive-$n" "$W/view-$n" <<-\PY || exit 1
@@ -291,7 +297,7 @@ test_expect_success 'each keepalive covers all five operations from base_seq 0' 
 		body, view = (json.load(open(p)) for p in sys.argv[1:3])
 		for key in "base_seq", "base_root", "mask", "last_seq", "projection_root":
 		    assert body[key] == view[key], (key, body[key], view[key])
-		assert body["base_seq"] == 0 and body["last_seq"] == 5, body
+		assert body["last_seq"] == 5, body
 		PY
 	done
 '
@@ -307,7 +313,7 @@ test_expect_success 'the backend holds one tree of three segments; both nodes he
 	ch_cmp "SELECT seq, op, id, operation_digest FROM shirudo.tree_ops FINAL
 		WHERE tree_id = '\''$TREE_ID'\'' ORDER BY seq" "$W/ops" &&
 	refresh node_ops_mv history_contradictions_mv node_status_mv &&
-	history_cmp edge 0 &&
+	history_cmp edge 2 &&
 	history_cmp b 0 &&
 	test "$(ch "SELECT count() FROM shirudo.history_contradictions")" = 0 &&
 	printf "%s\thealthy\t0\n" "$(ak b)" "$(ak edge)" | sort >"$W/status" &&
@@ -316,9 +322,11 @@ test_expect_success 'the backend holds one tree of three segments; both nodes he
 	status_log b >"$W/log-b" &&
 	root_edge=$(view edge projection_root | cut -c 1-8) &&
 	root_b=$(view b projection_root | cut -c 1-8) &&
-	grep -qx "4 chain: pass, root $root_edge" "$W/log-edge" &&
+	grep -qx "4 chain: pass, root $root_edge, base unverified (gap)" "$W/log-edge" &&
 	grep -qx "5 head: pass, seq 5 of 5, generation 5" "$W/log-edge" &&
-	grep -qx "6 set: pass, 1 loaded" "$W/log-edge" &&
+	grep -qx "6 set: set unverified (gap), 1 loaded" "$W/log-edge" &&
+	grep -qx "7 peers: no peers, 1 in group" "$W/log-edge" &&
+	grep -qx "7 peers: no peers, 1 in group" "$W/log-b" &&
 	grep -qx "4 chain: pass, root $root_b" "$W/log-b" &&
 	grep -qx "5 head: pass, seq 5 of 5, generation 5" "$W/log-b" &&
 	grep -qx "6 set: pass, 0 loaded" "$W/log-b"

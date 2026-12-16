@@ -733,7 +733,62 @@ for name, doc in docs.items():
     (work / (name + ".json")).write_bytes(
         json.dumps(doc, separators=(",", ":")).encode())
 PY
-	for name in fork-pred fork-prefix head-gap fork-base; do
+	# legacy-g<k>: the tree as a publisher that wrote no snapshot left
+	# it, each segment naming the one before, for a join by a walk.
+	# miscount-g5: generation 5 saying of its snapshot that it holds
+	# one operation more than it does.
+	for name in fork-pred fork-prefix head-gap fork-base \
+		legacy-g4 legacy-g6 legacy-g8 legacy-g9 miscount-g5; do
+		case $name in
+		miscount-g5)
+			python3 - "$repo" "$work" <<'PY'
+import json
+import pathlib
+import sys
+
+repo, work = map(pathlib.Path, sys.argv[1:3])
+DOC = "application/vnd.shirudo.upatch.tree.v1+json"
+
+layers = json.loads((repo / "manifests" / "g5").read_bytes())["layers"]
+blob = [layer for layer in layers if layer["mediaType"] == DOC][0]
+doc = json.loads((repo / "blobs" / blob["digest"]).read_bytes())
+doc["base"]["snapshot"]["operations"] += 1
+(work / "miscount-g5.json").write_bytes(
+    json.dumps(doc, separators=(",", ":")).encode())
+PY
+			;;
+		legacy-*)
+			python3 - "$repo" "$work" "${name#legacy-g}" <<'PY'
+import hashlib
+import json
+import pathlib
+import sys
+
+repo, work = map(pathlib.Path, sys.argv[1:3])
+k = int(sys.argv[3])
+DOC = "application/vnd.shirudo.upatch.tree.v1+json"
+
+
+def manifest(ref):
+    return (repo / "manifests" / ref).read_bytes()
+
+
+def digest(body):
+    return "sha256:" + hashlib.sha256(body).hexdigest()
+
+
+layers = json.loads(manifest("g%d" % k))["layers"]
+blob = [layer for layer in layers if layer["mediaType"] == DOC][0]
+doc = json.loads((repo / "blobs" / blob["digest"]).read_bytes())
+del doc["base"]["snapshot"]
+# g2 starts at seq 0 and names no snapshot as it is.
+before = {4: "g2", 6: "legacy-g4", 8: "legacy-g6", 9: "legacy-g8"}[k]
+doc["base"]["segment_manifest_digest"] = digest(manifest(before))
+(work / ("legacy-g%d.json" % k)).write_bytes(
+    json.dumps(doc, separators=(",", ":")).encode())
+PY
+			;;
+		esac
 		if [ "$name" = fork-base ]; then
 			python3 - "$repo" "$work" <<'PY'
 import hashlib

@@ -1001,11 +1001,18 @@ signed config image.
      - In ``functional/bpm-segments/``, a VM of its own, so that the node
        starts without a tree, on a tree ``bpm tree append --segment-ops
        2`` published and a bundle that lowers the walk limits to 4 and 6
-       operations. A new node refuses a walk past its limit before it
-       fetches a sealed segment, then walks back through four segments,
-       past the running limit, and applies them with the tree eventlog,
-       ``tree_op`` records, projection root and outcomes of the
-       operations taken as one publication; a node inside the current
+       operations. A new node joins through the snapshot its segment
+       names: it refuses one the registry lost, one that is not the
+       one named and one that holds another number of operations than
+       the segment says, with nothing recorded, a dry run fetches the segment
+       and the snapshot and no sealed segment, and a join killed at the
+       artifact of a snapshot operation goes on with the same snapshot
+       after the tree sealed again, then walks from it, with the tree
+       eventlog, ``tree_op`` records, projection root and outcomes of
+       the snapshot and the operations after it. On a copy of the tree
+       signed without snapshots, a new node refuses a walk past its
+       limit before it fetches a sealed segment, and a dry run walks
+       back through four segments, past the running limit. A node inside the current
        segment fetches only it; a walk stopped between two segments, at
        a registry request held, or with an operation pending, resumes
        with a shorter walk and applies no operation twice; a forked
@@ -1284,14 +1291,17 @@ signed config image.
        ``node_ops``, a node first seen past seq 0 reading ``gap`` and
        ``healthy``, and a shield below the window still ``shielded``
    * - ``t9111-pipeline-segments``
-     - A backward walk on real data, run by ``host.sh`` after ``t9110`` on
-       a second fresh edge node and node B: ``bpm tree append
-       --segment-ops 2`` sealing three segments, a node without tree state
-       and a node behind inside a sealed segment both fetching it by its
-       digest, as the registry's access log shows, then applying forwards
-       with the masks ``VQ==`` and ``mg==``, no walk once both are at the
-       new segment's base, keepalives over all three segments and both
-       nodes ``healthy``
+     - A join through a snapshot and a backward walk on real data, run
+       by ``host.sh`` after ``t9110`` on a second fresh edge node and
+       node B: ``bpm tree append --segment-ops 2`` sealing three
+       segments, a node without tree state joining through the snapshot
+       at seq 2 without a request for a sealed segment and a node behind
+       inside a sealed segment fetching it by its digest, as the
+       registry's access log shows, then applying forwards with the
+       masks ``UA==`` and ``mg==``, no walk once both are at the new
+       segment's base, keepalives that start at seq 0 and at the
+       join, and both nodes ``healthy`` without being peers, the joiner
+       with its base unverified
    * - ``t9112-activation``
      - Enrollment through credential activation on a real vTPM, run by
        ``host.sh`` after ``t9110`` on the same nodes: the endorsement

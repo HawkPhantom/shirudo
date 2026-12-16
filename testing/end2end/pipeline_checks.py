@@ -69,26 +69,37 @@ def quote_extra(quote):
 
 def node(state_path, outcomes_path, eventlog_path, window=None):
     """A node's view: its roots, the window of its keepalive, which starts
-    at seq 1 without a window size, and the digests it chained."""
+    at seq 1 without a window size and never before the snapshot the node
+    joined through, and the digests it chained. The outcomes of such a
+    node start with one line at the join, which the view leaves out."""
     with open(state_path, encoding="utf-8") as f:
         state = json.load(f)
     outcomes = lines(outcomes_path)
+    by_seq = {line["seq"]: line for line in outcomes}
+    join = state.get("join_seq", 0)
+    if join:
+        assert (outcomes[0]["seq"], outcomes[0]["outcome"]) == (join, 4), outcomes[0]
+        newest, outcomes = outcomes[-1], outcomes[1:]
+    else:
+        newest = outcomes[-1]
     seqs = [line["seq"] for line in outcomes]
-    assert seqs == list(range(1, state["last_seq"] + 1)), seqs
+    assert seqs == list(range(join + 1, state["last_seq"] + 1)), seqs
     base = max(0, state["head_seq"] - int(window)) if window else 0
+    base = max(base, join)
     base_root = ZERO.hex()
     if base:
-        base_root = hexdigest(outcomes[base - 1]["projection_root"])
+        base_root = hexdigest(by_seq[base]["projection_root"])
     return {
+        "join_seq": join,
         "last_seq": state["last_seq"],
         "head_seq": state["head_seq"],
         "segment_base_seq": state["segment_base_seq"],
         "generation": state["generation"],
         "projection_root": hexdigest(state["projection_root"]),
         "outcomes": [line["outcome"] for line in outcomes],
-        "history_root": hexdigest(outcomes[-1]["history_root"]),
+        "history_root": hexdigest(newest["history_root"]),
         "history_roots": [hexdigest(line["history_root"]) for line in outcomes],
-        "outcome_root": hexdigest(outcomes[-1]["projection_root"]),
+        "outcome_root": hexdigest(newest["projection_root"]),
         "base_seq": base,
         "base_root": base_root,
         "mask": mask(outcomes, state["head_seq"], base),
@@ -100,9 +111,10 @@ def history(outcomes_path, gap):
     """The rows of node_ops for a node's outcomes: from seq 1 with gap 0,
     else from a gap row at seq gap that holds the root there."""
     outcomes = lines(outcomes_path)
+    by_seq = {line["seq"]: line for line in outcomes}
     rows = []
     if gap:
-        rows.append((gap, 0, outcomes[gap - 1]["projection_root"]))
+        rows.append((gap, 0, by_seq[gap]["projection_root"]))
     rows += [(line["seq"], line["outcome"], line["projection_root"])
              for line in outcomes if line["seq"] > gap]
     return [f"{seq}\t{code}\t{hexdigest(root)}" for seq, code, root in rows]
@@ -178,30 +190,75 @@ def selected(selector, labels):
                for key, values in selector.get("labels", {}).items())
 
 
+def covers(outer, inner):
+    """Whether a selector outer matches every node that inner matches."""
+    for key, want in outer.items():
+        have = inner.get(key)
+        if have is None:
+            return False
+        if isinstance(want, dict):
+            if not covers(want, have):
+                return False
+        elif not set(have) <= set(want):
+            return False
+    return True
+
+
+def in_effect(ops):
+    """The operations a snapshot after ops keeps: an add until a later
+    delete of its upatch reaches every node it reaches, a delete while an
+    add of its upatch before it is kept."""
+    kept = []
+    for i, op in enumerate(ops):
+        if op["op"] == "add":
+            if any(d["op"] == "delete" and d["id"] == op["id"] and
+                   covers(d.get("selector", {}), op.get("selector", {}))
+                   for d in ops[i + 1:]):
+                continue
+        elif not any(k["op"] == "add" and k["id"] == op["id"] for k in kept):
+            continue
+        kept.append(op)
+    return kept
+
+
 def expect(view_path, walk_path, *labels):
     """Hold a node's view against the operations of a walk and the node's
     labels, key=value each: a node whose upatches all load applies every
     operation it selects (01) and passes over the others (10), chains the
     digests it applies into its projection_root and every digest into
-    the history_root of each line of its outcomes. Prints its mask."""
+    the history_root of each line of its outcomes. A node that joined
+    through a snapshot first applied and chained the operations in
+    effect there that it selects, and has outcomes past the join alone.
+    Prints its mask."""
     with open(view_path, encoding="utf-8") as f:
         view = json.load(f)
     labels = dict(label.split("=", 1) for label in labels)
     ops = [op for segment in walk(walk_path)
            for op in segment["document"]["operations"]]
     ops = ops[:view["last_seq"]]
-    codes = [1 if selected(op.get("selector", {}), labels) else 2 for op in ops]
-    assert view["outcomes"] == codes, (view["outcomes"], codes)
+    join = view["join_seq"]
     digests = [hexdigest(op["operation_digest"]) for op in ops]
-    applied = [d for d, code in zip(digests, codes) if code == 1]
+    applied = [hexdigest(op["operation_digest"]) for op in in_effect(ops[:join])
+               if selected(op.get("selector", {}), labels)]
+    codes = [1 if selected(op.get("selector", {}), labels) else 2
+             for op in ops[join:]]
+    assert view["outcomes"] == codes, (view["outcomes"], codes)
+    applied += [d for d, code in zip(digests[join:], codes) if code == 1]
     assert view["chained"] == applied, (view["chained"], applied)
     assert view["projection_root"] == roots(applied)[0], view
     assert view["outcome_root"] == view["projection_root"], view
     assert view["history_roots"] == [roots(digests[:seq])[1]
-                                     for seq in range(1, len(digests) + 1)], view
+                                     for seq in range(join + 1, len(digests) + 1)], view
     return mask([{"seq": seq, "outcome": code}
-                 for seq, code in enumerate(codes, 1)],
+                 for seq, code in enumerate(codes, join + 1)],
                 view["head_seq"], view["base_seq"])
+
+
+def snapshot(path):
+    """The manifest digest of the snapshot the newest segment of a walk
+    names."""
+    base = walk(path)[-1]["document"]["base"]
+    return hexdigest(base["snapshot"]["manifest_digest"])
 
 
 def loaded(upatch_list):
@@ -271,6 +328,8 @@ def main():
         print(*artifacts(args[0], *args[1:]), sep="\n")
     elif command == "tags":
         print(*tags(args[0], args[1], args[2], int(args[3])), sep="\n")
+    elif command == "snapshot":
+        print(snapshot(args[0]))
     elif command == "expect":
         print(expect(*args))
     elif command == "loaded":

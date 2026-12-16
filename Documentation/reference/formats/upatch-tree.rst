@@ -249,8 +249,8 @@ one that holds none.
        before this one that are still in effect. ``manifest_digest`` is
        the digest of the snapshot's manifest and ``operations`` the
        number of operations it holds, from 0 to 4,096; both are
-       required. The CMS signature covers the key, and a target does
-       not read it.
+       required. The CMS signature covers the key. A target reads it
+       only to join the tree, see `Join through a snapshot`_.
    * - ``operations``
      - Required. At most 512. Each ``seq`` is one more than the previous
        one, and the first is ``base.seq + 1``. At least one when
@@ -541,6 +541,54 @@ each applied operation and at each segment recorded, so a walk that stops
 resumes with a shorter one. A reboot never walks: ``init`` reads
 ``state.json`` alone.
 
+Join through a snapshot
+-----------------------
+
+A node without a state that is served a segment with ``base.snapshot``
+does not walk. It joins at ``base.seq`` through the snapshot and fetches
+no sealed segment, whatever the length of the tree:
+
+#. After checks 1 to 3 of the segment, the node fetches
+   ``manifests/<base.snapshot.manifest_digest>`` and the document it
+   names. The manifest must hash to that digest and be in the form
+   `Registry objects`_ gives, the document must match its descriptor and
+   pass the checks of a `Snapshot document`_, and its ``tree_id``,
+   ``seq``, ``history_root`` and number of operations must be those of
+   the segment's ``base`` (``EKEYREJECTED``). A snapshot the registry
+   does not serve refuses the sync (``ENOENT``). Nothing is recorded
+   before this.
+#. The node records the segment and the snapshot in ``state.json``, with
+   ``last_seq`` 0.
+#. In rising ``seq``, the node applies each operation of the snapshot
+   whose selector matches, as it applies an operation of a segment: the
+   artifact is fetched and verified, loaded or unloaded, measured as a
+   ``tree_op`` event with the operation's own ``seq`` and digest, and
+   folded into the projection root, which starts from 32 zero bytes.
+   ``join_cursor`` moves with each. These operations leave no line in
+   ``outcomes``.
+#. The node writes the first line of ``outcomes``, at ``join_seq`` with
+   the projection root it has and the snapshot's ``history_root``, and
+   sets ``last_seq`` to ``join_seq``.
+#. The sync goes on from there as on any node: checks 4 to 9 and the
+   operations of the segment, after a walk when the tree has sealed a
+   segment since.
+
+A join that stops before step 4 goes on at the next sync with the
+snapshot ``state.json`` names, fetched by its digest and held to the
+values recorded there, even when ``<reference>`` has moved to a later
+segment with another snapshot. An operation left in progress is
+completed against the snapshot.
+
+The operator's signature on the segment is what vouches for a snapshot.
+A node that joins through one never sees the operations the snapshot
+leaves out, so its projection root and its ``tree_op`` events differ
+from those of a node that processed every operation, with the same
+upatches loaded. No node compares a snapshot with the segments before
+it.
+
+A segment past ``seq`` 0 without ``base.snapshot`` is joined by the
+walk above, within ``TREE_MAX_JOIN_OPS``.
+
 Outcomes
 --------
 
@@ -779,7 +827,11 @@ the next sync reads ``upatch-tree.conf`` again. The sync then makes these steps,
    ``head.seq`` of that tree's first segment, as the check walked back
    to it. An operation a stopped sync left in
    ``pending.json`` counts when the tree eventlog or this boot's eventlog
-   records it; the cursor and the root are then the ones after it.
+   records it; the cursor and the root are then the ones after it. On
+   a node whose own join through a snapshot is not finished the cursor
+   is the 0 of its ``state.json``, and such an operation moves the
+   root alone, unless ``join_cursor`` is at or past it: the root in
+   ``state.json`` then holds it already.
 #. It unloads every upatch the tree loaded that is still loaded as the
    tree loaded it, in name order. Each unload is measured as an
    ``upatch_unload`` or a ``java_unload`` with the reason ``tree_leave``,
@@ -901,8 +953,10 @@ applied nothing holds no upatch of the tree yet and is joining, so it
 gets the higher limit; a running node walks holding the bpm lock, which
 stops its keepalive, and gets the lower one. A higher limit only allows
 more verified fetches and never makes a node accept what it would
-otherwise refuse. Join time grows linearly with the tree: each segment
-of a walk costs two fetches of its manifest, document and signature and
+otherwise refuse. A join through a snapshot walks nothing, and its cost
+follows the operations in effect, at most 4,096, not the tree's length.
+The join of a tree without snapshots grows linearly with the tree: each
+segment of a walk costs two fetches of its manifest, document and signature and
 two signature checks, so a node that joins at the limit with the default
 64 operations per segment walks 16,384 segments, about 100,000 registry
 requests, besides fetching, loading and measuring each operation its

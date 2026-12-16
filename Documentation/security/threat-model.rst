@@ -1342,7 +1342,7 @@ environment of the bpm units selects parts of the transport (U3).
    ``Shirudo.JsonString``, ``Shirudo.TreeSync``, ``bpm-tree-follows``,
    ``bpm-tree-sync-model``, ``bpm-tree-sync-application``,
    ``bpm-tree-sync-pending``, ``bpm-tree-recovery-model``,
-   ``bpm-tree-leave-model``,
+   ``bpm-tree-leave-model``, ``bpm-tree-leave-point``,
    ``bpm-tree-state-pending``, ``bpm-tree-state-replay``,
    ``bpm-tree-reader``, ``tree-service-replies``, ``json-string``,
    ``json-limits``

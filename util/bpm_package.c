@@ -1196,11 +1196,10 @@ static int tree_snapshot_document(struct bpm_oci_client *c,
 	return 0;
 }
 
-int bpm_tree_fetch_snapshot(struct bpm_oci_client *c, const char *repository,
-			    const struct tree_publication *pub,
-			    struct tree_publication *snap)
+int bpm_tree_fetch_snapshot_named(struct bpm_oci_client *c,
+				  const char *repository, const char *named,
+				  struct tree_publication *snap)
 {
-	const char *named = pub->snapshot_manifest_digest;
 	struct bpm_buffer manifest = {}, document = {};
 	struct bpm_descriptor layer;
 	char url[PATH_MAX];
@@ -1221,13 +1220,27 @@ int bpm_tree_fetch_snapshot(struct bpm_oci_client *c, const char *repository,
 					  document.len, snap);
 	if (!ret) {
 		ret = tree_snapshot_verify(snap, NULL);
-		if (!ret)
-			ret = tree_snapshot_of(snap, named, pub);
 		if (ret)
 			tree_publication_free(snap);
 	}
 	bpm_buffer_free(&manifest);
 	bpm_buffer_free(&document);
+	return ret;
+}
+
+int bpm_tree_fetch_snapshot(struct bpm_oci_client *c, const char *repository,
+			    const struct tree_publication *pub,
+			    struct tree_publication *snap)
+{
+	const char *named = pub->snapshot_manifest_digest;
+	int ret;
+
+	ret = bpm_tree_fetch_snapshot_named(c, repository, named, snap);
+	if (ret)
+		return ret;
+	ret = tree_snapshot_of(snap, named, pub);
+	if (ret)
+		tree_publication_free(snap);
 	return ret;
 }
 

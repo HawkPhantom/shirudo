@@ -161,10 +161,15 @@ int bpm_tree_fetch_publication(struct bpm_oci_client *c,
  * matching its descriptor, and a snapshot that passes
  * tree_snapshot_verify() and tree_snapshot_of() pub. -ENOENT when pub
  * names none or the registry lacks it, -EKEYREJECTED or -EBADMSG for
- * another manifest or document.
+ * another manifest or document. bpm_tree_fetch_snapshot_named() does
+ * the same for the manifest digest named, without a publication to hold
+ * the snapshot to: the caller checks whose it is.
  */
 int bpm_tree_snapshot_manifest(const struct bpm_descriptor *document,
 			       char *out, size_t cap, size_t *len);
+int bpm_tree_fetch_snapshot_named(struct bpm_oci_client *c,
+				  const char *repository, const char *named,
+				  struct tree_publication *snap);
 int bpm_tree_fetch_snapshot(struct bpm_oci_client *c, const char *repository,
 			    const struct tree_publication *pub,
 			    struct tree_publication *snap) __must_check;

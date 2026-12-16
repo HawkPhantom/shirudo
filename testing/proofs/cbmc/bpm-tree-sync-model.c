@@ -28,6 +28,11 @@
  * write, which the Lean run leaves out. checked() also holds
  * a publication to the list of trees it accepts nodes from, which Checked
  * leaves out.
+ *
+ * A join through a snapshot is left out: a node without a state gets
+ * publications that name none, and no state records a join, so sync
+ * joins by its walk and the stubs of the snapshot's fetch and of the
+ * outcomes' first line are never reached.
  */
 
 /* As proof.h, before the system headers can include <ctype.h>. */
@@ -534,6 +539,29 @@ int tree_state_write(const struct tree_state *s)
 	w.base_seq = s->segment_base_seq;
 	record(&w);
 	return 0;
+}
+
+int bpm_tree_fetch_snapshot(struct bpm_oci_client *c, const char *repository,
+			    const struct tree_publication *pub,
+			    struct tree_publication *snap)
+{
+	__CPROVER_assert(false, "no node of the model joins by a snapshot");
+	return -ENOENT;
+}
+
+int bpm_tree_fetch_snapshot_named(struct bpm_oci_client *c,
+				  const char *repository, const char *named,
+				  struct tree_publication *snap)
+{
+	__CPROVER_assert(false, "no node of the model joins by a snapshot");
+	return -ENOENT;
+}
+
+int tree_outcomes_join(__s64 seq, const __u8 projection_root[32],
+		       const __u8 history_root[32])
+{
+	__CPROVER_assert(false, "no node of the model joins by a snapshot");
+	return -EIO;
 }
 
 int tree_outcomes_resume(__s64 last_seq, __u8 history_root[32])
@@ -1357,6 +1385,7 @@ static void any_one(struct tree_publication *out, int first, char *manifest)
 	any_name(pub.segment_manifest_digest, true);
 	any_name(pub.history_root, true);
 	any_name(pub.snapshot_manifest_digest, true);
+	__CPROVER_assume(have_state || !pub.snapshot_manifest_digest[0]);
 	__CPROVER_assume(pub.generation >= 0 && pub.generation != INT64_MAX &&
 			 pub.base_seq >= 0 && pub.head_seq >= pub.base_seq &&
 			 pub.head_seq != INT64_MAX);

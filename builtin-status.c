@@ -628,7 +628,8 @@ static bool keepalive_leaving(void *ctx)
 
 /*
  * The window reaches past the recorded segment's base into the segments
- * before it, whose outcomes the record keeps from seq 1.
+ * before it, whose outcomes the record keeps from seq 1, or from the
+ * snapshot's seq on a node that joined through one.
  */
 static void keepalive_window(struct keepalive_view *v,
 			     const struct tree_state *s)
@@ -640,7 +641,8 @@ static void keepalive_window(struct keepalive_view *v,
 		v->outcomes_rc = -EBADMSG;
 		return;
 	}
-	v->base_seq = max_t(__s64, s->head_seq - KEEPALIVE_WINDOW_OPS, 0);
+	v->base_seq = max_t(__s64, s->head_seq - KEEPALIVE_WINDOW_OPS,
+			    s->join_seq);
 	if (s->last_seq < v->base_seq) {
 		v->outcomes_rc = -EBADMSG;
 		return;

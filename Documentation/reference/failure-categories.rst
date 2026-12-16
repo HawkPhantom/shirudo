@@ -805,6 +805,18 @@ upatch command exited with status <status>``:
        operations, or 1,048,576 for a node that has processed none. A
        line before it names the segment's base, the limit and the node's
        ``seq``. Nothing is fetched further and nothing is applied.
+   * - ``snapshot_fetch``
+     - The snapshot a node joins through cannot be fetched, ``ENOENT``
+       when the registry does not serve its digest, or is not the one
+       named (``EKEYREJECTED``, ``EBADMSG``): another manifest or
+       document, or a tree, ``seq``, history root or count that differs
+       from the segment's or from the join ``state.json`` records. A
+       line before it names the digest, the tree and the ``seq``. A node
+       without a state records nothing.
+   * - ``tree_state_commit_join``
+     - The first line of ``outcomes`` or the state cannot be written at
+       the end of a join through a snapshot. The next sync goes on with
+       the same snapshot.
    * - ``segment_fetch``
      - A sealed segment of the walk cannot be fetched, ``ENOENT`` when
        the registry does not serve its digest, or does not verify, or
@@ -825,7 +837,7 @@ upatch command exited with status <status>``:
        Nothing of the publication is applied.
    * - ``pending_recovery``
      - An interrupted operation above the cursor is not one the
-       publication holds (``ERANGE``) or cannot be reconciled with the
+       publication holds, or the snapshot during a join (``ERANGE``), or cannot be reconciled with the
        tree eventlog, or its ``outcomes`` lines or state cannot be
        written. One at or below the cursor is removed, whatever the
        publication holds.

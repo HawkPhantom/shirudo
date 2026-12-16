@@ -309,13 +309,16 @@ node processed, those of sealed segments included.
      - integer or ``null``
      - The sequence number the window starts after: the head of the
        recorded publication less 512, or 0 for a tree of 512 operations
-       or fewer.
+       or fewer. On a node that joined its tree through a snapshot, no
+       lower than the ``seq`` of the snapshot.
    * - ``last_seq``
      - integer or ``null``
      - The last operation the node processed.
    * - ``base_root``
      - hash or ``null``
-     - The node's projection root after ``base_seq``, 64 zeros at 0.
+     - The node's projection root after ``base_seq``, 64 zeros at 0, or
+       the root the snapshot's operations left at the ``seq`` of a
+       snapshot the node joined through.
        ``null`` with ``tree_log_mismatch``.
    * - ``projection_root``
      - hash or ``null``

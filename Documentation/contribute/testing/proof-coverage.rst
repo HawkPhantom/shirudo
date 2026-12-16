@@ -654,7 +654,9 @@ Package tree
      - The full command with 0 or 1 operation at any base, every pending
        state, selector answer, install answer and first failing I/O
        call, or no failure; a publication past the cursor asks for a walk
-       the registry cannot serve. A publication accepts nodes from up
+       the registry cannot serve. A node without a state gets
+       publications that name no snapshot and no state records a join,
+       so a join through a snapshot is not covered. A publication accepts nodes from up
        to two trees, or holds a count no publication may. Names have one
        byte, and the previous root and the history roots the outcomes
        record holds at the cursor and at any other seq have 32 symbolic
@@ -750,6 +752,22 @@ Package tree
        joined, nothing of the left tree loaded and the leave measured
        as often as one run would have. A run whose eventlog append failed after
        its extend has no second run
+   * - ``bpm-tree-leave-point``
+     - ``tree_leave_point()``
+     - Every state, in a join through a snapshot that is not finished
+       or not; a pending record at any ``seq``, none or one that cannot
+       be read; a tree eventlog that replays to the state's root, to
+       the root after the pending operation or to another, or that is
+       absent or unreadable; either answer of this boot's eventlog or
+       its failure. The state's root has 32 symbolic bytes.
+     - The leave is at the state's generation, cursor and root unless
+       a sync left an operation in flight past the cursor it moves,
+       ``join_cursor`` during a join and ``last_seq`` otherwise, and
+       the tree eventlog or this boot's eventlog holds it; the root is
+       then the one after that operation and the cursor its ``seq``,
+       which a leave during a join keeps at the state's; a tree
+       eventlog at another root or unreadable and a boot eventlog that
+       cannot say refuse the leave
    * - ``bpm-tree-overlap-model``
      - ``tree_selectors_disjoint()``, ``selector_covers()`` and the list,
        prefix and pair checks under them
@@ -1853,7 +1871,10 @@ Package tree
        five files at once and bounds this boot's ``tree_op`` records,
        with no sync between its measurement and its rename; the refusals
        of a publication of another tree than the subscription names and
-       of one from before a leave are left out, as they only refuse more
+       of one from before a leave are left out, as they only refuse
+       more. A join through a snapshot is left out, with the syncs of a
+       node after one, whose outcomes record starts at the snapshot's
+       seq
      - CBMC, all run in CI: ``bpm-tree-follows`` for
        ``tree_publication_follows()``; ``bpm-tree-sync-model`` and its
        two-operation variants and ``bpm-tree-sync-walk`` check
@@ -1862,7 +1883,8 @@ Package tree
        and ``loop``, writes and refusals alike;
        ``bpm-tree-recovery-model`` for pending recovery,
        ``bpm-tree-state-replay`` for ``tree_event_replay()``,
-       ``bpm-tree-leave-model`` for the order of a leave's steps. The
+       ``bpm-tree-leave-model`` for the order of a leave's steps,
+       ``bpm-tree-leave-point`` for the cursor and root it leaves at. The
        restatement, ``tree_parse()``, the walk as one sync per
        segment and the leave as one step by review
    * - ``Shirudo.TreeOverlap``, :src:`util/bpm_tree_overlap.c` against
@@ -2244,7 +2266,8 @@ tree readers are covered part by part, as the table shows; what joins
 those parts has no proof. Of a tree's snapshot, ``bpm-tree-reserve``
 covers the limit on its operations; what ``tree_snapshot_verify()``
 checks of them has the ``bpm_tree`` unit cases and the ``tree`` fuzz
-target. So it is with the package state:
+target. The join through a snapshot, ``tree_join()``, has no proof and
+no model; ``t7108`` tests it. So it is with the package state:
 ``bpm_state_parse()`` hands ``on_state_entry()`` to ``json_parse()``,
 and neither that nor reading back what ``bpm_state_emit()`` writes has a
 proof, as a string of any contents moves all that follows it in the

@@ -2,10 +2,18 @@
 # SPDX-License-Identifier: BSD-2-Clause
 # Copyright (c) 2026 Authors of shirudo
 #
-# t7108 -- a node walks back through the sealed segments of a tree that bpm
-# tree append published with --segment-ops 2 and applies them oldest first,
-# with the same tree eventlog, register events, projection root and outcomes
-# as the operations taken from one publication. A node inside the current
+# t7108 -- a node joins a tree that bpm tree append published with
+# --segment-ops 2 through the snapshot its newest segment names: it fetches
+# that segment and the snapshot, no sealed segment, applies the snapshot's
+# operations that select it and records the join, so that its tree eventlog,
+# register events, projection root and outcomes are those of the snapshot
+# and the operations after it. A snapshot that is missing, not the one
+# named or of another number of operations than the segment says is
+# refused with nothing recorded, and a join killed in its snapshot
+# goes on with the same one after the tree has sealed again. A tree whose
+# segments name no snapshot is joined by a walk, refused past its limit.
+# From its join on the node walks back through the sealed segments and
+# applies them oldest first. A node inside the current
 # segment fetches only it; a walk stopped between segments or with an
 # operation pending resumes with a shorter one and applies nothing twice; a
 # forked base, a forked prefix, a missing sealed segment, a broken link and
@@ -35,9 +43,11 @@ SERVER_PID=
 HOLDER_PID=
 
 for fixture in "$SOURCE/port" "$SOURCE/shirudo/segments/manifests/g28" \
+	"$SOURCE/shirudo/segments/manifests/legacy-g9" \
 	"$SOURCE/shirudo/segments/manifests/fork-base" \
 	"$SOURCE/shirudo/segments/manifests/fork-prefix" \
 	"$SOURCE/shirudo/segments/manifests/head-gap" \
+	"$SOURCE/shirudo/segments/manifests/miscount-g5" \
 	"$SHIRUDO_TEST_KEY_FIXTURES/config-tree-segments.img" \
 	"$FIXTURES/segments-show-walk.json" \
 	./helper/test-oci-registry.py
@@ -68,7 +78,8 @@ cleanup()
 trap cleanup EXIT
 
 # What the node should hold after the first $2 operations of the tree, as
-# one publication of them gives it, and the digest of a manifest.
+# the snapshot it joined through and the operations after it give it, and
+# the digest of a manifest.
 cat >"$WORK/segments.py" <<\PY
 import hashlib
 import json
@@ -77,6 +88,8 @@ import sys
 
 DOC = "application/vnd.shirudo.upatch.tree.v1+json"
 TREE = pathlib.Path("/var/lib/shirudo/bpm/upatch-tree")
+# The node joins at generation 5, whose segment starts after seq 4.
+JOIN_REF, JOIN = "g5", 4
 repo = pathlib.Path(sys.argv[1])
 
 
@@ -107,20 +120,41 @@ def lines(path):
             for text in path.read_text(encoding="utf-8").splitlines()]
 
 
+def snapshot(ref):
+    named = document(ref)["base"]["snapshot"]["manifest_digest"]
+    layer = json.loads(manifest(named))["layers"][0]
+    return named, json.loads((repo / "blobs" / layer["digest"]).read_bytes())
+
+
 def agree(n):
     projection, history = bytes(32), bytes(32)
     log, outcomes, measured = [], [], []
-    for op in operations(n):
+    named, snap = snapshot(JOIN_REF)
+    # The adds no delete took back: every one of other, and the last of
+    # match when the snapshot follows it.
+    assert [(op["seq"], op["op"]) for op in snap["operations"]] == [
+        (2, "add"), (4, "add")], snap
+    for op in operations(JOIN):
         raw = bytes.fromhex(op["operation_digest"][len("sha256:"):])
         history = hashlib.sha256(b"shirudo-tree-history\0" + history +
                                  raw).digest()
+    assert snap["seq"] == JOIN and snap["history_root"] == history.hex(), snap
+    for op in snap["operations"] + operations(n)[JOIN:]:
+        raw = bytes.fromhex(op["operation_digest"][len("sha256:"):])
+        joined = op["seq"] > JOIN
+        if joined and not outcomes:
+            outcomes.append((JOIN, 4, projection.hex(), history.hex()))
+        if joined:
+            history = hashlib.sha256(b"shirudo-tree-history\0" + history +
+                                     raw).digest()
         matched = op["selector"]["labels"]["env"] == ["tree-test"]
         if matched:
             projection = hashlib.sha256(projection + raw).digest()
             log.append((op["seq"], op["operation_digest"], projection.hex()))
             measured.append((op["seq"], op["operation_digest"]))
-        outcomes.append((op["seq"], 1 if matched else 2, projection.hex(),
-                         history.hex()))
+        if joined:
+            outcomes.append((op["seq"], 1 if matched else 2,
+                             projection.hex(), history.hex()))
     got = [(l["seq"], l["digest"], l["projection_root"])
            for l in lines(TREE / "tree-eventlog")]
     assert got == log, ("tree-eventlog", got, log)
@@ -133,6 +167,9 @@ def agree(n):
     assert got == measured, ("tree_op records", got, measured)
     state = json.loads((TREE / "state.json").read_bytes())
     assert state["last_seq"] == n, state
+    assert (state["join_seq"], state["join_cursor"]) == (JOIN, JOIN), state
+    assert state["join_manifest_digest"] == named, state
+    assert state["join_history_root"] == snap["history_root"], state
     assert state["projection_root"] == projection.hex(), state
     assert state["projection_root_tpm"] == projection.hex(), state
 
@@ -163,6 +200,10 @@ def walked(path):
 
 if sys.argv[2] == "digest":
     print(digest(manifest(sys.argv[3])))
+elif sys.argv[2] == "snapshot":
+    print(snapshot(sys.argv[3])[0])
+elif sys.argv[2] == "artifact":
+    print(operations(28)[int(sys.argv[3]) - 1]["artifact"]["manifest_digest"])
 elif sys.argv[2] == "walked":
     walked(pathlib.Path(sys.argv[3]))
 elif sys.argv[2] == "agree":
@@ -277,29 +318,120 @@ done
 	>/dev/null || test_skip_all "cannot activate config-tree-segments"
 G2=$(digest_of g2) && G4=$(digest_of g4) && G6=$(digest_of g6) &&
 G12=$(digest_of g12) && G14=$(digest_of g14) && G18=$(digest_of g18) &&
-G22=$(digest_of g22) || test_skip_all "cannot read the segment fixtures"
+G22=$(digest_of g22) && L4=$(digest_of legacy-g4) &&
+L6=$(digest_of legacy-g6) && S4=$(segments snapshot g5) &&
+S6=$(segments snapshot g8) && A4=$(segments artifact 4) ||
+	test_skip_all "cannot read the segment fixtures"
 
-test_expect_success 'a joining node refuses a walk past its limit before it fetches a sealed segment' '
-	serve g9 &&
+no_tree_records()
+{
+	[ ! -e "$TREE_STATE_FILE" ] && [ ! -e "$TREE_EVENTLOG" ] &&
+	[ ! -e "$TREE_DIR/outcomes" ]
+}
+
+test_expect_success 'a node joining a tree without snapshots refuses a walk past its limit before it fetches a sealed segment' '
+	serve legacy-g9 &&
 	n=$(wc -l <"$LOG") &&
 	! sync_tree join-limit &&
 	grep -q "bpm tree sync: segment_walk failed: Argument list too long" "$WORK/join-limit.err" &&
 	! requests_since "$n" | grep -q "/manifests/sha256:" &&
-	[ ! -e "$TREE_STATE_FILE" ] &&
-	[ ! -e "$TREE_EVENTLOG" ]
+	no_tree_records
 '
 
-test_expect_success 'a new node walks back past the running limit through four segments and applies them in order' '
+test_expect_success 'a dry run of a join without snapshots walks back past the running limit through four segments' '
+	serve legacy-g8 &&
+	n=$(wc -l <"$LOG") &&
+	BPM_OCI_SCHEME=http "$SHIRUDO_BIN" bpm tree sync --dry-run \
+		--report "$WORK/legacy.json" >/dev/null &&
+	[ "$(report_field selected <"$WORK/legacy.json")" = 5 ] &&
+	[ "$(report_field skipped <"$WORK/legacy.json")" = 3 ] &&
+	[ "$(report_field applied <"$WORK/legacy.json")" = 0 ] &&
+	[ "$(report_field last_seq <"$WORK/legacy.json")" = 0 ] &&
+	[ "$(manifest_gets "$n" "$G2")" = 2 ] &&
+	[ "$(manifest_gets "$n" "$L4")" = 2 ] &&
+	[ "$(manifest_gets "$n" "$L6")" = 2 ] &&
+	no_tree_records
+'
+
+test_expect_success 'a join refuses a snapshot the registry lost with nothing recorded' '
+	serve g5 &&
+	mv "$REPO/manifests/$S4" "$WORK/snapshot" &&
+	! sync_tree snapshot-lost &&
+	grep -q "bpm tree sync: snapshot_fetch failed: No such file or directory\$" "$WORK/snapshot-lost.err" &&
+	no_tree_records
+'
+
+test_expect_success 'a join refuses a snapshot that is not the one its segment names' '
+	cp "$REPO/manifests/$S6" "$REPO/manifests/$S4" &&
+	! sync_tree snapshot-other &&
+	mv "$WORK/snapshot" "$REPO/manifests/$S4" &&
+	grep -q "bpm tree sync: snapshot_fetch failed: Key was rejected by service\$" "$WORK/snapshot-other.err" &&
+	grep -q "^bpm tree sync: the snapshot $S4 of tree shirudo-test-segments at seq 4 cannot be fetched or is not the one its segment names\$" \
+		"$WORK/snapshot-other.err" &&
+	no_tree_records
+'
+
+test_expect_success 'a join refuses a snapshot that holds another number of operations than its segment says' '
+	serve miscount-g5 &&
+	! sync_tree snapshot-count &&
+	serve g5 &&
+	grep -q "bpm tree sync: snapshot_fetch failed: Key was rejected by service\$" "$WORK/snapshot-count.err" &&
+	grep -q "^bpm tree sync: the snapshot $S4 of tree shirudo-test-segments at seq 4 cannot be fetched or is not the one its segment names\$" \
+		"$WORK/snapshot-count.err" &&
+	no_tree_records
+'
+
+test_expect_success 'a dry run of a join fetches the segment and its snapshot and records nothing' '
+	n=$(wc -l <"$LOG") &&
+	BPM_OCI_SCHEME=http "$SHIRUDO_BIN" bpm tree sync --dry-run \
+		--report "$WORK/dry-join.json" >/dev/null &&
+	[ "$(report_field selected <"$WORK/dry-join.json")" = 1 ] &&
+	[ "$(report_field skipped <"$WORK/dry-join.json")" = 2 ] &&
+	[ "$(report_field applied <"$WORK/dry-join.json")" = 0 ] &&
+	[ "$(report_field last_seq <"$WORK/dry-join.json")" = 0 ] &&
+	[ "$(manifest_gets "$n" segments)" = 1 ] &&
+	[ "$(manifest_gets "$n" "$S4")" = 1 ] &&
+	[ "$(requests_since "$n" | grep -c "/manifests/sha256:")" = 1 ] &&
+	no_tree_records
+'
+
+# Stop the join where it pulls the artifact of the one operation of the
+# snapshot that selects this node, as the bodies run in a subshell.
+printf '1\n' >"$REPO/manifests/$A4.hold"
+JOINING=no
+BPM_OCI_SCHEME=http "$SHIRUDO_BIN" bpm tree sync \
+	--report "$WORK/joining.json" >/dev/null 2>&1 &
+SYNC_PID=$!
+request_held "$REPO/manifests/$A4.held" && JOINING=yes
+kill -9 "$SYNC_PID" 2>/dev/null || true
+wait "$SYNC_PID" 2>/dev/null || true
+rm -f "$REPO/manifests/$A4.hold"
+
+test_expect_success 'a join killed in its snapshot leaves the snapshot named and no operation processed' '
+	[ "$JOINING" = yes ] &&
+	[ ! -e "$WORK/joining.json" ] &&
+	[ -e "$PENDING" ] &&
+	state_is 0 5 4 5 &&
+	[ "$(tree_state_field join_seq)" = 4 ] &&
+	[ "$(tree_state_field join_manifest_digest)" = "$S4" ] &&
+	[ ! -e "$TREE_EVENTLOG" ] &&
+	[ ! -e "$TREE_DIR/outcomes" ]
+'
+
+test_expect_success 'the next sync goes on with that snapshot after the tree sealed again, then walks from it' '
 	serve g8 &&
 	n=$(wc -l <"$LOG") &&
 	sync_tree join &&
-	[ "$(report_field selected <"$WORK/join.json")" = 5 ] &&
+	[ "$(report_field selected <"$WORK/join.json")" = 3 ] &&
 	[ "$(report_field skipped <"$WORK/join.json")" = 3 ] &&
-	[ "$(report_field applied <"$WORK/join.json")" = 5 ] &&
+	[ "$(report_field applied <"$WORK/join.json")" = 3 ] &&
 	[ "$(report_field last_seq <"$WORK/join.json")" = 8 ] &&
-	[ "$(manifest_gets "$n" "$G2")" = 2 ] &&
-	[ "$(manifest_gets "$n" "$G4")" = 2 ] &&
+	[ "$(manifest_gets "$n" "$S4")" = 1 ] &&
+	[ "$(manifest_gets "$n" "$S6")" = 0 ] &&
+	[ "$(manifest_gets "$n" "$G2")" = 0 ] &&
+	[ "$(manifest_gets "$n" "$G4")" = 0 ] &&
 	[ "$(manifest_gets "$n" "$G6")" = 2 ] &&
+	[ ! -e "$PENDING" ] &&
 	state_is 8 8 6 8 &&
 	segments agree 8 &&
 	"$SHIRUDO_BIN" status --json | python3 -c "

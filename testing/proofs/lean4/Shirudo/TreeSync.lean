@@ -131,6 +131,17 @@ segments apply the operations the unsegmented tree applies, in its order,
 with the same records. The base check and the prefix check of the walk
 only refuse more; the model leaves them out, as it does the digest
 checks.
+
+A node without a state joins a tree through the snapshot its publication
+names, when it names one (`tree_join()`). It applies the snapshot's
+operations in place of the segments before the one that names it, under a
+cursor of its own and with no outcome line, then starts the outcomes
+record with one line at the snapshot's seq and moves the cursor there.
+`Step` has no such join, and the node it leaves has an outcomes record
+that starts at the snapshot's seq, where `outcomes_cover` has a line for
+every operation from 1. The theorems here are stated of a node that takes
+its tree from the first operation. They cover neither a join through a
+snapshot nor the syncs after it.
 -/
 
 namespace Shirudo.TreeSync

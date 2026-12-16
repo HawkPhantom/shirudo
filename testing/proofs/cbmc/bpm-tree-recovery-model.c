@@ -89,7 +89,7 @@ void harness(void)
 	recovery_start(&actual, &model);
 	memcpy(history, disk_history, sizeof(history));
 	model_ok = recover(&model);
-	ret = tree_recover_pending(&fetched, &actual, history);
+	ret = tree_recover_pending(&fetched, &actual, history, false);
 	__CPROVER_assert(failed || (ret == 0) == model_ok,
 			 "recovery accepts the same pending state as the model");
 	__CPROVER_assert(failed || n_got == n_want,

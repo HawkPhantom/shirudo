@@ -1475,9 +1475,11 @@ after ``t9110``, against the same nodes and backend, and its output is
 The backward walk
 ~~~~~~~~~~~~~~~~~
 
-``t9111`` shows a node's walk back over a sealed segment on real data:
-the publisher seals it, a node behind it follows its signed digest back
-and applies forwards, and the backend sees one tree. ``host.sh`` runs it
+``t9111`` shows a join through a snapshot and a node's walk back over a
+sealed segment on real data: the publisher seals the segment, a node
+without tree state loads the snapshot the next segment names, a node
+behind inside the sealed segment follows its signed digest back, both
+apply forwards, and the backend sees one tree. ``host.sh`` runs it
 last, after ``t9112``, against the second pair, a fresh edge node and a
 fresh node B, and the same backend, and its output is ``build/test-vm/end2end/t9111.log``. The
 tree's five operations fit in the walk, join and keepalive window of the
@@ -1493,9 +1495,11 @@ bundle's targets. It:
    ``xfs-fix`` 1.0.0 for ``role=edge``, which node B alone syncs, then add
    ``net-guard``, delete ``xfs-fix`` 1.0.0 and add ``xfs-fix`` 1.1.0,
    which seal segment 1 at generation 2 as ``segment-1``;
-#. syncs the edge node, which has ``last_seq`` 0, and node B, at seq 1,
-   one after the other. Each fetches ``stable``, segment 2, then segment
-   1 by its digest, and applies forwards to seq 4;
+#. syncs the edge node, which has no tree state, and node B, at seq 1,
+   one after the other. Each fetches ``stable``, segment 2. The edge
+   node then fetches the snapshot at seq 2 by its digest, applies its
+   two adds and goes on to seq 4; node B fetches segment 1 by its
+   digest and applies forwards to seq 4;
 #. loads the tree with the ingest job and sends a keepalive from each
    node;
 #. appends delete ``net-guard``, which seals segment 2 as ``segment-2``,
@@ -1508,21 +1512,27 @@ The registry's access log (``stack_oci_log`` of
 :src:`testing/vm/stack-lib.sh`) is how it sees each fetch: the test
 writes a mark there before and after each sync, a request for a manifest
 that does not exist, and reads the requests for the tree's repository
-between them. It checks that each walk fetches segment 1 by its digest
-after ``stable`` and never by its ``segment-1`` tag, and that no sync
-after seq 5 fetches a sealed segment. It checks that each segment's
+between them. It checks that the join fetches the snapshot by its digest
+after ``stable`` and no sealed segment, that node B's walk fetches
+segment 1 by its digest and never by its ``segment-1`` tag, and that no
+sync after seq 5 fetches a sealed segment. It checks that each segment's
 ``base`` names the manifest its tag names and the ``history_root`` the
 test folds from the published digests; that each node's ``outcomes``,
 ``tree-eventlog`` and ``projection_root`` follow from the published
-operations and its role, with the masks ``VQ==`` and ``mg==`` at seq 4
-and ``VUA=`` and ``mkA=`` at seq 5, the same ``history_root`` on every
-line of both, ``segment_base_seq`` 2 and then 4, the ``tree_op`` events
-of its attested eventlog and its loaded upatches; that each keepalive
-covers all five operations from ``base_seq`` 0; and that ``tree_pubs``
-holds the three segments, ``tree_ops`` the five operations and
-``node_ops`` each node from seq 1, with no contradiction marked, and
+operations and its role, the edge node's from the operations in effect
+at its join and those after it, with the masks ``UA==`` and ``mg==`` at
+seq 4 and ``VA==`` and ``mkA=`` at seq 5, the same ``history_root`` at
+the head of both, ``segment_base_seq`` 2 and then 4, ``join_seq`` 2 on
+the edge node alone, the ``tree_op`` events of its attested eventlog
+and its loaded upatches; that node B's keepalive covers all five
+operations from ``base_seq`` 0 and the edge node's those past its join;
+and that ``tree_pubs`` holds the three segments, ``tree_ops`` the five
+operations and ``node_ops`` node B from seq 1 and the edge node from a
+gap at seq 2, with no contradiction marked, and
 both nodes are ``healthy`` with ``4 chain: pass``, ``5 head: pass, seq 5
-of 5`` and ``6 set: pass``. :src:`testing/end2end/pipeline-lib.sh` holds
+of 5`` and ``7 peers: no peers``, node B with ``6 set: pass`` and the
+edge node with its base and its set unverified, as for any node whose
+history the backend does not hold from seq 1. :src:`testing/end2end/pipeline-lib.sh` holds
 what ``t9109`` to ``t9115`` and ``t9121`` do to the nodes, the registry
 and ClickHouse.
 
