@@ -1,6 +1,6 @@
 ---
 name: commits
-description: "Writes shirudo's commit messages and shapes a series of commits. Covers one logical change per commit, the subject `area: imperative summary` within 75 characters, a short body that says why the change is needed before what it does, charts for races and call chains, the Fixes:, Link:, Co-developed-by: and Signed-off-by: trailers, and the checks a message passes. Use before every git commit in shirudo, for code, documentation, tests, scripts and CI alike, and when rewording, splitting, reordering or squashing commits."
+description: "Writes shirudo's commit messages and shapes a series of commits. Covers one logical change per commit, the subject `area: imperative summary` in at most about 70 characters, a body of about ten lines for most commits that says what was wrong before what the change does and leaves out what the diff shows, charts for races and call chains, the Fixes:, Link:, Co-developed-by: and Signed-off-by: trailers, and the checks a message passes. Use before every git commit in shirudo, for code, documentation, tests, scripts and CI alike, and when rewording, splitting, reordering or squashing commits."
 ---
 
 # Commits
@@ -8,9 +8,9 @@ description: "Writes shirudo's commit messages and shapes a series of commits. C
 Load this skill before you commit anything.
 `Documentation/contribute/code/contributing.rst` is the reference for
 the message, the sign-off and the tags; this skill is how to apply it.
-A message is short, precise and says why the change is needed: the
-problem and its impact first, then what the change does about it. The
-diff shows what changed, so leave that out.
+A message is short and says why the change is needed. It gives the
+problem and its impact first, then what the change does about it, at a
+high level. The diff shows the rest, so leave it out.
 
 ## Before you commit
 
@@ -57,47 +57,108 @@ workflow `container:` fields and `docker run` commands.
    paragraph, not the line that changed. `check-dco.sh` fails until the
    person who submits the series signs it off.
 
+   Then count the lines of prose in each body. Past 12, reread the
+   message against "Leave out" in "The message", and check whether it
+   holds two changes:
+
+   ```sh
+   git log --reverse --format='--- %h%n%b' origin/main..HEAD |
+   	awk '/^--- /{if (n > 12) print c": "n" lines"; c=$2; n=0; next}
+   		/^[^ \t]/ && !/^[A-Z][a-z]+(-[a-z]+)*: / {n++}
+   		END {if (n > 12) print c": "n" lines"}'
+   ```
+
+   A hit is a question, not a failure. A race or a design change can
+   need more.
+
 ## The message
 
 `Documentation/contribute/code/contributing.rst` sets the form: the
-subject `area: imperative summary`, specific ("seal: refuse the
-runtime to a task that shares its file system context", not "seal:
-fixes") and at most 75 characters; the body wrapped at 75 columns, the
-problem and its impact before the change. Write it for a reviewer who
-reads it once:
+subject `area: imperative summary` and the body wrapped at 75 columns,
+the problem and its impact before the change.
 
-- Short, plain sentences, one idea each. No filler and no long
-  background; drop any sentence the reviewer does not need to
-  understand the problem or the fix.
-- Plain paragraphs for a simple bug. `[BUG]`, `[CAUSE]` and `[FIX]`
-  headings only where the symptom, the cause and the fix each take
-  several paragraphs.
-- Quote what a program printed, an error, a log line or a call trace,
-  as it printed it: quoted text has no column limit and is never
-  folded.
+The subject names one change, specifically ("seal: refuse the runtime
+to a task that shares its file system context", not "seal: fixes").
+It takes at most about 70 characters, and `check-style.sh` refuses
+more than 75. A subject that does not fit usually holds two changes, or
+details of one that belong in the body.
 
-- Where a chart explains the problem faster than prose, draw one.
-- The length follows the reasoning, not the diff: a one-line fix can
-  need three paragraphs, and deleting dead code one sentence.
-- When old code changes or goes, say why it once made sense and why
-  that reason is gone, citing the commits that added it and that broke
-  it.
-- State the scope: what the change deliberately leaves alone, whether
-  it is the minimal fix and what the full one would be and why it waits,
-  what was tested and what was not, and what would make it be undone.
-- Where a bug has a short reproducer, give it: the command or the small
-  program, and what it printed.
-- Where an interface changes, show the old and the new call in a short
-  snippet.
-- A mechanical change gives the exact command that made it, `git grep
-  -l ... | xargs sed -i ...`, says how to review it, for instance with
-  `git show -w`, and lists the cases fixed by hand.
-- A revert has the subject `Revert "<subject>"` and starts with `This
-  reverts commit <hash> ("<subject>").`, then gives the symptom as
-  reported, why it is reverted rather than fixed now, and what comes
-  next. A partial revert says what it keeps.
-- A side note, such as advice for a backport or a nit outside the
-  change, goes in a `[ ... ]` paragraph after the main text.
+Write the body for a reviewer who reads it once. Most commits need
+about ten lines of prose, in two parts:
+
+1. What was wrong or missing before, and who sees it: the refused load,
+   the wrong output, the warning a user gets for nothing. Quote what
+   the program printed.
+2. What the change does about it, at the level the reviewer checks the
+   diff against, not line by line. Start with the verb: "Remove the
+   option.", "Return NULL for such a value."
+
+Ten lines is an approximation. A complex change takes more, as long as
+each added line is reasoning the reviewer lacks. A race can need a
+chart and four paragraphs, and deleting dead code one sentence.
+
+Leave out what the diff, the pages and the tags already say:
+
+- The tests and pages the commit changes. The diff lists them.
+- A list of the tiers or VM families that passed. CI runs them all.
+- Each command, file or output the change reaches, where a word for
+  their class covers them: "every JSON writer", not each by name.
+- More than one comparison with what another command does. Keep the
+  one that justifies the change.
+- Details that the help, the page or the code states: each JSON key,
+  each edge case and its value.
+- History past the commit that brought the bug, which `Fixes:` names.
+- A second change. A paragraph about another fix, or one that starts
+  with "Also", is a commit of its own.
+
+Add only what the reviewer needs and the diff does not show:
+
+- A short reproducer: the command or the small program, and what it
+  printed.
+- A chart, where it explains a race or a call chain faster than prose
+  ("Charts").
+- An alternative that was rejected, and why.
+- For code that changes or goes, why it once made sense and why that
+  reason is gone, citing the commits that added it and that broke it.
+- For an interface change, the old and the new call in a short snippet.
+- For a mechanical change, the exact command that made it, `git grep
+  -l ... | xargs sed -i ...`, how to review it, for instance with
+  `git show -w`, and the cases fixed by hand.
+- What the change leaves alone where a reviewer would expect more, and
+  what the full fix would be and why it waits.
+- What was tested that CI does not run, such as a manual run on
+  hardware, and what could not be tested.
+
+Write short, plain sentences, one idea each, in plain paragraphs
+without headings, and drop any sentence the reviewer would not miss.
+Quote what a program printed, an error, a log line or a call trace, as
+it printed it. Quoted text has no column limit and is never folded. A
+side note, such as advice for a backport or a nit outside the change,
+goes in a `[ ... ]` paragraph after the main text.
+
+A revert has the subject `Revert "<subject>"` and starts with `This
+reverts commit <hash> ("<subject>").`, then gives the symptom as
+reported, why it is reverted rather than fixed now, and what comes
+next. A partial revert says what it keeps.
+
+A message at the length most commits need:
+
+```
+upatch: remove --no-precheck from load and unload
+
+bpm skips the pre-flight when it loads or unloads the upatches of a
+package. It asked for that with --no-precheck, so every bpm install,
+upgrade, removal and tree sync printed a warning about an option its
+user never gave:
+
+  upatch load: --no-precheck, pre-flight state check skipped
+
+No other caller passes it. The tests did, on nearly every load and
+unload, so the pre-flight a real load runs was almost never tested.
+
+Remove the option. bpm keeps the skip as a field of the options
+struct, and the tests run their loads with the pre-flight.
+```
 
 ## Tags
 
