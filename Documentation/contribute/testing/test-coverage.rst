@@ -1650,6 +1650,16 @@ output.
      - A upatch tree publication, and a snapshot of a tree
    * - ``tree-merge``
      - The ``merge`` and ``from`` keys of a merged tree's publication
+   * - ``tree-union``
+     - The operations of up to three sources and of a merged tree, of
+       which ``tree_union_plan()`` takes the union and the steps to it,
+       held on a node of each kind their selectors tell apart to the
+       union ``Shirudo.TreeClass`` states: it is taken only where it is
+       defined and, decided on classes, refused only where it is not,
+       naming two operations that share a node; the steps leave each
+       node what the union holds and stop its sync only where a source
+       or the merged tree does; and the order of the sources changes
+       nothing
    * - ``tree-service``
      - The assignment of a tree service as a target reads it, and the
        ``shirudo://`` endpoint that names one
@@ -1796,8 +1806,8 @@ Coverage by area
        ``t7107``, ``t7108``, ``t7109``, ``t7110``, ``t7113``,
        ``t9105``, ``t9109``, ``t9110``, ``t9111``, ``t9121``,
        ``t9122``, ``t9123``.
-       Fuzz: ``tree``, ``tree-merge``, ``tree-service``,
-       ``tree-state``, ``kconfig``. Unit: ``bpm_tree``,
+       Fuzz: ``tree``, ``tree-merge``, ``tree-union``,
+       ``tree-service``, ``tree-state``, ``kconfig``. Unit: ``bpm_tree``,
        ``bpm_tree_overlap``, ``bpm_tree_state``, ``tree_classes``,
        ``tree_merge``, ``tree_service``, ``tree_snapshot``,
        ``chain_history``,
