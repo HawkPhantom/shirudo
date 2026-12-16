@@ -1708,7 +1708,8 @@ static bool enroll_marker_of_this_token(const struct config *cfg,
 	return same;
 }
 
-static void status_read_enrollment(struct status_enrollment *enrollment)
+static noinline_for_stack void
+status_read_enrollment(struct status_enrollment *enrollment)
 {
 	struct config cfg __cleanup(config_clear);
 

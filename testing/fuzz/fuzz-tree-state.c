@@ -23,7 +23,8 @@ static char fuzz_path[64];
 
 /*
  * Each line the reader takes lies within the record, follows the line
- * before it and is written again as a line it takes the same.
+ * before it, only the first being the line of a join at any seq, and is
+ * written again as a line it takes the same.
  */
 static void outcomes_read_back_as_written(int fd, size_t size)
 {
@@ -34,8 +35,13 @@ static void outcomes_read_back_as_written(int fd, size_t size)
 	size_t len;
 
 	while (!outcomes_next(&o)) {
-		if ((size_t)o.end > size || o.line.seq != ++seq ||
-		    !outcome_valid(o.line.outcome) ||
+		bool join = o.line.outcome == TREE_OUTCOME_JOINED;
+
+		if (join && seq)
+			abort();
+		seq = join ? o.line.seq : seq + 1;
+		if ((size_t)o.end > size || o.line.seq != seq || seq <= 0 ||
+		    (!join && !outcome_valid(o.line.outcome)) ||
 		    outcome_emit(&o.line, buf, sizeof(buf), &len) ||
 		    outcome_parse(buf, len, &back) ||
 		    back.seq != o.line.seq || back.outcome != o.line.outcome ||

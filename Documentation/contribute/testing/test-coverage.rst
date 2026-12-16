@@ -1505,8 +1505,9 @@ output.
      - The assignment of a tree service as a target reads it, and the
        ``shirudo://`` endpoint that names one
    * - ``tree-state``
-     - The tree's ``state.json``, eventlog and outcome lines, the record
-       of a leave and of the trees a target left
+     - The tree's ``state.json``, eventlog and outcome lines, a record
+       that starts at a join among them, the record of a leave and of
+       the trees a target left
    * - ``upatch``
      - A ``.upatch`` container and its decoder table
    * - ``upatch-info``

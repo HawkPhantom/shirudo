@@ -686,7 +686,7 @@ static void outcomes_gap_and_missing_line(void)
 	EXPECT_EQ(tree_outcomes_resume(2, history), -EBADMSG);
 
 	EXPECT_EQ(read_outcomes(OUTCOME_LINE(1, 0), 1), -EBADMSG);
-	EXPECT_EQ(read_outcomes(OUTCOME_LINE(1, 4), 1), -EBADMSG);
+	EXPECT_EQ(read_outcomes(OUTCOME_LINE(1, 5), 1), -EBADMSG);
 	EXPECT_EQ(read_outcomes(OUTCOME_LINE(0, 1), 1), -EBADMSG);
 	EXPECT_EQ(read_outcomes("\n" OUTCOME_LINE(1, 1), 1), -EBADMSG);
 	EXPECT_EQ(read_outcomes("not a line\n", 1), -EBADMSG);
@@ -697,6 +697,63 @@ static void outcomes_gap_and_missing_line(void)
 				"\"projection_root\":\"01\","
 				"\"history_root\":\"65\"}\n", 1), -EBADMSG);
 	EXPECT_EQ(read_outcomes("{\"schema\":1,\"seq\":1,\"outcome\":1}\n", 1),
+		  -EBADMSG);
+	drop_tree();
+}
+
+/*
+ * The record of a node that joined through a snapshot starts at the seq
+ * it joined at, and has no line below it.
+ */
+static void outcomes_start_at_a_join(void)
+{
+	__u8 codes[4] = {}, projection[32], history[32];
+	char *text;
+	size_t len;
+
+	use_tree();
+	memset(projection, 1, sizeof(projection));
+	memset(history, 101, sizeof(history));
+	EXPECT_EQ(tree_outcomes_join(0, projection, history), -EINVAL);
+	append_outcome(1, TREE_OUTCOME_APPLIED);
+	ASSERT_EQ(tree_outcomes_join(7, projection, history), 0);
+	ASSERT_EQ(read_file(outcomes_path, 4096, &text, &len), 0);
+	EXPECT_STREQ(text, OUTCOME_LINE(7, 4));
+	xfree(text, len + 1);
+
+	ASSERT_EQ(tree_outcomes_read(7, 7, codes, projection, history), 0);
+	EXPECT_EQ(projection[0], 1);
+	EXPECT_EQ(history[31], 101);
+	EXPECT_EQ(tree_outcomes_read(7, 8, codes, projection, history),
+		  -EBADMSG);
+	append_outcome(8, TREE_OUTCOME_UNMATCHED);
+	append_outcome(9, TREE_OUTCOME_APPLIED);
+	ASSERT_EQ(tree_outcomes_read(7, 9, codes, projection, history), 0);
+	EXPECT_EQ(codes[0], 2);
+	EXPECT_EQ(codes[1], 1);
+	EXPECT_EQ(projection[0], 1);
+	ASSERT_EQ(tree_outcomes_read(8, 9, codes, projection, history), 0);
+	expect_roots(projection, history, 8);
+
+	EXPECT_EQ(tree_outcomes_read(0, 9, codes, projection, history),
+		  -ERANGE);
+	EXPECT_EQ(tree_outcomes_read(0, 0, codes, projection, history), 0);
+	EXPECT_EQ(tree_outcomes_read(6, 9, codes, projection, history),
+		  -ERANGE);
+	EXPECT_EQ(tree_outcomes_resume(6, history), -ERANGE);
+	ASSERT_EQ(tree_outcomes_resume(8, history), 0);
+	EXPECT_EQ(history[0], 108);
+	EXPECT_EQ(tree_outcomes_read(7, 9, codes, projection, history),
+		  -EBADMSG);
+	ASSERT_EQ(tree_outcomes_resume(7, history), 0);
+	EXPECT_EQ(history[0], 101);
+
+	/* Only the first line is a join. */
+	EXPECT_EQ(read_outcomes(OUTCOME_LINE(1, 1) OUTCOME_LINE(2, 4), 2),
+		  -EBADMSG);
+	EXPECT_EQ(read_outcomes(OUTCOME_LINE(7, 4) OUTCOME_LINE(9, 1), 9),
+		  -ERANGE);
+	EXPECT_EQ(tree_outcomes_read(7, 9, codes, projection, history),
 		  -EBADMSG);
 	drop_tree();
 }
@@ -790,6 +847,66 @@ static void state_names_its_publication_head_and_base(void)
 	drop_tree();
 }
 
+#define STATE_JOIN(last, join, cursor, root, digest)			\
+	"{\"schema\":1,\"tree_id\":\"prod\",\"generation\":3,"		\
+	"\"last_seq\":" #last ","					\
+	"\"projection_root\":\"" STATE_ROOT "\","			\
+	"\"projection_root_tpm\":\"" STATE_ROOT "\","			\
+	"\"manifest_digest\":\"" PENDING_DIGEST "\",\"head_seq\":9,"	\
+	"\"segment_base_seq\":7,\"join_seq\":" #join ","		\
+	"\"join_cursor\":" #cursor ",\"join_history_root\":\"" root "\"," \
+	"\"join_manifest_digest\":\"" digest "\"}"
+
+static void state_records_a_join_whole(void)
+{
+	struct tree_state s, back;
+	char *text;
+	size_t len;
+
+	use_tree();
+	ASSERT_EQ(read_state(STATE_JOIN(0, 7, 3, STATE_ROOT, PENDING_DIGEST),
+			     &s), 0);
+	EXPECT_EQ(s.join_seq, 7);
+	EXPECT_EQ(s.join_cursor, 3);
+	EXPECT_STREQ(s.join_history_root, STATE_ROOT);
+	EXPECT_STREQ(s.join_manifest_digest, PENDING_DIGEST);
+	s.last_seq = 8;
+	s.join_cursor = 7;
+	ASSERT_EQ(tree_state_write(&s), 0);
+	ASSERT_EQ(tree_state_read(&back), 0);
+	EXPECT_EQ(back.last_seq, 8);
+	EXPECT_EQ(back.join_seq, 7);
+	EXPECT_EQ(back.join_cursor, 7);
+	EXPECT_STREQ(back.join_history_root, STATE_ROOT);
+	EXPECT_STREQ(back.join_manifest_digest, PENDING_DIGEST);
+
+	/* A cursor below the join is one of a node that walked. */
+	EXPECT_EQ(read_state(STATE_JOIN(5, 7, 7, STATE_ROOT, PENDING_DIGEST),
+			     &s), -EINVAL);
+	EXPECT_EQ(read_state(STATE_JOIN(0, 7, 8, STATE_ROOT, PENDING_DIGEST),
+			     &s), -EINVAL);
+	EXPECT_EQ(read_state(STATE_JOIN(0, 7, -1, STATE_ROOT, PENDING_DIGEST),
+			     &s), -EINVAL);
+	EXPECT_EQ(read_state(STATE_JOIN(0, -7, 0, STATE_ROOT, PENDING_DIGEST),
+			     &s), -EINVAL);
+	EXPECT_EQ(read_state(STATE_JOIN(0, 7, 3, "5c", PENDING_DIGEST), &s),
+		  -EINVAL);
+	EXPECT_EQ(read_state(STATE_JOIN(0, 7, 3, STATE_ROOT, "sha256:5c"),
+			     &s), -EINVAL);
+	EXPECT_EQ(read_state(STATE_JOIN(0, 7, 3, STATE_ROOT, ""), &s),
+		  -EINVAL);
+	/* Without a join, nothing of one. */
+	EXPECT_EQ(read_state(STATE_JOIN(5, 0, 0, STATE_ROOT, ""), &s),
+		  -EINVAL);
+	EXPECT_EQ(read_state(STATE_JOIN(5, 0, 2, "", ""), &s), -EINVAL);
+	ASSERT_EQ(read_state(STATE_JOIN(5, 0, 0, "", ""), &s), 0);
+	ASSERT_EQ(tree_state_write(&s), 0);
+	ASSERT_EQ(read_file(state_path, 4096, &text, &len), 0);
+	EXPECT_TRUE(!span_find(text, len, "join"));
+	xfree(text, len + 1);
+	drop_tree();
+}
+
 #define STATE_TAIL \
 	"\"manifest_digest\":\"" PENDING_DIGEST "\",\"head_seq\":7,"	\
 	"\"segment_base_seq\":0}"
@@ -863,9 +980,11 @@ static const struct unit_case cases[] = {
 	UNIT_CASE(outcomes_torn_last_line_is_dropped),
 	UNIT_CASE(outcomes_resume_cuts_past_last_seq),
 	UNIT_CASE(outcomes_gap_and_missing_line),
+	UNIT_CASE(outcomes_start_at_a_join),
 	UNIT_CASE(outcomes_longer_line_is_malformed),
 	UNIT_CASE(outcomes_cover_the_state),
 	UNIT_CASE(state_names_its_publication_head_and_base),
+	UNIT_CASE(state_records_a_join_whole),
 	UNIT_CASE(state_needs_both_projection_roots),
 	UNIT_CASE(eventlog_matches_only_a_state_read),
 	{}

@@ -616,6 +616,13 @@ The publication the node last accepted and how far it got.
        from, as ``upatch-tree.conf`` or the tree service named them.
        Empty until the first sync. A leave reads the tree there again
        when its scan finds a damaged artifact, see `Leaving a tree`_.
+   * - ``join_seq``, ``join_history_root``, ``join_manifest_digest``
+     - Only on a node that joined the tree through a snapshot: the
+       snapshot's ``seq`` and ``history_root`` and the digest of its
+       manifest.
+   * - ``join_cursor``
+     - With them: the ``seq`` of the last operation of the snapshot the
+       node processed, 0 before the first.
 
 A sync records a publication, each segment of a walk in turn, once it
 passes the checks above and an interrupted operation is completed, and
@@ -624,6 +631,13 @@ among them leaves ``last_seq`` from ``segment_base_seq`` to ``head_seq``,
 and the node refuses an older generation from then on. A state without
 one of ``tree_id``, ``last_seq``, the two roots, ``head_seq`` and
 ``segment_base_seq`` is refused.
+
+The four ``join`` keys come together or not at all. While the node
+works through the snapshot ``last_seq`` is 0, and once it is done
+``last_seq`` is ``join_seq`` or above: a state with ``last_seq`` from 1
+to ``join_seq`` - 1, a ``join_cursor`` outside 0 to ``join_seq``, a
+root that is not 64 hex digits or a digest that is not a ``sha256:``
+one is refused.
 
 ``tree-eventlog``
 ~~~~~~~~~~~~~~~~~
@@ -639,7 +653,10 @@ drops it.
 ~~~~~~~~~~~~
 
 One JSON object per line and processed operation, in order from ``seq``
-1. Nothing rebuilds or prunes the file: the keepalive reads its last 512
+1. On a node that joined through a snapshot the first line is that of
+``join_seq``, with outcome 4 and the roots there, and the lines after it
+run from ``join_seq`` + 1; it has no line for an earlier ``seq``, and a
+read of one fails with ``ERANGE``. Nothing rebuilds or prunes the file: the keepalive reads its last 512
 operations from it whatever segments held them
 (:doc:`/reference/cli/status`).
 
@@ -653,7 +670,8 @@ operations from it whatever segments held them
      - The operation.
    * - ``outcome``
      - 1 applied, 2 selector did not match, 3 an ``add`` measured but
-       not loaded because of ``attach_target_missing``.
+       not loaded because of ``attach_target_missing``, 4 the join
+       through a snapshot, on the first line alone.
    * - ``projection_root``
      - The node's projection root after the operation, which an
        unmatched one leaves where it was.

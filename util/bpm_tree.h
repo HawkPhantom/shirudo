@@ -144,6 +144,17 @@ struct tree_state {
 	 */
 	char endpoint[512];
 	char reference[128];
+	/*
+	 * A node that joined through a snapshot: the seq of the snapshot,
+	 * the history root there, the snapshot's manifest, and the last of
+	 * its operations processed. The join is done once last_seq is
+	 * join_seq; until then last_seq is 0. All zero and empty for a
+	 * node that joined at seq 1.
+	 */
+	__s64 join_seq;
+	__s64 join_cursor;
+	char join_history_root[65];
+	char join_manifest_digest[128];
 };
 
 int tree_parse(const char *body, size_t len,
@@ -394,9 +405,16 @@ enum tree_outcome {
 	TREE_OUTCOME_APPLIED = 1,
 	TREE_OUTCOME_UNMATCHED = 2,
 	TREE_OUTCOME_MODULE_ABSENT = 3,
+	/* The first line of a node that joined through a snapshot. */
+	TREE_OUTCOME_JOINED = 4,
 };
 
 /*
+ * tree_outcomes_join() starts the record of a node that joined through
+ * a snapshot at seq: one line with the roots there, in place of any
+ * record. Such a record has no line below seq, and asking for one is
+ * -ERANGE.
+ *
  * A writer holds the bpm lock. tree_outcomes_read() gives the outcomes
  * of seq from + 1 through seq to and the roots at from;
  * tree_outcomes_resume() gives the history root at last_seq and drops
@@ -407,6 +425,8 @@ enum tree_outcome {
 int tree_outcome_append(__s64 seq, enum tree_outcome outcome,
 			const __u8 projection_root[32],
 			const __u8 history_root[32]) __must_check;
+int tree_outcomes_join(__s64 seq, const __u8 projection_root[32],
+		       const __u8 history_root[32]) __must_check;
 int tree_outcomes_read(__s64 from, __s64 to, __u8 *codes,
 		       __u8 projection_root[32],
 		       __u8 history_root[32]) __must_check;
