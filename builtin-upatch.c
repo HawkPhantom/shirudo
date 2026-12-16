@@ -3662,6 +3662,12 @@ static int remove_pin_dir(const char *name)
 	return wipe_dir_flat(dir);
 }
 
+static int upatch_unapply(const char *name, __u32 type)
+{
+	return type == UPATCH_TYPE_JAVA ? java_agent_retire(name) :
+					  remove_pin_dir(name);
+}
+
 /*
  * The operator's file is read once, into memory: the name and payload
  * measured, the program loaded and the copy archived all come from that
@@ -3712,8 +3718,7 @@ static int undo_load(const char *name, __u32 type)
 	char persisted[PATH_MAX];
 	int ret;
 
-	ret = type == UPATCH_TYPE_JAVA ? java_agent_retire(name) :
-					 remove_pin_dir(name);
+	ret = upatch_unapply(name, type);
 	if (!ret && strsprintf(persisted, sizeof(persisted), "%s/%s.upatch",
 			       UPATCHES_DIR, name) >= 0 &&
 	    unlink(persisted) != 0 && errno != ENOENT)
