@@ -22,6 +22,7 @@
 #include <shirudo/string.h>
 
 #include "bpm.h"
+#include "tree-snapshot.h"
 #include "bpm_oci.h"
 #include "bpm_package.h"
 #include "bpm_tree.h"
@@ -1300,6 +1301,17 @@ struct tree_append {
 	char			parent[BPM_MAX_DIGEST];
 	struct tree_publication	pub;
 	struct tree_publication	*sealed;
+	/*
+	 * The tree's snapshot at the base of pub, when have_snapshot: a
+	 * tree whose segments name none has none. After a seal, also its
+	 * document and manifest, to upload.
+	 */
+	struct tree_publication	snapshot;
+	bool			have_snapshot;
+	char			*snapshot_doc;
+	size_t			snapshot_doc_len;
+	char			*snapshot_manifest;
+	size_t			snapshot_manifest_len;
 	struct bpm_fixes	*fixes;
 	size_t			n_fixes;
 	struct tree_operation	*op;
@@ -1585,17 +1597,129 @@ static int tree_append_read_package(struct tree_append *ta)
 	return 0;
 }
 
+/*
+ * The tree's snapshot at the base of segment, into ta->snapshot: empty
+ * at base 0, and the one segment names past it. A segment past the first
+ * that names none leaves the tree without one from there on.
+ */
+static int tree_append_base_snapshot(struct tree_append *ta,
+				     const struct tree_publication *segment)
+{
+	int ret;
+
+	if (!segment->base_seq) {
+		ta->snapshot = (struct tree_publication){ .schema = 1 };
+		bpm_copy_string(ta->snapshot.tree_id,
+				sizeof(ta->snapshot.tree_id), segment->tree_id);
+		ta->have_snapshot = true;
+		return 0;
+	}
+	if (!segment->snapshot_manifest_digest[0])
+		return 0;
+	ret = bpm_tree_fetch_snapshot(&ta->c, ta->repository, segment,
+				      &ta->snapshot);
+	if (ret) {
+		publish_err("%s: the snapshot %s of tree %s at seq %lld cannot be read or is not the one its segment names",
+			    ta->cmd, segment->snapshot_manifest_digest,
+			    segment->tree_id, (long long)segment->base_seq);
+		return ret;
+	}
+	ta->have_snapshot = true;
+	return 0;
+}
+
+/* The document and manifest of ta->snapshot, named in the new segment. */
+static int tree_append_describe_snapshot(struct tree_append *ta)
+{
+	struct bpm_descriptor layer = {};
+	size_t len;
+	int ret;
+
+	ret = tree_snapshot_emit(&ta->snapshot, &ta->snapshot_doc,
+				 &ta->snapshot_doc_len);
+	if (ret == -E2BIG)
+		publish_err("%s: the snapshot of tree %s at seq %lld is longer than %u bytes, so the segment after it cannot name one",
+			    ta->cmd, ta->snapshot.tree_id,
+			    (long long)ta->snapshot.base_seq, JSON_MAX_BYTES);
+	if (ret)
+		return ret;
+	bpm_copy_string(layer.media, sizeof(layer.media),
+			BPM_TREE_SNAPSHOT_MEDIA);
+	layer.size = (__s64)ta->snapshot_doc_len;
+	ret = bpm_sha256_digest(ta->snapshot_doc, ta->snapshot_doc_len,
+				layer.digest, sizeof(layer.digest));
+	if (ret)
+		return ret;
+	ta->snapshot_manifest = xmalloc(BPM_TREE_MANIFEST_CAP);
+	if (!ta->snapshot_manifest)
+		return -ENOMEM;
+	ret = bpm_tree_snapshot_manifest(&layer, ta->snapshot_manifest,
+					 BPM_TREE_MANIFEST_CAP, &len);
+	if (ret)
+		return ret;
+	ta->snapshot_manifest_len = len;
+	ta->pub.snapshot_operations = ta->snapshot.n_operations;
+	return bpm_sha256_digest(ta->snapshot_manifest, len,
+				 ta->pub.snapshot_manifest_digest,
+				 sizeof(ta->pub.snapshot_manifest_digest));
+}
+
+/* The segment after the full one, with the tree's snapshot at its base. */
+static int tree_append_seal(struct tree_append *ta)
+{
+	int ret;
+
+	ta->sealed = xmalloc(sizeof(*ta->sealed));
+	if (!ta->sealed)
+		return -ENOMEM;
+	*ta->sealed = ta->pub;
+	ta->pub = (struct tree_publication){};
+	ret = tree_append_base_snapshot(ta, ta->sealed);
+	if (!ret)
+		ret = tree_start_segment(ta->sealed, ta->parent, &ta->pub);
+	if (ret || !ta->have_snapshot)
+		return ret;
+	ret = tree_snapshot_advance(&ta->snapshot, ta->sealed);
+	if (ret == -E2BIG)
+		publish_err("%s: tree %s has more than %d operations in effect at seq %lld, so the segment after it cannot name a snapshot",
+			    ta->cmd, ta->sealed->tree_id, TREE_MAX_LIVE_OPS,
+			    (long long)ta->sealed->head_seq);
+	return ret ? ret : tree_append_describe_snapshot(ta);
+}
+
 static int tree_append_seal_if_full(struct tree_append *ta)
 {
 	if (ta->pub.n_operations >= ta->segment_ops ||
-	    (size_t)ta->pub.n_operations + ta->entries > TREE_MAX_OPS) {
-		ta->sealed = xmalloc(sizeof(*ta->sealed));
-		if (!ta->sealed)
-			return -ENOMEM;
-		*ta->sealed = ta->pub;
-		return tree_start_segment(ta->sealed, ta->parent, &ta->pub);
+	    (size_t)ta->pub.n_operations + ta->entries > TREE_MAX_OPS)
+		return tree_append_seal(ta);
+	return tree_append_base_snapshot(ta, &ta->pub);
+}
+
+/*
+ * A snapshot holds TREE_MAX_LIVE_OPS operations in a document of
+ * JSON_MAX_BYTES, and every segment after this one names one: the
+ * generation about to be signed leaves the tree with a snapshot within
+ * both. A tree past either could seal no segment again.
+ */
+static int tree_append_within_live(const struct tree_append *ta)
+{
+	int n, ret;
+
+	if (!ta->have_snapshot)
+		return 0;
+	n = tree_snapshot_count(&ta->snapshot, &ta->pub);
+	if (n < 0)
+		return n;
+	if (n > TREE_MAX_LIVE_OPS) {
+		publish_err("%s: tree %s would have %d operations in effect, past the limit of %d; delete upatches it no longer needs from every node they reach first",
+			    ta->cmd, ta->pub.tree_id, n, TREE_MAX_LIVE_OPS);
+		return -E2BIG;
 	}
-	return 0;
+	ret = tree_snapshot_fits(&ta->snapshot, &ta->pub);
+	if (ret == -E2BIG)
+		publish_err("%s: tree %s would have a snapshot longer than %u bytes; delete upatches it no longer needs from every node they reach first",
+			    ta->cmd, ta->pub.tree_id, JSON_MAX_BYTES);
+	return ret;
 }
 
 static int tree_append_extend(struct tree_append *ta)
@@ -1879,6 +2003,9 @@ static int tree_append_sign(struct tree_append *ta)
 	struct tree_emit_extra extra = { tree_emit_fixes, ta->fixes };
 	int ret;
 
+	ret = tree_append_within_live(ta);
+	if (ret)
+		return ret;
 	ret = tree_emit_publication(&ta->pub, &extra, &ta->payload,
 				    &ta->payload_len);
 	if (ret)
@@ -1897,6 +2024,43 @@ static int tree_upload_artifacts(struct tree_append *ta)
 			return ret;
 	}
 	return 0;
+}
+
+/*
+ * Put the snapshot the new segment names, under a tag so that registry
+ * garbage collection keeps it; nodes fetch it by digest. The tag names
+ * the digest, as two trees of one repository reach the same seq and a
+ * tag named for it would move from one tree's snapshot to the other's.
+ */
+static int tree_push_snapshot(struct tree_append *ta)
+{
+	char tag[sizeof("snapshot-") + SHA256_DIGEST_STR_SIZE];
+	const char *hex = ta->pub.snapshot_manifest_digest;
+	struct bpm_descriptor layer;
+	char digest[BPM_MAX_DIGEST];
+	int ret;
+
+	if (!ta->snapshot_manifest)
+		return 0;
+	if (!str_skip_prefix(&hex, "sha256:"))
+		return -EINVAL;
+	ret = strsprintf(tag, sizeof(tag), "snapshot-%s", hex);
+	if (ret < 0)
+		return ret;
+	ret = bpm_oci_push_blob(&ta->c, ta->repository, ta->snapshot_doc,
+				ta->snapshot_doc_len, BPM_TREE_SNAPSHOT_MEDIA,
+				&layer);
+	if (!ret)
+		ret = bpm_oci_put_manifest(&ta->c, ta->repository, tag,
+					   (const __u8 *)ta->snapshot_manifest,
+					   ta->snapshot_manifest_len, digest,
+					   sizeof(digest));
+	if (!ret && strcmp(digest, ta->pub.snapshot_manifest_digest))
+		ret = -EKEYREJECTED;
+	if (ret)
+		publish_err("%s: cannot put the snapshot of tree %s at seq %lld",
+			    ta->cmd, ta->pub.tree_id, (long long)ta->pub.base_seq);
+	return ret;
 }
 
 static int tree_push_document(struct tree_append *ta)
@@ -1928,6 +2092,8 @@ static int tree_push_document(struct tree_append *ta)
 				BPM_TREE_MANIFEST_CAP, &manifest_len);
 	if (!ret && ta->sealed)
 		ret = tree_tag_sealed(&ta->c, ta->repository, ta->parent);
+	if (!ret)
+		ret = tree_push_snapshot(ta);
 	if (!ret)
 		ret = bpm_oci_put_manifest(&ta->c, ta->repository,
 					   ta->reference,
@@ -1992,6 +2158,9 @@ static void tree_append_free(struct tree_append *ta)
 	xfree(ta->fixes, ta->n_fixes * sizeof(*ta->fixes));
 	bpm_buffer_free(&ta->previous);
 	tree_publication_free(&ta->pub);
+	tree_publication_free(&ta->snapshot);
+	xfree(ta->snapshot_doc, ta->snapshot_doc_len);
+	xfree(ta->snapshot_manifest, BPM_TREE_MANIFEST_CAP);
 	tree_publication_free(ta->sealed);
 	xfree(ta->sealed, sizeof(*ta->sealed));
 	bpm_build_spec_free(ta->spec);

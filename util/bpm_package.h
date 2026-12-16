@@ -107,8 +107,13 @@ int bpm_pkg_read_member(const char *archive, const char *member,
 int bpm_pkg_extract(int archive, int dest);
 int bpm_pkg_load_info(const char *archive, struct bpm_package_info *info);
 
-/* Room for the manifest of a tree publication, in bytes. */
+/* Room for the manifest of a tree publication or snapshot, in bytes. */
 #define BPM_TREE_MANIFEST_CAP	8192u
+
+#define BPM_TREE_SNAPSHOT_MEDIA \
+	"application/vnd.shirudo.upatch.tree.snapshot.v1+json"
+#define BPM_TREE_SNAPSHOT_ARTIFACT \
+	"application/vnd.shirudo.upatch.tree.snapshot.v1"
 
 /*
  * The manifest of a tree publication whose payload and signature are the
@@ -142,5 +147,26 @@ int bpm_tree_fetch_publication(struct bpm_oci_client *c,
 			       const struct trusted_set *trusted,
 			       struct tree_publication *pub,
 			       char *manifest_digest, size_t digest_sz);
+
+/*
+ * The manifest of a tree's snapshot whose document is the layer
+ * document, as bpm tree append writes it; out, cap and len as
+ * bpm_tree_manifest() takes them. A snapshot carries no signature: the
+ * signed publication of the segment that starts at it names this
+ * manifest by its digest.
+ *
+ * bpm_tree_fetch_snapshot() fetches the snapshot pub names into snap,
+ * which the caller frees with tree_publication_free(): the manifest
+ * with the digest pub gives, in the publisher's form, its document
+ * matching its descriptor, and a snapshot that passes
+ * tree_snapshot_verify() and tree_snapshot_of() pub. -ENOENT when pub
+ * names none or the registry lacks it, -EKEYREJECTED or -EBADMSG for
+ * another manifest or document.
+ */
+int bpm_tree_snapshot_manifest(const struct bpm_descriptor *document,
+			       char *out, size_t cap, size_t *len);
+int bpm_tree_fetch_snapshot(struct bpm_oci_client *c, const char *repository,
+			    const struct tree_publication *pub,
+			    struct tree_publication *snap) __must_check;
 
 #endif /* SHIRUDO_BPM_PACKAGE_H */

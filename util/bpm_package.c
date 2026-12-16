@@ -992,9 +992,10 @@ out:
 	return ret;
 }
 
-int bpm_tree_manifest(const struct bpm_descriptor *payload,
-		      const struct bpm_descriptor *sig, char *out, size_t cap,
-		      size_t *len)
+/* An artifact manifest with the empty config and these layers, in order. */
+static int tree_manifest_emit(const char *artifact,
+			      const struct bpm_descriptor *const *layers, int n,
+			      char *out, size_t cap, size_t *len)
 {
 	static const char empty_config[] = "{}";
 	struct bpm_descriptor config = { .size = sizeof(empty_config) - 1 };
@@ -1012,11 +1013,11 @@ int bpm_tree_manifest(const struct bpm_descriptor *payload,
 	json_obj_open(&e);
 	json_kv_int(&e, "schemaVersion", 2);
 	json_kv_string(&e, "mediaType", BPM_MANIFEST_MEDIA);
-	json_kv_string(&e, "artifactType", BPM_TREE_ARTIFACT);
+	json_kv_string(&e, "artifactType", artifact);
 	bpm_oci_emit_descriptor(&e, "config", &config, NULL);
 	json_arr_open(&e, "layers");
-	bpm_oci_emit_descriptor(&e, NULL, payload, NULL);
-	bpm_oci_emit_descriptor(&e, NULL, sig, NULL);
+	for (int i = 0; i < n; i++)
+		bpm_oci_emit_descriptor(&e, NULL, layers[i], NULL);
 	json_arr_close(&e);
 	json_obj_close(&e);
 	if (e.err)
@@ -1025,33 +1026,66 @@ int bpm_tree_manifest(const struct bpm_descriptor *payload,
 	return 0;
 }
 
+int bpm_tree_manifest(const struct bpm_descriptor *payload,
+		      const struct bpm_descriptor *sig, char *out, size_t cap,
+		      size_t *len)
+{
+	const struct bpm_descriptor *const layers[] = { payload, sig };
+
+	return tree_manifest_emit(BPM_TREE_ARTIFACT, layers,
+				  ARRAY_SIZE(layers), out, cap, len);
+}
+
+int bpm_tree_snapshot_manifest(const struct bpm_descriptor *document,
+			       char *out, size_t cap, size_t *len)
+{
+	const struct bpm_descriptor *const layers[] = { document };
+
+	return tree_manifest_emit(BPM_TREE_SNAPSHOT_ARTIFACT, layers,
+				  ARRAY_SIZE(layers), out, cap, len);
+}
+
 /*
  * A registry may serve the signed layers under a manifest of its own
  * making: the manifest digest a node records and a successor names as
  * its parent would then be of bytes no signature covers, and a node that
  * recorded one form refuses the other for good. Only the form the
- * publisher writes is taken.
+ * publisher writes is taken: -EBADMSG for manifest in another than that
+ * of artifact with these layers.
  */
-static int tree_manifest_canonical(const struct bpm_buffer *manifest,
-				   const struct bpm_descriptor *layers, int nl)
+static int tree_manifest_matches(const struct bpm_buffer *manifest,
+				 const char *artifact,
+				 const struct bpm_descriptor *const *layers,
+				 int n)
 {
 	size_t len;
 	char *want;
 	int ret;
 
-	if (nl != 2 || strcmp(layers[0].media, BPM_TREE_MEDIA) ||
-	    strcmp(layers[1].media, BPM_TREE_SIG_MEDIA))
-		return -EBADMSG;
 	want = xmalloc(BPM_TREE_MANIFEST_CAP);
 	if (!want)
 		return -ENOMEM;
-	ret = bpm_tree_manifest(&layers[0], &layers[1], want,
-				BPM_TREE_MANIFEST_CAP, &len);
+	ret = tree_manifest_emit(artifact, layers, n, want,
+				 BPM_TREE_MANIFEST_CAP, &len);
 	if (!ret && (len != manifest->len ||
 		     memcmp(want, manifest->data, len)))
 		ret = -EBADMSG;
 	xfree(want, BPM_TREE_MANIFEST_CAP);
 	return ret;
+}
+
+static int tree_manifest_canonical(const struct bpm_buffer *manifest,
+				   const struct bpm_descriptor *layers, int nl)
+{
+	const struct bpm_descriptor *const signed_layers[] = {
+		&layers[0], &layers[1],
+	};
+
+	if (nl != 2 || strcmp(layers[0].media, BPM_TREE_MEDIA) ||
+	    strcmp(layers[1].media, BPM_TREE_SIG_MEDIA))
+		return -EBADMSG;
+	return tree_manifest_matches(manifest, BPM_TREE_ARTIFACT,
+				     signed_layers, ARRAY_SIZE(signed_layers));
 }
 
 int bpm_tree_fetch_document(struct bpm_oci_client *c,
@@ -1106,6 +1140,94 @@ out:
 	xfree(layers, BPM_MAX_ENTRIES * sizeof(*layers));
 	bpm_buffer_free(&manifest);
 	bpm_buffer_free(&sig);
+	return ret;
+}
+
+/*
+ * The one layer of a snapshot's manifest, which must be the manifest the
+ * publication named and the form the publisher writes, for the reason
+ * tree_manifest_matches() gives.
+ */
+static int tree_snapshot_layer(const struct bpm_buffer *manifest,
+			       const char *named, struct bpm_descriptor *layer)
+{
+	struct bpm_descriptor layers[2];
+	const struct bpm_descriptor *const document[] = { &layers[0] };
+	char digest[BPM_MAX_DIGEST];
+	int nl = 0, ret;
+
+	ret = bpm_sha256_digest(manifest->data, manifest->len, digest,
+				sizeof(digest));
+	if (ret)
+		return ret;
+	if (strcmp(digest, named))
+		return -EKEYREJECTED;
+	ret = bpm_oci_parse_manifest(manifest->data, manifest->len, layers,
+				     ARRAY_SIZE(layers), &nl, NULL, 0);
+	if (ret)
+		return ret;
+	if (nl != 1 || strcmp(layers[0].media, BPM_TREE_SNAPSHOT_MEDIA))
+		return -EBADMSG;
+	ret = tree_manifest_matches(manifest, BPM_TREE_SNAPSHOT_ARTIFACT,
+				    document, ARRAY_SIZE(document));
+	if (!ret)
+		*layer = layers[0];
+	return ret;
+}
+
+static int tree_snapshot_document(struct bpm_oci_client *c,
+				  const char *repository,
+				  const struct bpm_descriptor *layer,
+				  struct bpm_buffer *document)
+{
+	char url[PATH_MAX], hex[65];
+	int ret;
+
+	ret = bpm_oci_url(c, repository, "blobs", layer->digest, url,
+			  sizeof(url));
+	if (!ret)
+		ret = bpm_oci_get_blob(c, url, layer->media, document);
+	if (ret)
+		return ret;
+	if ((__s64)document->len != layer->size ||
+	    bpm_sha256_hex(document->data, document->len, hex, sizeof(hex)) ||
+	    !bpm_digest_matches(layer->digest, hex))
+		return -EKEYREJECTED;
+	return 0;
+}
+
+int bpm_tree_fetch_snapshot(struct bpm_oci_client *c, const char *repository,
+			    const struct tree_publication *pub,
+			    struct tree_publication *snap)
+{
+	const char *named = pub->snapshot_manifest_digest;
+	struct bpm_buffer manifest = {}, document = {};
+	struct bpm_descriptor layer;
+	char url[PATH_MAX];
+	int ret;
+
+	*snap = (struct tree_publication){};
+	if (!named[0])
+		return -ENOENT;
+	ret = bpm_oci_url(c, repository, "manifests", named, url, sizeof(url));
+	if (!ret)
+		ret = bpm_oci_get_memory(c, url, BPM_MANIFEST_MEDIA, &manifest);
+	if (!ret)
+		ret = tree_snapshot_layer(&manifest, named, &layer);
+	if (!ret)
+		ret = tree_snapshot_document(c, repository, &layer, &document);
+	if (!ret)
+		ret = tree_snapshot_parse((const char *)document.data,
+					  document.len, snap);
+	if (!ret) {
+		ret = tree_snapshot_verify(snap, NULL);
+		if (!ret)
+			ret = tree_snapshot_of(snap, named, pub);
+		if (ret)
+			tree_publication_free(snap);
+	}
+	bpm_buffer_free(&manifest);
+	bpm_buffer_free(&document);
 	return ret;
 }
 

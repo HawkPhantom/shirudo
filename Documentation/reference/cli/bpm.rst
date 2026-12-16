@@ -450,6 +450,43 @@ zeros for the first segment, folded over the sealed operations.
 The tag is written after every check has passed and just before
 ``<reference>`` moves, so a refused append leaves no tag.
 
+A seal also writes the tree's snapshot at the sealed ``head.seq``, the
+operations still in effect there, and names it in the new segment's
+``base.snapshot``; :doc:`/reference/formats/upatch-tree` has the
+document and the rule. The append reads the snapshot the sealed segment
+names, one manifest and one blob by digest, adds the sealed operations
+and uploads the result under the tag ``snapshot-<hex>``, the 64 hex
+digits of the snapshot manifest's digest, before ``<reference>``
+moves. A snapshot that cannot be fetched, or that is not the one
+named, stops the append with ``bpm tree append: the
+snapshot <digest> of tree <id> at seq <n> cannot be read or is not the
+one its segment names``. A tree whose current segment starts past
+``seq`` 0 and names no snapshot gets none from a seal.
+
+A tree holds at most 4,096 operations in effect. An append that would
+leave more is refused with ``bpm tree append: tree <id> would have <n>
+operations in effect, past the limit of 4096; delete upatches it no
+longer needs from every node they reach first``, and nothing is
+published. A ``delete`` whose selector is empty takes every ``add`` of
+its upatch, and the earlier deletes of it, out of the count. The count
+is that of the snapshot the current segment names and the segment's own
+operations, so an append that seals nothing reads that snapshot too.
+
+The snapshot is one JSON document of at most 8 MiB, about 2 KiB for
+each of 4,096 operations, and operations with long selectors fill it
+sooner: one whose selector names 64 labels of 16 values of 255 bytes
+takes 275 KiB. An append that would leave the tree with a longer
+snapshot is refused with ``bpm tree append: tree <id> would have a
+snapshot longer than 8388608 bytes; delete upatches it no longer needs
+from every node they reach first``, and nothing is published.
+
+A tree that another writer left past either limit cannot seal its
+segment. The append that would seal it stops with ``bpm tree append:
+tree <id> has more than 4096 operations in effect at seq <n>, so the
+segment after it cannot name a snapshot`` or ``bpm tree append: the
+snapshot of tree <id> at seq <n> is longer than 8388608 bytes, so the
+segment after it cannot name one``.
+
 ``tree append`` works out every operation of the package, checks each
 as a target will and signs the publication before it uploads anything:
 when it refuses, the registry is as it was. An entry no target could

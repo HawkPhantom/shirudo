@@ -376,6 +376,7 @@ BUILD_SRCS := \
     tools/shirudo-build/bpm-build.c \
     tools/shirudo-build/bpm-publish.c \
     tools/shirudo-build/bpm-show.c \
+    tools/shirudo-build/tree-snapshot.c \
     tools/shirudo-build/vouch.c \
     tools/shirudo-build/image.c \
     util/usdt.c
@@ -1204,6 +1205,10 @@ build/unit/jar: tools/shirudo-build/jar.o
 # And for the builder's USDT note reader.
 build/unit/usdt: UNIT_OBJS := util/usdt.o
 build/unit/usdt: util/usdt.o
+
+# And for the snapshot a sealed segment leaves.
+build/unit/tree_snapshot: UNIT_OBJS := tools/shirudo-build/tree-snapshot.o
+build/unit/tree_snapshot: tools/shirudo-build/tree-snapshot.o
 
 build/unit/image_cache: CFLAGS += -pthread
 

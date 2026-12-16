@@ -137,6 +137,18 @@ Registry objects
        current one. Tagged ``segment-<k>``, ``k`` counting the sealed
        segments from 1, only so that registry garbage collection keeps
        it; targets fetch it by digest and never read the tag.
+   * - Snapshot manifest
+     - One per segment after the first, named by that segment's
+       ``base.snapshot.manifest_digest``. OCI image manifest in the
+       form of a publication manifest, ``artifactType``
+       ``application/vnd.shirudo.upatch.tree.snapshot.v1``, the empty
+       config and exactly one layer, the `Snapshot document`_, media
+       type ``application/vnd.shirudo.upatch.tree.snapshot.v1+json``.
+       It has no signature layer: the signed publication names its
+       digest. Tagged ``snapshot-<hex>``, ``<hex>`` the 64 hex digits
+       of that digest, only so that registry garbage collection keeps
+       it. Two trees of one repository reach the same ``seq``, and
+       each keeps the snapshots it names under such a tag.
    * - Document layer
      - The publication document, media type
        ``application/vnd.shirudo.upatch.tree.v1+json``.
@@ -248,6 +260,57 @@ one that holds none.
        there is none. Below 2\ :sup:`63` - 1.
 
 Unknown keys are ignored.
+
+Snapshot document
+-----------------
+
+The operations of a tree that are still in effect at one ``seq``, so
+that a reader of the segment that starts there need not read the
+segments before it. ``bpm tree append`` writes one each time it seals a
+segment, from the snapshot the sealed segment names and that segment's
+operations.
+
+.. code-block:: text
+
+   {"schema": 1,
+    "tree_id": "<tree-id>",
+    "seq": <b>,
+    "history_root": "<hex>",
+    "operations": [<operation>, ...]}
+
+.. list-table::
+   :header-rows: 1
+   :widths: 28 72
+
+   * - Key
+     - Value
+   * - ``schema``
+     - ``1``. Required.
+   * - ``tree_id``
+     - The tree's ID. Required.
+   * - ``seq``
+     - Required, above 0: the ``base.seq`` of the segment that names
+       the snapshot.
+   * - ``history_root``
+     - Required: that segment's ``base.history_root``.
+   * - ``operations``
+     - Required. At most 4,096 operations as their segments hold them,
+       without ``fixes``, each with its own ``seq`` and
+       ``operation_digest``, in rising ``seq``, none above the
+       snapshot's. The document is at most 8 MiB, see `Limits`_.
+
+An ``add`` is in effect until a later ``delete`` of the same ``id``
+reaches every node the ``add`` reaches, by the rule of the XDP class
+check in :doc:`/reference/cli/bpm`. A ``delete`` is in effect while the
+snapshot holds an earlier ``add`` of its ``id``: a node that the
+``add`` selects and the ``delete`` selects too must not keep the
+upatch. Every other operation is left out.
+
+``bpm tree append`` refuses a snapshot whose manifest is not the one
+the segment names or is not in the form above, or whose ``tree_id``,
+``seq``, ``history_root`` or number of operations differs from the
+segment's ``base``. A tree whose current segment starts past ``seq`` 0
+and names no snapshot gets none from later seals either.
 
 Operation
 ---------
@@ -794,6 +857,8 @@ Limits
      - Limit
    * - Operations per publication
      - 512
+   * - Operations in effect, ``TREE_MAX_LIVE_OPS``
+     - 4,096, in a snapshot and in the tree a generation leaves
    * - Values per selector list
      - 16, of fewer than 256 bytes
    * - ``kconfig`` and ``labels`` keys
@@ -804,7 +869,10 @@ Limits
    * - Walk of a node that has processed none, ``TREE_MAX_JOIN_OPS``
      - 1,048,576 operations from ``seq`` 0
    * - JSON document
-     - 8 MiB
+     - 8 MiB, a publication and a snapshot alike. Operations with long
+       selectors fill a snapshot before they number 4,096, and ``bpm
+       tree append`` refuses a generation that would leave the tree
+       with a longer one
    * - Detached signature
      - 64 KiB (writer)
 

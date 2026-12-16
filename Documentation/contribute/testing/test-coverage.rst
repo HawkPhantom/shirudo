@@ -934,7 +934,15 @@ signed config image.
        512 operations, never splits an append, tags the sealed manifest
        ``segment-<k>`` with its bytes unchanged and keeps a tag an earlier
        run left, starts the next segment with the sealed head, digest and
-       a ``history_root`` recomputed independently, carries ``fixes`` and
+       a ``history_root`` recomputed independently and the snapshot of
+       the operations in effect there, recomputed as well, in a manifest
+       tagged ``snapshot-<hex>`` for its digest, which two trees of one
+       repository each keep, keeps a ``delete`` that reaches some
+       nodes of an ``add`` in the snapshot and drops both once one
+       reaches all, stops at a snapshot that is missing or not the one
+       named, refuses an append that would leave a snapshot longer than
+       8 MiB and takes the ``delete`` that empties it, carries
+       ``fixes`` and
        selectors across a seal, refuses a current segment that does not
        verify, refuses an XDP ``add`` whose class a live ``add`` of a
        sealed segment selects and takes it once a later segment deleted
@@ -1388,7 +1396,14 @@ The unit suites in :src:`testing/unit/` cover 49 of the modules in
 ``shirudo-build`` checks of a Java agent's jar in
 :src:`tools/shirudo-build/jar.c`: stored and deflated manifests, a
 missing or empty ``Premain-Class``, one outside the main section, and
-every truncation and byte flip of a jar. ``quote_check`` covers the rows of
+every truncation and byte flip of a jar. ``tree_snapshot`` covers the
+snapshot a sealed segment leaves in
+:src:`tools/shirudo-build/tree-snapshot.c`: the adds no delete took
+back, a delete of some nodes kept with its add, a segment that is not
+the next one refused, a segment that is not sealed, with and without
+operations, the limit of 4,096 operations and the 8 MiB of its
+document.
+``quote_check`` covers the rows of
 ``shirudo-quote-check`` in :src:`tools/quote-check/row.c`, on quotes a
 software P-384 key signs: every reject reason, the signer's qualified
 name, the empty PCR selection and the base64 of each field. The other
@@ -1633,6 +1648,7 @@ Coverage by area
        Fuzz: ``tree``, ``tree-service``,
        ``tree-state``, ``kconfig``. Unit: ``bpm_tree``,
        ``bpm_tree_overlap``, ``bpm_tree_state``, ``tree_service``,
+       ``tree_snapshot``,
        ``chain_history``,
        ``kernel_build_id``, ``kernel_release``
    * - Policy labels

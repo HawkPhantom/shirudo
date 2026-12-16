@@ -1,0 +1,382 @@
+// SPDX-License-Identifier: BSD-2-Clause
+/* Copyright (c) 2026 Authors of shirudo */
+
+#include <errno.h>
+#include <stdint.h>
+
+#include <shirudo/string.h>
+
+#include "bpm_tree.h"
+#include "hex.h"
+#include "json.h"
+#include "malloc.h"
+#include "tools/shirudo-build/tree-snapshot.h"
+#include "unit.h"
+
+#define DIGEST "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+
+static void set(char *dst, size_t cap, const char *src)
+{
+	ASSERT_TRUE(strscpy(dst, src, cap) >= 0);
+}
+
+/* The next operation of pub, kind of upatch id, for publish() to add. */
+static struct tree_operation *operation(struct tree_publication *pub,
+					const char *kind, const char *id)
+{
+	struct tree_operation *op = xcalloc(1, sizeof(*op));
+
+	ASSERT_TRUE(op);
+	op->seq = ++pub->head_seq;
+	set(op->op, sizeof(op->op), kind);
+	set(op->id, sizeof(op->id), id);
+	set(op->artifact.repository, sizeof(op->artifact.repository),
+	    "oci://registry.example/t");
+	set(op->artifact.manifest_digest, sizeof(op->artifact.manifest_digest),
+	    DIGEST);
+	set(op->artifact.layer_digest, sizeof(op->artifact.layer_digest),
+	    DIGEST);
+	set(op->artifact.payload_sha256, sizeof(op->artifact.payload_sha256),
+	    DIGEST);
+	return op;
+}
+
+static void publish(struct tree_publication *pub, struct tree_operation *op)
+{
+	ASSERT_EQ(tree_operation_digest(op, op->operation_digest), 0);
+	ASSERT_EQ(tree_publication_append(pub, op), 0);
+	tree_selector_free(&op->selector);
+	xfree(op, sizeof(*op));
+}
+
+/* The next operation of pub: kind of upatch id, at site unless NULL. */
+static void then(struct tree_publication *pub, const char *kind,
+		 const char *id, const char *site)
+{
+	struct tree_operation *op = operation(pub, kind, id);
+	struct tree_selector_kv *label;
+
+	if (site) {
+		ASSERT_EQ(tree_selector_kv_add(&op->selector.labels,
+					       &op->selector.n_labels,
+					       TREE_MAX_LABELS, &label), 0);
+		set(label->key, sizeof(label->key), "site");
+		label->n_values = 1;
+		set(label->values[0], sizeof(label->values[0]), site);
+	}
+	publish(pub, op);
+}
+
+/* A string as long as a tree takes one, told from the others by n. */
+static void longest(char dst[TREE_STRING_MAX], int n)
+{
+	memset(dst, 'v', TREE_STRING_MAX - 1);
+	dst[0] = (char)('a' + n / 26);
+	dst[1] = (char)('a' + n % 26);
+	dst[TREE_STRING_MAX - 1] = '\0';
+}
+
+/* An add of id to pub whose selector names every label it can. */
+static void then_wide(struct tree_publication *pub, const char *id)
+{
+	struct tree_operation *op = operation(pub, "add", id);
+	struct tree_selector_kv *label;
+
+	for (int i = 0; i < TREE_MAX_LABELS; i++) {
+		ASSERT_EQ(tree_selector_kv_add(&op->selector.labels,
+					       &op->selector.n_labels,
+					       TREE_MAX_LABELS, &label), 0);
+		longest(label->key, i);
+		label->n_values = TREE_MAX_SELECTOR_VALUES;
+		for (int v = 0; v < TREE_MAX_SELECTOR_VALUES; v++)
+			longest(label->values[v], v);
+	}
+	publish(pub, op);
+}
+
+static void tree_start(struct tree_publication *pub)
+{
+	*pub = (struct tree_publication){ .schema = 1, .generation = 1 };
+	set(pub->tree_id, sizeof(pub->tree_id), "t");
+}
+
+/* The segment after sealed, as bpm tree append starts it. */
+static void segment_after(const struct tree_publication *sealed,
+			  struct tree_publication *pub)
+{
+	__u8 root[32];
+
+	tree_start(pub);
+	pub->base_seq = sealed->head_seq;
+	pub->head_seq = sealed->head_seq;
+	set(pub->segment_manifest_digest, sizeof(pub->segment_manifest_digest),
+	    DIGEST);
+	ASSERT_EQ(tree_history_at(sealed, sealed->head_seq, root), 0);
+	hex_encode(root, sizeof(root), pub->history_root);
+}
+
+/* "1:add:a 3:delete:a" for the operations snap holds. */
+static const char *held(const struct tree_publication *snap)
+{
+	static char text[512];
+	size_t len = 0;
+
+	text[0] = '\0';
+	for (int i = 0; i < snap->n_operations; i++) {
+		const struct tree_operation *op = &snap->operations[i];
+		int n = strsprintf(text + len, sizeof(text) - len,
+				   "%s%lld:%s:%s", i ? " " : "",
+				   (long long)op->seq, op->op, op->id);
+
+		ASSERT_TRUE(n >= 0);
+		len += (size_t)n;
+	}
+	return text;
+}
+
+static void a_snapshot_keeps_the_adds_no_delete_took_back(void)
+{
+	struct tree_publication first, snap;
+	__u8 root[32];
+	char hex[65];
+
+	tree_start(&first);
+	tree_start(&snap);
+	then(&first, "add", "a", "x");
+	then(&first, "add", "b", NULL);
+	then(&first, "delete", "a", NULL);
+	then(&first, "add", "c", "x");
+	EXPECT_EQ(tree_snapshot_count(&snap, &first), 2);
+	ASSERT_EQ(tree_snapshot_advance(&snap, &first), 0);
+	EXPECT_STREQ(held(&snap), "2:add:b 4:add:c");
+	EXPECT_EQ(snap.base_seq, 4);
+	EXPECT_EQ(snap.head_seq, 4);
+	ASSERT_EQ(tree_history_at(&first, 4, root), 0);
+	hex_encode(root, sizeof(root), hex);
+	EXPECT_STREQ(snap.history_root, hex);
+	EXPECT_EQ(tree_snapshot_verify(&snap, NULL), 0);
+	EXPECT_STREQ(snap.operations[1].operation_digest,
+		     first.operations[3].operation_digest);
+	tree_publication_free(&snap);
+	tree_publication_free(&first);
+}
+
+/*
+ * A node at site x that applied every operation has a unloaded, so one
+ * that applies the snapshot has to meet the delete as well.
+ */
+static void a_delete_of_some_nodes_stays_with_its_add(void)
+{
+	struct tree_publication first, second, third, snap;
+
+	tree_start(&first);
+	tree_start(&snap);
+	then(&first, "add", "a", NULL);
+	then(&first, "delete", "a", "x");
+	then(&first, "delete", "b", NULL);
+	ASSERT_EQ(tree_snapshot_advance(&snap, &first), 0);
+	EXPECT_STREQ(held(&snap), "1:add:a 2:delete:a");
+
+	/* An add after the delete reaches site x again. */
+	segment_after(&first, &second);
+	then(&second, "add", "a", "x");
+	EXPECT_EQ(tree_snapshot_count(&snap, &second), 3);
+	ASSERT_EQ(tree_snapshot_advance(&snap, &second), 0);
+	EXPECT_STREQ(held(&snap), "1:add:a 2:delete:a 4:add:a");
+
+	/* A delete of every node takes both adds, and then every delete. */
+	segment_after(&second, &third);
+	then(&third, "delete", "a", NULL);
+	then(&third, "add", "c", NULL);
+	ASSERT_EQ(tree_snapshot_advance(&snap, &third), 0);
+	EXPECT_STREQ(held(&snap), "6:add:c");
+	EXPECT_EQ(snap.base_seq, 6);
+	EXPECT_EQ(tree_snapshot_verify(&snap, NULL), 0);
+	tree_publication_free(&snap);
+	tree_publication_free(&third);
+	tree_publication_free(&second);
+	tree_publication_free(&first);
+}
+
+static void a_snapshot_advances_only_over_the_segment_at_its_seq(void)
+{
+	struct tree_publication first, second, other, snap;
+
+	tree_start(&first);
+	tree_start(&snap);
+	then(&first, "add", "a", NULL);
+	segment_after(&first, &second);
+	then(&second, "add", "b", NULL);
+	EXPECT_EQ(tree_snapshot_count(&snap, &second), -EINVAL);
+	EXPECT_EQ(tree_snapshot_advance(&snap, &second), -EINVAL);
+	ASSERT_EQ(tree_snapshot_advance(&snap, &first), 0);
+	EXPECT_EQ(tree_snapshot_advance(&snap, &first), -EINVAL);
+	tree_start(&other);
+	set(other.tree_id, sizeof(other.tree_id), "u");
+	other.base_seq = 1;
+	other.head_seq = 1;
+	EXPECT_EQ(tree_snapshot_advance(&snap, &other), -EINVAL);
+	ASSERT_EQ(tree_snapshot_advance(&snap, &second), 0);
+	EXPECT_STREQ(held(&snap), "1:add:a 2:add:b");
+	tree_publication_free(&snap);
+	tree_publication_free(&second);
+	tree_publication_free(&first);
+}
+
+/*
+ * The segment a reference names is not sealed and holds any number of
+ * operations, none included. A snapshot advanced over it is the one at
+ * the tree's head, as a single segment of every operation gives it.
+ */
+static void a_snapshot_advances_over_a_segment_not_sealed(void)
+{
+	struct tree_publication first, current, whole, snap, at_head;
+	__u8 root[32];
+	char hex[65];
+
+	tree_start(&first);
+	tree_start(&snap);
+	then(&first, "add", "a", "x");
+	then(&first, "add", "b", NULL);
+	ASSERT_EQ(tree_snapshot_advance(&snap, &first), 0);
+
+	/* Just started, it leaves the snapshot it names as it is. */
+	segment_after(&first, &current);
+	EXPECT_EQ(tree_snapshot_count(&snap, &current), 2);
+	ASSERT_EQ(tree_snapshot_advance(&snap, &current), 0);
+	EXPECT_STREQ(held(&snap), "1:add:a 2:add:b");
+	EXPECT_EQ(snap.base_seq, 2);
+	EXPECT_STREQ(snap.history_root, current.history_root);
+
+	then(&current, "delete", "a", NULL);
+	then(&current, "add", "c", NULL);
+	EXPECT_EQ(tree_snapshot_count(&snap, &current), 2);
+	ASSERT_EQ(tree_snapshot_advance(&snap, &current), 0);
+	EXPECT_STREQ(held(&snap), "2:add:b 4:add:c");
+	EXPECT_EQ(snap.base_seq, 4);
+	EXPECT_EQ(snap.head_seq, 4);
+	ASSERT_EQ(tree_history_at(&current, 4, root), 0);
+	hex_encode(root, sizeof(root), hex);
+	EXPECT_STREQ(snap.history_root, hex);
+	EXPECT_EQ(tree_snapshot_verify(&snap, NULL), 0);
+
+	tree_start(&whole);
+	tree_start(&at_head);
+	then(&whole, "add", "a", "x");
+	then(&whole, "add", "b", NULL);
+	then(&whole, "delete", "a", NULL);
+	then(&whole, "add", "c", NULL);
+	ASSERT_EQ(tree_snapshot_advance(&at_head, &whole), 0);
+	EXPECT_STREQ(held(&at_head), "2:add:b 4:add:c");
+	EXPECT_STREQ(at_head.history_root, snap.history_root);
+	EXPECT_STREQ(at_head.operations[1].operation_digest,
+		     snap.operations[1].operation_digest);
+	tree_publication_free(&at_head);
+	tree_publication_free(&whole);
+	tree_publication_free(&snap);
+	tree_publication_free(&current);
+	tree_publication_free(&first);
+}
+
+/* Past the limit a snapshot stays as it was, and a delete makes room. */
+static void a_snapshot_holds_no_more_than_its_limit(void)
+{
+	struct tree_publication segment, next, snap;
+	__s64 seq = 0;
+
+	tree_start(&snap);
+	while (seq < TREE_MAX_LIVE_OPS) {
+		tree_start(&segment);
+		segment.base_seq = seq;
+		segment.head_seq = seq;
+		if (seq) {
+			set(segment.segment_manifest_digest,
+			    sizeof(segment.segment_manifest_digest), DIGEST);
+			set(segment.history_root, sizeof(segment.history_root),
+			    snap.history_root);
+		}
+		for (int i = 0; i < TREE_MAX_OPS; i++)
+			then(&segment, "add", "a", "x");
+		ASSERT_EQ(tree_snapshot_advance(&snap, &segment), 0);
+		seq = segment.head_seq;
+		tree_publication_free(&segment);
+	}
+	ASSERT_EQ(snap.n_operations, TREE_MAX_LIVE_OPS);
+
+	tree_start(&next);
+	next.base_seq = seq;
+	next.head_seq = seq;
+	set(next.segment_manifest_digest, sizeof(next.segment_manifest_digest),
+	    DIGEST);
+	set(next.history_root, sizeof(next.history_root), snap.history_root);
+	then(&next, "add", "b", NULL);
+	EXPECT_EQ(tree_snapshot_count(&snap, &next), TREE_MAX_LIVE_OPS + 1);
+	EXPECT_EQ(tree_snapshot_advance(&snap, &next), -E2BIG);
+	EXPECT_EQ(snap.n_operations, TREE_MAX_LIVE_OPS);
+	EXPECT_EQ(snap.base_seq, seq);
+	then(&next, "delete", "a", "x");
+	EXPECT_EQ(tree_snapshot_count(&snap, &next), 1);
+	ASSERT_EQ(tree_snapshot_advance(&snap, &next), 0);
+	EXPECT_STREQ(held(&snap), "4097:add:b");
+	tree_publication_free(&snap);
+	tree_publication_free(&next);
+}
+
+/*
+ * Operations with long selectors fill the document a reader takes long
+ * before the snapshot holds as many as it may.
+ */
+static void a_snapshot_fits_while_a_reader_takes_its_document(void)
+{
+	struct tree_publication segment, shorter, next, snap;
+	size_t len;
+	char *doc;
+	int ret;
+
+	tree_start(&snap);
+	tree_start(&segment);
+	do {
+		then_wide(&segment, "a");
+		ret = tree_snapshot_fits(&snap, &segment);
+	} while (!ret && segment.n_operations < TREE_MAX_OPS);
+	ASSERT_EQ(ret, -E2BIG);
+	ASSERT_TRUE(segment.n_operations > 1);
+	EXPECT_EQ(tree_snapshot_count(&snap, &segment), segment.n_operations);
+	EXPECT_EQ(snap.n_operations, 0);
+	EXPECT_EQ(snap.base_seq, 0);
+
+	tree_start(&shorter);
+	while (shorter.n_operations < segment.n_operations - 1)
+		then_wide(&shorter, "a");
+	ASSERT_EQ(tree_snapshot_advance(&snap, &shorter), 0);
+	ASSERT_EQ(tree_snapshot_emit(&snap, &doc, &len), 0);
+	EXPECT_TRUE(len <= JSON_MAX_BYTES);
+	xfree(doc, len);
+	tree_publication_free(&snap);
+
+	tree_start(&snap);
+	ASSERT_EQ(tree_snapshot_advance(&snap, &segment), 0);
+	EXPECT_EQ(tree_snapshot_emit(&snap, &doc, &len), -E2BIG);
+	segment_after(&segment, &next);
+	then_wide(&next, "b");
+	EXPECT_EQ(tree_snapshot_fits(&snap, &next), -E2BIG);
+	then(&next, "delete", "a", NULL);
+	EXPECT_EQ(tree_snapshot_fits(&snap, &next), 0);
+	EXPECT_EQ(snap.n_operations, segment.n_operations);
+	tree_publication_free(&snap);
+	tree_publication_free(&next);
+	tree_publication_free(&shorter);
+	tree_publication_free(&segment);
+}
+
+static const struct unit_case cases[] = {
+	UNIT_CASE(a_snapshot_keeps_the_adds_no_delete_took_back),
+	UNIT_CASE(a_delete_of_some_nodes_stays_with_its_add),
+	UNIT_CASE(a_snapshot_advances_only_over_the_segment_at_its_seq),
+	UNIT_CASE(a_snapshot_advances_over_a_segment_not_sealed),
+	UNIT_CASE(a_snapshot_holds_no_more_than_its_limit),
+	UNIT_CASE(a_snapshot_fits_while_a_reader_takes_its_document),
+	{}
+};
+
+UNIT_SUITE(tree_snapshot, cases);

@@ -234,6 +234,36 @@ static void tree_manifest_is_the_publisher_form(void)
 	EXPECT_EQ(len, 0);
 }
 
+#define SNAPSHOT_MANIFEST \
+	"{\"schemaVersion\":2," \
+	"\"mediaType\":\"application/vnd.oci.image.manifest.v1+json\"," \
+	"\"artifactType\":\"application/vnd.shirudo.upatch.tree.snapshot.v1\"," \
+	"\"config\":{\"mediaType\":\"application/vnd.oci.empty.v1+json\"," \
+	"\"digest\":\"sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a\"," \
+	"\"size\":2}," \
+	"\"layers\":[{\"mediaType\":\"application/vnd.shirudo.upatch.tree.snapshot.v1+json\"," \
+	"\"digest\":\"sha256:1111111111111111111111111111111111111111111111111111111111111111\"," \
+	"\"size\":123}]}"
+
+static void snapshot_manifest_is_the_publisher_form(void)
+{
+	struct bpm_descriptor document = {
+		.media = BPM_TREE_SNAPSHOT_MEDIA,
+		.digest = "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+		.size = 123,
+	};
+	char out[BPM_TREE_MANIFEST_CAP], small[64];
+	size_t len;
+
+	ASSERT_EQ(bpm_tree_snapshot_manifest(&document, out, sizeof(out), &len),
+		  0);
+	EXPECT_EQ(len, strlen(out));
+	EXPECT_STREQ(out, SNAPSHOT_MANIFEST);
+	EXPECT_LT(bpm_tree_snapshot_manifest(&document, small, sizeof(small),
+					     &len), 0);
+	EXPECT_EQ(len, 0);
+}
+
 /* What an index is taken for under a repository certificate of algorithm. */
 static int index_verified_under(const char *algorithm)
 {
@@ -372,6 +402,7 @@ static const struct unit_case cases[] = {
 	UNIT_CASE(extract_takes_files_and_directories_of_one_tree_alone),
 	UNIT_CASE(extract_reaches_nothing_through_a_symbolic_link),
 	UNIT_CASE(tree_manifest_is_the_publisher_form),
+	UNIT_CASE(snapshot_manifest_is_the_publisher_form),
 	UNIT_CASE(index_entry_needs_its_package_size),
 	UNIT_CASE(semver_valid_is_semver_alone),
 	UNIT_CASE(semver_follows_its_precedence),

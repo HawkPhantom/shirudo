@@ -598,14 +598,18 @@ Package tree
        with ``TREE_MAX_LIVE_OPS`` operations at most, and operations
        that run from the base to the head
    * - ``bpm-tree-manifest``
-     - ``bpm_tree_manifest()``, ``tree_manifest_canonical()``, against
-       ``bpm_oci_parse_manifest()``
+     - ``bpm_tree_manifest()``, ``tree_manifest_canonical()``,
+       ``bpm_tree_snapshot_manifest()`` and ``tree_snapshot_layer()``,
+       against ``bpm_oci_parse_manifest()``
      - Payload and signature layers of fixed digests and sizes of 0 and
-       0, 1 and 4096, and 2\ :sup:`63` - 1 and 1; the SHA-256 of the
-       empty config a stub
+       0, 1 and 4096, and 2\ :sup:`63` - 1 and 1, a snapshot document
+       of the first size of each; SHA-256 a stub
      - The manifest bpm tree append writes reads back as its two
        layers, and a node takes it as their canonical form; the layers
-       swapped, or two payloads in the publisher's own form, refused
+       swapped, or two payloads in the publisher's own form, refused.
+       The manifest of a snapshot reads back as its one layer and is
+       taken under the digest it hashes to, refused under another, and
+       a publication's manifest is refused as a snapshot's
    * - ``bpm-tree-reserve``
      - ``tree_operations_reserve()``, the allocator a stub that may fail
      - Every count and capacity under every limit from 1 to
@@ -2189,6 +2193,14 @@ a proof covers.
        argument parser on each operand form of each architecture and
        its note walk on a binary they write; no harness is written for
        it yet
+   * - :src:`tools/shirudo-build/tree-snapshot.c`
+     - The publisher's choice of the operations a tree's snapshot
+       keeps, with the rule of ``tree_add_live()`` and
+       ``tree_add_withdrawn()`` that ``bpm-tree-overlap-live`` proves. The ``tree_snapshot`` unit cases
+       run it over full and partial deletes, segments out of order and
+       the limits on its operations and its document, and ``t7009``
+       recomputes each published snapshot; no
+       proof harness is written for it yet
    * - :src:`builtin-attest.c`, :src:`builtin-build.c`,
        :src:`builtin-config.c`, :src:`builtin-genkey.c`,
        :src:`builtin-image.c`, :src:`builtin-init.c`,

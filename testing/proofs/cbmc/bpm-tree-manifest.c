@@ -7,8 +7,12 @@
  * of util/bpm_package.c, for the payload and signature layers LEN picks:
  * bpm_oci_parse_manifest() reads back the two layers as written, and the
  * node takes those bytes as the canonical form; the layers swapped, or two
- * payloads in the publisher's own form, it refuses. The SHA-256 of the
- * empty config is a stub.
+ * payloads in the publisher's own form, it refuses. And the manifest of
+ * a tree's snapshot, from bpm_tree_snapshot_manifest() to
+ * tree_snapshot_layer(), for a document of the first size: it reads back
+ * as its one layer and is taken under the digest it hashes to, refused
+ * under another, and a publication's manifest is no snapshot's. SHA-256
+ * is a stub.
  */
 
 /* As proof.h, before the system headers can include <ctype.h>. */
@@ -76,6 +80,37 @@ static bool same(const struct bpm_descriptor *a,
 	       a->size == b->size;
 }
 
+static void snapshot(__s64 size, const struct bpm_buffer *publication)
+{
+	static char doc[DOC_MAX];
+	struct bpm_descriptor document = { .size = size }, layer, read[2];
+	char named[BPM_MAX_DIGEST], other[] = DIGEST_B;
+	struct bpm_buffer manifest;
+	size_t len;
+	int n = 0;
+
+	bpm_copy_string(document.media, sizeof(document.media),
+			BPM_TREE_SNAPSHOT_MEDIA);
+	bpm_copy_string(document.digest, sizeof(document.digest), DIGEST_A);
+	__CPROVER_assert(!bpm_tree_snapshot_manifest(&document, doc,
+						     sizeof(doc), &len) &&
+			 len < sizeof(doc), "the snapshot's manifest written");
+	__CPROVER_assert(!bpm_oci_parse_manifest((const __u8 *)doc, len, read,
+						 2, &n, NULL, 0) &&
+			 n == 1 && same(&read[0], &document),
+			 "which reads back as its one layer");
+	manifest = (struct bpm_buffer){ (__u8 *)doc, len, sizeof(doc) };
+	__CPROVER_assert(!bpm_sha256_digest(doc, len, named, sizeof(named)),
+			 "and hashes");
+	__CPROVER_assert(!tree_snapshot_layer(&manifest, named, &layer) &&
+			 same(&layer, &document),
+			 "taken under its digest, with that layer");
+	__CPROVER_assert(tree_snapshot_layer(&manifest, other, &layer) ==
+			 -EKEYREJECTED, "refused under another digest");
+	__CPROVER_assert(tree_snapshot_layer(publication, named, &layer) ==
+			 -EBADMSG, "a publication's manifest is no snapshot's");
+}
+
 void harness(void)
 {
 	static const __s64 sizes[][2] = {
@@ -108,6 +143,7 @@ void harness(void)
 	swapped[1] = layers[0];
 	__CPROVER_assert(tree_manifest_canonical(&manifest, swapped, n) ==
 			 -EBADMSG, "the layers swapped refused");
+	snapshot(sizes[LEN][0], &manifest);
 	/* Two payloads, written as the publisher would write them. */
 	bpm_copy_string(sig.media, sizeof(sig.media), BPM_TREE_MEDIA);
 	__CPROVER_assert(!bpm_tree_manifest(&payload, &sig, doc, sizeof(doc),
