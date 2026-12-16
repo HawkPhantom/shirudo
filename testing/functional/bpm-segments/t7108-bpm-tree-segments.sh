@@ -12,7 +12,8 @@
 # refused with nothing recorded. A join killed in its snapshot sends a
 # keepalive that has no window and reports no damaged record, goes on
 # with the same snapshot after the tree has sealed again, and its
-# keepalive window then starts at the join. A tree whose
+# keepalive window then starts at the join, in the body a collector
+# receives from status --otel too. A tree whose
 # segments name no snapshot is joined by a walk, refused past its limit.
 # From its join on the node walks back through the sealed segments and
 # applies them oldest first. A node inside the current
@@ -51,6 +52,8 @@ for fixture in "$SOURCE/port" "$SOURCE/shirudo/segments/manifests/g28" \
 	"$SOURCE/shirudo/segments/manifests/head-gap" \
 	"$SOURCE/shirudo/segments/manifests/miscount-g5" \
 	"$SHIRUDO_TEST_KEY_FIXTURES/config-tree-segments.img" \
+	"$SHIRUDO_TEST_KEY_FIXTURES/config-tree-segments-otel.img" \
+	./helper/otel-mock.py \
 	"$FIXTURES/segments-show-walk.json" \
 	./helper/test-oci-registry.py
 do
@@ -71,6 +74,8 @@ cleanup()
 {
 	release_tree_eventlog
 	rm -f "$REPO"/manifests/*.hold
+	[ -s "$WORK/sink.pid" ] && kill "$(cat "$WORK/sink.pid")" 2>/dev/null ||
+		true
 	if [ -n "$SERVER_PID" ]; then
 		kill "$SERVER_PID" 2>/dev/null || true
 		wait "$SERVER_PID" 2>/dev/null || true
@@ -467,6 +472,33 @@ test_expect_success 'the keepalive window of the joined node starts at its join,
 	assert body["join_seq"] == 4 and body["base_seq"] == 4, body
 	assert body["base_root"] == first["projection_root"], body
 	assert body["last_seq"] == 8 and body["mask"] == "lg==", body
+	PY
+'
+
+test_expect_success 'a collector receives that body, join_seq between mask and set_sha256' '
+	"$SHIRUDO_BIN" image update \
+		"$SHIRUDO_TEST_KEY_FIXTURES/config-tree-segments-otel" >/dev/null &&
+	keepalive_to_sink "$WORK" sent &&
+	"$SHIRUDO_BIN" image update \
+		"$SHIRUDO_TEST_KEY_FIXTURES/config-tree-segments" >/dev/null &&
+	python3 - "$WORK/sent.json" "$WORK/sent.meta" "$WORK/joined-body.json" <<-\PY
+	import json, pathlib, sys
+	sent, meta, body = (json.loads(pathlib.Path(p).read_bytes())
+	                    for p in sys.argv[1:4])
+	assert meta["attempts"] == 1 and meta["path"] == "/v1/logs", meta
+	record = sent["resourceLogs"][0]["scopeLogs"][0]["logRecords"][0]
+	pairs = json.loads(record["body"]["stringValue"], object_pairs_hook=list)
+	keys = [k for k, _ in pairs]
+	at = keys.index("join_seq")
+	assert keys[at - 1:at + 2] == ["mask", "join_seq", "set_sha256"], keys
+	got = dict(pairs)
+	assert got["join_seq"] == 4, got
+	# The same tree record as status --keepalive printed, under another
+	# config image.
+	for key in ("tree_id", "generation", "base_seq", "last_seq",
+	            "base_root", "projection_root", "mask", "join_seq"):
+	    assert got[key] == body[key], (key, got[key], body[key])
+	assert got["config_root"] != body["config_root"], got
 	PY
 '
 

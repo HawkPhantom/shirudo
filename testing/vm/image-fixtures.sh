@@ -144,6 +144,7 @@ for name in config-boot-keys config-live-new-key config-live-revoke-a config-rsa
 	config-tree-service-outside config-tree-oci-ca \
 	config-tree-segments config-tree-segments-other \
 	config-tree-segments-none config-tree-segments-named \
+	config-tree-segments-otel \
 	config-tree-empty config-tree-limit \
 	config-otel config-jsonl config-jsonl-bad config-interrupted config-end2end \
 	config-edge config-core config-assign \
@@ -159,6 +160,11 @@ for name in config-boot-keys config-live-new-key config-live-revoke-a config-rsa
 	mkdir -p "$root/etc/shirudo" "$root/keys/trusted" "$root/keys/revoked"
 	sed "s/@name@/$name/g" "$templates/config.conf.in" \
 		>"$root/etc/shirudo/shirudo.conf"
+	# t7108 sends the keepalive of a node on the segment tree to a
+	# collector: the segment image with the endpoint of config-otel.
+	[ "$name" != config-tree-segments-otel ] ||
+		grep '^map_export\.' "$templates/otel.conf" \
+			>>"$root/etc/shirudo/shirudo.conf"
 	case "$name" in
 	config-tree-*)
 		mkdir -p "$root/etc/shirudo/bpm"

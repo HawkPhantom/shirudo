@@ -1037,7 +1037,10 @@ signed config image.
        after the tree sealed again, then walks from it, with the tree
        eventlog, ``tree_op`` records, projection root and outcomes of
        the snapshot and the operations after it; its keepalive window
-       starts at the join, which the body names in ``join_seq``. On a
+       starts at the join, which the body names in ``join_seq``, and a
+       collector that ``status --otel`` sends it to receives the same
+       tree record with ``join_seq`` between ``mask`` and
+       ``set_sha256``. On a
        copy of the tree
        signed without snapshots, a new node refuses a walk past its
        limit before it fetches a sealed segment, and a dry run walks
