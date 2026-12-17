@@ -344,10 +344,10 @@ is the second of the kind: it checks that ``init`` refuses a boot config
 that vouches for a signer whose key is not ML-DSA-87, and runs in a
 separate VM that the ``image`` family boots with such a config.
 
-``t9109`` to ``t9115`` and ``t9121`` to ``t9123`` carry target numbers but
+``t9109`` to ``t9115`` and ``t9121`` to ``t9124`` carry target numbers but
 run on the host: :src:`testing/end2end/host.sh` runs them after node A's
 suite, ``t9109``, ``t9110``, ``t9112``, ``t9111``, ``t9121``, ``t9113``,
-``t9114``, ``t9122``, ``t9123`` and then ``t9115``, against other nodes (see
+``t9114``, ``t9122``, ``t9123``, ``t9124`` and then ``t9115``, against other nodes (see
 :ref:`testing-two-nodes`), and node A's runner leaves them out.
 
 Run the tests
@@ -1097,9 +1097,10 @@ shows the run in order.
          empty, a fourth fresh edge node boots and t9114 runs on the host.
          11: the registry starts again empty, a fifth fresh edge node
          boots and t9122 runs on the host; the registry starts again
-         empty, a third pair boots and t9123 runs on the host; on x86-64
-         only, the registry starts again empty, a sixth edge node boots
-         and t9115 runs on the host, then teardown.
+         empty, a third pair boots and t9123 runs on the host; the
+         registry starts again empty, a fourth pair boots and t9124 runs
+         on the host; on x86-64 only, the registry starts again empty, a
+         sixth edge node boots and t9115 runs on the host, then teardown.
 
    Figure 1. The end-to-end run in order, not to scale. Tinted bars run
    tests.
@@ -1148,7 +1149,10 @@ shows the run in order.
    node boots alone; ``t9122`` runs on the host against it
    (:ref:`testing-snapshots`). The registry starts again without a
    volume and a third pair of a fresh edge node and node B boots;
-   ``t9123`` runs on the host against them (:ref:`testing-merged`). On
+   ``t9123`` runs on the host against them (:ref:`testing-merged`).
+   The registry starts again without a volume and a fourth pair boots;
+   ``t9124`` runs on the host against them
+   (:ref:`testing-merge-update`). On
    x86-64, the registry then starts again without a volume and a sixth
    fresh edge node boots alone; ``t9115`` runs on the host against it
    (:ref:`testing-tls`). Then the nodes and the containers stop.
@@ -1167,7 +1171,7 @@ and node A name the registry ``registry.test``, at QEMU's address for
 the host, so the tree names it as node A reaches it. The host's own
 build and the operator key it keeps still play the operator for the
 keepalive backend's example tree and for ``t9109`` to ``t9115`` and
-``t9121`` to ``t9123``, which run on the host.
+``t9121`` to ``t9124``, which run on the host.
 
 To check the collector, :src:`testing/end2end/check-otlp.py` relies on
 the earlier ``kernel-obs`` tests, which export each map snapshot as
@@ -1215,8 +1219,9 @@ ClickHouse, both through QEMU's address for the host. After node A,
 :ref:`testing-pipeline`, :ref:`testing-history`,
 :ref:`testing-activation`, :ref:`testing-walk`, :ref:`testing-shield`,
 :ref:`testing-sandbox` and :ref:`testing-tls`, and ``t9121`` to
-``t9123``, which use no backend, see :ref:`testing-service-retry`,
-:ref:`testing-snapshots` and :ref:`testing-merged`. ``host.sh`` writes
+``t9124``, which use no backend, see :ref:`testing-service-retry`,
+:ref:`testing-snapshots`, :ref:`testing-merged` and
+:ref:`testing-merge-update`. ``host.sh`` writes
 the example tree's digest to ``build/test-vm/end2end/backend-tree.digest``
 when it publishes the tree, and removes it when the backend's tree
 ingest job does not load the tree and when ``host.sh`` stops. Without
@@ -1302,8 +1307,8 @@ and ``shirudo/pipeline-tree`` begins anew. The registry keeps nothing
 else that a later step needs, and the second pair needs no config image
 of its own. The pair boots once the first has stopped, so two guests
 still run at most; their boot costs the tier two more boots. ``t9123``
-needs two such nodes of different roles as well, and gets a third pair
-the same way.
+and ``t9124`` need two such nodes of different roles as well, and get a
+third and a fourth pair the same way.
 
 All nodes declare an image: :src:`testing/vm/files/end2end.os-release`,
 ``IMAGE_ID=fleet-os`` and ``IMAGE_VERSION=end2end-1``, is added to their
@@ -1545,7 +1550,7 @@ both nodes are ``healthy`` with ``4 chain: pass``, ``5 head: pass, seq 5
 of 5`` and ``7 peers: no peers``, node B with ``6 set: pass`` and the
 edge node with its base and its set unverified, as for any node whose
 history the backend does not hold from seq 1. :src:`testing/end2end/pipeline-lib.sh` holds
-what ``t9109`` to ``t9115`` and ``t9121`` to ``t9123`` do to the nodes,
+what ``t9109`` to ``t9115`` and ``t9121`` to ``t9124`` do to the nodes,
 the registry and ClickHouse, how they build the packages of the
 pipeline fixtures and how they start and stop the tree service.
 
@@ -1704,6 +1709,41 @@ that holds no tree, without the backend, and its output is
    ``from``, and then both sources' adds again. The edge node unloads
    1.0.0 and loads 1.3.0, with the events 2, 3 and 6; node B unloads
    1.1.0 and loads it again, with the events 1, 4 and 5;
+#. runs the merge once more, which publishes nothing.
+
+.. _testing-merge-update:
+
+A merged tree that follows its sources
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+``t9124`` shows two nodes following a merged tree while its sources add
+and delete operations. ``host.sh`` runs it after ``t9123``, against a
+fourth fresh pair of an edge node and node B and a registry that holds
+no tree, without the backend, and its output is
+``build/test-vm/end2end/t9124.log``. It:
+
+#. builds ``net-guard`` for every node, ``xfs-fix`` 1.1.0 for
+   ``role=core`` and 1.0.0 for ``role=edge``, and ``net-audit``, a copy
+   of ``net-guard`` under another name, for ``role=core``, each with a
+   program name of its own and so another payload;
+#. appends ``net-guard`` to the tree ``site-edge`` and ``xfs-fix``
+   1.1.0 to the tree ``site-core``, and creates ``shirudo/pipeline-tree``
+   as the tree ``merged`` with ``--merge-from`` both. The merged tree
+   holds no operation until ``bpm tree merge`` takes both adds, each
+   with the source and seq it came from;
+#. syncs both nodes. The edge node loads ``net-guard`` and has measured
+   the ``tree_op`` event 1; node B loads ``net-guard`` and ``xfs-fix``
+   1.1.0, with the events 1 and 2;
+#. deletes ``net-guard`` from ``site-edge`` and appends ``xfs-fix``
+   1.0.0 to it, and appends ``net-audit`` to ``site-core``. The merge
+   appends a delete of ``net-guard`` without ``from``, then the add of
+   ``net-audit`` and the add of ``xfs-fix`` 1.0.0. What it held of
+   ``xfs-fix`` is the start of what its sources hold of it now, so it
+   takes only the rest;
+#. syncs both nodes. The edge node unloads ``net-guard`` and loads
+   ``xfs-fix`` 1.0.0, with the events 1, 3 and 5; node B unloads
+   ``net-guard`` and loads ``net-audit``, with the events 1 to 4, and
+   keeps ``xfs-fix`` 1.1.0 loaded;
 #. runs the merge once more, which publishes nothing.
 
 .. _testing-shield:

@@ -1414,6 +1414,21 @@ signed config image.
        newer first, and takes both again, so that the edge node changes
        build and node B unloads its own and loads it again; and a merge
        with nothing new publishes nothing
+   * - ``t9124-tree-merge-update``
+     - A merged tree that follows its sources as they add and delete
+       operations, run by ``host.sh`` after ``t9123`` on a fourth fresh
+       edge node and node B: the tree ``bpm tree create`` makes holds no
+       operation until its first merge, which takes ``net-guard`` for
+       every node from one source and ``xfs-fix`` for ``role=core`` from
+       the other, each with the source and seq it came from; after the
+       first source deletes ``net-guard`` and adds ``xfs-fix`` for
+       ``role=edge`` and the second adds ``net-audit`` for
+       ``role=core``, the merge deletes ``net-guard``, takes
+       ``net-audit`` and only the rest of ``xfs-fix``, so that the edge
+       node trades ``net-guard`` for ``xfs-fix``, node B trades it for
+       ``net-audit`` and keeps its ``xfs-fix`` loaded, each with the
+       ``tree_op`` events it applied; and a merge with nothing new
+       publishes nothing
    * - ``t9115-tls-pqc-kex``
      - The ``tls-pqc-kex`` upatch from its sources to a node and back,
        run by ``host.sh`` last, on x86-64, on a sixth fresh edge node
@@ -1810,7 +1825,7 @@ Coverage by area
        ``t7015``, ``t7101``, ``t7102``, ``t7103``, ``t7104``, ``t7105``, ``t7106``,
        ``t7107``, ``t7108``, ``t7109``, ``t7110``, ``t7113``,
        ``t9105``, ``t9109``, ``t9110``, ``t9111``, ``t9121``,
-       ``t9122``, ``t9123``.
+       ``t9122``, ``t9123``, ``t9124``.
        Fuzz: ``tree``, ``tree-merge``, ``tree-union``,
        ``tree-service``, ``tree-state``, ``kconfig``. Unit: ``bpm_tree``,
        ``bpm_tree_overlap``, ``bpm_tree_state``, ``tree_classes``,

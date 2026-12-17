@@ -15,8 +15,9 @@
 # selects, a third fresh edge node takes theirs, the registry empty again,
 # and t9113 runs against it. A fourth fresh edge node and an empty
 # registry are for t9114, a fifth for t9122 and the tree service it
-# starts, a third pair of an edge node and node B for t9123, and on
-# x86-64, which tls-pqc-kex is written for, a sixth edge node for t9115.
+# starts, a third pair of an edge node and node B for t9123, a fourth
+# pair for t9124, and on x86-64, which tls-pqc-kex is written for, a
+# sixth edge node for t9115.
 
 set -eu
 
@@ -435,6 +436,13 @@ node_clean edge
 
 fresh_pair -7 third
 host_test t9123-tree-merge
+node_down edge ""
+node_clean edge
+node_down b ""
+node_clean b
+
+fresh_pair -8 fourth
+host_test t9124-tree-merge-update
 node_down edge ""
 node_clean edge
 node_down b ""
