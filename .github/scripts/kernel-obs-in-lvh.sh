@@ -17,22 +17,17 @@ if ! DEBIAN_FRONTEND=noninteractive apt-get -o Dpkg::Use-Pty=0 \
 fi
 
 case "$mode" in
-preview)
-	keys_dir=/host/.ci/kernel-obs-preview-keys
-	trap 'rm -rf "$keys_dir"' EXIT
-	install -d -m 0700 "$keys_dir"
-	/usr/bin/shirudo genkey --keys-dir "$keys_dir"
-	;;
-publish)
-	keys_dir=/host/.ci/kernel-obs-keys
-	test -s "$keys_dir/signing_key.pem"
-	test -s "$keys_dir/cert.der"
-	;;
+preview|publish) ;;
 *)
 	echo "unsupported kernel-obs build mode: $mode" >&2
 	exit 1
 	;;
 esac
+
+keys_dir=/host/.ci/kernel-obs-keys
+trap 'rm -rf "$keys_dir"' EXIT
+install -d -m 0700 "$keys_dir"
+/usr/bin/shirudo genkey --keys-dir "$keys_dir"
 
 /usr/bin/shirudo bpm build /host/upatches/kernel-obs \
 	--version "$version" \
@@ -59,8 +54,7 @@ publish)
 	} < /host/.ci/kernel-obs-registry-credentials
 	export BPM_OCI_USERNAME BPM_OCI_PASSWORD
 	pushed=$(/usr/bin/shirudo bpm push "$package" \
-		oci://ghcr.io/shirudo-dev/kernel-obs \
-		--keys-dir "$keys_dir")
+		oci://ghcr.io/shirudo-dev/kernel-obs)
 	printf '%s\n' "$pushed"
 	package_reference=${pushed%% *}
 	package_digest=${pushed#* }
@@ -87,10 +81,11 @@ publish)
 		echo "unexpected bpm push output: $pushed" >&2
 		exit 1
 	fi
+	tree_id=kernel-obs-$(printf '%s' "$version" | tr '.' '-')
 	/usr/bin/shirudo bpm tree append "$package_reference" \
 		--package-digest "$package_digest" \
 		oci://ghcr.io/shirudo-dev/kernel-obs-tree \
-		--tree-id kernel-obs --reference "$version" \
+		--tree-id "$tree_id" --reference "$version" \
 		--keys-dir "$keys_dir"
 	;;
 esac

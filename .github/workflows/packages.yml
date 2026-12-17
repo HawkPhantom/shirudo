@@ -402,8 +402,6 @@ jobs:
     concurrency:
       group: ${{ github.workflow }}-kernel-obs-publish
       cancel-in-progress: false
-    environment:
-      name: kernel-obs
     permissions:
       actions: read
       contents: read
@@ -420,8 +418,6 @@ jobs:
           mode: publish
           version: 0.1.${{ github.run_number }}
           artifact-name: kernel-obs-bpm
-          signing-key-pem: ${{ secrets.KERNEL_OBS_SIGNING_KEY_PEM }}
-          cert-der-b64: ${{ secrets.KERNEL_OBS_CERT_DER_B64 }}
           registry-username: ${{ github.actor }}
           registry-token: ${{ secrets.GITHUB_TOKEN }}
 

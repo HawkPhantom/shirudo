@@ -11,12 +11,6 @@ inputs:
   artifact-name:
     description: Name of the uploaded artifact
     required: true
-  signing-key-pem:
-    description: Production ML-DSA signing key in PEM format
-    required: false
-  cert-der-b64:
-    description: Production signing certificate in base64-encoded DER format
-    required: false
   registry-username:
     description: Registry username for production publishing
     required: false
@@ -68,22 +62,6 @@ runs:
         fi
         command -v qemu-system-x86_64
 
-    - name: Materialize production signing key
-      if: inputs.mode == 'publish'
-      shell: bash
-      env:
-        KERNEL_OBS_SIGNING_KEY_PEM: ${{ inputs['signing-key-pem'] }}
-        KERNEL_OBS_CERT_DER_B64: ${{ inputs['cert-der-b64'] }}
-      run: |
-        set -eu
-        keys_dir=.ci/kernel-obs-keys
-        test -n "$KERNEL_OBS_SIGNING_KEY_PEM"
-        test -n "$KERNEL_OBS_CERT_DER_B64"
-        install -d -m 0700 "$keys_dir"
-        printf '%s\n' "$KERNEL_OBS_SIGNING_KEY_PEM" > "$keys_dir/signing_key.pem"
-        printf '%s' "$KERNEL_OBS_CERT_DER_B64" | base64 --decode > "$keys_dir/cert.der"
-        chmod 0600 "$keys_dir/signing_key.pem" "$keys_dir/cert.der"
-
     - name: Materialize registry credentials
       if: inputs.mode == 'publish'
       shell: bash
@@ -98,11 +76,6 @@ runs:
         umask 077
         printf '%s\n%s\n' "$KERNEL_OBS_REGISTRY_USERNAME" \
           "$KERNEL_OBS_REGISTRY_TOKEN" > .ci/kernel-obs-registry-credentials
-
-    - name: Prepare preview signer directory
-      if: inputs.mode == 'preview'
-      shell: bash
-      run: install -d -m 0700 .ci/kernel-obs-preview-keys
 
     - name: Build package in LVH
       uses: cilium/little-vm-helper@fc2d453af4bd06dabf69db583d5dcf1df7918928 # v0.0.35
@@ -140,4 +113,4 @@ runs:
     - name: Remove signer and registry credentials
       if: always()
       shell: bash
-      run: rm -rf .ci/kernel-obs-keys .ci/kernel-obs-preview-keys .ci/kernel-obs-registry-credentials
+      run: rm -rf .ci/kernel-obs-keys .ci/kernel-obs-registry-credentials
