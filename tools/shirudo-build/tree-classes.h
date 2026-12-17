@@ -20,8 +20,13 @@ struct tree_selector;
 /* The most classes the selectors may tell apart. */
 #define TREE_CLASSES_MAX	4096
 
-/* The fields of a class: release, machine, build ID and a key each. */
+/*
+ * The fields of a class: release, machine, build ID and a key each. A
+ * proof sets it lower: CBMC's cost grows with the table.
+ */
+#ifndef TREE_CLASS_FIELDS
 #define TREE_CLASS_FIELDS	16
+#endif
 
 /*
  * What a union may still do, in strings or classes compared. Once out,

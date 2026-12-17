@@ -611,6 +611,51 @@ Package tree
        the copy of one up to its source's cursor, or a ``delete`` that
        copies none; an operation kept exactly at
        the publication's ``seq``, its ``from`` whole or absent
+   * - ``bpm-tree-classes``
+     - ``tree_classes_init()``, ``tree_classes_reach()``, against
+       ``model_selector_matches()``
+     - Two selectors that name 0 to 3 values in all, of the release,
+       the machine and the build ID, two a list at most, a release
+       prefix of up to three bytes and other text of one; a node of any
+       release of up to four bytes, machine, build ID or none, kconfig
+       option and up to two labels, or one ``uname()`` fails on; each
+       allocation may fail
+     - A field for the release, the machine and the build ID, each
+       value a selector names once in its field, a class for each
+       choice of a value or none for each field, none twice, and one
+       for the nodes ``uname()`` fails on; every node in the class of
+       its values, and a selector reaches the class of each node it
+       matches and no other; a refusal only for want of memory or work,
+       leaving no classes. Not reached in the bound: a field of more
+       than four values, ``TREE_CLASS_FIELDS`` and
+       ``TREE_CLASSES_MAX``, which the ``tree_classes`` unit cases run
+   * - ``bpm-tree-classes-keys``
+     - The same
+     - As ``bpm-tree-classes``, with 0 to 2 values of kconfig options and
+       label keys in place of the lists: one option and one label key a
+       selector at most, each a key of one byte with one value or more,
+       as the parser takes it
+     - As ``bpm-tree-classes``, with a field for each kconfig option and
+       label key: one for a key both selectors name, two for an option
+       and a label of one name
+   * - ``bpm-tree-union``
+     - ``union_classes_drop_idle()``, ``union_classes_parts()`` and
+       ``union_classes_take()``, against ``dropB``, ``partsFromB``,
+       ``heldB`` and ``unionBlocksB`` of ``Shirudo.TreeClass``
+     - 1 to 4 operations of one upatch, each an ``add`` or a ``delete``
+       of one of 255 payloads, that reach any set of four classes, and
+       any cut of them into parts
+     - ``union_classes_drop_idle()`` keeps the operations ``dropB``
+       keeps, with their classes; ``union_classes_parts()`` cuts the
+       parts ``partsFromB`` cuts; ``union_classes_take()``, run on the
+       parts in turn as ``unionBlocksB`` runs ``heldB``, takes a part
+       that shares a class with no part taken, skips one that reaches
+       the classes of the first part taken that shares one and leaves
+       each the same, refuses any other, naming an operation of that
+       part and one of the part refused that reach a class both, and
+       never runs out of work. The classes, which ``bpm-tree-classes``
+       proves, and ``union_by_classes()``, which joins the steps, the
+       ``tree_merge`` unit cases and the ``tree-union`` fuzz target run
    * - ``bpm-tree-manifest``
      - ``bpm_tree_manifest()``, ``tree_manifest_canonical()``,
        ``bpm_tree_snapshot_manifest()`` and ``tree_snapshot_layer()``,
@@ -2056,13 +2101,15 @@ Package tree
        proved: that every defined union has a tree that loads it and
        that a node replays without stopping
      - The union is the model of ``Shirudo.TreeUnion``, which follows
-       the C by review. Review of ``reps`` against
-       ``tree_classes_init()``, which gives the release, the machine,
-       the build ID and each kconfig option and label key a field and
-       counts their choices in a mixed radix, and of ``proj`` against
-       ``tree_classes_reach()``; the ``tree_classes`` unit cases run
-       both on each field. The union stated from what the sources load
-       follows no C
+       the C by review. ``bpm-tree-classes`` and
+       ``bpm-tree-classes-keys`` hold ``tree_classes_init()`` and
+       ``tree_classes_reach()``, within their bound, to what ``reps``
+       and ``proj_matches`` state: a class for each choice of a value or
+       none for each field, and a selector that reaches the class of a
+       node exactly when it matches the node. Review of the rest of
+       ``reps`` and ``proj`` against them; the ``tree_classes`` unit
+       cases run both on each field. The union stated from what the
+       sources load follows no C
    * - ``Shirudo.TreeClass``, ``union_by_classes()``,
        ``union_classes_drop_idle()``, ``union_classes_parts()``,
        ``union_classes_take()`` and ``union_of_name()`` of
@@ -2094,13 +2141,14 @@ Package tree
        selectors tell at most ``TREE_CLASSES_MAX`` classes apart; no
        limit on the work, past which the C refuses a union that the
        model makes
-     - Review of ``dropB`` against ``union_classes_drop_idle()``, of
-       ``partsFromB`` against ``union_classes_parts()``, of ``heldB``
-       against ``union_classes_take()``, which tests a part against the
-       first part taken that shares a class with it, and of
-       ``unionBlocksB``, ``unionOfNameB`` and ``unionOfNameBy`` against
-       ``union_by_classes()`` and ``union_of_name()``, which the
-       ``tree_merge`` unit cases run on two sources
+     - ``bpm-tree-union`` compares ``union_classes_drop_idle()`` with
+       ``dropB``, ``union_classes_parts()`` with ``partsFromB`` and
+       ``union_classes_take()``, run on the parts in turn, with
+       ``heldB`` as ``unionBlocksB`` runs it, on up to four operations
+       and four classes. Review of ``unionOfNameB`` and
+       ``unionOfNameBy`` against ``union_by_classes()`` and
+       ``union_of_name()``, which the ``tree_merge`` unit cases run on
+       two sources and the ``tree-union`` fuzz target on three
 
 .. _lean-coverage-attestation:
 
@@ -2408,11 +2456,6 @@ a proof covers.
        argument parser on each operand form of each architecture and
        its note walk on a binary they write; no harness is written for
        it yet
-   * - :src:`tools/shirudo-build/tree-classes.c`
-     - The classes of nodes a union of trees is decided on, which
-       ``Shirudo.TreeSpec`` and ``Shirudo.TreeClass`` model. The
-       ``tree_classes`` unit cases run it on each field, the release
-       prefixes and the limits; no proof harness is written for it yet
    * - :src:`tools/shirudo-build/tree-snapshot.c`
      - The publisher's choice of the operations a tree's snapshot
        keeps, with the rule of ``tree_add_live()`` and

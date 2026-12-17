@@ -16,8 +16,13 @@
 #ifndef TREE_MAX_LABELS
 #define TREE_MAX_LABELS 64
 #endif
+/* A proof sets them lower: CBMC's cost grows with a selector's arrays. */
+#ifndef TREE_MAX_SELECTOR_VALUES
 #define TREE_MAX_SELECTOR_VALUES 16
+#endif
+#ifndef TREE_STRING_MAX
 #define TREE_STRING_MAX 256
+#endif
 
 /*
  * The most operations a walk back through sealed segments may cover from
