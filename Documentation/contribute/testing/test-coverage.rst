@@ -1537,13 +1537,18 @@ rest of a block the union extends, a delete of each held add, the
 newest first, before any other block is taken again, the steps a
 generation takes without parting a name, and a union of operations at
 every label a selector can name taken below its limit of comparisons
-and refused past it. Two cases hold the plan to the theorems of
+and refused past it. Three cases hold the plan to the theorems of
 ``Shirudo.TreeClass`` on pairs of sources whose operations add one of
 two payloads or delete, for every node, for either of two sites or for
-both: every pair of up to three operations between them, and one in 13
-of four. Each is checked against the parts and the nodes themselves,
-not the classes: a plan the C makes leaves a node at either site or at
-neither holding what a source gives it, and the C refuses exactly the
+both. For a merged tree that holds nothing yet they take every pair of
+up to three operations between them, and one in 13 of four. For one
+that already holds such operations they take every pair of up to two
+with every one it may hold, one in 29 with two it holds, and one in 13
+of up to one with three it holds. Each is checked against the parts
+and the nodes themselves, not the classes: a node at either site or at
+neither that follows what the merged tree holds and then the plan ends
+holding what a source gives it, and its sync stops only where a
+source or what the tree held stops one, and the C refuses exactly the
 sources with two parts that share a node and differ on one, naming a
 pair of their operations that share it. ``tree_classes`` covers the classes of nodes in
 :src:`tools/shirudo-build/tree-classes.c`: the wildcard and a node

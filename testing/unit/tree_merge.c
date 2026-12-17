@@ -754,23 +754,141 @@ static struct run run_of(int len, int index)
 	return r;
 }
 
+/* The payload of a symbol, an add's or the one a delete's directive unloads. */
+static int symbol_payload(int sym)
+{
+	return sym % 3 == 1 ? 2 : 1;
+}
+
 /*
- * What the C makes of sources a and b: 0 when it holds to the theorems,
- * else a line on standard error and -1.
+ * What a node holds after an add or a delete of payload: the payload, 0
+ * for none, or -1 where its sync stops, at an add or a delete of another
+ * payload than the one it holds.
+ */
+static int follow(int holds, bool add, int payload)
+{
+	if (holds < 0 || (holds && holds != payload))
+		return -1;
+	return add ? payload : 0;
+}
+
+/* Whether the run stops the sync of a node. */
+static bool run_stops(const struct run *r)
+{
+	for (int node = 0; node < N_NODES; node++) {
+		int holds = 0;
+
+		for (int i = 0; i < r->len; i++)
+			if (symbol_nodes(r->sym[i]) & 1 << node)
+				holds = follow(holds, symbol_add(r->sym[i]),
+					       symbol_payload(r->sym[i]));
+		if (holds < 0)
+			return true;
+	}
+	return false;
+}
+
+/* An operation a node follows: one the merged tree holds, or a step. */
+struct event {
+	bool	add;
+	int	payload;
+	int	nodes;
+};
+
+static struct event symbol_event(int sym)
+{
+	return (struct event){
+		symbol_add(sym), symbol_payload(sym), symbol_nodes(sym),
+	};
+}
+
+/*
+ * The steps of the plan after what the merged tree holds: a step of a or
+ * b is its symbol, and a delete the merge made unloads the add of h it
+ * names. -1 for a step that names no such operation.
+ */
+static int plan_events(const struct tree_union_plan *plan,
+		       const struct run *a, const struct run *b,
+		       const struct run *h, struct event *events)
+{
+	const struct run *runs[2] = { [SOURCE_A] = a, [SOURCE_B] = b };
+	int n = 0;
+
+	for (int i = 0; i < h->len; i++)
+		events[n++] = symbol_event(h->sym[i]);
+	for (size_t i = 0; i < plan->n_steps; i++) {
+		const struct tree_union_step *step = &plan->steps[i];
+
+		if (step->source == MADE) {
+			if (step->index < 0 || step->index >= h->len ||
+			    !symbol_add(h->sym[step->index]))
+				return -1;
+			events[n] = symbol_event(h->sym[step->index]);
+			events[n++].add = false;
+			continue;
+		}
+		if ((step->source != SOURCE_A && step->source != SOURCE_B) ||
+		    step->index < 0 || step->index >= runs[step->source]->len)
+			return -1;
+		events[n++] = symbol_event(runs[step->source]->sym[step->index]);
+	}
+	return n;
+}
+
+/*
+ * unionBy_on from what the merged tree holds: a node that follows h and
+ * then the steps holds what a source gives it, and its sync stops only
+ * where a, b or h stop one.
+ */
+static bool steps_hold(const struct tree_union_plan *plan,
+		       const struct run *a, const struct run *b,
+		       const struct run *h)
+{
+	struct event events[4 * RUN_MAX];
+	int n, ha, hb, last, holds;
+
+	if (plan->n_steps > (size_t)(a->len + b->len + h->len))
+		return false;
+	n = plan_events(plan, a, b, h, events);
+	if (n < 0)
+		return false;
+	for (int node = 0; node < N_NODES; node++) {
+		last = 0;
+		holds = 0;
+		for (int i = 0; i < n; i++) {
+			if (!(events[i].nodes & 1 << node))
+				continue;
+			last = events[i].add ? events[i].payload : 0;
+			holds = follow(holds, events[i].add, events[i].payload);
+		}
+		ha = run_leaves(a, node);
+		hb = run_leaves(b, node);
+		if ((ha && hb && ha != hb) || last != (ha ? ha : hb) ||
+		    (holds < 0 && !run_stops(a) && !run_stops(b) &&
+		     !run_stops(h)))
+			return false;
+	}
+	return true;
+}
+
+/*
+ * What the C makes of sources a and b for a merged tree that holds h: 0
+ * when it holds to the theorems, else a line on standard error and -1.
+ * The deletes the merge made go to *made, -1 for a refusal.
  */
 static int union_holds_to_the_model(const struct tree_merge *merge,
 				    const struct tree_publication *states,
-				    const struct run *a, const struct run *b)
+				    const struct tree_publication *held,
+				    const struct run *a, const struct run *b,
+				    const struct run *h, int *made)
 {
-	const struct run *runs[2] = { [SOURCE_A] = a, [SOURCE_B] = b };
-	struct tree_publication held = {};
 	struct tree_union_clash clash = {};
 	struct tree_union_plan plan;
-	struct run u = {};
-	int ret, ha, hb;
 	bool ok = true;
+	int ret;
 
-	ret = tree_union_plan(merge, states, &held, &plan, &clash);
+	*made = -1;
+	ret = tree_union_plan(merge, states, held, &plan, &clash);
 	if (ret == -EEXIST) {
 		/* A part of a and one of b that share a node. */
 		ok = !union_defined(a, b) && clash.source_a == SOURCE_A &&
@@ -778,36 +896,24 @@ static int union_holds_to_the_model(const struct tree_merge *merge,
 		     symbol_nodes(a->sym[clash.index_a]) &
 		     symbol_nodes(b->sym[clash.index_b]);
 	} else if (!ret) {
-		ok = union_defined(a, b) &&
-		     plan.n_steps <= (size_t)(a->len + b->len);
-		for (size_t i = 0; ok && i < plan.n_steps; i++) {
-			const struct tree_union_step *step = &plan.steps[i];
-
-			ok = (step->source == SOURCE_A ||
-			      step->source == SOURCE_B) && step->index >= 0 &&
-			     step->index < runs[step->source]->len;
-			if (ok)
-				u.sym[u.len++] =
-					runs[step->source]->sym[step->index];
-		}
-		/* unionBy_on: each node holds what a source gives it. */
-		for (int node = 0; ok && node < N_NODES; node++) {
-			ha = run_leaves(a, node);
-			hb = run_leaves(b, node);
-			ok = (!ha || !hb || ha == hb) &&
-			     run_leaves(&u, node) == (ha ? ha : hb);
-		}
+		ok = union_defined(a, b) && steps_hold(&plan, a, b, h);
+		*made = 0;
+		for (size_t i = 0; i < plan.n_steps; i++)
+			*made += plan.steps[i].source == MADE;
 		tree_union_plan_free(&plan);
 	} else {
 		ok = false;
 	}
 	if (ok)
 		return 0;
-	fprintf(stderr, "a %d symbols, b %d symbols:", a->len, b->len);
+	fprintf(stderr, "a %d symbols, b %d symbols, held %d:", a->len,
+		b->len, h->len);
 	for (int i = 0; i < a->len; i++)
 		fprintf(stderr, " a%d", a->sym[i]);
 	for (int i = 0; i < b->len; i++)
 		fprintf(stderr, " b%d", b->sym[i]);
+	for (int i = 0; i < h->len; i++)
+		fprintf(stderr, " h%d", h->sym[i]);
 	fprintf(stderr, ": %d, clash %d:%d %d:%d\n", ret, clash.source_a,
 		clash.index_a, clash.source_b, clash.index_b);
 	return -1;
@@ -822,20 +928,38 @@ static int runs_of(int len)
 	return n;
 }
 
+static bool run_adds(const struct run *r)
+{
+	for (int i = 0; i < r->len; i++)
+		if (symbol_add(r->sym[i]))
+			return true;
+	return false;
+}
+
+/* The merges the exhaustive case makes, and how many went wrong. */
+struct tally {
+	int	failed;
+	/* From a held tree with an add: none of it deleted, or some. */
+	int	extended;
+	int	retaken;
+};
+
 /*
- * Pairs of sources of ops operations of x between them, one in step,
- * each an add of P1 or P2 or a delete for every node, east, west or
- * both: a union the C makes holds on each node what a source gives it,
- * and it refuses only sources with two parts that share a node and
- * differ on one, as Shirudo.TreeClass proves of its model.
+ * Pairs of sources of ops operations of x between them, for a merged
+ * tree that holds every run of held of them, one in step, each an add of
+ * P1 or P2 or a delete for every node, east, west or both: a union the C
+ * makes holds on each node what a source gives it, from what the merged
+ * tree holds, and it refuses only sources with two parts that share a
+ * node and differ on one, as Shirudo.TreeClass proves of its model.
  */
-static void unions_hold_to_the_model(int ops, int step)
+static void unions_hold_to_the_model(int ops, int held, int step,
+				     struct tally *t)
 {
 	struct tree_publication *pubs[RUN_MAX + 1] = {};
 	struct tree_publication pair[2];
 	struct sources *s = sources();
-	int failed = 0, n;
-	struct run a, b;
+	int n, made, count = 0;
+	struct run a, b, h;
 
 	for (int len = 0; len <= RUN_MAX; len++) {
 		struct tree_publication *row = xcalloc((size_t)runs_of(len),
@@ -853,16 +977,26 @@ static void unions_hold_to_the_model(int ops, int step)
 		if (ops - la > RUN_MAX)
 			continue;
 		n = runs_of(la) * runs_of(ops - la);
-		for (int k = 0; k < n && failed < 5; k += step) {
+		for (int k = 0; k < n && t->failed < 5; k++) {
 			a = run_of(la, k / runs_of(ops - la));
 			b = run_of(ops - la, k % runs_of(ops - la));
 			pair[SOURCE_A] = pubs[la][k / runs_of(ops - la)];
 			pair[SOURCE_B] = pubs[ops - la][k % runs_of(ops - la)];
-			if (union_holds_to_the_model(&s->merge, pair, &a, &b))
-				failed++;
+			for (int i = 0; i < runs_of(held); i++) {
+				if (count++ % step)
+					continue;
+				h = run_of(held, i);
+				if (union_holds_to_the_model(&s->merge, pair,
+							     &pubs[held][i], &a,
+							     &b, &h, &made))
+					t->failed++;
+				else if (run_adds(&h) && made == 0)
+					t->extended++;
+				else if (made > 0)
+					t->retaken++;
+			}
 		}
 	}
-	EXPECT_EQ(failed, 0);
 	for (int len = 0; len <= RUN_MAX; len++) {
 		for (int i = 0; i < runs_of(len); i++)
 			tree_publication_free(&pubs[len][i]);
@@ -871,11 +1005,14 @@ static void unions_hold_to_the_model(int ops, int step)
 	sources_free(s);
 }
 
-/* Every pair of up to three operations between them. */
+/* Every pair of up to three operations between them, for a new tree. */
 static void a_union_of_three_operations_holds_to_the_model(void)
 {
+	struct tally t = {};
+
 	for (int ops = 0; ops <= 3; ops++)
-		unions_hold_to_the_model(ops, 1);
+		unions_hold_to_the_model(ops, 0, 1, &t);
+	EXPECT_EQ(t.failed, 0);
 }
 
 /*
@@ -884,7 +1021,33 @@ static void a_union_of_three_operations_holds_to_the_model(void)
  */
 static void a_union_of_four_operations_holds_to_the_model(void)
 {
-	unions_hold_to_the_model(4, 13);
+	struct tally t = {};
+
+	unions_hold_to_the_model(4, 0, 13, &t);
+	EXPECT_EQ(t.failed, 0);
+}
+
+/*
+ * Every pair of up to two operations for a merged tree that holds one,
+ * one in 29 for one that holds two, and one in 13 of up to one operation
+ * for one that holds three, the least where the order of the deletes
+ * decides whether a node's sync stops: what the tree holds is extended,
+ * deleted and taken again, or left as it is. The sampled runs keep the
+ * case near 20 seconds under ASan.
+ */
+static void a_union_from_a_held_tree_holds_to_the_model(void)
+{
+	struct tally t = {};
+
+	for (int ops = 0; ops <= 2; ops++) {
+		unions_hold_to_the_model(ops, 1, 1, &t);
+		unions_hold_to_the_model(ops, 2, 29, &t);
+	}
+	for (int ops = 0; ops <= 1; ops++)
+		unions_hold_to_the_model(ops, 3, 13, &t);
+	EXPECT_EQ(t.failed, 0);
+	EXPECT_GT(t.extended, 0);
+	EXPECT_GT(t.retaken, 0);
 }
 
 /* What a merged tree of two sources holds of x, as source b. */
@@ -1124,6 +1287,7 @@ static const struct unit_case cases[] = {
 	UNIT_CASE(an_add_for_both_sites_and_one_per_site_are_refused),
 	UNIT_CASE(a_union_of_three_operations_holds_to_the_model),
 	UNIT_CASE(a_union_of_four_operations_holds_to_the_model),
+	UNIT_CASE(a_union_from_a_held_tree_holds_to_the_model),
 	UNIT_CASE(a_merged_source_is_taken_by_the_parts_of_its_sources),
 	UNIT_CASE(operations_that_share_a_node_are_one_part),
 	UNIT_CASE(a_tree_that_holds_the_union_gets_no_step),
